@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# Plays the browser scenes of web/e2e/ on the built page, in the dev shell: nix develop --command scripts/scene.sh
+# Plays the browser scenes of web/e2e/ on the built page, in the dev shell.
+#
+#   nix develop --command scripts/scene.sh            what CI plays: the law of the drivers, and a loop the whole way
+#   nix develop --command scripts/scene.sh minute     a minute of play, and what the page measured
 #
 # The harness is Prosopon's ($PROSOPON), of the revision that the page is built with. The scenes are checked and bundled
 # beside it, in a new directory. $PROSOPON_E2E_SHOTS names where the pictures go. The microphone is a file.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+(($#)) || set -- stepped play
 
 tree="$(mktemp -d "${TMPDIR:-/tmp}/flooper-scene.XXXXXX")"
 mkdir "$tree/site"
@@ -28,7 +32,8 @@ exec chromium --use-fake-device-for-media-stream --use-fake-ui-for-media-stream 
 EOF
 chmod +x "$PROSOPON_CHROMIUM"
 
-esbuild "$tree"/e2e/*.test.ts --bundle --platform=node --format=esm --target=es2022 --log-level=warning \
+scenes=("${@/#/$tree/e2e/}")
+esbuild "${scenes[@]/%/.test.ts}" --bundle --platform=node --format=esm --target=es2022 --log-level=warning \
   --outdir="$tree/scenes" --out-extension:.js=.mjs
 # One at a time: each measures a clock.
 node --test --test-concurrency=1 "$tree"/scenes/*.mjs
