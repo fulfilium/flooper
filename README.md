@@ -22,7 +22,7 @@ loop is at most four seconds long. When it closes, it prints the loops of its lo
 ## Measure it
 
 ```
-nix develop --command cargo run --release --example measure 60
+nix develop --command cargo run --release -p flooper-linux --example measure 60
 ```
 
 runs a minute of play on a driver with no sound card, and prints the blocks that missed their deadline, the delay from a
@@ -44,7 +44,8 @@ No metronome, no effects, no several tracks, no tempo, no sharing, no export and
 
 | | |
 |---|---|
-| `crates/flooper` | The log of what the player decided, the audio thread's machines, the panel, and the Linux program that runs them. |
+| `crates/flooper` | The log of what the player decided, and the audio thread's machines. No driver is in it. |
+| `crates/flooper-linux` | The Linux program: the window with its panel, and the sound card. |
 | `scripts/check.sh` | Runs what CI runs. |
 | [`docs/design.md`](docs/design.md) | What a looper means, and what a person sees. |
 | [`docs/what-was-missing.md`](docs/what-was-missing.md) | What the two libraries did not serve. |

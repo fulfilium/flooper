@@ -12,8 +12,8 @@ use cpal::{
     SupportedStreamConfigRange,
 };
 
-use crate::clocks::{Capture, Card, Deadlines, Device, RATE};
-use crate::sound::{MIC, Sound};
+use flooper::clocks::{Capture, Card, Deadlines, Device, RATE};
+use flooper::sound::{MIC, Sound};
 
 /// The block the stream asks for when the card allows a size, in samples.
 const BLOCK: u32 = 256;

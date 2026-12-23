@@ -5,10 +5,10 @@
 use clocked::{Full, Latest, Machine, Periodic, Queue, Read, Tick, Write};
 use scene::{Behaviour, Canvas, Item, Memo, Place, Point, Rect, Scene, Time, time};
 
-use crate::clocks::{Card, Frame, Stepped};
 use crate::font::Pixels;
-use crate::log::{Phase, Press, Sample, TAPE};
-use crate::sound::{DECAY, PRESSES, Seen};
+use flooper::clocks::{Card, Frame, Stepped};
+use flooper::log::{Phase, Press, Sample, TAPE};
+use flooper::sound::{DECAY, PRESSES, Seen};
 
 /// The panel's buttons, one a press.
 pub const BUTTONS: [Press; 4] = [Press::Record, Press::Stop, Press::Overdub, Press::Play];
@@ -61,7 +61,7 @@ pub fn head(seen: Seen) -> Behaviour<impl Fn(Time) -> f32> {
         let now = Sample(seen.reading.at.0 + samples(seen, t));
         match seen.reading.state.phase {
             Phase::Playing { from, len } | Phase::Overdubbing { from, len } => {
-                crate::sound::position(from, len, now) as f32 / len.get() as f32
+                flooper::sound::position(from, len, now) as f32 / len.get() as f32
             }
             Phase::Recording { from } => (now.since(from) as f32).min(TAPE as f32) / TAPE as f32,
             Phase::Empty | Phase::Stopped { .. } => 0.0,

@@ -184,7 +184,8 @@ pub fn hear(phase: Phase, tape: &[f32], at: Sample, mic: f32) -> f32 {
 /// Where a loop that plays from `from` is at `at`.
 // The remainder is below `len`.
 #[allow(clippy::cast_possible_truncation)]
-pub(crate) fn position(from: Sample, len: NonZeroUsize, at: Sample) -> usize {
+#[must_use]
+pub fn position(from: Sample, len: NonZeroUsize, at: Sample) -> usize {
     (at.since(from) % len.get() as u64) as usize
 }
 

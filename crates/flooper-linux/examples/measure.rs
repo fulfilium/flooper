@@ -3,20 +3,20 @@
 //! blocks missed their deadline, how long a press takes to reach the first block that sounds it, and how many
 //! allocations the audio blocks and the window's frames made.
 //!
-//! `cargo run --release -p flooper --example measure [seconds]`
+//! `cargo run --release -p flooper-linux --example measure [seconds]`
 
 use std::thread;
 use std::time::{Duration, Instant};
 
 use clocked::laws::{self, Counting};
 use clocked::{Queue, Runner, Write};
-use flooper::canvas::Skia;
 use flooper::clocks::{Capture, Card, Frame, RATE, Stepped, Typing};
-use flooper::font::Pixels;
 use flooper::log::{Decision, Log, Press};
-use flooper::panel::{Look, Panel};
 use flooper::sound::{MIC, Sound};
-use flooper::wire::{Wired, wired};
+use flooper_linux::canvas::Skia;
+use flooper_linux::font::Pixels;
+use flooper_linux::panel::{Look, Panel};
+use flooper_linux::wire::{Wired, wired};
 use scene::Time;
 use scene::Typesetter;
 use tiny_skia::Pixmap;

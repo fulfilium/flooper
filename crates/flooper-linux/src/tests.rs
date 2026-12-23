@@ -7,12 +7,12 @@ use std::num::NonZeroUsize;
 use clocked::{Readout, Runner, Tick};
 use scene::Time;
 
-use crate::clocks::{Capture, Card, Control, Frame, Stepped, Typing};
 use crate::font::Pixels;
-use crate::log::{Audio, Decision, Phase, Press, Replica, Sample, State, TAPE};
 use crate::panel::{Look, PLACES, Sent, head, meter};
-use crate::sound::{Meter, Reading, Seen, Trouble, slew};
 use crate::wire::{Wired, wired};
+use flooper::clocks::{Capture, Card, Control, Frame, Stepped, Typing};
+use flooper::log::{Audio, Decision, Phase, Press, Replica, Sample, State, TAPE};
+use flooper::sound::{Meter, Reading, Seen, Trouble, slew};
 
 #[global_allocator]
 static COUNTING: Counting = Counting;

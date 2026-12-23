@@ -3,11 +3,11 @@
 use clocked::{Periodic, Queue, Write, latest, queue};
 use scene::{Typesetter, typesetting};
 
-use crate::clocks::{Capture, Typing};
 use crate::font::Pixels;
 use crate::panel::{PLACES, Panel};
-use crate::sound::{Ends, MIC, Sound};
 use crate::writer::Writer;
+use flooper::clocks::{Capture, Typing};
+use flooper::sound::{Ends, MIC, Sound};
 
 /// What each thread takes: the audio clock's looper, the writer, the window's panel and its typesetter, and the end the
 /// microphone's callback holds.
@@ -25,7 +25,7 @@ pub fn wired<C: Periodic>() -> Wired<C> {
     let (mic_in, mic) = queue();
     let (spares_in, spares) = queue();
     let (told, told_out) = queue();
-    let (shown, shown_out) = latest(crate::sound::Seen::REST);
+    let (shown, shown_out) = latest(flooper::sound::Seen::REST);
     let (typesetter, labels) = typesetting::<Typing, _, _, 8, 16, PLACES>(Pixels);
     Wired {
         sound: Sound::new(Ends {

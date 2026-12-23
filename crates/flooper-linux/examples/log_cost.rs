@@ -1,7 +1,7 @@
 //! What the log costs: the time and the allocations of one append, and of one fold, over a minute of decisions made
 //! as `measure` makes them: a press every 0.7137 s, and the length of the loop named after each stop.
 //!
-//! `cargo run --release -p flooper --example log_cost`
+//! `cargo run --release -p flooper-linux --example log_cost`
 
 use std::hint::black_box;
 use std::num::NonZeroUsize;

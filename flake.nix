@@ -22,6 +22,7 @@
         common = {
           pname = "flooper";
           version = "0";
+          cargoExtraArgs = "-p flooper-linux";
           src = lib.fileset.toSource { root = ./.; fileset = lib.fileset.unions [ ./Cargo.toml ./Cargo.lock ./crates ]; };
           strictDeps = true;
           # CI's part "rust" runs the tests.

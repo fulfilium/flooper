@@ -6,8 +6,8 @@ use std::process::ExitCode;
 
 use flooper::clocks::{Card, Device};
 use flooper::log::Decision;
-use flooper::wire::{Wired, wired};
-use flooper::{device, window};
+use flooper_linux::wire::{Wired, wired};
+use flooper_linux::{device, window};
 
 fn main() -> ExitCode {
     let Wired {

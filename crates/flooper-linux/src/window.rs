@@ -18,10 +18,10 @@ use winit::keyboard::{Key, NamedKey};
 use winit::window::{Window, WindowId};
 
 use crate::canvas::Skia;
-use crate::clocks::{Deadlines, Frame, Typing};
 use crate::font::Pixels;
-use crate::log::Press;
 use crate::panel::{Drawn, Look, Panel, SIZE};
+use flooper::clocks::{Deadlines, Frame, Typing};
+use flooper::log::Press;
 
 /// How far one press of an arrow key moves the gain.
 const STEP: f32 = 0.1;
@@ -167,7 +167,7 @@ impl ApplicationHandler for App {
                     surface,
                     pointer: Point { x: 0.0, y: 0.0 },
                     last: Drawn {
-                        seen: crate::sound::Seen::REST,
+                        seen: flooper::sound::Seen::REST,
                         sent: crate::panel::Sent::Nothing,
                     },
                     titled: Instant::now(),

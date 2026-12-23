@@ -8,10 +8,10 @@ use std::time::Duration;
 
 use clocked::{Machine, Queue, Read, Runner, Tick, Write};
 
-use crate::blob::Blobs;
-use crate::clocks::Control;
-use crate::log::{Decision, Entry, Log};
-use crate::sound::{SPARES, TOLD, Told, tape};
+use flooper::blob::Blobs;
+use flooper::clocks::Control;
+use flooper::log::{Decision, Entry, Log};
+use flooper::sound::{SPARES, TOLD, Told, tape};
 
 pub struct Writer {
     log: Log,
