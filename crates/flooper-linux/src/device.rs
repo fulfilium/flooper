@@ -5,14 +5,14 @@
 use std::fmt;
 use std::sync::Arc;
 
-use clocked::{Queue, Runner, Write};
+use clocked::{Periodic, Queue, Runner, Write};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{
-    BufferSize, Device as Card_, SampleFormat, Stream, StreamConfig, SupportedBufferSize,
+    BufferSize, Device, SampleFormat, Stream, StreamConfig, SupportedBufferSize,
     SupportedStreamConfigRange,
 };
 
-use flooper::clocks::{Capture, Card, Deadlines, Device, RATE};
+use crate::clocks::{Capture, Card, Deadlines};
 use flooper::sound::{MIC, Sound};
 
 /// The block the stream asks for when the card allows a size, in samples.
@@ -70,10 +70,10 @@ fn configuration(
                 }
             };
             config
-                .try_with_sample_rate(RATE)
+                .try_with_sample_rate(Card::RATE)
                 .map(|config| StreamConfig {
                     channels: config.channels(),
-                    sample_rate: RATE,
+                    sample_rate: Card::RATE,
                     buffer_size,
                 })
         })
@@ -81,25 +81,21 @@ fn configuration(
 }
 
 /// Starts the looper on the default output device and its microphone on the default input device.
-pub fn open(
-    sound: Sound<Card<Device>>,
-    card: Card<Device>,
-    mic: Write<Capture, Queue<f32, MIC>>,
-) -> Result<Streams, Error> {
+pub fn open(sound: Sound<Card>, mic: Write<Capture, Queue<f32, MIC>>) -> Result<Streams, Error> {
     let host = cpal::default_host();
-    let out: Card_ = host
+    let out: Device = host
         .default_output_device()
         .ok_or(Error::NoDevice(Way::Output))?;
-    let input: Card_ = host
+    let input: Device = host
         .default_input_device()
         .ok_or(Error::NoDevice(Way::Input))?;
     let out_config = configuration(Way::Output, out.supported_output_configs()?)?;
     let in_config = configuration(Way::Input, input.supported_input_configs()?)?;
 
-    let deadlines = card.deadlines();
+    let deadlines = Arc::<Deadlines>::default();
     let ran_dry = Arc::clone(&deadlines);
     let counted = Arc::clone(&deadlines);
-    let (mut sound, mut runner) = (sound, Runner::new(card));
+    let (mut sound, mut runner) = (sound, Runner::new(Card));
     let channels = usize::from(out_config.channels);
     let mut mono = vec![0.0_f32; MOST].into_boxed_slice();
     let output = out.build_output_stream(

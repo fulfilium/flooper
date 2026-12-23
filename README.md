@@ -15,9 +15,9 @@ With [Nix](https://nixos.org) installed:
 nix run .#linux
 ```
 
-It takes the default sound card, which must give 32-bit floats at 48 kHz in and out. Wear headphones: it plays the
-microphone through. `r` records, `s` stops, `o` adds on top, `p` plays; the up and down arrows set the gain; escape quits. A
-loop is at most four seconds long. When it closes, it prints the loops of its log and the blocks that missed their deadline.
+It takes the default sound card, which must give 32-bit floats at 48 kHz in and out. Wear headphones, so that
+the loop does not come back in through the microphone. `r` records, `s` stops, `o` adds on top, `p` plays; escape quits. A loop
+is at most a minute long. When it closes, it prints how many decisions its log has and the blocks that missed their deadline.
 
 ## Measure it
 
@@ -26,7 +26,7 @@ nix develop --command cargo run --release -p flooper-linux --example measure 60
 ```
 
 runs a minute of play on a driver with no sound card, and prints the blocks that missed their deadline, the delay from a
-press to its sound, and what the audio blocks allocated. `--example log_cost` prints what the log costs.
+press to its sound, and what the audio blocks allocated. `-p flooper --example log_cost` prints what the log costs.
 
 ## Check it
 

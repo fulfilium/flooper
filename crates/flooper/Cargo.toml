@@ -8,12 +8,12 @@ license.workspace = true
 publish = false
 
 [dependencies]
+chrono.workspace = true
 clocked.workspace = true
-scene.workspace = true
-# The name of a blob is the Prodrome's name of an object: the SHA-256 of its bytes.
 prodrome.workspace = true
-sha2 = "0.10"
-chrono = { version = "0.4", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+proptest.workspace = true
 
 [lints]
 workspace = true

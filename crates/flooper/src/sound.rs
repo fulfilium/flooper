@@ -1,74 +1,27 @@
-//! The audio clock's machines. [`Sound`] pops what crossed to it (a press, a microphone sample), applies a press by
-//! [`State::press`] and tells the writer, then makes the sample from the state, the loop's samples and the clock. It
-//! allocates nothing, takes no lock and hashes nothing; a loop that ends is copied into a spare box and sent to the
-//! writer, which hashes it.
+//! The audio clock's machines. [`Sound`] follows the decisions: each is taken as of its own sample, whenever it arrives.
+//! One that comes early waits; for one that comes late, the tape goes back to its sample, bit for bit, and what was
+//! heard since is written again as the decision says. It allocates nothing and takes no lock.
 
 use std::marker::PhantomData;
-use std::num::NonZeroUsize;
 
-use clocked::{
-    Full, Latest, Machine, Periodic, Prev, Queue, Read, Readout, Reset, Tick, Ticks, Write,
-};
-use scene::Time;
+use clocked::{Clock, Latest, Machine, Queue, Read, Readout, Reset, Tick, Ticks, Write};
 
-use crate::log::{Decision, Entry, Phase, Press, Sample, State, TAPE};
+use crate::log::{Phase, Pressed, Sample, TAPE};
 
-const SLEW: f32 = 0.001;
 /// The meter's level falls by this factor each sample.
 pub const DECAY: f32 = 0.9995;
 
-/// The presses that may wait for the audio thread, the microphone's samples, the spare tapes, and the messages to the
-/// writer.
+/// The presses that may wait for the audio thread, and the microphone's samples.
 pub const PRESSES: usize = 64;
 pub const MIC: usize = 2048;
-pub const SPARES: usize = 2;
-pub const TOLD: usize = 64;
 
-/// A tape of silence. Its samples are written, not mapped lazily, so that no page of it is first touched on the audio
+/// The samples behind the clock that a late decision can still change.
+pub const PAST: usize = 48_000;
+
+/// Memory of `len` zeros. They are written, not mapped lazily, so that no page of it is first touched on the audio
 /// thread.
-#[must_use]
-pub fn tape() -> Box<[f32]> {
-    std::iter::repeat_n(0.0, TAPE).collect()
-}
-
-/// A gain that slews to its target, so a change does not click: a one-pole smoother, fed back through a delay.
-pub struct Ramp<C> {
-    now: Prev<f32>,
-    clock: PhantomData<fn() -> C>,
-}
-
-impl<C> Ramp<C> {
-    #[must_use]
-    pub const fn unity() -> Self {
-        Self {
-            now: Prev::new(1.0),
-            clock: PhantomData,
-        }
-    }
-}
-
-/// The smoother's step: from the last gain toward `to`.
-#[must_use]
-pub fn slew(now: f32, to: f32) -> f32 {
-    now + SLEW * (to - now)
-}
-
-impl<C: Periodic> Machine for Ramp<C> {
-    type Clock = C;
-    type In<'t> = (f32, f32);
-    type Out = f32;
-    fn step(&mut self, _: Tick<C>, (x, to): (f32, f32)) -> f32 {
-        self.now.feed(|now| {
-            let now = slew(now, to);
-            (x * now, now)
-        })
-    }
-}
-
-impl<C> Reset for Ramp<C> {
-    fn reset(&mut self) {
-        *self = Self::unity();
-    }
+fn silence<T: Copy>(zero: T, len: usize) -> Box<[T]> {
+    std::iter::repeat_n(zero, len).collect()
 }
 
 /// A peak meter: it hears a sample and passes it on; its level, the loudest recent sample falling away, is a reading.
@@ -93,7 +46,7 @@ impl<C> Default for Meter<C> {
     }
 }
 
-impl<C: Periodic> Machine for Meter<C> {
+impl<C: Clock> Machine for Meter<C> {
     type Clock = C;
     type In<'t> = f32;
     type Out = f32;
@@ -103,7 +56,7 @@ impl<C: Periodic> Machine for Meter<C> {
     }
 }
 
-impl<C: Periodic> Readout for Meter<C> {
+impl<C: Clock> Readout for Meter<C> {
     type Reading = f32;
     fn reading(&self) -> f32 {
         self.peak
@@ -116,221 +69,231 @@ impl<C> Reset for Meter<C> {
     }
 }
 
-/// What the looper shows: the state, how loud it is, the sample it was read at, and what went wrong.
+/// What the looper shows of itself: the sample it was read at, and how it goes. Where the loop is, the log says.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Reading {
-    pub state: State,
-    pub level: f32,
     pub at: Sample,
-    pub trouble: Trouble,
+    /// How loud the microphone is.
+    pub level: f32,
+    /// How many samples after its own the last decision took effect.
+    pub late: u64,
+    pub lost: Lost,
 }
 
-/// What the audio thread could not do, counted since the start.
+/// The samples that the audio thread could not keep, counted since the start.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Trouble {
-    /// Samples the microphone had not delivered, heard as silence.
-    pub silent: u32,
-    /// Messages to the writer that did not fit, or loops sealed with no spare tape: decisions the log lacks.
-    pub unlogged: u32,
+pub struct Lost {
+    /// Not delivered by the microphone, and heard as silence.
+    pub silent: u64,
+    /// Between a decision and the earliest sample that [`PAST`] still had when it arrived.
+    pub forgotten: u64,
 }
 
-/// The reading, and the time of the tick it was read at.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Seen {
-    pub at: Time,
-    pub reading: Reading,
-}
-
-impl Seen {
-    pub const REST: Seen = Seen {
-        at: Time::ZERO,
-        reading: Reading {
-            state: State::REST,
-            level: 0.0,
-            at: Sample(0),
-            trouble: Trouble {
-                silent: 0,
-                unlogged: 0,
-            },
+impl Reading {
+    pub const REST: Reading = Reading {
+        at: Sample(0),
+        level: 0.0,
+        late: 0,
+        lost: Lost {
+            silent: 0,
+            forgotten: 0,
         },
     };
-}
-
-/// A loop that ended, copied into a spare tape: the first `len` samples are the loop's.
-pub struct Seal {
-    pub at: Sample,
-    pub len: NonZeroUsize,
-    pub tape: Box<[f32]>,
-}
-
-/// What the audio thread tells the writer, in the order it happened.
-pub enum Told {
-    Decided(Entry),
-    Sealed(Seal),
-}
-
-/// The sample of `phase` at `at`, from the loop's samples and the microphone: the microphone is heard through, and a
-/// loop that sounds is heard with it.
-#[must_use]
-pub fn hear(phase: Phase, tape: &[f32], at: Sample, mic: f32) -> f32 {
-    match phase {
-        Phase::Empty | Phase::Stopped { .. } | Phase::Recording { .. } => mic,
-        Phase::Playing { from, len } | Phase::Overdubbing { from, len } => {
-            mic + tape[position(from, len, at)]
-        }
-    }
 }
 
 /// Where a loop that plays from `from` is at `at`.
 // The remainder is below `len`.
 #[allow(clippy::cast_possible_truncation)]
 #[must_use]
-pub fn position(from: Sample, len: NonZeroUsize, at: Sample) -> usize {
+pub fn position(from: Sample, len: std::num::NonZeroUsize, at: Sample) -> usize {
     (at.since(from) % len.get() as u64) as usize
 }
 
-/// What a recording or an overdub keeps of the microphone at `at`.
-// A recording stops at `TAPE` samples, so its index is below `TAPE`.
+/// What a write does to the place it is at.
+enum Way {
+    Over,
+    Onto,
+}
+
+/// Where a recording or an overdub keeps the microphone at `at`, and how.
+// A recording is below `TAPE` samples long: see `Phase::by`.
 #[allow(clippy::cast_possible_truncation)]
-fn keep(phase: Phase, tape: &mut [f32], at: Sample, mic: f32) {
-    match phase {
-        Phase::Empty | Phase::Stopped { .. } | Phase::Playing { .. } => {}
-        Phase::Recording { from } => tape[at.since(from) as usize] = mic,
-        Phase::Overdubbing { from, len } => tape[position(from, len, at)] += mic,
-    }
-}
-
-/// The loop that a press from `before` to `after` seals: the one whose recording or overdub it ends.
-fn sealed(before: Phase, after: Phase) -> Option<NonZeroUsize> {
-    match before {
-        Phase::Recording { .. } | Phase::Overdubbing { .. } => after.len(),
+fn kept(phase: Phase, at: Sample) -> Option<(usize, Way)> {
+    match phase.by(at) {
         Phase::Empty | Phase::Stopped { .. } | Phase::Playing { .. } => None,
+        Phase::Recording { from } => Some((at.since(from) as usize, Way::Over)),
+        Phase::Overdubbing { from, len } => Some((position(from, len, at), Way::Onto)),
     }
 }
 
-/// The audio clock's root: the loop, its gain and its meter, and the ends of the buffers it crosses by.
-pub struct Sound<C: Periodic> {
-    state: State,
-    tape: Box<[f32]>,
-    gain: Ramp<C>,
+/// What sounds at `at`: the loop while it sounds, and nothing while it does not. A person hears what they play without
+/// us.
+#[must_use]
+pub fn hear(phase: Phase, tape: &[f32], at: Sample) -> f32 {
+    match phase.by(at) {
+        Phase::Empty | Phase::Stopped { .. } | Phase::Recording { .. } => 0.0,
+        Phase::Playing { from, len } | Phase::Overdubbing { from, len } => {
+            tape[position(from, len, at)]
+        }
+    }
+}
+
+/// One sample of the past: what the microphone gave, and what stood on the tape where it was kept.
+#[derive(Clone, Copy)]
+struct Moment {
+    mic: f32,
+    under: f32,
+}
+
+/// The loop's samples, and the last [`PAST`] samples of what was written on them.
+struct Tape {
+    samples: Box<[f32]>,
+    past: Box<[Moment]>,
+}
+
+impl Tape {
+    fn new() -> Self {
+        let rest = Moment {
+            mic: 0.0,
+            under: 0.0,
+        };
+        Self {
+            samples: silence(0.0, TAPE),
+            past: silence(rest, PAST),
+        }
+    }
+
+    // The remainder is below `PAST`.
+    #[allow(clippy::cast_possible_truncation)]
+    fn moment(&mut self, at: Sample) -> &mut Moment {
+        &mut self.past[(at.0 % PAST as u64) as usize]
+    }
+
+    /// Writes `mic` at `at` as `phase` keeps it, and remembers what it replaced.
+    fn write(&mut self, phase: Phase, at: Sample, mic: f32) {
+        let mut under = 0.0;
+        if let Some((place, way)) = kept(phase, at) {
+            under = self.samples[place];
+            self.samples[place] = match way {
+                Way::Over => mic,
+                Way::Onto => under + mic,
+            };
+        }
+        *self.moment(at) = Moment { mic, under };
+    }
+
+    /// Takes back what `before` wrote from `at` up to `now`, and writes it again as `after` does. Answers the samples
+    /// from `at` on that are too long ago for either.
+    fn turn(&mut self, before: Phase, after: Phase, at: Sample, now: Sample) -> u64 {
+        let first = at.0.max(now.0.saturating_sub(PAST as u64));
+        for n in (first..now.0).rev().map(Sample) {
+            if let Some((place, _)) = kept(before, n) {
+                self.samples[place] = self.moment(n).under;
+            }
+        }
+        let forgotten = first - at.0;
+        if let Phase::Recording { .. } = after {
+            let start = usize::try_from(forgotten).map_or(TAPE, |forgotten| forgotten.min(TAPE));
+            self.samples[..start].fill(0.0);
+        }
+        for n in (first..now.0).map(Sample) {
+            let mic = self.moment(n).mic;
+            self.write(after, n, mic);
+        }
+        forgotten
+    }
+}
+
+/// The audio clock's root: the loop, the microphone's meter, and the ends of the buffers it crosses by.
+pub struct Sound<C: Clock> {
+    phase: Phase,
+    tape: Tape,
+    /// The decision taken from the queue before its sample.
+    next: Option<Pressed>,
     meter: Meter<C>,
-    trouble: Trouble,
-    presses: Read<C, Queue<Press, PRESSES>>,
+    late: u64,
+    lost: Lost,
+    presses: Read<C, Queue<Pressed, PRESSES>>,
     mic: Read<C, Queue<f32, MIC>>,
-    spares: Read<C, Queue<Box<[f32]>, SPARES>>,
-    told: Write<C, Queue<Told, TOLD>>,
-    shown: Write<C, Latest<Seen>>,
+    shown: Write<C, Latest<Reading>>,
 }
 
 /// The ends a [`Sound`] is made from.
-pub struct Ends<C: Periodic> {
-    pub presses: Read<C, Queue<Press, PRESSES>>,
+pub struct Ends<C: Clock> {
+    pub presses: Read<C, Queue<Pressed, PRESSES>>,
     pub mic: Read<C, Queue<f32, MIC>>,
-    pub spares: Read<C, Queue<Box<[f32]>, SPARES>>,
-    pub told: Write<C, Queue<Told, TOLD>>,
-    pub shown: Write<C, Latest<Seen>>,
+    pub shown: Write<C, Latest<Reading>>,
 }
 
-impl<C: Periodic> Sound<C> {
+impl<C: Clock> Sound<C> {
     #[must_use]
     pub fn new(ends: Ends<C>) -> Self {
         Self {
-            state: State::REST,
-            tape: tape(),
-            gain: Ramp::unity(),
+            phase: Phase::Empty,
+            tape: Tape::new(),
+            next: None,
             meter: Meter::new(),
-            trouble: Trouble::default(),
+            late: 0,
+            lost: Lost::default(),
             presses: ends.presses,
             mic: ends.mic,
-            spares: ends.spares,
-            told: ends.told,
             shown: ends.shown,
         }
     }
 
+    /// Where the loop is at `now`, by the decisions that have arrived.
     #[must_use]
-    pub fn state(&self) -> State {
-        self.state
+    pub fn phase(&self, now: Sample) -> Phase {
+        self.phase.by(now)
     }
 
-    /// The loop's samples: the first `len` of the state's phase are its own.
+    /// The loop's samples: the first `len` of the phase are its own.
     #[must_use]
     pub fn tape(&self) -> &[f32] {
-        &self.tape
+        &self.tape.samples
     }
 
-    /// Applies `press` at `t`; if it changed the state, tells the writer, and sends the loop it sealed.
-    fn decide(&mut self, t: Tick<C>, press: Press) {
-        let at = Sample(t.n());
-        let before = self.state;
-        let after = before.press(at, press);
-        if after == before {
-            return;
-        }
-        self.state = after;
-        self.tell(
-            t,
-            Told::Decided(Entry {
-                at,
-                decision: Decision::Press(press),
-            }),
-        );
-        if let Some(len) = sealed(before.phase, after.phase) {
-            self.seal(t, at, len);
+    /// Takes every decision whose sample is not after `now`.
+    fn follow(&mut self, t: Tick<C>, now: Sample) {
+        while let Some(pressed) = self.next.take().or_else(|| self.presses.pop(t)) {
+            let Pressed { at, press } = pressed;
+            if at > now {
+                self.next = Some(pressed);
+                return;
+            }
+            let after = self.phase.press(at, press);
+            self.lost.forgotten += self.tape.turn(self.phase, after, at, now);
+            self.phase = after;
+            self.late = now.since(at);
         }
     }
 
-    fn seal(&mut self, t: Tick<C>, at: Sample, len: NonZeroUsize) {
-        if let Some(mut tape) = self.spares.pop(t) {
-            tape[..len.get()].copy_from_slice(&self.tape[..len.get()]);
-            self.tell(t, Told::Sealed(Seal { at, len, tape }));
-        } else {
-            self.trouble.unlogged += 1;
-        }
-    }
-
-    fn tell(&mut self, t: Tick<C>, told: Told) {
-        if let Err(Full(_)) = self.told.push(t, told) {
-            self.trouble.unlogged += 1;
-        }
-    }
-
-    fn reading(&self, t: Tick<C>) -> Seen {
-        Seen {
-            at: Time::of(t),
-            reading: Reading {
-                state: self.state,
-                level: self.meter.reading(),
-                at: Sample(t.n()),
-                trouble: self.trouble,
-            },
+    fn reading(&self, t: Tick<C>) -> Reading {
+        Reading {
+            at: Sample(t.n()),
+            level: self.meter.reading(),
+            late: self.late,
+            lost: self.lost,
         }
     }
 }
 
-/// A tape that fills stops; then a press decides; then the sample is made from the state and the clock.
-impl<C: Periodic> Machine for Sound<C> {
+/// The decisions that are due; then what sounds; then what is kept, so that a layer is not heard as it is played.
+impl<C: Clock> Machine for Sound<C> {
     type Clock = C;
     type In<'t> = ();
     type Out = f32;
     fn step(&mut self, t: Tick<C>, (): ()) -> f32 {
         let at = Sample(t.n());
-        if let Phase::Recording { from } = self.state.phase
-            && at.since(from) == TAPE as u64
-        {
-            self.decide(t, Press::Stop);
-        }
-        if let Some(press) = self.presses.pop(t) {
-            self.decide(t, press);
-        }
+        self.follow(t, at);
         let mic = self.mic.pop(t).unwrap_or_else(|| {
-            self.trouble.silent += 1;
+            self.lost.silent += 1;
             0.0
         });
-        let heard = hear(self.state.phase, &self.tape, at, mic);
-        keep(self.state.phase, &mut self.tape, at, mic);
-        let out = self.gain.step(t, (heard, self.state.gain));
-        self.meter.step(t, out)
+        self.meter.step(t, mic);
+        let out = hear(self.phase, &self.tape.samples, at);
+        self.tape.write(self.phase, at, mic);
+        out
     }
 
     /// The block's ticks, then the reading out once, at its last tick.
@@ -344,8 +307,8 @@ impl<C: Periodic> Machine for Sound<C> {
             last = Some(t);
         }
         if let Some(t) = last {
-            let seen = self.reading(t);
-            self.shown.put(t, seen);
+            let reading = self.reading(t);
+            self.shown.put(t, reading);
         }
     }
 }
