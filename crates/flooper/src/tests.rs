@@ -4,11 +4,12 @@ use std::num::NonZeroU32;
 
 use clocked::Readout;
 use clocked::laws::{self, Counting};
+use port::Crosses;
 use proptest::prelude::*;
 
 use crate::heard::{Heard, Said};
 use crate::log::{Log, Opened, Phase, Press, Pressed, Rate, Sample, Session, TAPE, Wall};
-use crate::sound::{Meter, PAST, position};
+use crate::sound::{Lost, Meter, PAST, Reading, position};
 use crate::stepped::{Driver, Sent, Stepped, play};
 
 #[global_allocator]
@@ -147,6 +148,22 @@ proptest! {
             taken += laws::allocations(|| driver.block(&[0.25; 128], &mut [0.0; 128])).1;
         }
         prop_assert_eq!(taken, 0);
+    }
+
+    /// What crosses a port arrives as it was, and bytes cut short are nothing.
+    #[test]
+    fn what_crosses_arrives_as_it_was(taps in taps(0..1), level: f32, counts: [u64; 4]) {
+        fn cross<T: Crosses>(value: &T) -> (Option<T>, Option<T>) {
+            let mut bytes = vec![0; T::LEN];
+            value.depart(&mut bytes);
+            (T::arrive(&bytes), T::arrive(&bytes[1..]))
+        }
+        for Sent { pressed, .. } in decided(&taps).0 {
+            prop_assert_eq!(cross(&pressed), (Some(pressed), None));
+        }
+        let [at, late, silent, forgotten] = counts;
+        let reading = Reading { at: Sample(at), level, late, lost: Lost { silent, forgotten } };
+        prop_assert_eq!(cross(&reading), (Some(reading), None));
     }
 
     /// A later moment never gets an earlier sample, whatever the driver says in between, and a moment asked again gets

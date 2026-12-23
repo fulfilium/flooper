@@ -10,6 +10,7 @@ license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
 flooper = { path = "crates/flooper" }
+port = { path = "crates/port" }
 # One revision of Prosopon, the one `flake.nix` pins, and the revision of the Prodrome that it pins.
 clocked = { git = "https://github.com/fulfilium/prosopon", rev = "5df9d05666bdc2c3dbd5f689227b5533a2e2fbcc" }
 scene = { git = "https://github.com/fulfilium/prosopon", rev = "5df9d05666bdc2c3dbd5f689227b5533a2e2fbcc" }

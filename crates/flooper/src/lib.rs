@@ -2,6 +2,7 @@
 //! writes it; the audio thread follows it, and makes each sample from the state it folds to, the loop's samples and the
 //! clock. There is no driver in here: a sound card, a browser and a test each step it.
 
+pub mod crossing;
 pub mod heard;
 pub mod log;
 pub mod sound;
