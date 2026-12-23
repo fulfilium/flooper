@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc a88f8f5fb5500f93f5d2197dcf83a98d2ce544b4b4d48cd25401f9dc78138fdf # shrinks to taps = [Tap { gap: 0, press: Record, delay: 0 }, Tap { gap: 1, press: Overdub, delay: 0 }, Tap { gap: 0, press: Stop, delay: 2 }]
+cc 04b64b77f1e103ae6c1e78fc2862bab360b9b2198df097a31e387fd59b3462b5 # shrinks to taps = [Tap { gap: 0, press: Record, delay: 0 }, Tap { gap: 6564, press: Record, delay: 20984 }, Tap { gap: 4800, press: Stop, delay: 0 }], late = Late(1)

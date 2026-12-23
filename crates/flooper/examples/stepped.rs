@@ -11,7 +11,8 @@ use std::io;
 use std::num::NonZeroU32;
 use std::path::PathBuf;
 
-use flooper::log::{Log, Opened, Press, Rate, Sample, Session, Wall};
+use flooper::log::{Late, Log, Opened, Press, Rate, Sample, Session, Wall};
+use flooper::sound::Order;
 use flooper::stepped::{Sent, play};
 use port::Crosses;
 
@@ -19,6 +20,11 @@ const RATE: u32 = 48_000;
 
 /// The samples of a browser's block, before which its messages arrive.
 const BLOCK: usize = 128;
+
+/// How late the device is: most of what comes late for the output is early for the tape.
+fn late() -> Late {
+    Late::clamped(1_850)
+}
 
 /// Each press, the sample it was made at, and how much later it arrives: from at once to most of a second.
 const PRESSES: [(usize, Press, usize); 11] = [
@@ -39,7 +45,15 @@ const PRESSES: [(usize, Press, usize); 11] = [
 fn noise(n: u32) -> i16 {
     let mixed = n.wrapping_add(1).wrapping_mul(0x9e37_79b1).rotate_left(15);
     let [low, high, ..] = mixed.wrapping_mul(0x85eb_ca77).to_be_bytes();
-    i16::from_le_bytes([low, high]) / 8
+    i16::from_le_bytes([low, high])
+}
+
+/// The noise as strokes, five to a second, some louder than others: it never repeats, and it looks like something played.
+#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+fn struck(n: u32) -> i16 {
+    let (stroke, since) = (n / 9_600, (n % 9_600) as f32 / 9_600.0);
+    let loud = [0.8, 0.2, 0.45, 0.12, 0.6][stroke as usize % 5];
+    (f32::from(noise(n)) * (loud * (1.0 - since).powi(3) + 0.01) / 2.0) as i16
 }
 
 /// `samples` as a WAV file of one channel.
@@ -72,12 +86,12 @@ fn main() -> io::Result<()> {
     let Some(directory) = std::env::args_os().nth(1).map(PathBuf::from) else {
         return Err(io::Error::other("usage: stepped <directory>"));
     };
-    let noise: Vec<i16> = (0..20 * RATE).map(noise).collect();
+    let noise: Vec<i16> = (0..20 * RATE).map(struck).collect();
     let microphone: Vec<f32> = noise.iter().map(|&x| f32::from(x) / 32_768.0).collect();
 
     let rate = Rate(NonZeroU32::new(RATE).unwrap());
     let began = Wall(0);
-    let mut session = Session::open(Log::default(), Opened { rate, began });
+    let mut session = Session::open(Log::default(), Opened { rate, began }, late());
     let sent: Vec<Sent> = PRESSES
         .into_iter()
         .filter_map(|(at, press, late)| {
@@ -92,8 +106,8 @@ fn main() -> io::Result<()> {
     let decisions: Vec<String> = sent
         .iter()
         .map(|sent| {
-            let mut bytes = vec![0; flooper::log::Pressed::LEN];
-            sent.pressed.depart(&mut bytes);
+            let mut bytes = vec![0; Order::LEN];
+            Order::Decided(sent.pressed).depart(&mut bytes);
             format!(r#"{{"arrives":{},"bytes":{bytes:?}}}"#, sent.arrives)
         })
         .collect();

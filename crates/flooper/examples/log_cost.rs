@@ -8,7 +8,7 @@ use std::num::NonZeroU32;
 use std::time::Instant;
 
 use clocked::laws::{self, Counting};
-use flooper::log::{Log, Opened, Phase, Press, Rate, Sample, Session, Wall};
+use flooper::log::{Late, Log, Opened, Phase, Press, Rate, Sample, Session, Wall};
 
 #[global_allocator]
 static COUNTING: Counting = Counting;
@@ -38,6 +38,7 @@ fn minute() -> Session {
             rate: Rate(NonZeroU32::new(48_000).unwrap()),
             began: Wall(0),
         },
+        Late::NONE,
     );
     for (n, press) in SCRIPT.into_iter().cycle().take(PRESSES).enumerate() {
         black_box(session.press(Sample((n * GAP) as u64), press));

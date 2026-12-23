@@ -1,8 +1,8 @@
 //! The program of the page: what stands, and what it does with a press and with what it is told.
 
 use components::disclosure::Fold;
-use flooper::log::{Log, Opened, Phase, Press, Pressed, Rate, Sample, Session, TAPE, Wall};
-use flooper::sound::{PRESSES, Reading};
+use flooper::log::{Late, Log, Opened, Phase, Press, Rate, Sample, Session, TAPE, Wall};
+use flooper::sound::{Order, PRESSES, Reading};
 use port::{Crosses, Sends};
 use prodrome_json::{At, FromJson, Refused};
 use prosopon::{Never, Nothing, Reply, answered};
@@ -10,12 +10,18 @@ use serde::Serialize;
 use viewtree::host::Hosted;
 use viewtree::{Answer, Beside, Handle, Node, Program, Subs};
 
+use crate::watch::News;
+
 /// Asks for the microphone, and starts the audio thread when it is there.
 const MICROPHONE: &str = "/microphone";
 /// Asks for the sample that was heard when the person pressed.
 const HEARD: &str = "/heard";
-/// Where a decision goes to the audio thread, and where the thread is heard to end.
+/// Asks for the sample that is heard now.
+const NOW: &str = "/now";
+/// Where an order goes to the audio thread, and where the page's script tells what is news of it.
 const SOUND: &str = "/sound";
+/// Keeps how late this device is for the next time.
+const LATE: &str = "/late";
 
 /// The page that stands.
 #[derive(Clone)]
@@ -43,14 +49,24 @@ pub enum Lack {
 #[derive(Clone)]
 pub struct Sounding {
     pub session: Session,
-    sends: Sends<Pressed, PRESSES>,
+    sends: Sends<Order, PRESSES>,
     /// The latest sample that this page knows was heard.
     pub now: Sample,
     pub told: Report,
     pub trouble: Trouble,
+    pub clicks: Clicks,
 }
 
-/// What the last press met.
+/// How the measurement of the device stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Clicks {
+    NotPlayed,
+    Playing,
+    Unheard,
+    Heard(Late),
+}
+
+/// What went wrong last. The next press takes it away, unless it lasts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Trouble {
     Nothing,
@@ -58,6 +74,28 @@ pub enum Trouble {
     HeldUp,
     /// It was told of so late that a piece of the microphone was gone.
     Behind,
+    /// The browser had no sound ready in time.
+    Gap,
+    /// The microphone hears the loop.
+    Leaks,
+    /// The browser held the sound, and the loop was stopped.
+    Held,
+    /// The microphone went away. This lasts.
+    Unplugged,
+}
+
+impl Trouble {
+    fn pressed(self) -> Trouble {
+        match self {
+            Trouble::Unplugged => Trouble::Unplugged,
+            Trouble::Nothing
+            | Trouble::HeldUp
+            | Trouble::Behind
+            | Trouble::Gap
+            | Trouble::Leaks
+            | Trouble::Held => Trouble::Nothing,
+        }
+    }
 }
 
 /// What the audio thread answers a decision with.
@@ -71,7 +109,8 @@ pub struct Report {
 #[derive(Clone)]
 pub struct Model {
     pub stage: Stage,
-    pub more: Fold,
+    /// "Do layers sound late?"
+    pub late: Fold,
 }
 
 #[derive(Clone)]
@@ -85,10 +124,16 @@ pub enum Msg {
     Press(Press),
     Decide(Press, Sample),
     Told(Report),
-    /// The recording that began at this sample has filled the tape.
-    Full(Sample),
+    News(News),
+    /// Ask whether the recording that began at this sample has filled the tape.
+    Fills(Sample),
+    /// This sample is heard, and that recording may go on.
+    Heard(Sample, Sample),
+    Click,
     Broke,
-    More,
+    Late,
+    /// An answer that says nothing new.
+    Kept,
 }
 
 /// The audio clock as it began, and the sample heard when it did.
@@ -96,6 +141,7 @@ pub enum Msg {
 pub struct Begun {
     pub opened: Opened,
     pub heard: Sample,
+    pub late: Late,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -103,10 +149,12 @@ pub enum Ask {
     Microphone,
     Heard(Press),
     Told,
-    Full(Sample),
+    Fills(Sample),
+    Now(Sample),
+    Kept,
 }
 
-viewtree::kinded!(Ask: Microphone, Heard, Told, Full);
+viewtree::kinded!(Ask: Microphone, Heard, Told, Fills, Now, Kept);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Stream {
@@ -115,12 +163,13 @@ pub enum Stream {
 
 viewtree::kinded!(Stream: Sound);
 
-/// What the program posts: a question, or a decision as its bytes.
+/// What the program posts: a question, an order as its bytes, or a number of samples.
 #[derive(Clone, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
 pub enum Parcel {
     Question,
-    Decision(Vec<u8>),
+    Order(Vec<u8>),
+    Samples(u32),
 }
 
 pub type Effect = prosopon::Effect<Ask, Parcel, Never>;
@@ -136,9 +185,15 @@ fn post(ask: Ask, path: &str, body: Parcel) -> Effect {
 }
 
 impl Sounding {
-    fn new(Begun { opened, heard }: Begun) -> Self {
+    fn new(
+        Begun {
+            opened,
+            heard,
+            late,
+        }: Begun,
+    ) -> Self {
         Self {
-            session: Session::open(Log::default(), opened),
+            session: Session::open(Log::default(), opened, late),
             sends: Sends::default(),
             now: heard,
             told: Report {
@@ -146,6 +201,7 @@ impl Sounding {
                 missed: None,
             },
             trouble: Trouble::Nothing,
+            clicks: Clicks::NotPlayed,
         }
     }
 
@@ -160,14 +216,18 @@ impl Sounding {
             self.trouble = Trouble::HeldUp;
             return Vec::new();
         };
-        self.trouble = Trouble::Nothing;
+        self.trouble = self.trouble.pressed();
         let Some(pressed) = self.session.press(at, press) else {
             return Vec::new();
         };
-        let sent = post(Ask::Told, SOUND, Parcel::Decision(room.put(&pressed)));
+        let sent = post(
+            Ask::Told,
+            SOUND,
+            Parcel::Order(room.put(&Order::Decided(pressed))),
+        );
         let full = match self.phase() {
             Phase::Recording { from } => Some(self.fills(from)),
-            Phase::Empty
+            Phase::Empty(_)
             | Phase::Stopped { .. }
             | Phase::Playing { .. }
             | Phase::Overdubbing { .. } => None,
@@ -175,16 +235,60 @@ impl Sounding {
         [sent].into_iter().chain(full).collect()
     }
 
-    /// Asks to be told when a recording that began at `from` has filled the tape. Nobody presses then, and the page has
-    /// to say that it plays.
+    /// Asks again when a recording that began at `from` should have filled the tape. Nobody presses then, and the page
+    /// has to say that it plays. The timer runs on the page's clock and the tape on the sound's, so the sound is asked.
     // A minute is below 2^32 milliseconds.
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     fn fills(&self, from: Sample) -> Effect {
         let left = (from.0 + TAPE as u64).saturating_sub(self.now.0);
         Effect::Timer {
-            ask: Ask::Full(from),
-            after: self.session.rate().lasts(left).ceil() as u32,
+            ask: Ask::Fills(from),
+            after: (self.session.rate().lasts(left).ceil() as u32).max(AGAIN),
         }
+    }
+
+    fn heard(&mut self, now: Sample, from: Sample) -> Vec<Effect> {
+        self.now = self.now.max(now);
+        if self.phase() == (Phase::Recording { from }) {
+            vec![self.fills(from)]
+        } else {
+            Vec::new()
+        }
+    }
+
+    fn click(&mut self) -> Vec<Effect> {
+        let Some(room) = self.sends.reserve() else {
+            self.trouble = Trouble::HeldUp;
+            return Vec::new();
+        };
+        self.clicks = Clicks::Playing;
+        vec![post(
+            Ask::Told,
+            SOUND,
+            Parcel::Order(room.put(&Order::Click)),
+        )]
+    }
+
+    fn news(&mut self, news: News) -> Vec<Effect> {
+        match news {
+            News::Gap => self.trouble = Trouble::Gap,
+            News::Leaks => self.trouble = Trouble::Leaks,
+            News::Unplugged => self.trouble = Trouble::Unplugged,
+            News::Unheard => self.clicks = Clicks::Unheard,
+            News::Late { samples } => {
+                let late = Late::clamped(samples);
+                self.clicks = Clicks::Heard(late);
+                self.session.set_late(late);
+                let kept = Parcel::Samples(late.samples());
+                return vec![post(Ask::Kept, LATE, kept)];
+            }
+            News::Held { at } => {
+                let effects = self.decide(Press::Stop, Sample(at));
+                self.trouble = Trouble::Held;
+                return effects;
+            }
+        }
+        Vec::new()
     }
 
     fn hear(&mut self, told: Report) {
@@ -195,6 +299,9 @@ impl Sounding {
         self.told = told;
     }
 }
+
+/// The shortest wait before the sound is asked again, in milliseconds: while a phone holds it, it stands.
+const AGAIN: u32 = 100;
 
 /// The program.
 pub struct Flooper;
@@ -210,7 +317,7 @@ impl Program for Flooper {
     fn init((): ()) -> (Model, Vec<Effect>) {
         let model = Model {
             stage: Stage::Ready,
-            more: Fold::Shut,
+            late: Fold::Shut,
         };
         (model, Vec::new())
     }
@@ -237,19 +344,19 @@ impl Program for Flooper {
                 sounding.hear(report);
                 Vec::new()
             }),
-            Msg::Full(from) => model.sounding(|sounding| {
-                // Of a recording that was ended by hand, it says nothing new.
-                sounding.now = sounding.now.max(Sample(from.0 + TAPE as u64));
-                Vec::new()
-            }),
+            Msg::News(news) => model.sounding(|sounding| sounding.news(news)),
+            Msg::Fills(from) => vec![post(Ask::Now(from), NOW, Parcel::Question)],
+            Msg::Heard(now, from) => model.sounding(|sounding| sounding.heard(now, from)),
+            Msg::Click => model.sounding(Sounding::click),
             Msg::Broke => {
                 model.stage = Stage::Broken;
                 Vec::new()
             }
-            Msg::More => {
-                model.more = model.more.flip();
+            Msg::Late => {
+                model.late = model.late.flip();
                 Vec::new()
             }
+            Msg::Kept => Vec::new(),
         }
     }
 
@@ -281,6 +388,7 @@ struct BegunWire {
     rate: u32,
     began: u64,
     heard: u64,
+    late: u32,
 }
 
 impl FromJson for Begun {
@@ -293,6 +401,7 @@ impl FromJson for Begun {
                 began: Wall(wire.began),
             },
             heard: Sample(wire.heard),
+            late: Late::clamped(wire.late),
         })
     }
 }
@@ -339,15 +448,22 @@ fn heard(input: Input<viewtree::Text>) -> Option<Msg> {
             answer,
         } => Some(answered(answer).map_or(Msg::Broke, Msg::Told)),
         Input::Answered {
-            ask: Ask::Full(from),
+            ask: Ask::Fills(from),
             ..
-        } => Some(Msg::Full(from)),
+        } => Some(Msg::Fills(from)),
+        Input::Answered {
+            ask: Ask::Now(from),
+            answer,
+        } => Some(answered(answer).map_or(Msg::Broke, |now| Msg::Heard(Sample(now), from))),
+        // Where the browser keeps nothing, the number holds until the page is closed.
+        Input::Answered { ask: Ask::Kept, .. } => Some(Msg::Kept),
+        Input::Heard {
+            ask: Stream::Sound,
+            frame,
+            ..
+        } => Some(prodrome_json::from_slice(frame.as_bytes()).map_or(Msg::Broke, Msg::News)),
         Input::Lost { ask: Stream::Sound } => Some(Msg::Broke),
-        Input::Opened { ask: Stream::Sound }
-        | Input::Heard {
-            ask: Stream::Sound, ..
-        }
-        | Input::Context(Nothing {}) => None,
+        Input::Opened { ask: Stream::Sound } | Input::Context(Nothing {}) => None,
         Input::Held { ask, .. } => match ask {},
     }
 }

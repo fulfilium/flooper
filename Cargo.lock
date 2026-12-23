@@ -758,6 +758,7 @@ dependencies = [
  "prodrome-json",
  "prosopon",
  "serde",
+ "serde_json",
  "viewtree",
  "wasm-bindgen",
 ]

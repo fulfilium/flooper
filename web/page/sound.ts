@@ -1,35 +1,61 @@
 // The browser's side of the sound: the microphone, the audio clock, and the port to the worklet.
 
-import { Heard } from "./flooper.js"
+import { Watch } from "./flooper.js"
+import type ring from "./ring"
 
 export namespace sound {
-  /** What the audio thread answers a decision with. */
+  /** What the audio thread answers an order with. */
   export type Report = { readonly reading: readonly number[]; readonly missed: number | null }
 
   export type Sound = {
-    /** The rate, the wall time of sample 0, and the sample heard now. */
-    readonly begun: { readonly rate: number; readonly began: number; readonly heard: number }
+    /** The rate, the wall time of sample 0, the sample heard now, and how many samples late the microphone is. */
+    readonly begun: { readonly rate: number; readonly began: number; readonly heard: number; readonly late: number }
     readonly heard: (moment: number) => number
-    /** Posts a decision; the answer comes when the audio thread has taken it, and is the permission for another. */
-    readonly send: (decision: readonly number[]) => Promise<Report>
+    /** Posts an order; the answer comes when the audio thread has taken it, and is the permission for another. */
+    readonly send: (order: Uint8Array) => Promise<Report>
+    /** Gives what is news to `told`, each as the frame of a stream. */
+    readonly tell: (told: (frame: string) => void) => void
+    /** Keeps how many samples late this device is for the next time. */
+    readonly keep: (late: number) => void
+    /** What the ring shows now. Asks the audio thread how loud it is, too. */
+    readonly shown: () => ring.Shown
+    /** Goes on where the browser held the sound. */
+    readonly wake: () => void
     /** Comes when the audio thread ends by itself, which may be at once. */
     readonly ended: Promise<unknown>
   }
 
+  /** Why there is no microphone: the person or the browser said no, or there is none that answers. */
+  export type Lack = "refused" | "missing"
+
   // The browser counts how often it had no sound ready; not every browser does.
   type Counting = { readonly playbackStats?: { readonly underrunEvents: number } }
 
+  // How late this device is, in seconds, from one visit to the next. A browser may keep nothing for a page, and throws then.
+  const LATE = "flooper-late"
+  const kept = (): number | null => {
+    try {
+      const late = localStorage.getItem(LATE)
+      return late === null ? null : Number(late)
+    } catch {
+      return null
+    }
+  }
+
   /** Asks for the microphone, and starts the audio thread with it. Call it in a press: a browser lets no page sound before. */
-  export const open = async (): Promise<Sound> => {
+  export const open = async (): Promise<Sound | Lack> => {
     // The rate is the browser's own: not every browser joins a microphone to a clock of another rate.
     const context: AudioContext & Counting = new AudioContext({ latencyHint: "interactive" })
     const { sampleRate: rate } = context
     const file = (name: string): URL => new URL(`./${name}`, import.meta.url)
-    const microphone = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+    // What is refused here is about the microphone, and nothing else is.
+    const microphone = navigator.mediaDevices
+      .getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+      .catch((no: DOMException): Lack => (no.name === "NotAllowedError" ? "refused" : "missing"))
     // Nothing listens on after the sound has ended.
     const close = (): void => {
       void context.close()
-      void microphone.then(stream => stream.getTracks().forEach(track => track.stop()), () => {})
+      void microphone.then(stream => typeof stream === "string" || stream.getTracks().forEach(track => track.stop()))
     }
     try {
       const [stream, module] = await Promise.all([
@@ -38,6 +64,10 @@ export namespace sound {
         context.audioWorklet.addModule(file("worklet.js")),
         context.resume(),
       ])
+      if (typeof stream === "string") {
+        close()
+        return stream
+      }
       const looper = new AudioWorkletNode(context, "looper", {
         processorOptions: { module },
         channelCount: 1,
@@ -53,35 +83,63 @@ export namespace sound {
         looper.port.onmessage = ({ data }: MessageEvent<number>) => began(data)
         void ended.then(never)
       })
-      const waiting: ((report: Report) => void)[] = []
-      looper.port.onmessage = ({ data }: MessageEvent<{ readonly back: number; readonly reading: Uint8Array }>) => {
-        const report = { reading: [...data.reading], missed: context.playbackStats?.underrunEvents ?? null }
-        for (const answer of waiting.splice(0, data.back)) answer(report)
-      }
 
-      const map = new Heard(rate)
+      const watch = new Watch(rate)
       // The sample that left the speaker, and when. Where the browser does not say, it is the one made now, less the time
       // that the way to the speaker takes.
       const sample = (time: number): number => time * rate - origin
+      const made = (): number => sample(context.currentTime)
       const said = (): readonly [number, number] => {
         const { contextTime = 0, performanceTime = 0 } = context.getOutputTimestamp()
         if (performanceTime > 0) return [sample(contextTime), performanceTime]
-        return [sample(context.currentTime - (context.outputLatency || context.baseLatency || 0)), performance.now()]
+        return [made() - (context.outputLatency || context.baseLatency || 0) * rate, performance.now()]
       }
-      const heard = (moment: number): number => map.at(...said(), sample(context.currentTime), moment)
+      const heard = (moment: number): number => watch.at(...said(), made(), moment)
+
+      let tell = (_frame: string): void => {}
+      const waiting: ((report: Report) => void)[] = []
+      // One question for a reading is out at a time.
+      let asked = false
+      looper.port.onmessage = ({ data }: MessageEvent<{ readonly back: number; readonly asked: boolean; readonly reading: Uint8Array }>) => {
+        const missed = context.playbackStats?.underrunEvents
+        asked &&= !data.asked
+        for (const answer of waiting.splice(0, data.back)) answer({ reading: [...data.reading], missed: missed ?? null })
+        watch.hear(data.reading, missed).forEach(tell)
+      }
+      const now = heard(performance.now())
+      const [track] = stream.getAudioTracks()
+      track?.addEventListener("ended", () => tell(JSON.stringify({ type: "Unplugged" })))
+      context.addEventListener("statechange", () => {
+        if (context.state === "suspended" || (context.state as string) === "interrupted")
+          tell(JSON.stringify({ type: "Held", at: heard(performance.now()) }))
+      })
+      // Until it is measured, what the browser says: the way to the speaker, and the way from the microphone.
+      const { latency = 0 }: MediaTrackSettings & { readonly latency?: number } = track?.getSettings() ?? {}
+      const late = kept() ?? (made() - now) / rate + latency
       return {
-        begun: { rate, began: Math.round(Date.now() - (sample(context.currentTime) / rate) * 1000), heard: heard(performance.now()) },
+        begun: { rate, began: Math.round(Date.now() - (made() / rate) * 1000), heard: now, late: Math.round(late * rate) },
         heard,
-        send: decision =>
-          new Promise(answer => {
-            waiting.push(answer)
-            looper.port.postMessage(Uint8Array.from(decision))
-          }),
+        send: order => {
+          watch.follow(order)
+          looper.port.postMessage(order)
+          return new Promise(answer => waiting.push(answer))
+        },
+        tell: told => (tell = told),
+        keep: late => localStorage.setItem(LATE, String(late / rate)),
+        shown: () => {
+          if (!asked) looper.port.postMessage(new Uint8Array())
+          asked = true
+          const at = heard(performance.now())
+          return { bars: watch.bars(at), hand: watch.hand(at) }
+        },
+        wake: () => {
+          if (context.state !== "running") void context.resume()
+        },
         ended,
       }
-    } catch (refused) {
+    } catch (fault) {
       close()
-      throw refused
+      throw fault
     }
   }
 }

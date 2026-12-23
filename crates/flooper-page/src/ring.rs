@@ -1,0 +1,213 @@
+//! The loop as a ring. It begins at the top and goes round as a clock does; each bar is how loud its part of the loop is.
+//! The ring follows the decisions and the readings, as the audio thread follows the decisions and the microphone. While a
+//! loop is being recorded, the ring is the loop that a press would make now: it closes up as the person plays.
+
+use std::num::NonZeroUsize;
+
+use flooper::log::{Late, Phase, Pressed, Sample, TAPE};
+use flooper::sound::{Reading, position};
+use flooper::taking::since;
+
+/// The bars of the ring.
+pub const BARS: usize = 180;
+
+/// How loud each part of a loop is.
+pub type Bars = [f32; BARS];
+
+/// Which bars a recorded stretch is drawn on.
+#[derive(Clone, Copy)]
+enum Onto {
+    First,
+    Layer { from: Sample, len: NonZeroUsize },
+}
+
+/// A stretch that is recorded, from `since` up to `until`.
+#[derive(Clone, Copy)]
+struct Stretch {
+    onto: Onto,
+    since: Sample,
+    until: Sample,
+}
+
+pub struct Ring {
+    phase: Phase,
+    late: Late,
+    stretch: Stretch,
+    /// How loud the first turn was at each sample that was read, counted from its start.
+    first: Vec<(u64, f32)>,
+    /// All the layers but the last, and the last.
+    under: Bars,
+    last: Bars,
+    /// The sample that was read last in the stretch, or its start.
+    read: Sample,
+}
+
+/// The bar of a loop of `len` samples that `place` is in.
+// A place is below the length, so the bar is below their number.
+#[allow(clippy::cast_possible_truncation)]
+fn bar(place: u64, len: u64) -> usize {
+    ((place * BARS as u64 / len.max(1)) as usize).min(BARS - 1)
+}
+
+/// Raises the bars from the place `after` to `place` of a loop of `len` samples: a sound is as loud as it was read last
+/// for as long as nothing else was read. The places may go over the seam.
+fn raise(bars: &mut Bars, after: u64, place: u64, len: u64, level: f32) {
+    let (from, to) = (bar(after, len), bar(place, len));
+    let steps = (to + BARS - from) % BARS;
+    for at in (from..=from + steps).map(|at| at % BARS) {
+        bars[at] = bars[at].max(level);
+    }
+}
+
+impl Default for Ring {
+    fn default() -> Self {
+        Ring::of(Phase::REST, Late::NONE, Sample(0), Sample(0))
+    }
+}
+
+impl Ring {
+    /// A ring with no bar yet, whose first turn is recorded from `since` up to `until`.
+    fn of(phase: Phase, late: Late, since: Sample, until: Sample) -> Ring {
+        let onto = Onto::First;
+        Ring {
+            phase,
+            late,
+            stretch: Stretch { onto, since, until },
+            first: Vec::new(),
+            under: [0.0; BARS],
+            last: [0.0; BARS],
+            read: since,
+        }
+    }
+
+    pub fn follow(&mut self, Pressed { at, press, late }: Pressed) {
+        let before = self.phase.by(at);
+        self.phase = self.phase.press(at, press);
+        if since(before) == since(self.phase) {
+            return;
+        }
+        self.stretch.until = at.min(self.stretch.until);
+        match self.phase {
+            Phase::Recording { from } => {
+                *self = Ring::of(self.phase, late, from, Sample(from.0 + TAPE as u64));
+            }
+            Phase::Overdubbing { from, len, since } => {
+                for (under, last) in self.under.iter_mut().zip(&mut self.last) {
+                    *under = under.max(std::mem::take(last));
+                }
+                self.late = late;
+                self.stretch = Stretch {
+                    onto: Onto::Layer { from, len },
+                    since,
+                    until: Sample(u64::MAX),
+                };
+                self.read = since;
+            }
+            Phase::Empty(_) | Phase::Stopped { .. } | Phase::Playing { .. } => {}
+        }
+    }
+
+    /// Takes how loud the microphone was when `reading` was made.
+    pub fn hear(&mut self, reading: Reading) {
+        let late = u64::from(self.late.samples());
+        let Some(heard) = reading.at.0.checked_sub(late).map(Sample) else {
+            return;
+        };
+        let Stretch { onto, since, until } = self.stretch;
+        if heard < since || heard >= until {
+            return;
+        }
+        let after = std::mem::replace(&mut self.read, heard);
+        match onto {
+            Onto::First => self.first.push((heard.since(since), reading.level)),
+            Onto::Layer { from, len } => {
+                let place = |at| position(from, len, at) as u64;
+                let len = len.get() as u64;
+                raise(
+                    &mut self.last,
+                    place(after),
+                    place(heard),
+                    len,
+                    reading.level,
+                );
+            }
+        }
+    }
+
+    /// The bars at `now`: all the layers but the last, and the last.
+    #[must_use]
+    pub fn bars(&self, now: Sample) -> (Bars, Bars) {
+        let len = match self.phase.by(now) {
+            Phase::Empty(_) => return ([0.0; BARS], [0.0; BARS]),
+            Phase::Recording { from } => now.since(from),
+            Phase::Stopped { len }
+            | Phase::Playing { len, .. }
+            | Phase::Overdubbing { len, .. } => len.get() as u64,
+        };
+        let mut under = self.under;
+        let mut after = 0;
+        for &(place, level) in &self.first {
+            raise(&mut under, after, place, len, level);
+            after = place;
+        }
+        (under, self.last)
+    }
+
+    /// How far round the loop is what sounds at `now`; nothing where nothing sounds. A loop that is being recorded is
+    /// always at its end, which is its start.
+    // A loop is far below 2^52 samples.
+    #[allow(clippy::cast_precision_loss)]
+    #[must_use]
+    pub fn hand(&self, now: Sample) -> Option<f64> {
+        match self.phase.by(now) {
+            Phase::Empty(_) | Phase::Stopped { .. } => None,
+            Phase::Recording { .. } => Some(0.0),
+            Phase::Playing { from, len } | Phase::Overdubbing { from, len, .. } => {
+                Some(position(from, len, now) as f64 / len.get() as f64)
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use flooper::log::Press;
+
+    use super::*;
+
+    /// A bar stands where its sound comes round, on a device that is late: the first turn's, also when it is read
+    /// after the press that ended it, and a layer's.
+    #[test]
+    fn a_bar_stands_where_its_sound_comes_round() {
+        let late = Late::clamped(2_000);
+        let mut ring = Ring::default();
+        let press = |at, press| Pressed {
+            at: Sample(at),
+            press,
+            late,
+        };
+        let read = |at, level| Reading {
+            at: Sample(at),
+            level,
+            ..Reading::REST
+        };
+        let (loud, quiet) = (|at| read(at, 0.5), |at| read(at, 0.0));
+        let stands = |bars: &Bars| (0..BARS).filter(|&n| bars[n] > 0.0).collect::<Vec<_>>();
+        ring.follow(press(1_000, Press::Record));
+        ring.hear(loud(2_500));
+        ring.hear(loud(3_000));
+        ring.hear(quiet(20_000));
+        ring.follow(press(19_000, Press::Play));
+        ring.hear(loud(20_950));
+        ring.hear(loud(21_000));
+        let first = [vec![0], (170..BARS).collect()].concat();
+        assert_eq!(stands(&ring.bars(Sample(19_000)).0), first);
+        ring.follow(press(20_000, Press::Overdub));
+        ring.hear(quiet(19_000 + 8_900 + 2_000));
+        ring.hear(loud(19_000 + 9_000 + 2_000));
+        let (under, last) = ring.bars(Sample(30_000));
+        assert_eq!((stands(&under), stands(&last)), (first, vec![89, 90]));
+        let close = |hand: Option<f64>, at: f64| hand.is_some_and(|hand| (hand - at).abs() < 1e-9);
+        assert!(close(ring.hand(Sample(28_000)), 0.5));
+    }
+}

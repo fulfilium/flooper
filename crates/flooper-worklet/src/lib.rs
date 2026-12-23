@@ -2,13 +2,12 @@
 //! imports nothing, so the scope of an audio worklet, which has few of a page's functions, can hold it.
 //!
 //! The script writes a message into [`message`] and calls [`arrive`]. For a block it writes the microphone into
-//! [`samples`], calls [`block`] and reads the output from the same place. When `block` answers permissions to give back,
-//! it leaves a reading in `message`.
+//! [`samples`], calls [`block`], which answers how many permissions go back, and reads the output from the same place.
+//! [`read`] leaves a reading in `message`.
 
 use std::cell::RefCell;
 
-use flooper::log::Pressed;
-use flooper::sound::{PRESSES, Reading};
+use flooper::sound::{Order, PRESSES, Reading};
 use flooper::stepped::{Beside, Driver};
 use port::{Arrives, Astray, Crosses};
 
@@ -16,15 +15,15 @@ use port::{Arrives, Astray, Crosses};
 pub const BLOCK: usize = 128;
 
 /// Room for either message.
-const MESSAGE: usize = if Reading::LEN > Pressed::LEN {
+const MESSAGE: usize = if Reading::LEN > Order::LEN {
     Reading::LEN
 } else {
-    Pressed::LEN
+    Order::LEN
 };
 
 /// The looper, and the memory that it shares with the script.
 pub struct Looper {
-    driver: Driver<Arrives<Beside, Pressed, PRESSES>>,
+    driver: Driver<Arrives<Beside, Order, PRESSES>>,
     samples: [f32; BLOCK],
     message: [u8; MESSAGE],
 }
@@ -52,10 +51,11 @@ impl Looper {
         self.driver.press(|arrives, t| back = arrives.carry(t));
         let mic = self.samples;
         self.driver.block(&mic, &mut self.samples);
-        if back > 0 {
-            self.driver.reading().depart(&mut self.message);
-        }
         back
+    }
+
+    pub fn read(&mut self) {
+        self.driver.reading().depart(&mut self.message);
     }
 }
 
@@ -81,7 +81,13 @@ pub extern "C" fn reading_length() -> usize {
     Reading::LEN
 }
 
-/// Takes the decision in [`message`], and says whether it was one that there was a permission for.
+/// Leaves in [`message`] how it went, as of the last block.
+#[unsafe(no_mangle)]
+pub extern "C" fn read() {
+    LOOPER.with_borrow_mut(Looper::read);
+}
+
+/// Takes the order in [`message`], and says whether it was one that there was a permission for.
 #[unsafe(no_mangle)]
 pub extern "C" fn arrive() -> bool {
     LOOPER.with_borrow_mut(|looper| looper.arrive().is_ok())
@@ -96,7 +102,7 @@ pub extern "C" fn block() -> usize {
 #[cfg(test)]
 mod tests {
     use clocked::laws::{self, Counting};
-    use flooper::log::{Press, Sample};
+    use flooper::log::{Late, Press, Pressed, Sample};
     use flooper::sound::PAST;
 
     use super::*;
@@ -104,7 +110,7 @@ mod tests {
     #[global_allocator]
     static COUNTING: Counting = Counting;
 
-    /// No block allocates, also when it takes decisions that are a second late and leaves a reading.
+    /// No block allocates, also when it takes decisions that are a second late, and no reading does.
     #[test]
     fn a_block_allocates_nothing() {
         let mut looper = Looper::default();
@@ -115,12 +121,16 @@ mod tests {
                 let pressed = Pressed {
                     at: Sample((block * BLOCK - PAST) as u64),
                     press: order[block / 700 % order.len()],
+                    late: Late::NONE,
                 };
-                pressed.depart(&mut looper.message);
+                Order::Decided(pressed).depart(&mut looper.message);
                 assert_eq!(laws::allocations(|| looper.arrive()), (Ok(()), 0));
             }
             looper.samples = [0.25; BLOCK];
-            let (back, made) = laws::allocations(|| looper.block());
+            let (back, made) = laws::allocations(|| {
+                looper.read();
+                looper.block()
+            });
             assert_eq!(back, usize::from(block % 700 == 500));
             taken += made;
         }
