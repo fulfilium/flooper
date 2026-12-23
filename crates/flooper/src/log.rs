@@ -1,18 +1,18 @@
-//! The log of a session and its fold. A session is the decisions the player made, each at a sample of the audio
-//! clock; the state at any moment is the fold of them by [`State::press`]. A loop's position is not kept: while it
-//! plays from sample `from`, its position at sample `n` is `(n - from) mod len`.
+//! The log of a session and its fold. A session is a list of runs, each the life of one audio clock, and a run is the
+//! decisions the player made, each at a sample of that clock. The state at any sample is the fold of them by
+//! [`Phase::press`]. A loop's position is not kept: while it plays from sample `from`, its position at sample `n` is
+//! `(n - from) mod len`.
 
-use std::num::NonZeroUsize;
+use std::num::{NonZeroU32, NonZeroUsize};
 
-use prodrome::event::{Envelope, canonical_envelope, seal_hash};
+use prodrome::event::{Envelope, Hash, canonical_envelope, seal_hash};
 use prodrome::genesis::mk_genesis;
 use prodrome::schema::headed::Constructors;
 use prodrome::store::{MemoryStore, Replica as _, Sender};
 
-use crate::blob::Name;
 use crate::stored::{Numbered, SESSION, Stored, stored};
 
-/// A time, counted in samples of the audio clock.
+/// A time, counted in samples of the audio clock of one run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Sample(pub u64);
 
@@ -24,25 +24,45 @@ impl Sample {
     }
 }
 
-/// Four seconds at 48 kHz: the longest loop.
-pub const TAPE: usize = 4 * 48_000;
+/// How many samples of a clock are a second.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rate(pub NonZeroU32);
 
-/// What the player decides, parsed once at the window's edge.
-#[derive(Clone, Copy, Debug, PartialEq)]
+impl Rate {
+    #[must_use]
+    pub fn hertz(self) -> u32 {
+        self.0.get()
+    }
+
+    /// How long `samples` last, in milliseconds.
+    // A sound of 2^53 samples lasts six thousand years.
+    #[allow(clippy::cast_precision_loss)]
+    #[must_use]
+    pub fn lasts(self, samples: u64) -> f64 {
+        samples as f64 * 1e3 / f64::from(self.hertz())
+    }
+}
+
+/// The longest loop: a minute at 48,000 samples a second.
+pub const TAPE: usize = 60 * 48_000;
+
+/// The loop that fills the tape.
+const FULL: NonZeroUsize = NonZeroUsize::new(TAPE).unwrap();
+
+/// What the player decides.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Press {
     Record,
     Stop,
     Overdub,
     Play,
-    /// The target the output gain slews to.
-    Gain(f32),
 }
 
 /// Where the loop is. Each state holds what only it has: a recording has no length yet, a stopped loop has no position.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
     Empty,
-    /// Recording since `from`, below [`TAPE`] samples.
+    /// Recording since `from`, for as long as the tape is not full: see [`Phase::by`].
     Recording {
         from: Sample,
     },
@@ -61,6 +81,22 @@ pub enum Phase {
 }
 
 impl Phase {
+    /// This phase at `now`, when nothing was pressed since: a recording that filled the tape plays from there on.
+    #[must_use]
+    pub fn by(self, now: Sample) -> Phase {
+        match self {
+            Phase::Recording { from } if now.since(from) >= TAPE as u64 => Phase::Playing {
+                from: Sample(from.0 + TAPE as u64),
+                len: FULL,
+            },
+            Phase::Empty
+            | Phase::Recording { .. }
+            | Phase::Stopped { .. }
+            | Phase::Playing { .. }
+            | Phase::Overdubbing { .. } => self,
+        }
+    }
+
     /// The loop a recording that ends at `at` leaves, or nothing if it recorded no sample.
     fn closed(from: Sample, at: Sample) -> Option<NonZeroUsize> {
         usize::try_from(at.since(from))
@@ -70,11 +106,11 @@ impl Phase {
 
     /// What a press at `at` decides. A press that means nothing where the loop is leaves it there.
     #[must_use]
-    pub fn decide(self, at: Sample, press: Press) -> Phase {
+    pub fn press(self, at: Sample, press: Press) -> Phase {
+        let now = self.by(at);
         match press {
-            Press::Gain(_) => self,
             Press::Record => Phase::Recording { from: at },
-            Press::Stop => match self {
+            Press::Stop => match now {
                 Phase::Empty => Phase::Empty,
                 Phase::Recording { from } => {
                     Self::closed(from, at).map_or(Phase::Empty, |len| Phase::Stopped { len })
@@ -83,15 +119,15 @@ impl Phase {
                 | Phase::Playing { len, .. }
                 | Phase::Overdubbing { len, .. } => Phase::Stopped { len },
             },
-            Press::Play => match self {
+            Press::Play => match now {
                 Phase::Empty => Phase::Empty,
                 Phase::Recording { from } => Self::closed(from, at)
                     .map_or(Phase::Empty, |len| Phase::Playing { from: at, len }),
                 Phase::Stopped { len } => Phase::Playing { from: at, len },
-                Phase::Playing { .. } => self,
+                Phase::Playing { .. } => now,
                 Phase::Overdubbing { from, len } => Phase::Playing { from, len },
             },
-            Press::Overdub => match self {
+            Press::Overdub => match now {
                 Phase::Empty => Phase::Empty,
                 Phase::Recording { from } => Self::closed(from, at)
                     .map_or(Phase::Empty, |len| Phase::Overdubbing { from: at, len }),
@@ -113,58 +149,60 @@ impl Phase {
             | Phase::Overdubbing { len, .. } => Some(len),
         }
     }
-}
 
-/// What the audio thread reads: the phase and the gain it slews to.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct State {
-    pub phase: Phase,
-    pub gain: f32,
-}
+    /// What is left of this phase when its clock ends: a loop, stopped. A recording has no end on a clock that is gone.
+    fn reopened(self) -> Phase {
+        self.len()
+            .map_or(Phase::Empty, |len| Phase::Stopped { len })
+    }
 
-impl State {
-    pub const REST: State = State {
-        phase: Phase::Empty,
-        gain: 1.0,
-    };
-
-    /// The one transition: the state after `press` at `at`.
+    /// The fold of a session's runs. Each opens on the loop that the one before it left, stopped.
     #[must_use]
-    pub fn press(self, at: Sample, press: Press) -> State {
-        let gain = match press {
-            Press::Gain(gain) => gain,
-            Press::Record | Press::Stop | Press::Overdub | Press::Play => self.gain,
-        };
-        State {
-            phase: self.phase.decide(at, press),
-            gain,
-        }
+    pub fn of(runs: &[Run]) -> Phase {
+        runs.iter().fold(Phase::Empty, |phase, run| {
+            let pressed = |phase: Phase, &Pressed { at, press }: &Pressed| phase.press(at, press);
+            run.presses.iter().fold(phase.reopened(), pressed)
+        })
     }
 }
 
-/// What the log holds: a press that changed the state, or the length and name of the loop once it is sealed.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Decision {
-    Press(Press),
-    /// The loop that a recording or an overdub ended at this sample is `len` samples, and its samples are the blob
-    /// `audio`.
-    Length {
-        len: NonZeroUsize,
-        audio: Name,
-    },
+/// A time by the clock on the wall, in milliseconds from 1970.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Wall(pub u64);
+
+/// What a run's clock is: its rate, and the wall time of its sample 0.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Opened {
+    pub rate: Rate,
+    pub began: Wall,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Entry {
+/// A press that changed the state, at a sample of the run that it stands in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pressed {
     pub at: Sample,
-    pub decision: Decision,
+    pub press: Press,
 }
 
-/// The decisions of a session in the order the writer received them, held as events in the Prodrome's in-memory
-/// store. The only way in is [`Log::record`]; the only way out is [`Log::fold`].
+/// The life of one audio clock.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Run {
+    pub opened: Opened,
+    pub presses: Vec<Pressed>,
+}
+
+/// What the store keeps, one for each event.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Decision {
+    Opened(Opened),
+    Pressed(Pressed),
+}
+
+/// The decisions of a session in the order they were made, held as events in the Prodrome's in-memory store. A
+/// [`Session`] writes it, and [`Log::runs`] reads it.
 pub struct Log {
     store: MemoryStore<Stored>,
-    genesis: Name,
+    genesis: Hash,
     /// The decisions recorded so far, which is the number of the next.
     next: u64,
 }
@@ -192,110 +230,118 @@ impl Default for Log {
     }
 }
 
+/// The same decisions in a store of its own: a store of the Prodrome at this revision cannot be copied.
+impl Clone for Log {
+    fn clone(&self) -> Self {
+        let mut log = Log::default();
+        for Run { opened, presses } in self.runs() {
+            log.record(opened.began, Decision::Opened(opened));
+            for pressed in presses {
+                log.record(opened.began, Decision::Pressed(pressed));
+            }
+        }
+        log
+    }
+}
+
 /// Every session starts at the same genesis, so that the same decisions make the same objects.
 const NONCE: &str = "00000000000000000000000000000000";
 
 impl Log {
-    pub fn record(&mut self, entry: Entry) {
+    fn record(&mut self, began: Wall, decision: Decision) {
         self.store
-            .append(stored(self.next, entry))
+            .append(stored(self.next, began, decision))
             .expect("an event of this schema always seals");
         self.next += 1;
     }
 
-    /// The fold of the decisions in the order they were recorded.
-    pub fn fold<A>(&self, init: A, step: impl FnMut(A, Entry) -> A) -> A {
+    /// The runs, each with its presses in the order they were made.
+    #[must_use]
+    pub fn runs(&self) -> Vec<Run> {
         let held = self
             .store
             .held()
             .expect("a store in memory is always readable");
-        held.folded
-            .stream(&held.dag.key(&self.genesis), &SESSION.to_owned())
-            .iter()
-            .map(|stamp| stamp.event.body().entry)
-            .fold(init, step)
+        let stream = held
+            .folded
+            .stream(&held.dag.key(&self.genesis), &SESSION.to_owned());
+        let mut runs: Vec<Run> = Vec::new();
+        for stamp in stream {
+            match (stamp.event.body().decision, runs.last_mut()) {
+                (Decision::Pressed(pressed), Some(run)) => run.presses.push(pressed),
+                (Decision::Opened(opened), _) => runs.push(Run {
+                    opened,
+                    presses: Vec::new(),
+                }),
+                (Decision::Pressed(_), None) => {
+                    unreachable!("a session presses in the run it opened")
+                }
+            }
+        }
+        runs
     }
+}
 
+/// The one writer of a log, for one run: it decides, and the audio thread follows what it decided.
+#[derive(Clone)]
+pub struct Session {
+    log: Log,
+    opened: Opened,
+    /// The fold of the log.
+    phase: Phase,
+    /// The sample of the last decision.
+    last: Sample,
+}
+
+impl Session {
+    /// Opens a run at the end of `log`.
     #[must_use]
-    pub fn entries(&self) -> Vec<Entry> {
-        self.fold(Vec::new(), |mut entries, entry| {
-            entries.push(entry);
-            entries
-        })
-    }
-}
-
-/// The name of the loop's samples, once sealed.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Audio {
-    Unnamed,
-    Named { len: NonZeroUsize, audio: Name },
-}
-
-/// What a log says: the state the audio thread has, and the blob that holds its loop.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Replica {
-    pub state: State,
-    pub audio: Audio,
-}
-
-impl Replica {
-    pub const REST: Replica = Replica {
-        state: State::REST,
-        audio: Audio::Unnamed,
-    };
-
-    #[must_use]
-    pub fn apply(self, Entry { at, decision }: Entry) -> Replica {
-        match decision {
-            Decision::Press(Press::Record) => Replica {
-                state: self.state.press(at, Press::Record),
-                audio: Audio::Unnamed,
-            },
-            Decision::Press(press) => Replica {
-                state: self.state.press(at, press),
-                ..self
-            },
-            Decision::Length { len, audio } => Replica {
-                audio: Audio::Named { len, audio },
-                ..self
-            },
+    pub fn open(mut log: Log, opened: Opened) -> Session {
+        log.record(opened.began, Decision::Opened(opened));
+        Session {
+            phase: Phase::of(&log.runs()),
+            log,
+            opened,
+            last: Sample(0),
         }
     }
 
-    /// The fold of the log from rest.
-    #[must_use]
-    pub fn fold(log: &Log) -> Replica {
-        log.fold(Replica::REST, Replica::apply)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The log answers what was recorded, in order, also when decisions print alike: the store keeps one event for
-    /// one print, so each decision carries its number.
-    #[test]
-    fn decisions_that_print_alike_are_all_kept() {
-        let at = Sample(5);
-        let entries: Vec<Entry> = [
-            Press::Record,
-            Press::Stop,
-            Press::Record,
-            Press::Gain(0.5),
-            Press::Gain(0.5),
-        ]
-        .into_iter()
-        .map(|press| Entry {
-            at,
-            decision: Decision::Press(press),
-        })
-        .collect();
-        let mut log = Log::default();
-        for &entry in &entries {
-            log.record(entry);
+    /// Decides `press` at `at`, and answers what it recorded: nothing when the press means nothing where the loop is.
+    /// Two presses may be told of in another order than they were made in, and a decision stands no earlier than the
+    /// one it follows.
+    #[must_use = "the audio thread follows what this answers"]
+    pub fn press(&mut self, at: Sample, press: Press) -> Option<Pressed> {
+        let at = at.max(self.last);
+        let after = self.phase.press(at, press);
+        if after == self.phase.by(at) {
+            return None;
         }
-        assert_eq!(log.entries(), entries);
+        let pressed = Pressed { at, press };
+        (self.phase, self.last) = (after, at);
+        self.log
+            .record(self.opened.began, Decision::Pressed(pressed));
+        Some(pressed)
+    }
+
+    /// Where the loop is at `now`.
+    #[must_use]
+    pub fn phase(&self, now: Sample) -> Phase {
+        self.phase.by(now)
+    }
+
+    #[must_use]
+    pub fn rate(&self) -> Rate {
+        self.opened.rate
+    }
+
+    #[must_use]
+    pub fn log(&self) -> &Log {
+        &self.log
+    }
+
+    /// Ends the run.
+    #[must_use]
+    pub fn into_log(self) -> Log {
+        self.log
     }
 }

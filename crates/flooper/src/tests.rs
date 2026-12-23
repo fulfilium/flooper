@@ -1,239 +1,303 @@
-//! The audio path allocates nothing; the fold of the log is the state the audio thread has; the loop the log names is
-//! the loop the audio thread plays; the parts keep the framework's laws; and the panel's scene keeps the scene's.
+//! The laws of the looper. The microphone is noise that never repeats, so a sample says when it was heard.
 
-use clocked::laws::{self, Counting, Recorded};
-use std::num::NonZeroUsize;
+use std::num::NonZeroU32;
 
-use clocked::{Readout, Runner, Tick};
-use scene::Time;
+use clocked::Readout;
+use clocked::laws::{self, Counting};
+use port::Crosses;
+use proptest::prelude::*;
 
-use crate::clocks::{Capture, Card, Control, Frame, Stepped, Typing};
-use crate::font::Pixels;
-use crate::log::{Audio, Decision, Phase, Press, Replica, Sample, State, TAPE};
-use crate::panel::{Look, PLACES, Sent, head, meter};
-use crate::sound::{Meter, Reading, Seen, Trouble, slew};
-use crate::wire::{Wired, wired};
+use crate::heard::{Heard, Said};
+use crate::log::{Log, Opened, Phase, Press, Pressed, Rate, Sample, Session, TAPE, Wall};
+use crate::sound::{Lost, Meter, PAST, Reading, position};
+use crate::stepped::{Driver, Sent, Stepped, play};
 
 #[global_allocator]
 static COUNTING: Counting = Counting;
 
-type Audio48 = Card<Stepped>;
+const RATE: Rate = Rate(NonZeroU32::new(48_000).unwrap());
 
-const BLOCK: usize = 256;
+/// The microphone's sample `n`: no two near each other are the same.
+#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+fn mic(n: usize) -> f32 {
+    let mixed = (n as u32)
+        .wrapping_add(1)
+        .wrapping_mul(0x9e37_79b1)
+        .rotate_left(15);
+    (mixed.wrapping_mul(0x85eb_ca77) >> 8) as f32 / 16_777_216.0 - 0.5
+}
 
-/// The presses a session makes, by the block they land in: record two seconds, play, overdub for a loop and a half,
-/// play, a gain, stop, and a recording left to fill the tape.
-const SCRIPT: [(usize, Press); 10] = [
-    (10, Press::Record),
-    (390, Press::Stop),
-    (400, Press::Play),
-    (500, Press::Overdub),
-    (900, Press::Play),
-    (950, Press::Gain(0.5)),
-    (1_000, Press::Stop),
-    (1_010, Press::Record),
-    (1_011, Press::Play),
-    (1_020, Press::Record),
-];
-
-/// The session on the stepping driver, until the recording that fills the tape has: the microphone's tone crosses to
-/// the sound card, the presses of the script cross from the window's panel, and the writer drains between blocks.
-/// `each` sees the wiring after each block. Answers the allocations the audio and window sides made.
-fn play(mut each: impl FnMut(&mut Wired<Audio48>)) -> usize {
-    let mut wired = wired::<Audio48>();
-    let (mut audio, mut control) = (Runner::new(Card::new()), Runner::new(Control));
-    let (mut capture, mut frames, mut typing) = (
-        Runner::new(Capture),
-        Runner::new(Frame),
-        Runner::new(Typing),
-    );
-    let mut out = [0.0; BLOCK];
-    control.step(&mut wired.writer, ());
-    let mut taken = 0;
-    for block in 0..1_800 {
-        for t in capture.block(BLOCK) {
-            assert!(
-                wired.mic.push(t, tone(t)).is_ok(),
-                "the microphone's queue has room"
-            );
-        }
-        let key = SCRIPT
-            .iter()
-            .find(|(at, _)| *at == block)
-            .map(|&(_, press)| press);
-        let (drawn, made) = laws::allocations(|| {
-            let drawn = frames.step(
-                &mut wired.panel,
-                Look {
-                    now: Time::from_nanos(block as u64 * 5_333_333),
-                    key,
-                    pointer: None,
-                },
-            );
-            audio.run(&mut wired.sound, &[(); BLOCK], &mut out);
-            drawn
-        });
-        assert_eq!(
-            drawn.sent,
-            if key.is_some() {
-                Sent::Queued
-            } else {
-                Sent::Nothing
-            }
-        );
-        taken += made;
-        typing.step(&mut wired.typesetter, ());
-        control.step(&mut wired.writer, ());
-        each(&mut wired);
+fn opened(rate: Rate) -> Opened {
+    Opened {
+        rate,
+        began: Wall(0),
     }
-    taken
 }
 
-fn tone(t: Tick<Capture>) -> f32 {
-    #[allow(clippy::cast_precision_loss)]
-    let seconds = t.n() as f32 / 48_000.0;
-    (seconds * 440.0 * std::f32::consts::TAU).sin()
+/// What is pressed `gap` samples after the press before, and how much later it is told of.
+#[derive(Clone, Copy, Debug)]
+struct Tap {
+    gap: usize,
+    press: Press,
+    delay: usize,
 }
 
-/// Ten seconds of presses, loops sealed and a full tape make no allocation on the audio and window sides.
-#[test]
-fn the_audio_path_allocates_nothing() {
-    assert_eq!(play(|_| {}), 0);
+fn taps(delays: std::ops::Range<usize>) -> impl Strategy<Value = Vec<Tap>> {
+    let press = proptest::sample::select(vec![
+        Press::Record,
+        Press::Stop,
+        Press::Overdub,
+        Press::Play,
+    ]);
+    let gap = prop_oneof![1 => 0_usize..3, 4 => 1_usize..9_000];
+    let tap = (gap, press, delays).prop_map(|(gap, press, delay)| Tap { gap, press, delay });
+    proptest::collection::vec(tap, 1..14)
 }
 
-/// After every block, the fold of the log is the state the audio thread has, and a loop at rest is the blob the log
-/// names for it. The writer lags the audio thread by what is still in its queue, so the check follows its drain.
-#[test]
-fn the_fold_of_the_log_is_the_state_the_audio_thread_has() {
-    let mut full = false;
-    play(|wired| {
-        let replica = Replica::fold(wired.writer.log());
-        assert_eq!(replica.state, wired.sound.state());
-        match (replica.state.phase, replica.audio) {
-            (
-                Phase::Stopped { len } | Phase::Playing { len, .. },
-                Audio::Named { len: named, audio },
-            ) => {
-                assert_eq!(named, len);
-                let blob = wired
-                    .writer
-                    .blobs()
-                    .get(audio)
-                    .expect("the log names a kept blob");
-                assert_eq!(blob, &wired.sound.tape()[..len.get()]);
-            }
-            (Phase::Stopped { .. } | Phase::Playing { .. }, Audio::Unnamed) => {
-                panic!("a loop at rest has a name")
-            }
-            (Phase::Empty | Phase::Recording { .. } | Phase::Overdubbing { .. }, _) => {}
+/// The decisions a session makes of `taps`, each arriving after its delay and in order; and the session.
+fn decided(taps: &[Tap]) -> (Vec<Sent>, Session) {
+    let mut session = Session::open(Log::default(), opened(RATE));
+    let (mut at, mut arrives, mut sent) = (0, 0, Vec::new());
+    for tap in taps {
+        at += tap.gap;
+        arrives = arrives.max(at + tap.delay);
+        if let Some(pressed) = session.press(Sample(at as u64), tap.press) {
+            sent.push(Sent { arrives, pressed });
         }
-        full |= wired.writer.log().entries().iter().any(
-            |entry| matches!(entry.decision, Decision::Length { len, .. } if len.get() == TAPE),
-        );
-    });
-    assert!(full, "the tape filled and its loop was sealed");
+    }
+    (sent, session)
 }
 
-/// The parts of the looper keep the laws the kit states for machines: composition, the delay, a pure reading, a reset.
+/// The same decisions, all known before the first sample.
+fn at_once(sent: &[Sent]) -> Vec<Sent> {
+    sent.iter()
+        .map(|sent| Sent {
+            arrives: 0,
+            ..*sent
+        })
+        .collect()
+}
+
+fn bits(samples: &[f32]) -> Vec<u32> {
+    samples.iter().map(|x| x.to_bits()).collect()
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(64))]
+
+    /// A block may be cut anywhere: the same microphone and the same decisions give the same samples.
+    #[test]
+    fn the_cut_does_not_reach_the_output(
+        taps in taps(0..3_000),
+        cuts in proptest::collection::vec(1_usize..700, 1..9),
+    ) {
+        let (sent, _) = decided(&taps);
+        let mic: Vec<f32> = (0..60_000).map(mic).collect();
+        let (whole, _) = play(&mic, &sent, &[128]);
+        let (cut, _) = play(&mic, &sent, &cuts);
+        prop_assert_eq!(bits(&whole), bits(&cut));
+    }
+
+    /// When a decision arrives does not matter below [`PAST`]: the tapes are the same, and the outputs differ only
+    /// between a decision's sample and its arrival.
+    #[test]
+    fn a_late_decision_leaves_the_same_tape(taps in taps(0..PAST)) {
+        let (sent, _) = decided(&taps);
+        let mic: Vec<f32> = (0..150_000 + PAST).map(mic).collect();
+        let (late, after) = play(&mic, &sent, &[128]);
+        let (ideal, told) = play(&mic, &at_once(&sent), &[128]);
+        prop_assert_eq!(after.sound.phase(Sample(0)), told.sound.phase(Sample(0)));
+        prop_assert_eq!(bits(after.sound.tape()), bits(told.sound.tape()));
+        let waits = |n: usize| sent.iter().any(|d| d.pressed.at.0 <= n as u64 && n < d.arrives);
+        for n in (0..mic.len()).filter(|&n| !waits(n)) {
+            prop_assert_eq!(late[n].to_bits(), ideal[n].to_bits(), "sample {}", n);
+        }
+    }
+
+    /// The fold of the log is the state of the audio thread, after every block in which every decision has arrived.
+    #[test]
+    fn the_fold_of_the_log_is_the_state_of_the_audio_thread(taps in taps(0..1)) {
+        let mut session = Session::open(Log::default(), opened(RATE));
+        let mut driver = Driver::new(|presses| presses);
+        let (mut at, mut due) = (0, 0);
+        let mut taps = taps.iter().peekable();
+        while taps.peek().is_some() {
+            while let Some(tap) = taps.next_if(|tap| due + tap.gap <= at) {
+                due += tap.gap;
+                session.press(Sample(due as u64), tap.press).into_iter().for_each(|pressed| driver.send(pressed));
+            }
+            driver.block(&[0.25; 128], &mut [0.0; 128]);
+            let last = Sample(at as u64 + 127);
+            prop_assert_eq!(Phase::of(&session.log().runs()).by(last), driver.sound.phase(last));
+            prop_assert_eq!(session.phase(last), driver.sound.phase(last));
+            at += 128;
+        }
+    }
+
+    /// Nothing allocates in an audio block, on time or late.
+    #[test]
+    fn the_audio_thread_allocates_nothing(taps in taps(0..PAST)) {
+        let (sent, _) = decided(&taps);
+        let mut driver = Driver::new(|presses| presses);
+        let mut sent = sent.iter().peekable();
+        let mut taken = 0;
+        for block in 0..1_000 {
+            while let Some(due) = sent.next_if(|sent| sent.arrives <= block * 128) {
+                driver.send(due.pressed);
+            }
+            taken += laws::allocations(|| driver.block(&[0.25; 128], &mut [0.0; 128])).1;
+        }
+        prop_assert_eq!(taken, 0);
+    }
+
+    /// What crosses a port arrives as it was, and bytes cut short are nothing.
+    #[test]
+    fn what_crosses_arrives_as_it_was(taps in taps(0..1), level: f32, counts: [u64; 4]) {
+        fn cross<T: Crosses>(value: &T) -> (Option<T>, Option<T>) {
+            let mut bytes = vec![0; T::LEN];
+            value.depart(&mut bytes);
+            (T::arrive(&bytes), T::arrive(&bytes[1..]))
+        }
+        for Sent { pressed, .. } in decided(&taps).0 {
+            prop_assert_eq!(cross(&pressed), (Some(pressed), None));
+        }
+        let [at, late, silent, forgotten] = counts;
+        let reading = Reading { at: Sample(at), level, late, lost: Lost { silent, forgotten } };
+        prop_assert_eq!(cross(&reading), (Some(reading), None));
+    }
+
+    /// A later moment never gets an earlier sample, whatever the driver says in between, a moment asked again gets the
+    /// answer it got, and no answer is a sample that is not made yet.
+    #[test]
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    fn what_is_heard_never_goes_back(
+        asks in proptest::collection::vec((0.0..900.0_f64, 0.0..90_000.0_f64, 0.0..900.0_f64, 0.0..3_000.0_f64), 1..60),
+    ) {
+        let mut made = 0.0;
+        let mut map = Heard::new(RATE);
+        let mut answers: Vec<(f64, Sample)> = Vec::new();
+        for (moment, heard, said, more) in asks {
+            made += more;
+            let sample = map.at(Said { heard, moment: said, made }, moment);
+            prop_assert!(sample <= Sample(made as u64));
+            for &(other, was) in &answers {
+                prop_assert!(if other < moment { was <= sample } else { sample <= was }, "{} {}", other, moment);
+                prop_assert!(other.total_cmp(&moment).is_ne() || was == sample);
+            }
+            answers.push((moment, sample));
+        }
+    }
+}
+
+/// The loop comes round exactly: in the first turn and in the thousandth, each place gives the sample that was heard
+/// there.
 #[test]
-fn the_parts_keep_the_laws_of_composition() {
-    type M = Meter<Audio48>;
-    let mics: Vec<f32> = (0..20_000_u16)
-        .map(|n| (f32::from(n) * 0.07).sin())
-        .collect();
+fn the_length_of_a_loop_never_drifts() {
+    let (from, len) = (1_000, 4_801);
+    let press = |at: usize, press| Sent {
+        arrives: 0,
+        pressed: Pressed {
+            at: Sample(at as u64),
+            press,
+        },
+    };
+    let mic: Vec<f32> = (0..from + 1_001 * len).map(mic).collect();
+    let sent = [press(from, Press::Record), press(from + len, Press::Play)];
+    let (out, _) = play(&mic, &sent, &[128]);
+    let turn = &mic[from..from + len];
+    assert!(out[..from + len].iter().all(|&x| x == 0.0));
+    assert!(
+        out[from + len..]
+            .chunks_exact(len)
+            .all(|round| round == turn)
+    );
+}
+
+/// A recording that fills the tape loops by itself, with no decision, on both sides.
+#[test]
+fn a_full_tape_plays() {
+    let mut session = Session::open(Log::default(), opened(RATE));
+    let pressed = session.press(Sample(5), Press::Record).expect("a decision");
+    let mic: Vec<f32> = (0..TAPE + 5_000).map(mic).collect();
+    let sent = [Sent {
+        arrives: 300,
+        pressed,
+    }];
+    let (out, driver) = play(&mic, &sent, &[128]);
+    let end = Sample(TAPE as u64 + 5);
+    assert!(matches!(
+        session.phase(Sample(end.0 - 1)),
+        Phase::Recording { .. }
+    ));
+    assert_eq!(session.phase(end), driver.sound.phase(end));
+    assert_eq!(out[TAPE + 5..], mic[5..5_000]);
+}
+
+/// More than [`PAST`] late, the start of a recording is silence, never what was on the tape before, and it is counted.
+#[test]
+fn what_is_too_late_is_silent_and_counted() {
+    let sent = |at: usize, press, delay: usize| Sent {
+        arrives: at + delay,
+        pressed: Pressed {
+            at: Sample(at as u64),
+            press,
+        },
+    };
+    let decisions = [
+        sent(0, Press::Record, 0),
+        sent(20_000, Press::Play, 0),
+        sent(30_000, Press::Record, PAST + 500),
+        sent(90_000, Press::Play, 0),
+    ];
+    let mic: Vec<f32> = (0..200_000).map(mic).collect();
+    let (_, mut driver) = play(&mic, &decisions, &[128]);
+    let tape = driver.sound.tape();
+    assert!(tape[..500].iter().all(|&x| x == 0.0));
+    assert_eq!(tape[500..60_000], mic[30_500..90_000]);
+    assert_eq!(driver.reading().lost.forgotten, 500);
+}
+
+/// A sample stands in its run: another clock starts at 0 again, at another rate, and opens on the loop that was left,
+/// stopped.
+#[test]
+fn a_run_opens_on_the_loop_that_was_left() {
+    let mut first = Session::open(Log::default(), opened(RATE));
+    first
+        .press(Sample(100_000), Press::Record)
+        .expect("a decision");
+    first
+        .press(Sample(140_000), Press::Play)
+        .expect("a decision");
+    let slower = Rate(NonZeroU32::new(44_100).unwrap());
+    let Phase::Playing { len, .. } = first.phase(Sample(150_000)) else {
+        panic!("the loop plays");
+    };
+    let mut second = Session::open(first.into_log(), opened(slower));
+    assert_eq!(second.phase(Sample(0)), Phase::Stopped { len });
+    let played = second.press(Sample(7), Press::Play).expect("a decision");
+    assert_eq!(
+        second.phase(Sample(9)),
+        Phase::Playing {
+            from: Sample(7),
+            len
+        }
+    );
+    let runs = second.log().runs();
+    assert_eq!(
+        runs.iter().map(|run| run.opened.rate).collect::<Vec<_>>(),
+        [RATE, slower]
+    );
+    assert_eq!(runs[1].presses, [played]);
+    assert_eq!(position(Sample(7), len, Sample(7)), 0);
+}
+
+/// The meter keeps the laws that the kit states for machines.
+#[test]
+fn the_meter_keeps_the_laws_of_machines() {
+    type M = Meter<Stepped>;
+    let mics: Vec<f32> = (0..20_000).map(mic).collect();
     laws::pipe_associates(M::new, M::new, M::new, &mics);
-    let ramp = |x: f32, now: f32| (x * slew(now, 0.5), slew(now, 0.5));
-    laws::delay_slides(ramp, |now| 0.5 * now, 1.0, &mics);
     laws::reading_is_pure(M::new, 3, &mics);
     let (before, after) = mics.split_at(12_000);
     laws::reset_is_fresh(M::new, M::reading, before, after);
-    let (mut live, mut mint) = (M::new(), Runner::new(Audio48::new()));
-    let tape: Vec<_> = mics
-        .iter()
-        .map(|&input| Recorded {
-            input,
-            output: mint.step(&mut live, input),
-            observed: live.reading(),
-        })
-        .collect();
-    laws::replay_is_exact(M::new, M::reading, &tape);
-}
-
-/// The panel's meter and play head sample the same at any increasing ticks of the audio clock, at 60 Hz, at 120 Hz, at
-/// every tick and at uneven gaps; and its layers, typeset a frame behind, paint as a fresh typesetting would.
-#[test]
-fn the_panel_keeps_the_laws_of_its_scene() {
-    let seens = |phase, level| Seen {
-        at: Time::from_nanos(250_000_000),
-        reading: Reading {
-            state: State { phase, gain: 1.0 },
-            level,
-            at: Sample(12_000),
-            trouble: Trouble::default(),
-        },
-    };
-    let len = |n| NonZeroUsize::new(n).expect("a length");
-    let seens = [
-        seens(
-            Phase::Playing {
-                from: Sample(3_000),
-                len: len(9_000),
-            },
-            0.8,
-        ),
-        seens(
-            Phase::Recording {
-                from: Sample(11_000),
-            },
-            1.3,
-        ),
-        seens(
-            Phase::Overdubbing {
-                from: Sample(0),
-                len: len(48_000),
-            },
-            0.0,
-        ),
-        seens(Phase::Stopped { len: len(9_000) }, 0.5),
-    ];
-    let gaps = [
-        vec![1; 30_000],
-        vec![800; 120],
-        vec![400; 240],
-        (0..400).map(|n| 1 + n * 7_919 % 1_200).collect(),
-    ];
-    for seen in seens {
-        for gaps in &gaps {
-            scene::laws::sampling_commutes(
-                || Runner::new(Audio48::new()),
-                || meter(seen),
-                || head(seen),
-                |level, head| (level * 2.0, head),
-                gaps,
-            );
-        }
-    }
-
-    // The panel's own memo with a typesetter that keeps up; then a small one, with fewer slots than the panel's labels
-    // and a queue shorter than a frame's asks, whose typesetter makes a layer every eighth frame.
-    let mut scenes = Vec::new();
-    play(|wired| scenes.push(wired.panel.scene().clone()));
-    let runners = || (Runner::new(Typing), Runner::new(Frame));
-    let (typing, frames) = runners();
-    scene::laws::painting_is_fresh::<_, _, _, _, 8, 16, PLACES>(
-        typing,
-        frames,
-        || Pixels,
-        &scenes,
-        |_| 1,
-    );
-    let (typing, frames) = runners();
-    let slow = |n| usize::from(n % 8 == 7);
-    scene::laws::painting_is_fresh::<_, _, _, _, 2, 7, PLACES>(
-        typing,
-        frames,
-        || Pixels,
-        &scenes,
-        slow,
-    );
 }

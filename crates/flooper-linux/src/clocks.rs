@@ -1,11 +1,12 @@
-//! The clocks of the program, and the sound card's driver. Each is a type; two clocks at one rate are still two.
+//! The clocks of the program, and how the sound card met its deadlines. Each clock is a type; two clocks at one rate
+//! are still two.
 
-use std::marker::PhantomData;
-use std::sync::Arc;
+use std::num::NonZeroU32;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use clocked::{Clock, Periodic};
+use flooper::log::Rate;
 
 /// The window's clock: a tick at each frame, and at each key or click.
 pub struct Frame;
@@ -19,30 +20,15 @@ impl Clock for Typing {}
 pub struct Capture;
 impl Clock for Capture {}
 
-/// The writer's clock: a tick each time it drains what the audio thread sent.
-pub struct Control;
-impl Clock for Control {}
-
-/// The sound card's rate, in samples a second.
-pub const RATE: u32 = 48_000;
-
-/// The kind of a [`Card`] that a sound card's callback drives.
-pub enum Device {}
-
-/// The kind of a [`Card`] that a test or a measurement steps, block by block, with no device.
-pub enum Stepped {}
-
-/// The audio clock at 48 kHz, and the driver its runner owns. A callback or a test loop makes each block through
-/// [`Deadlines::timed`], which counts the blocks that took longer than the sound they made.
-pub struct Card<K> {
-    deadlines: Arc<Deadlines>,
-    kind: PhantomData<fn() -> K>,
+/// The audio clock at 48 kHz: the sound card's output callback, or a test or a measurement that stands in for it.
+pub struct Card;
+impl Clock for Card {}
+impl Periodic for Card {
+    const RATE: u32 = 48_000;
 }
 
-impl<K: 'static> Clock for Card<K> {}
-impl<K: 'static> Periodic for Card<K> {
-    const RATE: u32 = RATE;
-}
+/// The card's rate, as a run of the log has it.
+pub const RATE: Rate = Rate(NonZeroU32::new(Card::RATE).unwrap());
 
 /// How the blocks of one run met their deadlines. A block misses when it took longer to make than it lasts, or when
 /// the device says it ran dry.
@@ -81,7 +67,7 @@ impl Deadlines {
         let made = block();
         let took = start.elapsed();
         #[allow(clippy::cast_precision_loss)]
-        let lasts = Duration::from_secs_f64(len as f64 / f64::from(RATE));
+        let lasts = Duration::from_secs_f64(len as f64 / f64::from(Card::RATE));
         let ns = u64::try_from(took.as_nanos()).unwrap_or(u64::MAX);
         self.blocks.fetch_add(1, Ordering::Relaxed);
         self.worst_ns.fetch_max(ns, Ordering::Relaxed);
@@ -89,27 +75,5 @@ impl Deadlines {
             self.missed.fetch_add(1, Ordering::Relaxed);
         }
         made
-    }
-}
-
-impl<K: 'static> Card<K> {
-    #[must_use]
-    pub fn new() -> Self {
-        Self {
-            deadlines: Arc::default(),
-            kind: PhantomData,
-        }
-    }
-
-    /// The counts, which another thread may read while the card runs.
-    #[must_use]
-    pub fn deadlines(&self) -> Arc<Deadlines> {
-        Arc::clone(&self.deadlines)
-    }
-}
-
-impl<K: 'static> Default for Card<K> {
-    fn default() -> Self {
-        Self::new()
     }
 }

@@ -1,22 +1,21 @@
 //! The decisions as the Prodrome's events: the schema a [`Log`](crate::log::Log)'s store holds, and the print of
 //! each decision.
 //!
-//! An event prints as its decision's constructor with the fields `session`, `at`, `actor`, `number`, `sample`, then
-//! the decision's own. Every decision writes the schema's one register, so each rests on the one before it and the
-//! store's fold is the decisions in the order the writer received them.
+//! An event prints as its decision's constructor with the fields `session`, `at`, `actor`, `number`, then the
+//! decision's own. Every decision writes the schema's one register, so each rests on the one before it and the store's
+//! fold is the decisions in the order they were made.
 
 use std::convert::Infallible;
-use std::num::NonZeroUsize;
+use std::num::NonZeroU32;
 
-use chrono::{DateTime, Datelike, TimeDelta, Timelike};
+use chrono::{DateTime, Datelike, Timelike};
 use prodrome::event::Actor;
 use prodrome::fold::sole::{One, Only, Whole};
 use prodrome::literal::codec::{Constructor, Fields, Literal, no_arm};
 use prodrome::literal::{Datetime, ProdromeError, Value};
 use prodrome::schema::headed::{Body, Event};
 
-use crate::clocks::RATE;
-use crate::log::{Decision, Entry, Press, Sample};
+use crate::log::{Decision, Opened, Press, Pressed, Rate, Sample, Wall};
 
 /// The one entity the store is about: the looper's session.
 pub const SESSION: &str = "session";
@@ -24,54 +23,47 @@ pub const SESSION: &str = "session";
 /// The only writer of the log.
 pub const ACTOR: &str = "flooper";
 
+/// The clock of a run: its samples in a second, and the wall time of its sample 0 in milliseconds from 1970.
+const OPEN: Constructor = (
+    "Open",
+    &["session", "at", "actor", "number", "rate", "began"],
+);
 const RECORD: Constructor = ("Record", &["session", "at", "actor", "number", "sample"]);
 const STOP: Constructor = ("Stop", &["session", "at", "actor", "number", "sample"]);
 const OVERDUB: Constructor = ("Overdub", &["session", "at", "actor", "number", "sample"]);
 const PLAY: Constructor = ("Play", &["session", "at", "actor", "number", "sample"]);
-/// The target gain as the bits of its `f32`, so that every gain prints and reads back exactly.
-const GAIN: Constructor = (
-    "Gain",
-    &["session", "at", "actor", "number", "sample", "bits"],
-);
-const LENGTH: Constructor = (
-    "Length",
-    &["session", "at", "actor", "number", "sample", "len", "audio"],
-);
 
-/// What the store holds for one decision: the entry, and how many decisions came before it. Two decisions at one
-/// sample can print alike, and the store keeps one event for a print, so the number keeps each its own.
+/// What the store holds for one decision, and how many decisions came before it. Two decisions at one sample can print
+/// alike, and the store keeps one event for a print, so the number keeps each its own.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Numbered {
     pub number: u64,
-    pub entry: Entry,
+    pub decision: Decision,
 }
 
 /// The Prodrome's event of a decision.
 pub type Stored = Event<Numbered>;
 
-/// The event that records `entry` as decision number `number`.
+/// The event that records `decision` as number `number`. Its instant is the wall time at which its run began; how far
+/// into the run a press was is its sample.
 #[must_use]
-pub fn stored(number: u64, entry: Entry) -> Stored {
+pub fn stored(number: u64, began: Wall, decision: Decision) -> Stored {
     let actor = Actor::new(ACTOR).expect("the actor's name is lowercase letters");
     Event::of(
         SESSION.to_owned(),
-        instant(entry.at),
+        instant(began),
         actor,
-        Numbered { number, entry },
+        Numbered { number, decision },
     )
 }
 
-/// The last sample whose instant is a date of the calendar: 9999-12-31 at 23:59:59.
-const LAST: u64 = 253_402_300_799 * RATE as u64;
+/// The last millisecond of the Prodrome's calendar: 9999-12-31 at 23:59:59.999.
+const LAST: u64 = 253_402_300_799_999;
 
-/// Sample `at` of the audio clock as the instant that far from 1970. Later than [`LAST`], the instant stops; the
-/// sample field of the print keeps the exact time.
-fn instant(at: Sample) -> Datetime {
-    let at = at.0.min(LAST);
-    let rate = u64::from(RATE);
-    let since = TimeDelta::seconds(i64::try_from(at / rate).expect("under 2.6e11 seconds"))
-        + TimeDelta::microseconds(i64::try_from(at % rate * 1_000_000 / rate).expect("under 1e6"));
-    let when = DateTime::UNIX_EPOCH.naive_utc() + since;
+/// The wall time as the Prodrome writes it. Later than [`LAST`], the instant stops; [`OPEN`] keeps the exact time.
+fn instant(Wall(millis): Wall) -> Datetime {
+    let millis = i64::try_from(millis.min(LAST)).expect("under 2.6e14");
+    let when = DateTime::from_timestamp_millis(millis).expect("a date of the calendar");
     Datetime::new(
         when.year(),
         when.month(),
@@ -92,39 +84,47 @@ impl Body for Numbered {
 
     const NAME: &'static str = "Decision";
 
-    const EVENTS: &'static [Constructor] = &[RECORD, STOP, OVERDUB, PLAY, GAIN, LENGTH];
+    const EVENTS: &'static [Constructor] = &[OPEN, RECORD, STOP, OVERDUB, PLAY];
 
     fn writes(&self) -> impl Iterator<Item = Only> {
         [Only].into_iter()
     }
 
     fn fields(&self) -> (Constructor, Vec<Value>) {
-        let (constructor, own) = match self.entry.decision {
-            Decision::Press(Press::Record) => (RECORD, Vec::new()),
-            Decision::Press(Press::Stop) => (STOP, Vec::new()),
-            Decision::Press(Press::Overdub) => (OVERDUB, Vec::new()),
-            Decision::Press(Press::Play) => (PLAY, Vec::new()),
-            Decision::Press(Press::Gain(gain)) => (GAIN, vec![gain.to_bits().to_value()]),
-            Decision::Length { len, audio } => {
-                (LENGTH, vec![len.get().to_value(), audio.to_value()])
+        let (constructor, own) = match self.decision {
+            Decision::Opened(Opened { rate, began }) => {
+                (OPEN, vec![rate.hertz().to_value(), began.0.to_value()])
+            }
+            Decision::Pressed(Pressed { at, press }) => {
+                let constructor = match press {
+                    Press::Record => RECORD,
+                    Press::Stop => STOP,
+                    Press::Overdub => OVERDUB,
+                    Press::Play => PLAY,
+                };
+                (constructor, vec![at.0.to_value()])
             }
         };
-        let leading = [self.number.to_value(), self.entry.at.0.to_value()];
+        let leading = [self.number.to_value()];
         (constructor, leading.into_iter().chain(own).collect())
     }
 
     fn parse(fields: &mut Fields) -> Result<Stored, ProdromeError> {
+        let pressed = |fields: &mut Fields, press| {
+            let at = Sample(fields.get("sample")?);
+            Ok::<_, ProdromeError>(Decision::Pressed(Pressed { at, press }))
+        };
         let decision = match fields.name() {
-            "Record" => Decision::Press(Press::Record),
-            "Stop" => Decision::Press(Press::Stop),
-            "Overdub" => Decision::Press(Press::Overdub),
-            "Play" => Decision::Press(Press::Play),
-            "Gain" => Decision::Press(Press::Gain(f32::from_bits(fields.get("bits")?))),
-            "Length" => Decision::Length {
-                len: NonZeroUsize::new(fields.get("len")?)
-                    .ok_or_else(|| ProdromeError::invalid("Length.len is zero"))?,
-                audio: fields.get("audio")?,
-            },
+            "Open" => Decision::Opened(Opened {
+                rate: NonZeroU32::new(fields.get("rate")?)
+                    .map(Rate)
+                    .ok_or_else(|| ProdromeError::invalid("Open.rate is zero"))?,
+                began: Wall(fields.get("began")?),
+            }),
+            "Record" => pressed(fields, Press::Record)?,
+            "Stop" => pressed(fields, Press::Stop)?,
+            "Overdub" => pressed(fields, Press::Overdub)?,
+            "Play" => pressed(fields, Press::Play)?,
             other => return Err(no_arm(Self::NAME, other)),
         };
         Ok(Event::of(
@@ -133,10 +133,7 @@ impl Body for Numbered {
             fields.get("actor")?,
             Numbered {
                 number: fields.get("number")?,
-                entry: Entry {
-                    at: Sample(fields.get("sample")?),
-                    decision,
-                },
+                decision,
             },
         ))
     }
@@ -146,36 +143,36 @@ impl Body for Numbered {
 mod tests {
     use prodrome::event::{canonical, parse_event};
     use prodrome::schema::headed::Constructors;
+    use proptest::prelude::*;
 
     use super::*;
 
-    /// Each decision's print parses back to it, whatever the sample, even one past the calendar.
-    #[test]
-    fn a_print_parses_back_to_its_decision() {
-        let audio = crate::blob::name_of(&[0.5; 4]);
-        let len = NonZeroUsize::new(7).expect("a length");
-        let decisions = [
-            Decision::Press(Press::Record),
-            Decision::Press(Press::Stop),
-            Decision::Press(Press::Overdub),
-            Decision::Press(Press::Play),
-            Decision::Press(Press::Gain(0.3)),
-            Decision::Length { len, audio },
-        ];
-        for at in [0, 48_000, 123_457, u64::MAX] {
-            for decision in decisions {
-                let event = stored(
-                    3,
-                    Entry {
-                        at: Sample(at),
-                        decision,
-                    },
-                );
-                let back: Stored =
-                    parse_event(&Constructors::<Numbered>::default(), &canonical(&event))
-                        .expect("the print parses");
-                assert_eq!(back, event);
-            }
+    fn decisions() -> impl Strategy<Value = Decision> {
+        let opened = (any::<NonZeroU32>(), any::<u64>()).prop_map(|(rate, began)| {
+            Decision::Opened(Opened {
+                rate: Rate(rate),
+                began: Wall(began),
+            })
+        });
+        let presses = [Press::Record, Press::Stop, Press::Overdub, Press::Play];
+        let taken =
+            (any::<u64>(), proptest::sample::select(presses.to_vec())).prop_map(|(at, press)| {
+                Decision::Pressed(Pressed {
+                    at: Sample(at),
+                    press,
+                })
+            });
+        prop_oneof![opened, taken]
+    }
+
+    proptest! {
+        /// Each decision's print parses back to it, whatever the sample, the rate and the clock on the wall.
+        #[test]
+        fn a_print_parses_back_to_its_decision(number: u64, began: u64, decision in decisions()) {
+            let event = stored(number, Wall(began), decision);
+            let back: Stored = parse_event(&Constructors::<Numbered>::default(), &canonical(&event))
+                .expect("the print parses");
+            prop_assert_eq!(back, event);
         }
     }
 }

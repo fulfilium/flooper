@@ -36,6 +36,9 @@ jobs:
           - name: linux program
             keep: .#linux .#linux.cargoArtifacts
             run: nix build .#linux --no-link
+          - name: page and scenes
+            keep: .#default .#wasm .#worklet .#worklet.cargoArtifacts
+            run: scripts/scene.sh
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       # What a run before this one compiled. It only saves time.

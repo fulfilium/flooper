@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/flooper"]
+members = ["crates/*"]
 
 [workspace.package]
 version = "0.0.0"
@@ -9,12 +9,33 @@ rust-version = "1.97"
 license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
+flooper = { path = "crates/flooper" }
+port = { path = "crates/port" }
 # One revision of Prosopon, the one `flake.nix` pins, and the revision of the Prodrome that it pins.
-clocked = { git = "https://github.com/fulfilium/prosopon", rev = "5df9d05666bdc2c3dbd5f689227b5533a2e2fbcc" }
-scene = { git = "https://github.com/fulfilium/prosopon", rev = "5df9d05666bdc2c3dbd5f689227b5533a2e2fbcc" }
+components = { git = "https://github.com/fulfilium/prosopon", rev = "5f579885d182b28ecf5a4f1b656a40a52c7b1e14" }
+prosopon = { git = "https://github.com/fulfilium/prosopon", rev = "5f579885d182b28ecf5a4f1b656a40a52c7b1e14" }
+viewtree = { git = "https://github.com/fulfilium/prosopon", rev = "5f579885d182b28ecf5a4f1b656a40a52c7b1e14", features = ["host"] }
+clocked = { git = "https://github.com/fulfilium/prosopon", rev = "5f579885d182b28ecf5a4f1b656a40a52c7b1e14" }
+scene = { git = "https://github.com/fulfilium/prosopon", rev = "5f579885d182b28ecf5a4f1b656a40a52c7b1e14" }
 prodrome = { package = "prodrome-core", git = "https://github.com/fulfilium/prodrome", rev = "05eb80fc7621627f0394fd5d80f5120280d744c5", default-features = false }
+prodrome_json = { package = "prodrome-json", git = "https://github.com/fulfilium/prodrome", rev = "05eb80fc7621627f0394fd5d80f5120280d744c5" }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+proptest = "1"
+serde = { version = "1", features = ["derive"] }
 
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }
 missing_errors_doc = "allow"
 missing_panics_doc = "allow"
+
+# The laws run the audio thread over some minutes of sound.
+[profile.dev]
+opt-level = 1
+
+# What `wasmOf` of Prosopon builds with.
+[profile.wasm-release]
+inherits = "release"
+opt-level = 3
+codegen-units = 1
+lto = true
+panic = "abort"

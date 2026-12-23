@@ -1,6 +1,6 @@
 [package]
 name = "flooper"
-description = "An audio looper for Linux: a window, a sound card, and the framework's clocks between them"
+description = "An audio looper: the log of what the player decided, and the audio thread that follows it"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,17 +8,13 @@ license.workspace = true
 publish = false
 
 [dependencies]
+chrono.workspace = true
 clocked.workspace = true
-scene.workspace = true
-# The name of a blob is the Prodrome's name of an object: the SHA-256 of its bytes.
+port.workspace = true
 prodrome.workspace = true
-sha2 = "0.10"
-chrono = { version = "0.4", default-features = false, features = ["std"] }
-cpal = "0.18.2"
-winit = "0.30.13"
-softbuffer = "0.4.8"
-tiny-skia = "0.12.0"
-thiserror = "2"
+
+[dev-dependencies]
+proptest.workspace = true
 
 [lints]
 workspace = true

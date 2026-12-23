@@ -2,7 +2,7 @@
 
 This is the list of places where writing this looper needed a guess, a look into a library's source, a piece written by
 hand that looks general, or a way around something. It is kept from the first hour, and part 5 of the work puts it in
-the order of cost. The revisions are Prosopon `5df9d05` and Prodrome `05eb80f`.
+the order of cost. The revisions are Prosopon `5f57988` and Prodrome `05eb80f`.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The chat
 [lalia](https://github.com/fulfilium/lalia) keeps [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md).
@@ -51,10 +51,13 @@ change and gave the same samples, so what follows is about what stands around a 
   hold one `Arc`. The page and the worklet are two instances of a module, each with its own memory. I built the module
   with shared memory, and the linker refused the standard library of the stable toolchain. `serve.mjs` also does not send the
   two headers that shared memory needs.
-- **Did:** in the trial, kept both ends in the worklet's module and wrote messages by hand from the page to one of them.
+- **Did:** in the trial, kept both ends in the worklet's module and wrote messages by hand from the page to one of them. Then
+  wrote [`crates/port`](../crates/port/src/lib.rs). A port has no capacity and does not say that it is full, so a message is
+  sent on a permission, and the permission comes back when the reader's queue has the value.
 - **Would serve:** a buffer across a port. The page holds a `Write`, the worklet a `Read`, and the host carries what is between
   them. The law is that a queue, a port and a queue read as one queue, later, and the same for a latest. With it, §8 of the note
-  ("a part on another clock becomes a buffer end") is true in a browser.
+  ("a part on another clock becomes a buffer end") is true in a browser. `crates/port` names nothing of a looper and can move
+  as it is, once 11 is served.
 
 ### 5. No document says how a page meets a clock that is not its own
 
@@ -62,7 +65,10 @@ change and gave the same samples, so what follows is about what stands around a 
 - **Looked:** the machines note, §1, §8 and §13. It names the bridge between clocks and says that the browser host is not
   built. `docs/DESIGN.md` has no word on it.
 - **Did:** wrote the answer in [`design.md`](design.md), "How a page and a sound meet".
-- **Would serve:** that section in Prosopon's documents, once part 2 has shown that it holds.
+- **Would serve:** that section in Prosopon's documents. Part 2 built it, and found two things that it did not say. A clock that
+  is held up makes no samples while the page's clock goes on. And a machine's tick 0 is not the browser's sample 0: a worklet
+  begins some 40 ms after the clock that it is on. Without the second, every press was late by that much, and the loop still
+  came round exactly, so no law of the machine saw it.
 
 ### 6. A press has no sample
 
@@ -70,7 +76,8 @@ change and gave the same samples, so what follows is about what stands around a 
 - **Looked:** the machines note, §4, which proposes `At`, the tick at which a press takes effect, and says that it waits
   for flooper.
 - **Did:** in the trial, gave each press at the same block on both sides. In the crate as it is, a press takes effect when it
-  is taken out of the queue, so a slow message makes a longer loop.
+  is taken out of the queue, so a slow message makes a longer loop. Since part 2 a press carries its sample, and the looper
+  takes back what it did after that sample (`Tape::turn` in `sound.rs`).
 - **Would serve:** `At<C, T>`: a value with the time of `C` at which it holds, and a queue whose reader takes each value as of
   its time. This is lalia's 12 on another clock: there a press has no instant, here it has no sample.
 
@@ -78,8 +85,10 @@ change and gave the same samples, so what follows is about what stands around a 
 
 - **Wanted:** to sample a reading of the audio clock at a frame.
 - **Looked:** `scene::Time`. It is "a time in seconds from the start of the run", for every clock.
-- **Did:** nothing yet. The Linux window has the fault already: it stamps a reading with the time since the first sample
-  and samples it at the time since the window was made. The compiler has nothing to object, and the meter and the hand stand
+- **Did:** met the same fault in the log. It kept samples of two sessions, whose clocks both began at 0, and they could be
+  compared. Now a log is a list of runs, and a sample is read only in its run (`Run` in `log.rs`). And `heard.rs` is the one way
+  from the page's clock to the looper's. The Linux window had the fault: it stamped a reading with the time since the first sample
+  and sampled it at the time since the window was made. The compiler had nothing to object, and the meter and the hand stood
   still between two readings when the window began later.
 - **Would serve:** `Time<C>`, made from a tick of `C`, and one way from `Time<A>` to `Time<B>`: a pair of readings of both
   clocks at one moment, which is what a browser's `getOutputTimestamp` gives.
@@ -97,9 +106,10 @@ change and gave the same samples, so what follows is about what stands around a 
 - **Wanted:** a second, small module and a second script.
 - **Looked:** `wasmOf` and `pageOf` in `flake.nix`, and `web/tsconfig.json`. `wasmOf` always runs `wasm-bindgen`, which this
   module does not need. `pageOf` bundles `main.ts` alone, and its types do not know `AudioWorkletProcessor`.
-- **Did:** in the trial, compiled with cargo and wrote plain JavaScript. The page compiles the module and hands it to the
-  worklet, which has no `fetch` and no `TextDecoder`.
-- **Would serve:** `pageOf { scripts = [ "main.ts" "worklet.ts" ] }`, and the worklet's few types in the framework.
+- **Did:** wrote the build of the module again in this flake, with the flags of `wasm-opt` copied, because `wasm-bindgen` fails
+  on a module that has none of it. The worklet's script is plain JavaScript, which nothing checks. The page compiles the module and
+  hands it to the worklet, which has no `fetch` and no `TextDecoder`.
+- **Would serve:** `wasmOf { bindgen = false; }`, `pageOf { scripts = [ "main.ts" "worklet.ts" ] }`, and the worklet's few types in the framework.
 
 ### 10. A scene has no line at an angle
 
@@ -111,8 +121,56 @@ change and gave the same samples, so what follows is about what stands around a 
 - **Would serve:** `Item::Fill` with a `Frame`, as a group has it. The documents could also say that a drawing which changes
   seldom is a layer, whether or not it is text.
 
+### 11. A new kind of buffer cannot be made outside `clocked`
+
+- **Wanted:** a buffer whose writing end is a port, with the ends that the kit's own buffers have.
+- **Looked:** `clocked::buffer`. The kind of a buffer and the making of its ends are private.
+- **Did:** a type of my own beside each end. The worklet moves a value from the port into a `Queue` before each block, so a value
+  waits in two places.
+- **Would serve:** the trait of a buffer's kind in public, with its law, or the port among the kinds that exist.
+
+### 12. A driver that is stepped by another has no tick to step by
+
+- **Wanted:** the browser calls for a block, and before that block a message comes in, on the same clock.
+- **Looked:** `Runner`. It gives the ticks of a block, and only while it runs one. `Periodic::RATE` is a constant, and a browser
+  says its rate when it runs: 44,100 here and 48,000 there.
+- **Did:** `for t in runner.block(1)` for the messages (`stepped.rs`). The samples are ticks of a clock without a rate, and the rate
+  stands in the log beside them.
+- **Would serve:** `Runner::now(&self) -> Tick<C>`, and a clock whose period is a value that its runner holds.
+
+## The page, in part 2
+
+### 13. A page with effects of its own has to dress them as posts
+
+- **Wanted:** four effects that are this program's: ask for the microphone, ask what is heard, send a decision, hear the end.
+- **Looked:** `prosopon::Effect` and `web/src/prosopon/plain.ts`. The set of effects is closed. Lalia has a path `/device`
+  that no server answers.
+- **Did:** the same: `Effect::Post` to `/microphone`, `/heard` and `/sound`, which `main.ts` takes apart again by their text. A
+  misspelt path is found when it runs. "The person said no" is the number 403, as if a server had said it.
+- **Would serve:** one more parameter: `Effect<Ask, Parcel, Never, Own>`, performed by a `perform` that `plain.mount` takes and that
+  is typed by the wire, as the readings are.
+
+### 14. The scene's browser takes no flags
+
+- **Wanted:** a browser whose microphone is a file.
+- **Looked:** `web/harness/cdp.ts`. The flags are a list in it, and `PROSOPON_CHROMIUM` names a program.
+- **Did:** `scripts/scene.sh` writes a program that starts Chromium with three flags more, and names that.
+- **Would serve:** `suite(name, { flags })`, or `PROSOPON_CHROMIUM_FLAGS`.
+
+### 15. A program that holds a store cannot be a program
+
+- **Wanted:** the session, with its log, in the page's model.
+- **Looked:** `viewtree::host::Hosted`, which asks that a model can be cloned. `Program` does not, and its documentation does not say
+  that a page will. `MemoryStore` cannot be cloned at the revision that Prosopon pins.
+- **Did:** `Clone for Log` writes every decision again into a new store.
+- **Would serve:** `MemoryStore: Clone`. A later revision of the Prodrome has it (`74031eb`), so what is missing is the pin.
+
 ## What this adds to the list of lalia
 
+- **Its 12, a press has no time.** The looper needs two things of a press that its page is not told: when the finger came down,
+  and to act then and not at the click, which comes when the finger leaves. `main.ts` listens for the first by itself, and hands
+  the moment over beside the framework. The second waits for part 3.
+- **Its 20, the list of files for a scene.** `web/harness/` serves it. This repository copies one directory and names no file.
 - **Its 8, a button that is quiet.** The looper has one act that is large and two that are beside it. All three would be
   equally strong with `components::button`.
 - **Its 27, a program's state on the device.** Lalia keeps a thousand short texts. A looper keeps up to eleven megabytes

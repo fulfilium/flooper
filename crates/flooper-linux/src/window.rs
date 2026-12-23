@@ -20,11 +20,8 @@ use winit::window::{Window, WindowId};
 use crate::canvas::Skia;
 use crate::clocks::{Deadlines, Frame, Typing};
 use crate::font::Pixels;
-use crate::log::Press;
-use crate::panel::{Drawn, Look, Panel, SIZE};
-
-/// How far one press of an arrow key moves the gain.
-const STEP: f32 = 0.1;
+use crate::panel::{Look, Panel, SIZE, Sent};
+use flooper::log::{Press, Run};
 
 /// The frame the window draws at least this often.
 const FRAME: Duration = Duration::from_millis(16);
@@ -39,8 +36,6 @@ fn scale(window: &Window) -> f32 {
 #[derive(Clone, Copy)]
 enum Command {
     Press(Press),
-    Louder,
-    Quieter,
     Quit,
 }
 
@@ -50,8 +45,6 @@ fn command(key: &Key) -> Option<Command> {
         Key::Character("s" | "S") => Some(Command::Press(Press::Stop)),
         Key::Character("o" | "O") => Some(Command::Press(Press::Overdub)),
         Key::Character("p" | "P") => Some(Command::Press(Press::Play)),
-        Key::Named(NamedKey::ArrowUp) => Some(Command::Louder),
-        Key::Named(NamedKey::ArrowDown) => Some(Command::Quieter),
         Key::Named(NamedKey::Escape) => Some(Command::Quit),
         _ => None,
     }
@@ -62,7 +55,6 @@ struct Open {
     window: Arc<Window>,
     surface: Surface<Arc<Window>, Arc<Window>>,
     pointer: Point,
-    last: Drawn,
     titled: Instant,
 }
 
@@ -85,7 +77,10 @@ impl App {
         let now =
             Time::from_nanos(u64::try_from(self.start.elapsed().as_nanos()).unwrap_or(u64::MAX));
         let look = Look { now, key, pointer };
-        open.last = self.frames.step(&mut self.panel, look);
+        match self.frames.step(&mut self.panel, look) {
+            Sent::Nothing | Sent::Queued(_) => {}
+            Sent::Refused(press) => eprintln!("the sound card is held up; {press:?} was not taken"),
+        }
         self.typing.step(&mut self.typesetter, ());
 
         let size = open.window.inner_size();
@@ -123,18 +118,8 @@ impl App {
     }
 
     fn pressed(&mut self, event: &ActiveEventLoop, key: &Key) {
-        let gain = self
-            .open
-            .as_ref()
-            .map_or(1.0, |open| open.last.seen.reading.state.gain);
         match command(key) {
             Some(Command::Press(press)) => self.frame(Some(press), None),
-            Some(Command::Louder) => {
-                self.frame(Some(Press::Gain((gain + STEP).min(2.0))), None);
-            }
-            Some(Command::Quieter) => {
-                self.frame(Some(Press::Gain((gain - STEP).max(0.0))), None);
-            }
             Some(Command::Quit) => event.exit(),
             None => {}
         }
@@ -166,10 +151,6 @@ impl ApplicationHandler for App {
                     window,
                     surface,
                     pointer: Point { x: 0.0, y: 0.0 },
-                    last: Drawn {
-                        seen: crate::sound::Seen::REST,
-                        sent: crate::panel::Sent::Nothing,
-                    },
                     titled: Instant::now(),
                 });
             }
@@ -225,12 +206,13 @@ impl ApplicationHandler for App {
     }
 }
 
-/// Opens the window and runs it until it is closed; the sound card's callbacks and the writer's thread run beside it.
+/// Opens the window and runs it until it is closed; the sound card's callbacks run beside it. Answers what was
+/// decided.
 pub fn run(
     panel: Panel,
     typesetter: Typesetter<Typing, Pixels, 8>,
     deadlines: Arc<Deadlines>,
-) -> Result<(), winit::error::EventLoopError> {
+) -> Result<Vec<Run>, winit::error::EventLoopError> {
     let mut app = App {
         panel,
         typesetter,
@@ -240,5 +222,6 @@ pub fn run(
         start: Instant::now(),
         open: None,
     };
-    EventLoop::new()?.run_app(&mut app)
+    EventLoop::new()?.run_app(&mut app)?;
+    Ok(app.panel.log().runs())
 }
