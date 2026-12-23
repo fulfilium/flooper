@@ -1,0 +1,26 @@
+[package]
+name = "flooper-page"
+description = "The looper's page: what a person sees and presses, and the log it writes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+components.workspace = true
+flooper.workspace = true
+port.workspace = true
+prodrome_json.workspace = true
+prosopon.workspace = true
+serde.workspace = true
+viewtree.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.127"
+
+[lints]
+workspace = true

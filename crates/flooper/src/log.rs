@@ -50,7 +50,7 @@ pub const TAPE: usize = 60 * 48_000;
 const FULL: NonZeroUsize = NonZeroUsize::new(TAPE).unwrap();
 
 /// What the player decides.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Press {
     Record,
     Stop,
@@ -139,14 +139,21 @@ impl Phase {
         }
     }
 
-    /// What is left of this phase when its clock ends: a loop, stopped. A recording has no end on a clock that is gone.
-    fn reopened(self) -> Phase {
+    /// The length of the loop this phase holds, if it holds one.
+    #[must_use]
+    pub fn len(self) -> Option<NonZeroUsize> {
         match self {
-            Phase::Empty | Phase::Recording { .. } => Phase::Empty,
+            Phase::Empty | Phase::Recording { .. } => None,
             Phase::Stopped { len }
             | Phase::Playing { len, .. }
-            | Phase::Overdubbing { len, .. } => Phase::Stopped { len },
+            | Phase::Overdubbing { len, .. } => Some(len),
         }
+    }
+
+    /// What is left of this phase when its clock ends: a loop, stopped. A recording has no end on a clock that is gone.
+    fn reopened(self) -> Phase {
+        self.len()
+            .map_or(Phase::Empty, |len| Phase::Stopped { len })
     }
 
     /// The fold of a session's runs. Each opens on the loop that the one before it left, stopped.
@@ -223,6 +230,20 @@ impl Default for Log {
     }
 }
 
+/// The same decisions in a store of its own: a store of the Prodrome at this revision cannot be copied.
+impl Clone for Log {
+    fn clone(&self) -> Self {
+        let mut log = Log::default();
+        for Run { opened, presses } in self.runs() {
+            log.record(opened.began, Decision::Opened(opened));
+            for pressed in presses {
+                log.record(opened.began, Decision::Pressed(pressed));
+            }
+        }
+        log
+    }
+}
+
 /// Every session starts at the same genesis, so that the same decisions make the same objects.
 const NONCE: &str = "00000000000000000000000000000000";
 
@@ -262,6 +283,7 @@ impl Log {
 }
 
 /// The one writer of a log, for one run: it decides, and the audio thread follows what it decided.
+#[derive(Clone)]
 pub struct Session {
     log: Log,
     opened: Opened,

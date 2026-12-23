@@ -3,7 +3,7 @@
 
   inputs = {
     # One revision of Prosopon: the one that Cargo.toml names.
-    prosopon.url = "github:fulfilium/prosopon/5df9d05666bdc2c3dbd5f689227b5533a2e2fbcc";
+    prosopon.url = "github:fulfilium/prosopon/5f579885d182b28ecf5a4f1b656a40a52c7b1e14";
     nixpkgs.follows = "prosopon/nixpkgs";
     flake-utils.follows = "prosopon/flake-utils";
     crane.follows = "prosopon/crane";
@@ -15,6 +15,38 @@
         pkgs = import nixpkgs { inherit system; };
         inherit (nixpkgs) lib;
         craneLib = crane.mkLib pkgs;
+        framework = prosopon.lib.${system};
+        rust = lib.fileset.toSource { root = ./.; fileset = lib.fileset.unions [ ./Cargo.toml ./Cargo.lock ./crates ]; };
+
+        # The page: the program's module, the audio thread's, and the script and the styles that are beside them.
+        wasm = framework.wasmOf { crate = "flooper-page"; module = "flooper"; src = rust; };
+        # `wasmOf` runs wasm-bindgen, which refuses a module that has none of it.
+        workletBuild = {
+          pname = "flooper-worklet";
+          version = "0";
+          src = rust;
+          strictDeps = true;
+          doCheck = false;
+          nativeBuildInputs = [ pkgs.lld ];
+          buildPhaseCargoCommand = "cargo build --offline --frozen --profile wasm-release --target wasm32-unknown-unknown -p flooper-worklet";
+        };
+        worklet = craneLib.mkCargoDerivation (workletBuild // {
+          cargoArtifacts = craneLib.buildDepsOnly workletBuild;
+          nativeBuildInputs = [ pkgs.lld pkgs.binaryen ];
+          doInstallCargoArtifacts = false;
+          installPhaseCommand = ''
+            mkdir "$out"
+            wasm-opt -Oz --enable-bulk-memory --enable-bulk-memory-opt --enable-sign-ext --enable-nontrapping-float-to-int \
+              --enable-mutable-globals --enable-multivalue --enable-reference-types \
+              -o "$out/worklet.wasm" target/wasm32-unknown-unknown/wasm-release/flooper_worklet.wasm
+          '';
+        });
+        page = framework.pageOf {
+          name = "flooper";
+          src = ./web/page;
+          inherit wasm;
+          assets = worklet;
+        };
 
         # The Linux program. The sound card's library is linked when it is built; the window's libraries are opened when it
         # starts, so the wrapper puts them on its library path.
@@ -23,7 +55,7 @@
           pname = "flooper";
           version = "0";
           cargoExtraArgs = "-p flooper-linux";
-          src = lib.fileset.toSource { root = ./.; fileset = lib.fileset.unions [ ./Cargo.toml ./Cargo.lock ./crates ]; };
+          src = rust;
           strictDeps = true;
           # CI's part "rust" runs the tests.
           doCheck = false;
@@ -39,11 +71,24 @@
         });
       in
       {
-        packages = { inherit linux; };
+        packages = { default = page; inherit linux wasm worklet; };
+
+        # Serves the page on this machine alone: 127.0.0.1:8788, or the port that an argument names.
+        apps.default = {
+          type = "app";
+          program = toString (pkgs.writeShellScript "flooper" ''
+            exec ${pkgs.nodejs_24}/bin/node ${page}/serve.mjs ${page} "''${1:-8788}"
+          '');
+          meta.description = "Serve the looper on this machine";
+        };
 
         devShells.default = pkgs.mkShell {
-          packages = with pkgs; [ cargo rustc rustfmt clippy pkg-config ];
+          packages = with pkgs; [ cargo rustc rustfmt clippy pkg-config esbuild typescript nodejs_24 chromium ];
           buildInputs = [ pkgs.alsa-lib ];
+          # The browser scene's harness, of the same revision as the page.
+          PROSOPON = prosopon;
+          # A runner has no fonts, and the browser needs one.
+          FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts.minimal ]; };
         };
       });
 }

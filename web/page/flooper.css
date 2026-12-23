@@ -1,0 +1,22 @@
+:root {
+  color-scheme: light dark;
+  font: var(--t-body) / var(--line) var(--f-sans);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+body { margin: 0; }
+.shell { display: flex; flex-direction: column; box-sizing: border-box; min-height: 100dvh; margin: 0 auto; max-width: 30rem; padding: var(--s-3); }
+.parts { flex: 1; }
+
+/* The word of the state is read from where the instrument is. */
+.shell .title { font-size: 3rem; }
+
+.parts, .fold-body { display: grid; align-content: start; gap: var(--s-3); }
+.parts p { margin: 0; }
+.private, .measure { color: var(--ink-muted); }
+.stop:empty, .trouble:empty { display: none; }
+.trouble { padding: var(--s-3); border: 1px solid var(--rule); border-radius: var(--r-card); background: var(--tint); }
+
+/* The one button is under the thumb, and as wide as the page. */
+.shell-act > * { flex: 1; min-height: calc(2 * var(--tap)); font-size: 1.5rem; }

@@ -51,6 +51,7 @@ impl<A: Crosses, B: Crosses> Crosses for (A, B) {
 }
 
 /// The writer's end: how many of its `N` permissions are away.
+#[derive(Clone)]
 pub struct Sends<T, const N: usize> {
     away: usize,
     value: PhantomData<fn(T)>,
