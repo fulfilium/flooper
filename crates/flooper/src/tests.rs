@@ -166,16 +166,20 @@ proptest! {
         prop_assert_eq!(cross(&reading), (Some(reading), None));
     }
 
-    /// A later moment never gets an earlier sample, whatever the driver says in between, and a moment asked again gets
-    /// the answer it got.
+    /// A later moment never gets an earlier sample, whatever the driver says in between, a moment asked again gets the
+    /// answer it got, and no answer is a sample that is not made yet.
     #[test]
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     fn what_is_heard_never_goes_back(
-        asks in proptest::collection::vec((0.0..900.0_f64, 0.0..90_000.0_f64, 0.0..900.0_f64), 1..60),
+        asks in proptest::collection::vec((0.0..900.0_f64, 0.0..90_000.0_f64, 0.0..900.0_f64, 0.0..3_000.0_f64), 1..60),
     ) {
+        let mut made = 0.0;
         let mut map = Heard::new(RATE);
         let mut answers: Vec<(f64, Sample)> = Vec::new();
-        for (moment, heard, said) in asks {
-            let sample = map.at(Said { heard, moment: said }, moment);
+        for (moment, heard, said, more) in asks {
+            made += more;
+            let sample = map.at(Said { heard, moment: said, made }, moment);
+            prop_assert!(sample <= Sample(made as u64));
             for &(other, was) in &answers {
                 prop_assert!(if other < moment { was <= sample } else { sample <= was }, "{} {}", other, moment);
                 prop_assert!(other.total_cmp(&moment).is_ne() || was == sample);

@@ -207,7 +207,14 @@ impl Machine for Panel {
         // A sound of 2^53 samples lasts six thousand years.
         #[allow(clippy::cast_precision_loss)]
         let heard = reading.at.0 as f64;
-        let now = self.heard.at(Said { heard, moment }, moment);
+        let now = self.heard.at(
+            Said {
+                heard,
+                moment,
+                made: heard,
+            },
+            moment,
+        );
         let press = look
             .key
             .or_else(|| look.pointer.and_then(|at| self.scene.hit(at)));

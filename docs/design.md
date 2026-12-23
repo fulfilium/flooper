@@ -122,7 +122,8 @@ the ring: a behaviour, sampled at each frame  ◀── Latest ── a reading,
    hand asks the same at each frame. Both ask one map, so `hand (t) = (heard (t) − from) mod len`, and at a press the hand
    points at the stamp of the press. The reading carries no place; it carries the level and what went wrong. The browser may
    move the map, when a person puts on wireless headphones for example. The map never goes back: a later moment never gets an
-   earlier sample. If it did, a "Stop" could stand before its "Record". Where a browser gives no
+   earlier sample. If it did, a "Stop" could stand before its "Record". And no sample is heard before it is made: when a phone
+   holds the sound, the page's clock goes on, and a map without this bound puts the next press that much in the future. Where a browser gives no
    `getOutputTimestamp`, the sample is the context's `currentTime` less its `outputLatency`, asked at the moment of the press.
 
 **The one general piece is a buffer across a port.** `clocked` has the buffers and a browser has message ports. A port keeps
@@ -191,7 +192,7 @@ writes the tape, and one takes it back; a decision that is on time is the case w
 *What goes:* a special case for each kind of press that is late.
 
 **The map to what is heard.** *Meaning:* a function from the page's moments to samples that never goes back. *Already there:*
-the browser has it, and lets it jump. *Law:* `t ≤ u` gives `heard t ≤ heard u`, whatever the browser says in between. *By
+the browser has it, and lets it jump. *Law:* `t ≤ u` gives `heard t ≤ heard u ≤ made`, whatever the browser says in between. *By
 construction:* the stamp and the hand have no other way to a sample. *What goes:* a second clock in the reading.
 
 **The last layer.** *Meaning:* the second operand of the outermost addition. *Already there:* the log names its interval.

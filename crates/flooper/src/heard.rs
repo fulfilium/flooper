@@ -8,11 +8,13 @@ use crate::log::{Rate, Sample};
 /// A moment of the clock that draws, in milliseconds.
 pub type Moment = f64;
 
-/// What a driver says of its clock: at `moment`, the sample `heard` left the speaker. It may lie between two samples.
+/// What a driver says of its clock: at `moment`, the sample `heard` left the speaker, and it has made `made` samples.
+/// Either may lie between two samples. A clock that is held up makes none, while the moments go on.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Said {
     pub heard: f64,
     pub moment: Moment,
+    pub made: f64,
 }
 
 /// How far back a moment may lie and still be mapped as it was when it was the latest: an event is told of after it
@@ -20,7 +22,8 @@ pub struct Said {
 const KEPT: Moment = 1_000.0;
 
 /// The map. What the driver says may jump, back as well as forward. A later moment never gets an earlier sample, and a
-/// moment that is asked twice gets one answer, for as long as it is less than [`KEPT`] before the latest.
+/// moment that is asked twice gets one answer, for as long as it is less than [`KEPT`] before the latest. No sample is
+/// heard before it is made.
 pub struct Heard {
     rate: Rate,
     /// The moments asked so far, in order, each with its answer. The map is the line between two of them.
@@ -43,7 +46,7 @@ impl Heard {
         let line = |(at, heard): (Moment, f64)| {
             (heard + (moment - at) * f64::from(self.rate.hertz()) / 1e3).max(0.0)
         };
-        let now = line((said.moment, said.heard));
+        let now = line((said.moment, said.heard)).min(said.made);
         let after = self.knots.partition_point(|&(at, _)| at < moment);
         let heard = match (
             after.checked_sub(1).map(|n| self.knots[n]),
