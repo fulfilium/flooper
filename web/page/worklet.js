@@ -38,7 +38,7 @@ registerProcessor(
       const back = this.looper.block()
       out.set(this.samples)
       if (back > 0 || this.asked) {
-        this.looper.read()
+        this.looper.reading()
         this.port.postMessage({ back, asked: this.asked, reading: this.message.slice() })
         this.asked = false
       }

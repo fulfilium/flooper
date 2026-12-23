@@ -3,7 +3,7 @@
 //!
 //! The script writes a message into [`message`] and calls [`arrive`]. For a block it writes the microphone into
 //! [`samples`], calls [`block`], which answers how many permissions go back, and reads the output from the same place.
-//! [`read`] leaves a reading in `message`.
+//! [`reading`] leaves a reading in `message`.
 
 use std::cell::RefCell;
 
@@ -83,7 +83,7 @@ pub extern "C" fn reading_length() -> usize {
 
 /// Leaves in [`message`] how it went, as of the last block.
 #[unsafe(no_mangle)]
-pub extern "C" fn read() {
+pub extern "C" fn reading() {
     LOOPER.with_borrow_mut(Looper::read);
 }
 
