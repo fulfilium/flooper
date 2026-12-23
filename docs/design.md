@@ -29,8 +29,8 @@ decision also has to reach the audio thread, at some sample `r(d) ≥ at(d)`. So
 Before the first of these, what sounds is what the decisions that have arrived say: after "Record", nothing; after
 "Stop" was pressed and not yet heard of, the loop. Before the second, a place gives the sum of the parts that have arrived. So
 two runs with the same decisions and different delays have **the same tapes**, bit for bit, and their outputs may differ
-**only between `at(d)` and `r(d)`** of a decision. In part 2 there is no window and `late` is 0, so the second condition
-always holds.
+**only between `at(d)` and `r(d)`** of a decision, and in the 256 samples after `r(d)` in which the output fades to what the
+decision says. A loop that starts or stops in its middle would click without that fade.
 
 `from` is the sample where the loop began, `len` its length, and `late` the samples between a sound leaving the program
 and the same sound coming back in. Four things follow, and each is a law to test.
@@ -146,6 +146,48 @@ the permission. When there is none, the press is not decided: nothing on the pag
 object for each message. There are only as many messages as permissions: a few for a press, and from part 3 one for each
 frame. When a recording goes to the page to be kept, in part 4, it goes in pieces by the same rule.
 
+### What part 3 settles
+
+**A microphone's sample belongs `late` before it was heard.** The audio thread writes the sample `n` of the microphone at the place
+of `n − late`. A decision at `a` therefore changes the tape only from the thread's sample `a + late` on, and most decisions
+arrive before that: what comes late for the output is early for the tape. One rule serves both. What is written is
+`weight (n − late) · mic (n)`, where `weight` adds the edges of the intervals: a ramp up at each start and a ramp down at each end.
+A ramp has 256 steps, and each weight is a multiple of 1/256, so two ramps add up to one exactly. Each decision carries the `late`
+that it was made with, so that the tapes are a function of the log and the microphone, and of nothing else.
+
+**The shortest interval is 4,800 samples**, a tenth of a second. A press that would end a recording or a layer sooner is a
+bounce of the switch or a slip, and means nothing: what was begun goes on. One rule for a loop and for a layer, and for "Play" and
+for "Stop". A loop that short is a buzz and not a loop. It also bounds how many edges can be waiting.
+
+**A button acts when the finger comes down.** A person who plays in time presses in time, and the framework's click comes when the
+finger leaves. The page's script presses the button for the framework at the moment of the touch, and drops the click that
+follows, wherever it lands. So a press has one moment, and nothing that moved under the finger is pressed.
+
+**What ends something never becomes what throws something away.** "Stop" is at the right under the disc. When it goes, its
+place stays empty. "Clear" is in the upper corner, across the disc from the thumb, and only when the loop is stopped. "Put it back"
+takes the place of "Clear", so a slip is mended where it was made. The rows keep their height in every state, so no button moves.
+
+**"Stop" while recording keeps the recording** and makes no sound: "Stopped", and the disc plays it. To throw it away is a second
+press, on "Clear".
+
+**The sign in the disc shows what a press will do; the word says what is.** Both ways were drawn and looked at small, as from two
+metres: see "What the person sees".
+
+**One question from the page for each frame.** The page asks for a reading, and has one question out at a time. The answer has
+the level for the ring, and what the audio thread found out: the result of the clicks, and whether the microphone hears the
+loop. The program is told only of news.
+
+**The clicks and the leak are two matches.** *The clicks:* five, of alternating sign, added up over the half second after each, so
+that what is not a click cancels. The place of the best match is `late`; a match that does not stand out eight times over the rest
+is "not heard". *The leak:* each second, the output of the last half second against the microphone, at every shift. When three
+seconds in a row match by more than a half, at one shift, the microphone hears the loop. A person who plays the same note as the
+loop matches too, but not at one shift.
+
+**Going away.** When the browser holds the sound (its context is suspended), the page presses "Stop" at the sample at which it stood,
+and says so. A tab in the background that still sounds is left alone.
+
+**Left for part 4:** "Undo" of a layer, and "Earlier" and "Later". They move the last layer, which needs a tape of its own.
+
 ## In time
 
 There is one unknown, `late`: how many samples after its making a sound comes back in through the microphone. It is a
@@ -165,7 +207,7 @@ Echo cancelling, noise suppression and automatic gain are turned off in the requ
 
 - `Log`: a list of `Run { opened: Opened, presses: Vec<Pressed> }`, with `Opened { rate, began }` and
   `Pressed { at: Sample, press: Press }`. Outside its run, a `Pressed` cannot be read out of the log. In part 2
-  `Press::{Record, Overdub, Play, Stop}` is what the crate has; from part 3 `Press::{Record, Overdub, Play, Stop, Undo, PutBack, Clear}`. `Gain` goes in part 2: a device has a volume.
+  `Press::{Record, Overdub, Play, Stop}` is what the crate has; part 3 adds `Clear` and `PutBack`, and part 4 `Undo`. `Gain` goes in part 2: a device has a volume.
 - `Phase::{Empty(Back), Recording { from }, Stopped(Loop), Playing { from, of: Loop }, Adding { from, since, of: Loop }}`.
   A recording has no length, and a stopped loop has no place, so neither can be written.
 - `Loop { len, last: Last }`, with `Last::{None, Sounds(Interval), Undone(Interval)}`. Only the last layer can be undone,
@@ -307,9 +349,7 @@ right.
 2. **The browser as a driver.** The core is split from the Linux program, and the worklet is a small module of its own. The
    port, the runs, the stamp and the one writer. A plain page that records and plays. The law that the worklet and `Stepped`
    give the same samples.
-3. **The page a person uses.** The window, `late`, the hand, every state above, drawn from the built page. Four things in the
-   drawings have to be settled there: "Clear" stands where "Stop" was, and needs a place where no other button stands;
-   the sign in the disc says what is and not what a press does; "Stop" while recording has no line; two presses within a
-   blink make a loop that buzzes.
+3. **The page a person uses.** The window, `late`, the hand, every state above but those of a layer's undo, drawn from the built
+   page. "What part 3 settles" says what the drawings had left open.
 4. **Layers, undo, and the loop kept on the device.** The three tapes; the log and the samples in the browser's storage.
 5. **`what-was-missing.md`, finished**, in the order of what each entry cost.
