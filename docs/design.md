@@ -254,7 +254,7 @@ The disc and its word grew, because the word is what is read from a distance.
 ### The plain page of part 2
 
 Part 2 has a plain page, made of the catalogue's parts, so that the sound can be heard and measured before the page above is
-built. It has the word of the state, the button and "Stop", and a fold with what was measured.
+built. It has the word of the state, the button and "Stop", and a fold with what was measured. [`plain-page/`](plain-page) has a picture of each state.
 
 | State | What the person sees |
 |---|---|
