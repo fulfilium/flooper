@@ -46,6 +46,29 @@ impl Rate {
 /// The longest loop: a minute at 48,000 samples a second.
 pub const TAPE: usize = 60 * 48_000;
 
+/// How many samples after its making a sound comes back in through the microphone. The driver, the loudspeaker, the air and
+/// the microphone each take some; it is one number of a device.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Late(u32);
+
+impl Late {
+    pub const NONE: Late = Late(0);
+
+    /// The most that is allowed for: half a second at 48,000 samples a second.
+    pub const MOST: u32 = 24_000;
+
+    /// The nearest to `samples`.
+    #[must_use]
+    pub fn clamped(samples: u32) -> Late {
+        Late(samples.min(Self::MOST))
+    }
+
+    #[must_use]
+    pub fn samples(self) -> u32 {
+        self.0
+    }
+}
+
 /// The loop that fills the tape.
 const FULL: NonZeroUsize = NonZeroUsize::new(TAPE).unwrap();
 

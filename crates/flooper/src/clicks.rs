@@ -1,0 +1,136 @@
+//! How late this device is, measured: five clicks go out, and the shift at which the microphone matches them is
+//! [`Late`]. The clicks change their sign, and what the microphone gives after each is added up with that sign, so what
+//! is no click cancels.
+
+use std::marker::PhantomData;
+
+use clocked::{Clock, Machine, Tick};
+
+use crate::log::Late;
+
+/// The longest shift that is looked for.
+const WINDOW: usize = Late::MOST as usize;
+
+/// From one click to the next: the window, and a rest in which the room falls silent.
+const APART: usize = WINDOW + 4_000;
+
+/// The sign of each click.
+const SIGNS: [f32; 5] = [1.0, 1.0, -1.0, 1.0, -1.0];
+
+/// Half of a click, in samples: up for this long, then down.
+const HALF: usize = 24;
+
+/// How loud a click is.
+const LOUD: f32 = 0.7;
+
+/// How many times a match has to stand out over the root mean square of all of them.
+const CLEAR: f32 = 8.0;
+
+/// What the clicks found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Found {
+    /// The microphone gave nothing that is like the clicks.
+    Unheard,
+    Heard(Late),
+}
+
+/// The best match so far, and the sum of the squares of all.
+#[derive(Clone, Copy)]
+struct Best {
+    score: f32,
+    shift: usize,
+    squares: f32,
+}
+
+const NONE: Best = Best {
+    score: 0.0,
+    shift: 0,
+    squares: 0.0,
+};
+
+/// The measurement, on the audio clock. It hears the microphone and gives the clicks; once started, it ends by itself.
+pub struct Clicks<C> {
+    /// The samples since it was started.
+    at: Option<usize>,
+    /// What the microphone gave at each shift from a click, added up.
+    heard: Box<[f32]>,
+    best: Best,
+    clock: PhantomData<fn() -> C>,
+}
+
+impl<C> Clicks<C> {
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            at: None,
+            heard: std::iter::repeat_n(0.0, WINDOW + 2 * HALF).collect(),
+            best: NONE,
+            clock: PhantomData,
+        }
+    }
+
+    pub fn start(&mut self) {
+        self.at = Some(0);
+        self.best = NONE;
+    }
+
+    /// The match of the click with what was heard from `shift` on.
+    fn score(&self, shift: usize) -> f32 {
+        let (up, down) = self.heard[shift..shift + 2 * HALF].split_at(HALF);
+        (up.iter().sum::<f32>() - down.iter().sum::<f32>()).abs()
+    }
+
+    // A window is far below 2^24 samples.
+    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+    fn found(&self) -> Found {
+        let usual = (self.best.squares / WINDOW as f32).sqrt();
+        if self.best.score > CLEAR * usual {
+            Found::Heard(Late::clamped(self.best.shift as u32))
+        } else {
+            Found::Unheard
+        }
+    }
+}
+
+impl<C> Default for Clicks<C> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// A sample of the clicks, and at the last one what was found.
+impl<C: Clock> Machine for Clicks<C> {
+    type Clock = C;
+    type In<'t> = f32;
+    type Out = (f32, Option<Found>);
+    fn step(&mut self, _: Tick<C>, mic: f32) -> (f32, Option<Found>) {
+        let Some(at) = self.at else {
+            return (0.0, None);
+        };
+        let (click, shift) = (at / APART, at % APART);
+        let Some(sign) = SIGNS.get(click) else {
+            self.at = None;
+            return (0.0, Some(self.found()));
+        };
+        self.at = Some(at + 1);
+        if let Some(heard) = self.heard.get_mut(shift) {
+            *heard = if click == 0 { 0.0 } else { *heard } + sign * mic;
+            // In the last window each sum is whole as soon as it is written, so its matches are looked at one by one.
+            if click == SIGNS.len() - 1
+                && let Some(shift) = (shift + 1).checked_sub(2 * HALF)
+            {
+                let score = self.score(shift);
+                self.best.squares += score * score;
+                if score > self.best.score {
+                    (self.best.score, self.best.shift) = (score, shift);
+                }
+            }
+        }
+        let out = match shift / HALF {
+            0 => sign * LOUD,
+            1 => -sign * LOUD,
+            _ => 0.0,
+        };
+        (out, None)
+    }
+}

@@ -3,7 +3,9 @@
 //! clock. There is no driver in here: a sound card, a browser and a test each step it.
 
 pub mod crossing;
+pub mod clicks;
 pub mod heard;
+pub mod leak;
 pub mod log;
 pub mod sound;
 pub mod stepped;
