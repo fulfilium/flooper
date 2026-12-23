@@ -19,10 +19,11 @@ addEventListener("click", e => ([moment, down] = [down ?? e.timeStamp, null]), {
 
 let playing: sound.Sound | null = null
 
-// The person's no is the browser's `NotAllowedError`; every other fault is a microphone that is not there.
+// The person's no is the browser's `NotAllowedError`; another of its exceptions is a microphone that is not there, and what
+// is none of its exceptions is a fault of the page.
 const unheard = (fault: unknown): Answer => ({
   type: "Refused",
-  status: fault instanceof DOMException && fault.name === "NotAllowedError" ? 403 : 404,
+  status: !(fault instanceof DOMException) ? 500 : fault.name === "NotAllowedError" ? 403 : 404,
   words: String(fault),
 })
 

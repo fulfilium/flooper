@@ -26,7 +26,7 @@ pub enum Stage {
     Asked,
     Without(Lack),
     Sounding(Box<Sounding>),
-    /// The audio thread ended by itself.
+    /// The audio thread ended by itself, or did not begin.
     Broken,
 }
 
@@ -314,8 +314,9 @@ impl FromJson for Report {
     }
 }
 
-/// What a browser answers when the person said no to the microphone.
+/// What the page's script answers when the person said no to the microphone, and when there is none.
 const REFUSED: u16 = 403;
+const MISSING: u16 = 404;
 
 /// What the page says, read once.
 fn heard(input: Input<viewtree::Text>) -> Option<Msg> {
@@ -325,7 +326,8 @@ fn heard(input: Input<viewtree::Text>) -> Option<Msg> {
             answer,
         } => Some(match answer {
             Answer::Refused { status, .. } if status == REFUSED => Msg::Lacks(Lack::Refused),
-            Answer::Refused { .. } | Answer::Unreached => Msg::Lacks(Lack::Missing),
+            Answer::Refused { status, .. } if status == MISSING => Msg::Lacks(Lack::Missing),
+            Answer::Refused { .. } | Answer::Unreached => Msg::Broke,
             Answer::Done { .. } => answered(answer).map_or(Msg::Broke, Msg::Began),
         }),
         Input::Answered {

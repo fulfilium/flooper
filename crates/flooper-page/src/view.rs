@@ -38,9 +38,9 @@ pub fn page(model: &Model) -> Page {
         ),
         Stage::Sounding(sounding) => looping(model, sounding),
         Stage::Broken => frame(
-            "The sound stopped",
+            "The sound broke",
             Back::Nowhere,
-            label("The loop is gone. Open this page again to start anew."),
+            label("Nothing plays, and the loop is gone. Open this page again to start anew."),
         ),
     }
 }

@@ -15,6 +15,7 @@ const { page, scene } = await suite("play")
 const TAP = `registerProcessor("tap", class extends AudioWorkletProcessor {
   process([[microphone], [out]]) {
     const block = x => x === undefined ? new Float32Array(128) : x.slice()
+    if (this.began === undefined) this.port.postMessage(this.began = currentFrame)
     this.port.postMessage([block(microphone), block(out)])
     return true
   }
@@ -25,13 +26,22 @@ await page.beforeEveryDocument(`
     await added.call(this, URL.createObjectURL(new Blob([${JSON.stringify(TAP)}], { type: "text/javascript" })))
     return added.call(this, url)
   }
+  // The sample that is heard when the finger comes down, as the browser's clock counts them.
+  addEventListener("pointerdown", e => {
+    if (window.sounding === undefined) return
+    const { contextTime, performanceTime } = sounding.getOutputTimestamp()
+    window.pressed = (contextTime + (e.timeStamp - performanceTime) / 1000) * sounding.sampleRate
+  }, true)
   const connect = AudioNode.prototype.connect
   AudioNode.prototype.connect = function (to, ...rest) {
     if (this instanceof MediaStreamAudioSourceNode) {
       window.sounding = this.context
       window.tapped = []
       window.tap = new AudioWorkletNode(this.context, "tap", { numberOfInputs: 2, numberOfOutputs: 0, channelCount: 1, channelCountMode: "explicit" })
-      window.tap.port.onmessage = e => window.tapped.push(e.data)
+      window.tap.port.onmessage = first => {
+        window.tapBegan = first.data
+        window.tap.port.onmessage = e => window.tapped.push(e.data)
+      }
       connect.call(this, window.tap, 0, 0)
     }
     if (to instanceof AudioDestinationNode) connect.call(this, window.tap, 0, 1)
@@ -47,6 +57,7 @@ type Heard = {
   readonly rate: number
   readonly silence: boolean
   readonly length: number
+  readonly closed: number
   readonly entered: number
   readonly firstTurn: number
   readonly laterTurns: number
@@ -66,7 +77,7 @@ const LISTEN = `(() => {
   while (turn < out.length && out[turn] === microphone[turn - length]) turn++
   let wrong = 0
   for (let n = turn; n < out.length; n++) if (out[n] !== microphone[n - length * (2 + Math.floor((n - turn) / length))]) wrong++
-  return { rate: sounding.sampleRate, silence: first > 0, length, entered: length - (turn - first), firstTurn: turn - first, laterTurns: (out.length - turn) / length, wrong }
+  return { rate: sounding.sampleRate, silence: first > 0, length, closed: tapBegan + turn - length - pressed, entered: length - (turn - first), firstTurn: turn - first, laterTurns: (out.length - turn) / length, wrong }
 })()`
 
 // Every place of the loop gives what it gave before, or that and what was played while a layer was added.
@@ -103,7 +114,8 @@ scene("a person records, hears it come round exactly, adds to it, and stops", as
   const heard = await page.evaluate<Heard>(LISTEN)
   assert.ok(heard.silence, "nothing sounds before the loop is closed")
   assert.ok(heard.length > 1.3 * heard.rate && heard.length < 4 * heard.rate, `a loop of ${heard.length} samples`)
-  assert.ok(heard.entered >= 0 && heard.entered < heard.rate / 2, `the loop enters ${heard.entered} samples late`)
+  assert.ok(Math.abs(heard.closed) < 0.006 * heard.rate, `the loop closes ${heard.closed} samples from where it was pressed`)
+  assert.ok(heard.entered > 0 && heard.entered < heard.rate / 2, `the loop enters ${heard.entered} samples late`)
   assert.ok(heard.laterTurns > 0.5, `${heard.laterTurns} later turns`)
   assert.equal(heard.wrong, 0)
 
@@ -190,7 +202,8 @@ scene("the sound is held up, falls behind, and ends", async () => {
 
   await page.evaluate("void (MessagePort.prototype.postMessage = function () { at_once.call(this, new Uint8Array(9).fill(255)) })")
   await press("Play it")
-  await says("The sound stopped")
+  await says("The sound broke")
+  await page.waitFor("sounding.state === 'closed'")
   await picture("broken")
 })
 
