@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  # Each part needs nothing from another. scripts/check.sh reads this list, so it is written once. `keep` names the Nix
+  # builds of a part that the default branch saves.
+  part:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: rust
+            run: |
+              cargo fmt --check
+              cargo clippy --locked --workspace --all-targets -- -D warnings
+              cargo test --locked --workspace
+          - name: linux program
+            keep: .#linux .#linux.cargoArtifacts
+            run: nix build .#linux --no-link
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      # What a run before this one compiled. It only saves time.
+      - name: Restore what was compiled
+        id: cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: &kept |
+            ~/nix-cache
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ci-${{ matrix.name }}-${{ hashFiles('flake.nix', 'flake.lock') }}-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
+          restore-keys: ci-${{ matrix.name }}-${{ hashFiles('flake.nix', 'flake.lock') }}-${{ hashFiles('Cargo.lock') }}-
+      - run: mkdir -p "$HOME/nix-cache"
+      - uses: cachix/install-nix-action@2126ae7fc54c9df00dd18f7f18754393182c73cd # v31.9.1
+        with:
+          extra_nix_config: |
+            extra-substituters = file:///home/runner/nix-cache?trusted=1
+      - name: ${{ matrix.name }}
+        shell: nix develop --command bash -euo pipefail {0}
+        run: ${{ matrix.run }}
+      - name: Gather the Nix builds to keep
+        if: github.ref == 'refs/heads/main'
+        env:
+          KEEP: ${{ matrix.keep }}
+        run: |
+          if [[ -n "$KEEP" ]]; then
+            nix build --no-link $KEEP
+            rm -rf "$HOME/nix-cache"
+            nix copy --to "file://$HOME/nix-cache?compression=zstd" $KEEP
+          fi
+      - name: Save what was compiled
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: *kept
+          key: ${{ steps.cache.outputs.cache-primary-key }}
