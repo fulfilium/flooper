@@ -68,8 +68,9 @@ clock that is faster than 48,000 a second.
 **For the sound it is true, and we ran it.** We compiled `sound.rs`, `log.rs` and `clocks.rs` as they are for
 `wasm32-unknown-unknown` and stepped them in an `AudioWorklet`, 128 samples at a time. Chromium 159 rendered 20 seconds of
 a synthetic microphone with 13 presses, and the same Rust did so as a Linux program. All 960,000 samples had the same bits.
-The module had 28 KB, imported nothing, and allocated nothing in its blocks. That was a trial outside this repository;
-part 2 makes it a test inside it.
+The module had 28 KB, imported nothing, and allocated nothing in its blocks. That was a trial outside this repository.
+Inside it, `web/e2e/stepped.test.ts` compares the page's own worklet with `Stepped`, sample by sample, with 11 decisions
+that arrive up to a second late.
 
 A driver is a way of cutting the stream of samples into blocks, and nothing else. Two drivers are one when
 `run (xs ++ ys) = run xs, then run ys`: the cut does not reach the output. `Sound` has this law for its samples. It fails
@@ -123,7 +124,9 @@ the ring: a behaviour, sampled at each frame  ◀── Latest ── a reading,
    points at the stamp of the press. The reading carries no place; it carries the level and what went wrong. The browser may
    move the map, when a person puts on wireless headphones for example. The map never goes back: a later moment never gets an
    earlier sample. If it did, a "Stop" could stand before its "Record". And no sample is heard before it is made: when a phone
-   holds the sound, the page's clock goes on, and a map without this bound puts the next press that much in the future. Where a browser gives no
+   holds the sound, the page's clock goes on, and a map without this bound puts the next press that much in the future. The
+   samples are the looper's own: its sample 0 is the first that it made, and the browser's clock runs for some 40 ms before
+   that. The worklet says at which of the browser's samples it began, and the map takes that off. Where a browser gives no
    `getOutputTimestamp`, the sample is the context's `currentTime` less its `outputLatency`, asked at the moment of the press.
 
 **The one general piece is a buffer across a port.** `clocked` has the buffers and a browser has message ports. A port keeps
@@ -255,14 +258,14 @@ built. It has the word of the state, the button and "Stop", and a fold with what
 
 | State | What the person sees |
 |---|---|
-| Before | "Ready". "Record what you play. Your browser asks for the microphone first." The foot says that no sound leaves the device. |
-| The browser asks | "Waiting". "Say yes to the microphone." |
-| Refused, or no microphone | The words of the drawings, and "Try again". |
+| Before | "Ready". "Record what you play. It comes round again, and you add more on top. Your browser asks for the microphone first." A line says that no sound leaves the device. |
+| The browser asks | "Waiting". "Your browser asks for the microphone. Say yes, and it records at once." |
+| Refused, or no microphone | "No microphone", and what to do: allow it beside the page's address, or plug one in. "Record" asks again. |
 | Recording, playing, adding, stopped | The word of the state, and the button that says what it does next. |
 | Just tapped | The word changes in the same step, because the page decides. |
 | The sound takes no more presses | "The sound is held up, and this press was not taken. Wait until it plays, then press again." The state does not change. |
 | A press came more than a second late | "The sound fell behind, and a piece of what you played is missing. Record it again." |
-| The sound broke | "The sound stopped. Open this page again." There is no loop left to play. |
+| The sound broke | "The sound broke. Nothing plays, and the loop is gone. Open this page again to start anew." There is no loop left to play. |
 
 ### The states of pressing the one button
 

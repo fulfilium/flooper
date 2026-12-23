@@ -3,29 +3,46 @@
 An audio looper that you play in the browser. Press the button and play a few seconds. Press it again, and what you
 played comes round and round while you add more on top.
 
-**The page is not built yet.** What works today is the looper as a program for Linux, with a window and a sound card. The
-page's audio thread is next. [`docs/design.md`](docs/design.md) says what a looper means, shows each state of the page and
-gives the order of the work.
-
-## Try it on Linux
+## Play it
 
 With [Nix](https://nixos.org) installed:
+
+```
+nix run .
+```
+
+serves the page at `http://127.0.0.1:8788`, on this machine alone. `nix run . 9000` takes another port. Wear headphones, so
+that the loop does not come back in through the microphone. A loop is at most a minute long.
+
+The page is plain: a word that says what is, one button, and "Stop". There is no undo yet, and a loop is gone when the page
+closes. It is tried in Chromium 154 only. [`docs/design.md`](docs/design.md) says what a looper means, shows each
+state of the page to come and gives the order of the work.
+
+## Try it on Linux
 
 ```
 nix run .#linux
 ```
 
-It takes the default sound card, which must give 32-bit floats at 48 kHz in and out. Wear headphones, so that
-the loop does not come back in through the microphone. `r` records, `s` stops, `o` adds on top, `p` plays; escape quits. A loop
+It takes the default sound card, which must give 32-bit floats at 48 kHz in and out. `r` records, `s` stops, `o` adds on top, `p` plays; escape quits. A loop
 is at most a minute long. When it closes, it prints how many decisions its log has and the blocks that missed their deadline.
 
 ## Measure it
+
+On the page, open "More". It says how long the last press took to its sound, and how often the browser had no sound ready in
+time. The first is by the browser's own account of its delay, and leaves out what it does not know of your loudspeaker.
+
+```
+nix develop --command scripts/scene.sh minute
+```
+
+plays for a minute in a browser with a file as its microphone and prints the same, and the time between two frames.
 
 ```
 nix develop --command cargo run --release -p flooper-linux --example measure 60
 ```
 
-runs a minute of play on a driver with no sound card, and prints the blocks that missed their deadline, the delay from a
+runs a minute of play on the Linux program's driver, with no sound card, and prints the blocks that missed their deadline, the delay from a
 press to its sound, and what the audio blocks allocated. `-p flooper --example log_cost` prints what the log costs.
 
 ## Check it
@@ -34,7 +51,8 @@ press to its sound, and what the audio blocks allocated. `-p flooper --example l
 scripts/check.sh
 ```
 
-runs what CI runs: format, clippy, the tests with the looper's laws, and the build of the Linux program.
+runs what CI runs: format, clippy, the tests with the looper's laws, the build of the Linux program, the build of the page, and
+the scenes in a browser.
 
 ## What it does not do, and will not
 
@@ -45,6 +63,11 @@ No metronome, no effects, no several tracks, no tempo, no sharing, no export and
 | | |
 |---|---|
 | `crates/flooper` | The log of what the player decided, and the audio thread's machines. No driver is in it. |
+| `crates/port` | A queue whose two ends are in two memories, with a browser's message port between them. |
+| `crates/flooper-page` | The page's program: what stands, what a press does, and what a person sees. |
+| `crates/flooper-worklet` | The looper as the module of the browser's audio thread. |
+| `web/page` | The page's script: the microphone, the audio clock and the worklet. |
+| `web/e2e` | The scenes that a browser plays; `scripts/scene.sh` runs them. |
 | `crates/flooper-linux` | The Linux program: the window with its panel, and the sound card. |
 | `scripts/check.sh` | Runs what CI runs. |
 | [`docs/design.md`](docs/design.md) | What a looper means, and what a person sees. |
