@@ -1,0 +1,19 @@
+[package]
+name = "flooper-worklet"
+description = "The looper as the module of a browser's audio thread"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+clocked.workspace = true
+flooper.workspace = true
+port.workspace = true
+
+[lints]
+workspace = true

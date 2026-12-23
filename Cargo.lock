@@ -737,6 +737,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "flooper-worklet"
+version = "0.0.0"
+dependencies = [
+ "clocked",
+ "flooper",
+ "port",
+]
+
+[[package]]
 name = "fnv"
 version = "1.0.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"

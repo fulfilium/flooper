@@ -26,3 +26,11 @@ missing_panics_doc = "allow"
 # The laws run the audio thread over some minutes of sound.
 [profile.dev]
 opt-level = 1
+
+# What `wasmOf` of Prosopon builds with.
+[profile.wasm-release]
+inherits = "release"
+opt-level = 3
+codegen-units = 1
+lto = true
+panic = "abort"

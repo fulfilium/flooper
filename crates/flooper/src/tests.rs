@@ -118,7 +118,7 @@ proptest! {
     #[test]
     fn the_fold_of_the_log_is_the_state_of_the_audio_thread(taps in taps(0..1)) {
         let mut session = Session::open(Log::default(), opened(RATE));
-        let mut driver = Driver::default();
+        let mut driver = Driver::new(|presses| presses);
         let (mut at, mut due) = (0, 0);
         let mut taps = taps.iter().peekable();
         while taps.peek().is_some() {
@@ -138,7 +138,7 @@ proptest! {
     #[test]
     fn the_audio_thread_allocates_nothing(taps in taps(0..PAST)) {
         let (sent, _) = decided(&taps);
-        let mut driver = Driver::default();
+        let mut driver = Driver::new(|presses| presses);
         let mut sent = sent.iter().peekable();
         let mut taken = 0;
         for block in 0..1_000 {

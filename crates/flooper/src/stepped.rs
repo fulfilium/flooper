@@ -1,7 +1,7 @@
-//! The driver with no device: it steps the looper through a microphone that is given whole. A test compares it with
-//! every other driver.
+//! The driver that is stepped a block at a time by whoever has a block of the microphone: the audio thread of a browser,
+//! which is asked for each block, and a test, which has the whole of it.
 
-use clocked::{Clock, Latest, Queue, Read, Runner, Write, latest, queue};
+use clocked::{Clock, Latest, Queue, Read, Runner, Tick, Write, latest, queue};
 
 use crate::log::Pressed;
 use crate::sound::{Ends, MIC, PRESSES, Reading, Sound};
@@ -14,18 +14,22 @@ impl Clock for Stepped {}
 pub struct Beside;
 impl Clock for Beside {}
 
-/// The looper and the far ends of its buffers.
-pub struct Driver {
+/// The writing end of the decisions.
+pub type Presses = Write<Beside, Queue<Pressed, PRESSES>>;
+
+/// The looper and the far ends of its buffers. `P` is what fills the queue of decisions, or its writing end itself.
+pub struct Driver<P> {
     pub sound: Sound<Stepped>,
     audio: Runner<Stepped>,
     beside: Runner<Beside>,
-    presses: Write<Beside, Queue<Pressed, PRESSES>>,
+    presses: P,
     mic: Write<Beside, Queue<f32, MIC>>,
     shown: Read<Beside, Latest<Reading>>,
 }
 
-impl Default for Driver {
-    fn default() -> Self {
+impl<P> Driver<P> {
+    /// The looper at rest; `fill` makes what fills the queue of decisions from its writing end.
+    pub fn new(fill: impl FnOnce(Presses) -> P) -> Self {
         let (presses, presses_out) = queue();
         let (mic, mic_out) = queue();
         let (shown_in, shown) = latest(Reading::REST);
@@ -37,21 +41,16 @@ impl Default for Driver {
             }),
             audio: Runner::new(Stepped),
             beside: Runner::new(Beside),
-            presses,
+            presses: fill(presses),
             mic,
             shown,
         }
     }
-}
 
-impl Driver {
-    /// Gives the audio thread `pressed` before its next block.
-    ///
-    /// # Panics
-    /// When [`PRESSES`] decisions wait already.
-    pub fn send(&mut self, pressed: Pressed) {
+    /// One tick for what fills the queue of decisions, before the next block.
+    pub fn press(&mut self, mut each: impl FnMut(&mut P, Tick<Beside>)) {
         for t in self.beside.block(1) {
-            assert!(self.presses.push(t, pressed).is_ok(), "the presses fit");
+            each(&mut self.presses, t);
         }
     }
 
@@ -76,6 +75,16 @@ impl Driver {
     }
 }
 
+impl Driver<Presses> {
+    /// Gives the audio thread `pressed` before its next block.
+    ///
+    /// # Panics
+    /// When [`PRESSES`] decisions wait already.
+    pub fn send(&mut self, pressed: Pressed) {
+        self.press(|presses, t| assert!(presses.push(t, pressed).is_ok(), "the presses fit"));
+    }
+}
+
 /// A decision, and the sample before which it reaches the audio thread.
 #[derive(Clone, Copy, Debug)]
 pub struct Sent {
@@ -86,8 +95,8 @@ pub struct Sent {
 /// The output for the whole of `mic`, cut into blocks of `cuts` samples, taken in turn, and also where a decision
 /// arrives.
 #[must_use]
-pub fn play(mic: &[f32], sent: &[Sent], cuts: &[usize]) -> (Vec<f32>, Driver) {
-    let mut driver = Driver::default();
+pub fn play(mic: &[f32], sent: &[Sent], cuts: &[usize]) -> (Vec<f32>, Driver<Presses>) {
+    let mut driver = Driver::new(|presses| presses);
     let mut out = vec![0.0; mic.len()];
     let (mut sent, mut cuts) = (sent.iter().peekable(), cuts.iter().cycle());
     let mut at = 0;
