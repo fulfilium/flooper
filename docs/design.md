@@ -1,6 +1,6 @@
 # Design: a looper that is played in the browser
 
-This note was written before the page. It says what a looper means, what we found when we ran the audio machine in a
+This note was written before the page, and it is corrected in the pull request that builds each part. It says what a looper means, what we found when we ran the audio machine in a
 browser, how a page and an audio thread meet, what a person sees in each state, and in which order the work is done.
 "The machines note" is Prosopon's
 [`design-machines.md`](https://github.com/fulfilium/prosopon/blob/main/docs/design-machines.md). What the libraries did
@@ -8,15 +8,29 @@ not serve is in [`what-was-missing.md`](what-was-missing.md).
 
 ## What a looper means
 
-Time is counted in samples of the audio clock, 48,000 a second. The microphone is a function of time, `mic : ℕ → ℝ`.
+Time is counted in samples of the audio clock. The microphone is a function of time, `mic : ℕ → ℝ`.
 
 ```text
 w[a,b)  : ℕ → [0,1]      rises from 0 to 1 over the fade that starts at a, and falls to 0 over the fade that starts at b
 layer a b (p)          = Σ over n ≡ p (mod len) of  w[a,b)(n) · mic(from + n + late)
 loop (p)               = the first recording + each layer that is not undone, added in the order they were played
 out (n)                = loop ((n − from) mod len)   while it sounds, and 0 while it does not
-session                = the log of what the person decided, each decision at a sample
+run                    = a clock (its rate, and the wall time of its sample 0), and the decisions made on it, each at a sample
+session                = the list of the runs
 ```
+
+**From when the third line holds.** `loop (p)` is a sum over the microphone, and a part of the microphone that has not been
+heard yet cannot sound. At the seam of a first recording that ends at `b`, the place `p` holds `mic(b + late + …)`. A
+decision also has to reach the audio thread, at some sample `r(d) ≥ at(d)`. So `out(n)` is the third line for every `n` where
+
+- each decision with `at(d) ≤ n` has arrived, `r(d) ≤ n`, and
+- each sample of the microphone that `loop ((n − from) mod len)` adds up is before `n`.
+
+Before the first of these, what sounds is what the decisions that have arrived say: after "Record", nothing; after
+"Stop" was pressed and not yet heard of, the loop. Before the second, a place gives the sum of the parts that have arrived. So
+two runs with the same decisions and different delays have **the same tapes**, bit for bit, and their outputs may differ
+**only between `at(d)` and `r(d)`** of a decision. In part 2 there is no window and `late` is 0, so the second condition
+always holds.
 
 `from` is the sample where the loop began, `len` its length, and `late` the samples between a sound leaving the program
 and the same sound coming back in. Four things follow, and each is a law to test.
@@ -35,8 +49,16 @@ added into `base`, some samples at a time, and nobody can hear when. That needs 
 within a quarter of a second for the longest loop. A layer that begins sooner than that continues the one before it: two
 presses that close together are a fumble, and one undo takes both away. There is no state in which a layer is refused.
 
+**A sample number says nothing without its clock.** A reload makes a new audio context, which counts from 0 again, and it
+may count at another rate: a microphone and a context of different rates cannot be joined in every browser. Firefox
+[refuses it](https://bugzilla.mozilla.org/show_bug.cgi?id=1725336), so the page takes the rate that the context comes with
+and does not ask for one. The log is therefore a list of runs. A run opens with what its clock is, an `at` stands only
+inside a run, and opening a run leaves a loop stopped. A recording that was open when its clock ended has no end, so it is
+gone. The interval of a layer is counted from the loop's own start, and so has a meaning in every run (part 4).
+
 **The longest loop is one minute.** A recording that reaches it loops by itself, as if the button had been pressed. This
-is not an event: the fold of the log says it from the clock.
+is not an event: the fold of the log says it from the clock. The minute is 2,880,000 samples, which is less than a minute on a
+clock that is faster than 48,000 a second.
 
 ## The hypothesis
 
@@ -85,23 +107,40 @@ the ring: a behaviour, sampled at each frame  ◀── Latest ── a reading,
    moment (`getOutputTimestamp`), and an event carries its own moment on the same clock. In the trial the thread that makes
    the sound was 31 to 42 ms ahead of that sample, and the difference changed from press to press. A stamp by arrival
    puts this change into the length of the loop.
-3. **When a message arrives does not matter.** The audio thread keeps the last second of the microphone. A recording that
-   began 40 ms ago starts with what was heard 40 ms ago. The law: for any delay below that second, the tapes are the same,
-   bit for bit.
+3. **When a message arrives does not matter.** The audio thread keeps the last second: of the microphone, and of what its
+   writes replaced on the tape. A decision that comes 40 ms late takes the tape back to its sample, bit for bit, and what was
+   heard since is written again as the decision says. The law: for any delay below that second, the tapes are the same.
+   A decision that comes before its sample waits for it. The second is 48,000 samples.
+   **Above that second** the start of what was played is lost, and no rule can bring it back. The tape goes back as far as it
+   can, the log keeps the true sample, and the audio thread counts the samples it could not keep. The person sees one line:
+   "The sound fell behind, and a piece of what you played is missing. Record it again."
 4. **The loop enters where it should be by now.** `(n − from) mod len` is already right when `from` is in the past. The
    first turn begins some milliseconds inside the loop, and every later one is whole.
 5. **The program is not told of each frame.** It hears of decisions, a few in a minute. What moves (the hand, the level)
    is a function of time from the last reading, and the canvas samples it. The canvas is a foreign part of the view.
+6. **One map from the page's clock to samples, used twice.** The stamp of a press asks which sample was heard at a moment. The
+   hand asks the same at each frame. Both ask one map, so `hand (t) = (heard (t) − from) mod len`, and at a press the hand
+   points at the stamp of the press. The reading carries no place; it carries the level and what went wrong. The browser may
+   move the map, when a person puts on wireless headphones for example. The map never goes back: a later moment never gets an
+   earlier sample. If it did, a "Stop" could stand before its "Record". Where a browser gives no
+   `getOutputTimestamp`, the sample is the context's `currentTime` less its `outputLatency`, asked at the moment of the press.
 
-**The one general piece is a buffer across a port.** `clocked` has the buffers and a browser has message ports. A queue, a
-port and a queue make a queue, and a latest, a port and a latest make a latest, because a port keeps the order and loses
-nothing; only the moment of reading moves, and that is what a buffer leaves open. So the two ends on each side of a port are
-used as if they were the ends of one buffer. It names nothing of a looper. It is built here in part 2, and the
-list of what was missing asks for it in `clocked`.
+**The one general piece is a buffer across a port.** `clocked` has the buffers and a browser has message ports. A port keeps
+the order and loses nothing, but it has no capacity and tells nobody that it is full. While a phone holds the audio context
+still, messages pile up on it. So one rule holds for every value that crosses: **a message is sent on a permission, and the
+permission comes back when the reader has taken the message out.** A writer starts with as many permissions as the queue has
+places. With none left, the queue is full, and the writer learns it at its own end, as it does with the direct one. Then a
+queue, a port and a queue make a queue, with no exception, and only the moment of reading moves, which is what a buffer leaves
+open. A latest has one permission: the audio thread sends its reading once for each time that the page asks. It names
+nothing of a looper. It is built here in part 2, in `crates/port`, and the list of what was missing asks for it in `clocked`.
+
+**On the page, the program is the writing end.** `update` answers with a list of effects, which is a queue already, and the host
+posts them in that order. What the program has to hold is the count of its permissions. The answer to the effect is
+the permission. When there is none, the press is not decided: nothing on the page changes, and one line says why.
 
 **What allocates in the worklet.** The Rust side: nothing, and a test counts it. The script side: the browser makes an
-object for each message. So readings are sent once in some blocks and not in each, and a recording goes to the page in
-pieces, copied into buffers that the page sent before and that come back to be used again.
+object for each message. There are only as many messages as permissions: a few for a press, and from part 3 one for each
+frame. When a recording goes to the page to be kept, in part 4, it goes in pieces by the same rule.
 
 ## In time
 
@@ -120,8 +159,9 @@ Echo cancelling, noise suppression and automatic gain are turned off in the requ
 
 ## The types
 
-- `Entry { at: Sample, press: Press }`, with `Press::{Record, Overdub, Play, Stop, Undo, PutBack, Clear}`. `Gain` goes: a
-  device has a volume.
+- `Log`: a list of `Run { opened: Opened, presses: Vec<Pressed> }`, with `Opened { rate, began }` and
+  `Pressed { at: Sample, press: Press }`. Outside its run, a `Pressed` cannot be read out of the log. In part 2
+  `Press::{Record, Overdub, Play, Stop}` is what the crate has; from part 3 `Press::{Record, Overdub, Play, Stop, Undo, PutBack, Clear}`. `Gain` goes in part 2: a device has a volume.
 - `Phase::{Empty(Back), Recording { from }, Stopped(Loop), Playing { from, of: Loop }, Adding { from, since, of: Loop }}`.
   A recording has no length, and a stopped loop has no place, so neither can be written.
 - `Loop { len, last: Last }`, with `Last::{None, Sounds(Interval), Undone(Interval)}`. Only the last layer can be undone,
@@ -130,7 +170,8 @@ Echo cancelling, noise suppression and automatic gain are turned off in the requ
 - `Microphone::{NotAsked, Asked, Refused, Missing, Heard}` and `Trouble`, a closed sum, for the lines on the page.
 
 What goes from the crate that was brought here: `Told`, `Trouble::unlogged`, `Press::Gain`, the copy of a whole loop
-inside one block (`Sound::seal`), and the assumption that a loop is four seconds.
+inside one block (`Sound::seal`), the writer's thread and its named loops, which nothing read back, and the assumption that a
+loop is four seconds. Part 4 names the samples again, by the Prodrome's own name of bytes.
 
 ### Five questions for each new concept
 
@@ -138,6 +179,20 @@ inside one block (`Sound::seal`), and the assumption that a loop is four seconds
 has its moment and the browser has the map to samples; the crate lost it by stamping at arrival. *Law:* any delay of the
 messages gives the same tapes. *By construction:* a `Press` cannot cross without an `at`. *What goes:* the stamp in
 `Sound::decide`, and jitter in the length of a loop.
+
+**A run.** *Meaning:* one life of an audio clock. *Already there:* it was assumed: one rate as a constant, and instants
+counted from 1970. *Law:* the fold of a list of runs is the fold of the last one from where the ones before it left the loop,
+stopped. *By construction:* the log gives a `Pressed` only inside its `Run`. *What goes:* instants of 1970 in the store, and
+`RATE` in the core. This is entry 7 of the list, "a time does not say whose it is", found again in a log.
+
+**The past.** *Meaning:* the last second, as pairs of what was heard and what a write replaced. *Already there:* no.
+*Law:* a decision that comes late leaves the tape that it would have left on time. *By construction:* one function
+writes the tape, and one takes it back; a decision that is on time is the case where there is nothing to take back.
+*What goes:* a special case for each kind of press that is late.
+
+**The map to what is heard.** *Meaning:* a function from the page's moments to samples that never goes back. *Already there:*
+the browser has it, and lets it jump. *Law:* `t ≤ u` gives `heard t ≤ heard u`, whatever the browser says in between. *By
+construction:* the stamp and the hand have no other way to a sample. *What goes:* a second clock in the reading.
 
 **The last layer.** *Meaning:* the second operand of the outermost addition. *Already there:* the log names its interval.
 *Law:* undo and then put back is the identity, on samples; adding the last layer into `base` changes no sample.
@@ -148,8 +203,8 @@ touch add up to their union. *By construction:* every recording passes through o
 seam, and a fade at each end of a layer.
 
 **A buffer across a port.** *Meaning:* a buffer. *Already there:* `Queue` and `Latest` mean it, and their types ask for one
-memory. *Law:* it reads as the direct buffer would, later. *By construction:* a page holds a `Write` or a `Read`, and never
-a port. *What goes:* a protocol of our own for each kind of message.
+memory. *Law:* it reads as the direct buffer would, later, and it is never overrun: a value that does not fit is refused at the
+writer's end. *By construction:* bytes to send come only out of a permission. *What goes:* a protocol of our own for each kind of message.
 
 **`late`.** *Meaning:* the shift between the output and the microphone. *Already there:* in part, in what the browser says.
 *Law:* with a microphone that is the output, late by any number, the measurement finds the number. *By construction:* it is
@@ -192,6 +247,22 @@ now it stands below them. "Stop" was in the middle when it was alone and moved w
 has its own side. The disc of the waiting state said "Say yes", which reads as something to press; now it says "Waiting".
 The disc and its word grew, because the word is what is read from a distance.
 
+### The plain page of part 2
+
+Part 2 has a plain page, made of the catalogue's parts, so that the sound can be heard and measured before the page above is
+built. It has the word of the state, the button and "Stop", and a fold with what was measured.
+
+| State | What the person sees |
+|---|---|
+| Before | "Ready". "Record what you play. Your browser asks for the microphone first." The foot says that no sound leaves the device. |
+| The browser asks | "Waiting". "Say yes to the microphone." |
+| Refused, or no microphone | The words of the drawings, and "Try again". |
+| Recording, playing, adding, stopped | The word of the state, and the button that says what it does next. |
+| Just tapped | The word changes in the same step, because the page decides. |
+| The sound takes no more presses | "The sound is held up, and this press was not taken. Wait until it plays, then press again." The state does not change. |
+| A press came more than a second late | "The sound fell behind, and a piece of what you played is missing. Record it again." |
+| The sound broke | "The sound stopped. Open this page again." There is no loop left to play. |
+
 ### The states of pressing the one button
 
 | State | What the person sees |
@@ -230,8 +301,11 @@ right.
 
 1. **The crate runs from here**, unchanged, with its laws, against both libraries by revision.
 2. **The browser as a driver.** The core is split from the Linux program, and the worklet is a small module of its own. The
-   port. A plain page that records and plays. The law that the worklet and `Stepped` give the same samples.
-3. **The page a person uses.** The stamp and the one writer, the window, `late`, every state above, drawn from the built
-   page.
+   port, the runs, the stamp and the one writer. A plain page that records and plays. The law that the worklet and `Stepped`
+   give the same samples.
+3. **The page a person uses.** The window, `late`, the hand, every state above, drawn from the built page. Four things in the
+   drawings have to be settled there: "Clear" stands where "Stop" was, and needs a place where no other button stands;
+   the sign in the disc says what is and not what a press does; "Stop" while recording has no line; two presses within a
+   blink make a loop that buzzes.
 4. **Layers, undo, and the loop kept on the device.** The three tapes; the log and the samples in the browser's storage.
 5. **`what-was-missing.md`, finished**, in the order of what each entry cost.
