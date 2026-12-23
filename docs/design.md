@@ -161,7 +161,9 @@ for "Stop". A loop that short is a buzz and not a loop. It also bounds how many 
 
 **A button acts when the finger comes down.** A person who plays in time presses in time, and the framework's click comes when the
 finger leaves. The page's script presses the button for the framework at the moment of the touch, and drops the click that
-follows, wherever it lands. So a press has one moment, and nothing that moved under the finger is pressed.
+follows, wherever it lands. So a press has one moment, and nothing that moved under the finger is pressed. This is so for the disc and for
+"Stop". The rest acts when the finger leaves, and so does the disc where the browser has to open the microphone or give back the
+sound: a browser takes only a whole press as the person's leave.
 
 **What ends something never becomes what throws something away.** "Stop" is at the right under the disc. When it goes, its
 place stays empty. "Clear" is in the upper corner, across the disc from the thumb, and only when the loop is stopped. "Put it back"
@@ -180,8 +182,8 @@ loop. The program is told only of news.
 **The clicks and the leak are two matches.** *The clicks:* five, of alternating sign, added up over the half second after each, so
 that what is not a click cancels. The place of the best match is `late`; a match that does not stand out eight times over the rest
 is "not heard". *The leak:* each second, the output of the last half second against the microphone, at every shift. When three
-seconds in a row match by more than a half, at one shift, the microphone hears the loop. A person who plays the same note as the
-loop matches too, but not at one shift.
+seconds in a row match at one shift, the microphone hears the loop. A person who plays the same note as the
+loop matches too, but not at one shift. Sixteen samples are averaged into one before the match, which leaves it 94 products for a sample.
 
 **Going away.** When the browser holds the sound (its context is suspended), the page presses "Stop" at the sample at which it stood,
 and says so. A tab in the background that still sounds is left alone.
@@ -201,19 +203,22 @@ property of the device and not of the person, and it is one number.
 - **The same match finds the speaker that leaks into the microphone**: the microphone looks like our own output, `late`
   samples ago.
 
+The measured number is kept on the device, in seconds, and holds for the next visit.
+
 Echo cancelling, noise suppression and automatic gain are turned off in the request for the microphone.
 
 ## The types
 
 - `Log`: a list of `Run { opened: Opened, presses: Vec<Pressed> }`, with `Opened { rate, began }` and
-  `Pressed { at: Sample, press: Press }`. Outside its run, a `Pressed` cannot be read out of the log. In part 2
-  `Press::{Record, Overdub, Play, Stop}` is what the crate has; part 3 adds `Clear` and `PutBack`, and part 4 `Undo`. `Gain` goes in part 2: a device has a volume.
-- `Phase::{Empty(Back), Recording { from }, Stopped(Loop), Playing { from, of: Loop }, Adding { from, since, of: Loop }}`.
+  `Pressed { at: Sample, press: Press, late: Late }`. Outside its run, a `Pressed` cannot be read out of the log.
+  `Press::{Record, Stop, Overdub, Play, Clear, PutBack}`; part 4 adds `Undo`. `Gain` goes in part 2: a device has a volume.
+- `Phase::{Empty(Back), Recording { from }, Stopped { len }, Playing { from, len }, Overdubbing { from, len, since }}`.
   A recording has no length, and a stopped loop has no place, so neither can be written.
-- `Loop { len, last: Last }`, with `Last::{None, Sounds(Interval), Undone(Interval)}`. Only the last layer can be undone,
+- In part 4 the length becomes `Loop { len, last: Last }`, with `Last::{None, Sounds(Interval), Undone(Interval)}`. Only the last layer can be undone,
   so only the last one is named.
-- `Back::{Nothing, Cleared(Loop)}`. "Put it back" after a clear and after an undo is one press and one verb.
-- `Microphone::{NotAsked, Asked, Refused, Missing, Heard}` and `Trouble`, a closed sum, for the lines on the page.
+- `Back::{Nothing, Cleared { len }}`. "Put it back" after a clear and after an undo is one press and one verb.
+- `Stage::{Ready, Asked, Without(Lack), Sounding, Broken}` and `Trouble`, closed sums, for the page and its lines.
+- `Order::{Decided(Pressed), Click}` is all that the audio thread is told, and `Reading` is all that it tells.
 
 What goes from the crate that was brought here: `Told`, `Trouble::unlogged`, `Press::Gain`, the copy of a whole loop
 inside one block (`Sound::seal`), the writer's thread and its named loops, which nothing read back, and the assumption that a
@@ -258,56 +263,59 @@ in the one function that maps a sample of the microphone to a place in the loop.
 
 ## What the person sees
 
-The pictures are drawings at 390 points of width, made before the page. A **filled disc means that what you play is being
+At the left are drawings at 390 points of width, made before the page. At the right are pictures of the built page, which the
+scenes take (`scripts/scene.sh`). A **filled disc means that what you play is being
 kept**; an outlined one means that it is not. The word, the sign and the filling each say the state alone, so colour is not
-needed. The word is what is; the line under it is what a press does.
+needed. The word is what is; the line under it and the sign above it are what a press does.
 
 The ring is the loop. It begins at the top and goes round as a clock does, and the hand is what sounds now. The last layer
 is the outer row of bars, so an undo is seen as it is heard. While recording, the ring is the loop that you would have if
 you pressed now: it closes up as you play, and at the press nothing jumps.
 
-| | |
-|---|---|
-| **First open.** One button and one sentence. The foot says why the browser will ask. | <img src="drawings/first-open.png" width="240"> |
-| **The browser asks.** Recording starts at the yes, so nobody has to press twice. | <img src="drawings/asking.png" width="240"> |
-| **Recording.** | <img src="drawings/recording.png" width="240"> |
-| **Playing.** | <img src="drawings/playing.png" width="240"> |
-| **Adding.** | <img src="drawings/adding.png" width="240"> |
-| **Playing, with a layer.** "Undo" appears. "Stop" has not moved. | <img src="drawings/playing-with-a-layer.png" width="240"> |
-| **The layer is undone.** "Put it back" stands where "Undo" was, until the next layer. | <img src="drawings/layer-undone.png" width="240"> |
-| **Stopped.** The ring is pale and has no hand. "Clear" is here only, where no sound can be lost by a slip. | <img src="drawings/stopped.png" width="240"> |
-| **Cleared.** The first page, with the way back. | <img src="drawings/cleared.png" width="240"> |
-| **Back after closing.** The loop is there, stopped, because a browser lets no page sound before a press. | <img src="drawings/come-back.png" width="240"> |
-| **Setting the time.** In a fold, because most people set it once or never. | <img src="drawings/timing.png" width="240"> |
-| **The clicks were not heard.** The way by ear. | <img src="drawings/timing-not-heard.png" width="240"> |
-| **No microphone.** | <img src="drawings/no-microphone.png" width="240"> |
-| **The person said no.** | <img src="drawings/refused.png" width="240"> |
-| **The speaker leaks into the microphone.** | <img src="drawings/speaker-leaks.png" width="240"> |
-| **A deadline was missed.** | <img src="drawings/missed.png" width="240"> |
-| **The phone put the page away.** Going away is a "Stop", so the loop waits. | <img src="drawings/was-away.png" width="240"> |
-| **No room on the device.** | <img src="drawings/not-kept.png" width="240"> |
-| **At night, and wide.** | <img src="drawings/dark-adding.png" width="160"> <img src="drawings/wide-playing.png" width="420"> |
+| | Drawn before | The page |
+|---|---|---|
+| **First open.** One button and one sentence. The foot says why the browser will ask. | <img src="drawings/first-open.png" width="220"> | <img src="page/first-open.png" width="220"> |
+| **The browser asks.** Recording starts at the yes, so nobody has to press twice. | <img src="drawings/asking.png" width="220"> | <img src="page/asking.png" width="220"> |
+| **Recording.** "Stop" keeps the recording and makes no sound. | <img src="drawings/recording.png" width="220"> | <img src="page/recording.png" width="220"> |
+| **Playing.**  | <img src="drawings/playing.png" width="220"> | <img src="page/playing.png" width="220"> |
+| **Adding.**  | <img src="drawings/adding.png" width="220"> | <img src="page/adding.png" width="220"> |
+| **Playing, with a layer.** "Undo" comes in part 4, in the empty place at the left. "Stop" has not moved. | <img src="drawings/playing-with-a-layer.png" width="220"> | <img src="page/playing-with-a-layer.png" width="220"> |
+| **The layer is undone.** "Put it back" stands where "Undo" was, until the next layer. Part 4. | <img src="drawings/layer-undone.png" width="220"> |  |
+| **Stopped.** The ring is pale and has no hand. "Clear" is in the corner, away from where "Stop" was. | <img src="drawings/stopped.png" width="220"> | <img src="page/stopped.png" width="220"> |
+| **Cleared.** The first page, with the way back where "Clear" was. | <img src="drawings/cleared.png" width="220"> | <img src="page/cleared.png" width="220"> |
+| **Back after closing.** The loop is there, stopped, because a browser lets no page sound before a press. Part 4. | <img src="drawings/come-back.png" width="220"> |  |
+| **Setting the time.** In a fold, because most people set it once or never. | <img src="drawings/timing.png" width="220"> | <img src="page/timing.png" width="220"> |
+| **The clicks were heard.** The number, and what it is for. |  | <img src="page/timing-heard.png" width="220"> |
+| **The clicks were not heard.** What to try. The way by ear is for part 4. | <img src="drawings/timing-not-heard.png" width="220"> | <img src="page/timing-not-heard.png" width="220"> |
+| **No microphone.**  | <img src="drawings/no-microphone.png" width="220"> | <img src="page/no-microphone.png" width="220"> |
+| **The person said no.**  | <img src="drawings/refused.png" width="220"> | <img src="page/refused.png" width="220"> |
+| **The speaker leaks into the microphone.**  | <img src="drawings/speaker-leaks.png" width="220"> | <img src="page/speaker-leaks.png" width="220"> |
+| **A deadline was missed.**  | <img src="drawings/missed.png" width="220"> | <img src="page/missed.png" width="220"> |
+| **The microphone went away while the loop played.** What to do costs the loop until part 4 keeps it, and the line says so. |  | <img src="page/unplugged.png" width="220"> |
+| **The phone put the page away.** Going away is a "Stop", so the loop waits. | <img src="drawings/was-away.png" width="220"> | <img src="page/was-away.png" width="220"> |
+| **The sound takes no more presses.** The press changed nothing, and the line says so. |  | <img src="page/held-up.png" width="220"> |
+| **A press came more than a second late.**  |  | <img src="page/behind.png" width="220"> |
+| **The sound broke.** There is no loop left to play. |  | <img src="page/broken.png" width="220"> |
+| **No room on the device.** Part 4. | <img src="drawings/not-kept.png" width="220"> |  |
+| **At night.** | <img src="drawings/dark-adding.png" width="220"> | <img src="page/dark.png" width="220"> |
+| **Wide.** | <img src="drawings/wide-playing.png" width="360"> | <img src="page/wide.png" width="360"> |
+| **On its side, and on a small phone.** | | <img src="page/side.png" width="360"> <img src="page/small.png" width="180"> |
+
+**The sign: what is, or what a press does?** The upper row is the drawings, where the sign shows what is. The lower is the page, where it shows
+what a press does. Seen this small, the upper row has a triangle over "Press to add" and a square on a loop
+that is stopped already: a triangle and a square are what everybody has learned as buttons, so they read as what a press does, and it
+does something else. The lower row needs no explanation. The word, which is larger, says what is.
+
+<img src="page/signs.png" width="402">
 
 What changed between the first drawings and these: the line of trouble stood above the buttons and pushed them down, and
 now it stands below them. "Stop" was in the middle when it was alone and moved when "Undo" came, and now each of the two
 has its own side. The disc of the waiting state said "Say yes", which reads as something to press; now it says "Waiting".
 The disc and its word grew, because the word is what is read from a distance.
 
-### The plain page of part 2
-
-Part 2 has a plain page, made of the catalogue's parts, so that the sound can be heard and measured before the page above is
-built. It has the word of the state, the button and "Stop", and a fold with what was measured. [`plain-page/`](plain-page) has a picture of each state.
-
-| State | What the person sees |
-|---|---|
-| Before | "Ready". "Record what you play. It comes round again, and you add more on top. Your browser asks for the microphone first." A line says that no sound leaves the device. |
-| The browser asks | "Waiting". "Your browser asks for the microphone. Say yes, and it records at once." |
-| Refused, or no microphone | "No microphone", and what to do: allow it beside the page's address, or plug one in. "Record" asks again. |
-| Recording, playing, adding, stopped | The word of the state, and the button that says what it does next. |
-| Just tapped | The word changes in the same step, because the page decides. |
-| The sound takes no more presses | "The sound is held up, and this press was not taken. Wait until it plays, then press again." The state does not change. |
-| A press came more than a second late | "The sound fell behind, and a piece of what you played is missing. Record it again." |
-| The sound broke | "The sound broke. Nothing plays, and the loop is gone. Open this page again to start anew." There is no loop left to play. |
+What changed between the drawings and the page: the sign, as above. "Clear" went from the place of "Stop" to the corner. The first page
+says "Ready" and "Press to record" where it said "Record", so that the word is what is in every state. The fold got the numbers that the
+plain page of part 2 had under "More". That page is gone.
 
 ### The states of pressing the one button
 
@@ -317,10 +325,13 @@ built. It has the word of the state, the button and "Stop", and a fold with what
 | Just tapped | The disc fills or empties, and the word changes. No picture waits for the audio thread, because the page decides. |
 | On its way | Nothing more. The sound follows within the time that the device needs. |
 | Kept on the device, no network | The same. There is no network in this program after the page is open. |
-| Refused | Only the microphone can be refused: "The browser does not let this page use the microphone. Allow it beside the page's address, then press Record." |
+| Refused | Only the microphone can be refused: "The browser does not let this page use the microphone. Allow it beside the page's address, then press to record." |
 | Lost | "This device has no room to keep the loop. It is gone when you close the page, unless you free some space." |
 | Done | The state itself. No notice. |
 | Undone | "Undo" for a layer, and "Put it back" for an undo and for a clear. |
+| Pressed twice by a slip | A second press within a tenth of a second means nothing. What was begun goes on. |
+| "Undo" while a layer is being added (part 4) | The place is empty. A layer is finished first, and then "Undo" takes it away. |
+| "Put it back" after a new recording began | It is gone. The new recording writes over the loop that was cleared. |
 
 "Undo", "Put it back", "Stop" and "Clear" have the same lines. Each changes the ring at once, and none asks "are you sure".
 

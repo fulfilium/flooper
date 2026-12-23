@@ -115,11 +115,9 @@ change and gave the same samples, so what follows is about what stands around a 
 
 - **Wanted:** a ring of 180 bars round a button.
 - **Looked:** `scene::Item`: a rectangle that stands upright, a layer, or a group. A group turns its rectangle, and is a box on
-  the heap with a scene of its own, for each bar in each frame.
-- **Did:** nothing yet. The design makes the ring one typeset layer, named by the loop that it draws, and only the hand is a
-  group.
-- **Would serve:** `Item::Fill` with a `Frame`, as a group has it. The documents could also say that a drawing which changes
-  seldom is a layer, whether or not it is text.
+  the heap with a scene of its own, for each bar in each frame. No `Canvas` of the kit draws on a browser's page.
+- **Did:** drew the ring by hand on a 2D canvas (`web/page/ring.ts`, 80 lines). Rust answers how loud each bar is.
+- **Would serve:** `Item::Fill` with a `Frame`, as a group has it, and a `Canvas` over a browser's 2D context.
 
 ### 11. A new kind of buffer cannot be made outside `clocked`
 
@@ -165,13 +163,42 @@ change and gave the same samples, so what follows is about what stands around a 
 - **Did:** `Clone for Log` writes every decision again into a new store.
 - **Would serve:** `MemoryStore: Clone`. A later revision of the Prodrome has it (`74031eb`), so what is missing is the pin.
 
+## The page, in part 3
+
+### 16. A plain page has no part that the program does not draw
+
+- **Wanted:** a canvas in the page, drawn at each frame.
+- **Looked:** `viewtree` has foreign parts, and `plain.mount` takes none: "Such a page has no foreign part". The next larger host
+  brings a server's stream and its store.
+- **Did:** the program draws an empty `Div "ring"`, and the page's script puts a canvas in it, looked for again at each frame in case
+  the part was made anew. It works because the framework leaves the children of an empty part alone, which nothing promises.
+- **Would serve:** `plain.mount({ parts: { ring: element => stop } })`, as the larger host takes them.
+
+### 17. What a page's own source tells is a text
+
+- **Wanted:** the audio thread's news (a gap, a leak, the clicks' result) as a value of the program.
+- **Looked:** `prosopon::Input::Heard { ask, frame: String, at }`, which carries the frames of a server's stream.
+- **Did:** the page's Rust writes each piece of news as JSON, the script passes it on, and the program's Rust reads it again.
+  Both ends are one module.
+- **Would serve:** the parameter of entry 13, for inputs: `Input<…, Own>`.
+
+### 18. The harness says that a press missed when the button acts at once
+
+- **Wanted:** `page.clickText("button", "Press to add")` on a button that acts when the finger comes down.
+- **Looked:** `pressAt` in `web/harness/cdp.ts`. A press counts when its click lands on the node, or when the node is gone after it. It
+  looks before the next frame has drawn, so it finds the old words and calls it a miss.
+- **Did:** a `press` of my own in two scenes, with `page.pointer("Down", …)` and `("Up", …)`.
+- **Would serve:** a press that went down on the node counts when the page has clicked the node itself.
+
 ## What this adds to the list of lalia
 
 - **Its 12, a press has no time.** The looper needs two things of a press that its page is not told: when the finger came down,
   and to act then and not at the click, which comes when the finger leaves. `main.ts` listens for the first by itself, and hands
-  the moment over beside the framework. The second waits for part 3.
+  the moment over beside the framework. The second is `web/page/presses.ts`, 50 lines: it clicks the button for the framework
+  when the finger comes down, and drops the browser's click, wherever it lands. Every instrument, game and drawing needs this. What would serve is
+  a listener `Down` beside `Click`, whose message gets the moment, and `Go::Down` for the parts of the catalogue.
 - **Its 20, the list of files for a scene.** `web/harness/` serves it. This repository copies one directory and names no file.
-- **Its 8, a button that is quiet.** The looper has one act that is large and two that are beside it. All three would be
-  equally strong with `components::button`.
+- **Its 8, a button that is quiet.** The looper has one act that is large and two that are beside it. All three are
+  equally strong with `components::button`, so `flooper.css` takes the look of each away and gives another, by where it stands.
 - **Its 27, a program's state on the device.** Lalia keeps a thousand short texts. A looper keeps up to eleven megabytes
   for each layer, so the place has to take bytes as well as texts, and must not hold them in the page to do so.
