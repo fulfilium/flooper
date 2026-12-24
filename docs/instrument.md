@@ -78,7 +78,7 @@ On Linux `Beat` spends one block to make them even.
 | Each block at its best of those three | 800 | 1700 | 2200 |
 
 - The strings alone take as much, within what the machine varies. In six other measurements of the last row, the worst was between 1600 and 3300 µs. The slowest blocks are those in which all dampers fall.
-- **On the audio thread, in time**, with the same loop and layer, Chromium counted no sound that was not ready in the fourteen seconds. Without a loop it counted none in one run, and 19 in another. So the hard performance is at the edge of this machine. A phone was not tried.
+- **On the audio thread, in time**, with the same loop and layer, in four runs Chromium counted no sound that was not ready in the fourteen seconds. Before, without a loop, it had counted none in one run, and 19 in another. So the hard performance is at the edge of this machine. A phone was not tried.
 - With silence, a meter fell to the smallest number that a float has and stayed there, and each block cost 7 µs more for ever (natively, with a program that is not kept). It now falls to zero.
 
 ## Files
