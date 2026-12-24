@@ -7,10 +7,12 @@ pub mod crossing;
 pub mod heard;
 pub mod leak;
 pub mod log;
+pub mod ring;
 pub mod sound;
 pub mod stepped;
 pub mod stored;
 pub mod tape;
+pub mod watch;
 
 #[cfg(test)]
 mod tests;

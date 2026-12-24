@@ -4,12 +4,11 @@
 use std::collections::BTreeMap;
 
 use flooper::log::{Log, Loop, Phase, Rate};
+use flooper::ring::Ring;
 use flooper::tape::pieces;
 use prodrome_json::FromJson;
 use prosopon::{Device, Named, Thing};
 use serde::Serialize;
-
-use crate::ring::Ring;
 
 /// What is written last.
 #[derive(Clone, Serialize, FromJson)]

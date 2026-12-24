@@ -4,9 +4,9 @@
 
 use std::num::NonZeroUsize;
 
-use flooper::log::{Last, Late, Loop, Phase, Pressed, Sample, TAPE};
-use flooper::sound::{Reading, position, turned};
-use flooper::tape::{float, heard};
+use crate::log::{Last, Late, Loop, Phase, Pressed, Sample, TAPE};
+use crate::sound::{Reading, position, turned};
+use crate::tape::{float, heard};
 
 /// The bars of the ring.
 pub const BARS: usize = 180;
@@ -222,7 +222,7 @@ impl Ring {
 
 #[cfg(test)]
 mod tests {
-    use flooper::log::Press;
+    use crate::log::Press;
 
     use super::*;
 

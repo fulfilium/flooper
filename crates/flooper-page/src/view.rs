@@ -6,6 +6,7 @@
 
 use components::{Disclosure, Go, button};
 use flooper::log::{Back, Last, Late, Loop, Phase, Press, Rate};
+use flooper::watch::Fault;
 use viewtree::Attr::{Data, Role};
 use viewtree::kit::para;
 use viewtree::{Node, view};
@@ -289,22 +290,10 @@ fn lacks(place: Place) -> Option<[&'static str; 2]> {
 fn said(trouble: Trouble, phase: Phase, place: Place) -> Option<[&'static str; 2]> {
     match trouble {
         Trouble::Nothing => None,
-        Trouble::HeldUp => Some([
-            "The sound is held up, and this press was not taken.",
-            "Wait until it plays, then press again.",
-        ]),
-        Trouble::Behind => Some([
-            "The sound fell behind, and a piece of what you played is missing.",
-            "Record it again.",
-        ]),
-        Trouble::Gap => Some([
-            "This device was too slow for a moment, and the sound had a gap.",
-            "Close other apps and pages.",
-        ]),
-        Trouble::Leaks => Some([
-            "The microphone hears the loop.",
-            "Put on headphones, or each layer brings the old ones with it.",
-        ]),
+        Trouble::HeldUp => Some(Fault::HeldUp.says()),
+        Trouble::Behind => Some(Fault::Behind.says()),
+        Trouble::Gap => Some(Fault::Gap.says()),
+        Trouble::Leaks => Some(Fault::Leaks.says()),
         Trouble::Held => Some([
             "The sound was stopped while this page was away.",
             "Press to play.",
