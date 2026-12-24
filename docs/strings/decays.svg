@@ -30,34 +30,34 @@
 <text x='760' y='420' text-anchor='end' fill='#666666'>first partial, in hertz</text>
 <text x='20' y='66' fill='#666666'>seconds for 60 dB</text>
 <circle cx='91.3' cy='152.4' r='4' fill='#257de0' stroke='#ffffff'/>
-<circle cx='143.3' cy='172.0' r='4' fill='#257de0' stroke='#ffffff'/>
-<circle cx='195.3' cy='179.8' r='4' fill='#257de0' stroke='#ffffff'/>
-<circle cx='247.3' cy='190.2' r='4' fill='#257de0' stroke='#ffffff'/>
-<circle cx='299.3' cy='211.8' r='4' fill='#257de0' stroke='#ffffff'/>
-<circle cx='351.3' cy='219.5' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='143.3' cy='170.3' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='195.3' cy='179.9' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='247.3' cy='190.3' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='299.3' cy='208.4' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='351.3' cy='219.7' r='4' fill='#257de0' stroke='#ffffff'/>
 <circle cx='403.3' cy='237.8' r='4' fill='#257de0' stroke='#ffffff'/>
-<circle cx='455.3' cy='253.5' r='4' fill='#257de0' stroke='#ffffff'/>
-<circle cx='507.3' cy='274.2' r='4' fill='#257de0' stroke='#ffffff'/>
-<circle cx='559.3' cy='294.5' r='4' fill='#257de0' stroke='#ffffff'/>
-<circle cx='611.5' cy='318.7' r='4' fill='#257de0' stroke='#ffffff'/>
-<circle cx='663.8' cy='343.7' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='455.3' cy='254.7' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='507.3' cy='274.5' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='559.3' cy='295.2' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='611.5' cy='318.3' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='663.8' cy='343.6' r='4' fill='#257de0' stroke='#ffffff'/>
 <circle cx='28.0' cy='45.0' r='4' fill='#257de0' stroke='#ffffff'/>
 <text x='42' y='49' fill='#191919'>at first, here</text>
 <path d='M103.4 154.6L199.6 191.2L303.5 215.0L403.3 239.4L509.2 212.7L613.0 258.1L711.8 315.6' fill='none' stroke='#257de0' stroke-width='2' stroke-linejoin='round' stroke-dasharray='6 4'/>
 <path d='M158 45h16' fill='none' stroke='#257de0' stroke-width='2' stroke-linejoin='round' stroke-dasharray='6 4'/>
 <text x='180' y='49' fill='#191919'>at first, Martin 1947</text>
 <circle cx='91.3' cy='149.3' r='4' fill='#f47230' stroke='#ffffff'/>
-<circle cx='143.3' cy='97.4' r='4' fill='#f47230' stroke='#ffffff'/>
-<circle cx='195.3' cy='109.3' r='4' fill='#f47230' stroke='#ffffff'/>
-<circle cx='247.3' cy='126.2' r='4' fill='#f47230' stroke='#ffffff'/>
-<circle cx='299.3' cy='125.1' r='4' fill='#f47230' stroke='#ffffff'/>
-<circle cx='351.3' cy='141.3' r='4' fill='#f47230' stroke='#ffffff'/>
-<circle cx='403.3' cy='152.8' r='4' fill='#f47230' stroke='#ffffff'/>
-<circle cx='455.3' cy='174.0' r='4' fill='#f47230' stroke='#ffffff'/>
-<circle cx='507.3' cy='193.4' r='4' fill='#f47230' stroke='#ffffff'/>
-<circle cx='559.3' cy='212.2' r='4' fill='#f47230' stroke='#ffffff'/>
-<circle cx='611.5' cy='239.0' r='4' fill='#f47230' stroke='#ffffff'/>
-<circle cx='663.8' cy='267.1' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='143.3' cy='94.4' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='195.3' cy='109.6' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='247.3' cy='126.3' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='299.3' cy='124.9' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='351.3' cy='140.7' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='403.3' cy='153.5' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='455.3' cy='172.6' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='507.3' cy='193.3' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='559.3' cy='212.3' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='611.5' cy='238.3' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='663.8' cy='266.7' r='4' fill='#f47230' stroke='#ffffff'/>
 <circle cx='353.0' cy='45.0' r='4' fill='#f47230' stroke='#ffffff'/>
 <text x='367' y='49' fill='#191919'>later, here</text>
 <path d='M103.4 114.0L199.6 128.1L303.5 146.8L403.3 168.8L509.2 215.0' fill='none' stroke='#f47230' stroke-width='2' stroke-linejoin='round' stroke-dasharray='6 4'/>

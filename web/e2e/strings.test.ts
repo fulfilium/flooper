@@ -14,6 +14,8 @@ const spread = (times: readonly number[]): string => {
   return `median ${median} us, 99.9th ${most} us, worst ${worst} us, of 2667 us`
 }
 
+const mean = (times: readonly number[]): number => times.reduce((sum, time) => sum + time, 0) / times.length
+
 scene("the strings make the same samples in the browser", async () => {
   await page.navigate(address)
   const runs = await page.evaluate<readonly Run[]>(`(async () => {
@@ -46,7 +48,20 @@ scene("the strings make the same samples in the browser", async () => {
     assert.ok(loud > samples * 0.99, `${loud} samples sound`)
     assert.equal(differ, 0)
   }
+  const least = Math.min(...runs.map(({ times }) => mean(times)))
+  console.log(`${least.toFixed(0)} us in the mean of the fastest run, so ${(((runs[0]?.modes ?? 0) * 1333) / least).toFixed(0)} modes fit in half a block`)
   // What the machine did beside the browser is not in all of them.
   const [, ...warm] = runs.map(({ times }) => times)
   console.log(`each block at its best after the first run: ${spread(warm[0]!.map((_, n) => Math.min(...warm.map(times => times[n]!))))}`)
+  const pooled = await page.evaluate<number>(`(async () => {
+    const { instance: { exports: strings } } = await WebAssembly.instantiateStreaming(fetch("strings/browser.wasm"))
+    const [blocks, times] = [100, []]
+    for (let n = 0; n < 10; n++) {
+      const from = performance.now()
+      const modes = strings.pooled(blocks)
+      times.push((performance.now() - from) * 1e6 / (modes * blocks * 128))
+    }
+    return Math.min(...times)
+  })()`)
+  console.log(`through Pool, a mode takes ${pooled.toFixed(2)} ns for a sample`)
 })

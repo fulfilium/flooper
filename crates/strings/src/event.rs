@@ -145,13 +145,13 @@ pub enum Touch {
 /// What happens at one sample. `Bend`, `Press` and `Slide` are remembered for the finger, also while it holds nothing.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Event {
-    /// The damper leaves the strings of `key`, and `finger` holds them from now on.
+    /// The damper leaves the strings of `key`, and `finger` holds them from now on, also when another one did.
     Down {
         key: Key,
         finger: Finger,
         hammer: Hammer,
     },
-    /// The finger leaves the key. `slowness` is how long the damper takes to fall: none, or a tenth of a second.
+    /// The finger leaves the key. `slowness` is how much longer than at once the damper takes to fall, up to a tenth of a second.
     Up {
         key: Key,
         finger: Finger,

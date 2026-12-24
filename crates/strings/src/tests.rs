@@ -6,6 +6,7 @@ use proptest::prelude::*;
 
 use crate::bank::{Bank, Factors, Group, Mode, Pose, sum};
 use crate::contact::{Bow, Flight, Head};
+use crate::key::Unison;
 use crate::math::{LANES, exp, lanes, ln, sin_cos};
 use crate::scale::strung;
 use crate::{
@@ -65,7 +66,7 @@ fn press(by: u8, depth: Share) -> Event {
 }
 
 /// The input of each of `long` samples.
-fn page(performance: &Performance, long: usize) -> Vec<Vec<Event>> {
+fn page(performance: &[(usize, Event)], long: usize) -> Vec<Vec<Event>> {
     let mut page = vec![Vec::new(); long];
     for &(at, event) in performance {
         if let Some(sample) = page.get_mut(at) {
@@ -189,9 +190,9 @@ proptest! {
         let (mut strings, mut runner) = (made(), Runner::new(Offline));
         let mut before = 0.0;
         for (at, events) in page.iter().enumerate() {
-            let was_fed = strings.keys.iter().any(|(_, strings)| strings.fed());
+            let was_fed = strings.keys.iter().any(Unison::fed);
             runner.step(&mut strings, events);
-            let fed = was_fed || strings.keys.iter().any(|(_, strings)| strings.fed());
+            let fed = was_fed || strings.keys.iter().any(Unison::fed);
             let energy = strings.reading().energy;
             prop_assert!(fed || energy <= before * (1.0 + 1e-6), "{energy} J after {before} J at {at}");
             before = energy;
@@ -296,21 +297,38 @@ fn a_hammer_stays_on_the_string_as_long_as_was_measured() {
 /// Two seconds of the hard performance: the pedal, the low octaves and the first chords.
 const HARD: usize = 96_000;
 
-#[test]
-fn a_block_may_be_cut_anywhere_and_a_reset_is_fresh() {
-    let page = page(&hard::performance(RATE), HARD);
-    let input = lent(&page);
-    laws::blocks_join(made, seen, &input[60_000..], &[1, 127, 0, 3000, 128]);
-    laws::reset_is_fresh(made, seen, &input[60_000..80_000], &input[..4000]);
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(12))]
+
+    #[test]
+    fn a_block_may_be_cut_anywhere_and_a_reset_is_fresh(
+        played in prop::collection::vec((0_usize..9000, hands()), 1..60),
+        cuts in prop::collection::vec(0_usize..3000, 0..5),
+    ) {
+        let page = page(&played, 15_000);
+        let input = lent(&page);
+        laws::blocks_join(made, seen, &input, &cuts);
+        laws::reset_is_fresh(made, seen, &input[..8000], &input[..4000]);
+    }
 }
 
+/// In two seconds of the hard performance, and in the one where fingers bend, press and slide and the pedal comes up.
 #[test]
 fn nothing_allocates_after_the_start() {
     let performance = hard::performance(RATE);
-    let mut player = Player::new(RATE, &performance);
-    let mut out = [[0.0; 2]; 128];
-    let ((), taken) = laws::allocations(|| (0..HARD / 128).for_each(|_| player.block(&mut out)));
-    assert_eq!(taken, 0);
+    let from = hard::SECONDS * 48_000 - HARD;
+    let late = performance
+        .events()
+        .iter()
+        .filter(|&&(at, _)| at >= from)
+        .map(|&(at, event)| (at - from, event));
+    for performance in [Performance::new(late.collect()), performance] {
+        let mut player = Player::new(RATE, &performance);
+        let mut out = [[0.0; 2]; 128];
+        let ((), taken) =
+            laws::allocations(|| (0..HARD / 128).for_each(|_| player.block(&mut out)));
+        assert_eq!(taken, 0);
+    }
 }
 
 fn sounds(ears: [f32; 2]) -> bool {
@@ -326,7 +344,7 @@ fn after_the_last_sound_every_sample_is_zero_and_no_mode_runs() {
     ];
     chord.extend([30, 50, 70].map(|number| (0, strike(number, 0, 5.0))));
     chord.extend([30, 50, 70].map(|number| (2400, leave(number, 0))));
-    chord.sort_by_key(|&(at, _)| at);
+    let chord = Performance::new(chord);
     let mut player = Player::new(RATE, &chord);
     // The strings without dampers ring longest.
     let mut out = vec![[0.0; 2]; 48_000 * 40];
@@ -344,8 +362,13 @@ fn after_the_last_sound_every_sample_is_zero_and_no_mode_runs() {
 
 fn sound(events: &[(usize, Event)]) -> Vec<[f32; 2]> {
     let mut out = vec![[0.0; 2]; 9600];
-    Player::new(RATE, events).block(&mut out);
+    Player::new(RATE, &Performance::new(events.to_vec())).block(&mut out);
     out
+}
+
+/// The root of the mean square.
+fn size(sound: &[[f32; 2]]) -> f32 {
+    (sound.iter().flatten().map(|x| x * x).sum::<f32>() / sound.len() as f32).sqrt()
 }
 
 #[test]
@@ -384,11 +407,119 @@ fn a_finger_that_left_changes_nothing() {
     assert_eq!(sound(&taken), sound(&more));
 }
 
+/// A controller that sends without end, for a finger that holds nothing. The strings go to rest as they do without it.
+#[test]
+fn a_hand_that_holds_nothing_lets_the_strings_rest() {
+    let chord = [
+        (0, strike(60, 0, 2.0)),
+        (4800, leave(60, 0)),
+        (48_000, Event::Pedal(Share::ALL)),
+    ];
+    let idle = (0..12_000).map(|n| {
+        (
+            10_000 + n * 100,
+            Event::Bend {
+                finger: finger(9),
+                by: Bend::NONE,
+            },
+        )
+    });
+    let rests = |events: Vec<(usize, Event)>| {
+        let performance = Performance::new(events);
+        let mut player = Player::new(RATE, &performance);
+        let blocks = (0..10_000).map(|_| {
+            player.block(&mut [[0.0; 2]; 128]);
+            player.strings.reading().modes
+        });
+        blocks
+            .collect::<Vec<_>>()
+            .iter()
+            .rposition(|&modes| modes > 0)
+    };
+    let alone = rests(chord.to_vec());
+    assert_eq!(rests(chord.into_iter().chain(idle).collect()), alone);
+}
+
+/// The key is struck once and let go fast or slowly. Long after that the pedal opens its strings to others and comes up.
+#[test]
+fn the_pedal_damps_as_fast_whatever_the_finger_did_before() {
+    let energy = |before: &[(usize, Event)]| {
+        let mut events = vec![
+            (96_000, Event::Pedal(Share::ALL)),
+            (96_100, strike(60, 0, 5.0)),
+            (96_200, leave(60, 0)),
+            (120_000, Event::Pedal(Share::NONE)),
+        ];
+        events.extend(before);
+        let performance = Performance::new(events);
+        let mut player = Player::new(RATE, &performance);
+        player.block(&mut vec![[0.0; 2]; 121_000]);
+        player.strings.reading().energy
+    };
+    let up = |slowness| {
+        (
+            1000,
+            Event::Up {
+                key: key(48),
+                finger: finger(1),
+                slowness,
+            },
+        )
+    };
+    let [never, fast, slow] = [
+        energy(&[]),
+        energy(&[(0, strike(48, 1, 1.0)), up(Share::NONE)]),
+        energy(&[(0, strike(48, 1, 1.0)), up(Share::ALL)]),
+    ];
+    assert!(
+        (fast / never - 1.0).abs() < 0.01 && (slow / never - 1.0).abs() < 0.01,
+        "{never} J, {fast} J, {slow} J"
+    );
+}
+
+/// The damper is off the string when the hammer lands, also when the string was still falling silent.
+#[test]
+fn a_repeated_note_is_as_loud_as_the_first() {
+    for number in [60, 72, 84] {
+        let out = sound(&[
+            (0, strike(number, 0, 2.0)),
+            (1000, leave(number, 0)),
+            (7200, strike(number, 0, 2.0)),
+        ]);
+        let (first, again) = (size(&out[..1000]), size(&out[7200..8200]));
+        assert!(
+            (0.85..1.25).contains(&(again / first)),
+            "key {number}: {again} after {first}"
+        );
+    }
+}
+
+#[test]
+fn each_rate_sounds_as_loud() {
+    let loud = |rate: u32, number: u8| {
+        let performance = Performance::new(vec![(0, strike(number, 0, 2.0))]);
+        let mut out = vec![[0.0; 2]; rate as usize / 4];
+        Player::new(Rate(rate), &performance).block(&mut out);
+        size(&out)
+    };
+    for number in [36, 60, 84] {
+        let here = loud(48_000, number);
+        for rate in [32_000, 44_100, 96_000, 192_000] {
+            let there = loud(rate, number);
+            assert!(
+                (0.85..1.18).contains(&(there / here)),
+                "key {number} at {rate}: {there}, and {here} at 48000"
+            );
+        }
+    }
+}
+
 /// A strike on a string that lies still, and one that comes from its other side, are not the same.
 #[test]
 fn a_second_strike_meets_a_string_that_moves() {
     let energy = |events: &[(usize, Event)]| {
-        let mut player = Player::new(RATE, events);
+        let performance = Performance::new(events.to_vec());
+        let mut player = Player::new(RATE, &performance);
         player.block(&mut vec![[0.0; 2]; 4000]);
         player.strings.reading().energy
     };

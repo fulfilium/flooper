@@ -19,7 +19,7 @@ mod tests;
 
 use std::marker::PhantomData;
 
-use clocked::{Clock, Machine, Readout, Reset, Runner, Tick};
+use clocked::{Clock, Machine, Prev, Readout, Reset, Runner, Tick};
 
 pub use bank::Mode;
 pub use event::{Bend, Event, Finger, Hammer, Key, Place, Share, Speed, Touch};
@@ -44,26 +44,26 @@ impl Rate {
     }
 }
 
-/// A set of keys.
+/// A set of keys, by their places.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Keys(u128);
 
 impl Keys {
     const NONE: Self = Self(0);
 
-    fn has(self, key: Key) -> bool {
-        self.0 >> key.index() & 1 == 1
+    fn has(self, at: usize) -> bool {
+        self.0 >> at & 1 == 1
     }
 
-    fn add(&mut self, key: Key) {
-        self.0 |= 1 << key.index();
+    fn add(&mut self, at: usize) {
+        self.0 |= 1 << at;
     }
 
-    fn remove(&mut self, key: Key) {
-        self.0 &= !(1 << key.index());
+    fn remove(&mut self, at: usize) {
+        self.0 &= !(1 << at);
     }
 
-    /// Their places, in order.
+    /// In order.
     fn places(self) -> impl Iterator<Item = usize> {
         let mut left = self.0;
         std::iter::from_fn(move || {
@@ -87,16 +87,15 @@ const STILL: f32 = 1.0e-7;
 
 /// The instrument, on the clock of the sound. Its input at a sample is what the hands do there, in order.
 pub struct Strings<C> {
-    rate: f32,
     second: f64,
     bank: Bank,
-    keys: Vec<(Key, Unison)>,
+    keys: Vec<Unison>,
     /// The keys whose strings are computed. The others are silent.
     awake: Keys,
     hands: [Hand; Finger::COUNT],
     whole: Whole,
     /// What the strings did to the bridge at the last sample.
-    force: f32,
+    force: Prev<f32>,
     board: Board,
     body: Body,
     clock: PhantomData<fn() -> C>,
@@ -117,17 +116,16 @@ impl<C> Strings<C> {
         let hertz = f64::from(rate.0);
         let mut bank = Bank::default();
         let keys = Key::all()
-            .map(|key| (key, Unison::new(key, &mut bank, hertz)))
+            .map(|key| Unison::new(key, &mut bank, hertz))
             .collect();
         Self {
-            rate: hertz as f32,
             second: 1.0 / hertz,
             bank,
             keys,
             awake: Keys::NONE,
             hands: [Hand::REST; Finger::COUNT],
             whole: Whole::REST,
-            force: 0.0,
+            force: Prev::new(0.0),
             board: Board::Rests,
             body: Body::new(hertz),
             clock: PhantomData,
@@ -135,7 +133,7 @@ impl<C> Strings<C> {
     }
 
     fn hear(&mut self, event: Event) {
-        let (whole, rate) = (self.whole, self.rate);
+        let whole = self.whole;
         match event {
             Event::Down {
                 key,
@@ -143,8 +141,8 @@ impl<C> Strings<C> {
                 hammer,
             } => {
                 let hand = self.hands[finger.index()];
-                let strings = &mut self.keys[key.index()].1;
-                strings.down(finger, hand, whole, rate);
+                let strings = &mut self.keys[key.index()];
+                strings.down(finger, hand, whole);
                 if let Hammer::Flies(speed) = hammer {
                     strings.strike(speed);
                 }
@@ -154,9 +152,9 @@ impl<C> Strings<C> {
                 finger,
                 slowness,
             } => {
-                let strings = &mut self.keys[key.index()].1;
+                let strings = &mut self.keys[key.index()];
                 if strings.held() == Held::By(finger) {
-                    strings.up(slowness, whole, rate);
+                    strings.up(slowness, whole);
                 }
             }
             Event::Bend { finger, by } => self.hand(finger, |hand| hand.bend = by),
@@ -171,7 +169,7 @@ impl<C> Strings<C> {
     fn hand(&mut self, finger: Finger, change: impl FnOnce(&mut Hand)) {
         let hand = &mut self.hands[finger.index()];
         change(hand);
-        for (_, strings) in &mut self.keys {
+        for strings in &mut self.keys {
             if strings.held() == Held::By(finger) {
                 strings.hear(*hand, self.whole);
             }
@@ -180,41 +178,33 @@ impl<C> Strings<C> {
 
     fn all(&mut self, whole: Whole) {
         self.whole = whole;
-        self.keys
-            .iter_mut()
-            .for_each(|(_, strings)| strings.lift(whole));
+        self.keys.iter_mut().for_each(|strings| strings.lift(whole));
     }
 
     /// Wakes the strings that a hand feeds, and while anything sounds, those that answer.
     fn rouse(&mut self) {
-        for (key, strings) in &mut self.keys {
-            if strings.fed() && !self.awake.has(*key) {
-                strings.wake(*key, &mut self.bank);
-                self.awake.add(*key);
+        let sounds = self
+            .keys
+            .iter()
+            .any(|strings| strings.level() == Level::Sounds);
+        for (at, strings) in self.keys.iter_mut().enumerate() {
+            if !self.awake.has(at) && (strings.fed() || sounds && strings.answers()) {
+                strings.wake(at, &mut self.bank);
+                self.awake.add(at);
             }
         }
-        if self.awake == Keys::NONE {
-            return;
-        }
-        for (key, strings) in &mut self.keys {
-            if strings.answers() && !self.awake.has(*key) {
-                strings.wake(*key, &mut self.bank);
-                self.awake.add(*key);
-            }
-        }
-        if matches!(self.board, Board::Rests) {
+        if sounds && matches!(self.board, Board::Rests) {
             self.board = Board::Rings(LOOK);
         }
     }
+}
 
-    /// Whether strings that are quiet can be left out: damped ones at once, and those that answer when nothing sounds.
-    fn rests(&self, at: usize) -> bool {
-        !self.keys[at].1.answers()
-            || self
-                .awake
-                .places()
-                .all(|other| self.keys[other].1.level() == Level::Quiet)
-    }
+/// Whether strings that are quiet can be left out: damped ones at once, and those that answer when nothing sounds.
+fn rests(keys: &[Unison], awake: Keys, at: usize) -> bool {
+    !keys[at].answers()
+        || awake
+            .places()
+            .all(|other| keys[other].level() == Level::Quiet)
 }
 
 impl<C: Clock> Machine for Strings<C> {
@@ -229,20 +219,22 @@ impl<C: Clock> Machine for Strings<C> {
         let Board::Rings(left) = self.board else {
             return [0.0; 2];
         };
-        let (mut force, mut lean) = (0.0, 0.0);
-        for at in self.awake.places() {
-            let (key, strings) = &mut self.keys[at];
-            let key = *key;
-            let one = strings.step(&mut self.bank, self.force, self.second);
-            if strings.looked(&mut self.bank) == Some(Level::Quiet) && self.rests(at) {
-                self.keys[at].1.sleep(&mut self.bank);
-                self.awake.remove(key);
-                continue;
+        let (force, lean) = self.force.feed(|before| {
+            let (mut force, mut lean) = (0.0, 0.0);
+            for at in self.awake.places() {
+                let one = self.keys[at].step(&mut self.bank, before, self.second);
+                if self.keys[at].looked(&mut self.bank) == Some(Level::Quiet)
+                    && rests(&self.keys, self.awake, at)
+                {
+                    self.keys[at].sleep(&mut self.bank);
+                    self.awake.remove(at);
+                    continue;
+                }
+                force += one;
+                lean += one * (at as f32 / 43.5 - 1.0);
             }
-            force += one;
-            lean += one * (at as f32 / 43.5 - 1.0);
-        }
-        self.force = force;
+            ((force, lean), force)
+        });
         self.board = match left - 1 {
             0 if self.body.trim() < STILL && self.awake == Keys::NONE => {
                 self.body.silence();
@@ -259,7 +251,7 @@ impl<C: Clock> Readout for Strings<C> {
     type Reading = Reading;
     fn reading(&self) -> Reading {
         Reading {
-            modes: self.awake.places().map(|at| self.keys[at].1.modes()).sum(),
+            modes: self.awake.places().map(|at| self.keys[at].modes()).sum(),
             energy: self.bank.energy(),
         }
     }
@@ -267,20 +259,35 @@ impl<C: Clock> Readout for Strings<C> {
 
 impl<C> Reset for Strings<C> {
     fn reset(&mut self) {
-        for (_, strings) in &mut self.keys {
+        for strings in &mut self.keys {
             strings.reset(&mut self.bank);
         }
         self.awake = Keys::NONE;
         self.hands = [Hand::REST; Finger::COUNT];
         self.whole = Whole::REST;
-        self.force = 0.0;
+        self.force.reset();
         self.board = Board::Rests;
         self.body.silence();
     }
 }
 
 /// A performance: what happens, and at which sample, in order.
-pub type Performance = Vec<(usize, Event)>;
+#[derive(Clone, Debug, PartialEq)]
+pub struct Performance(Vec<(usize, Event)>);
+
+impl Performance {
+    /// What happens at one sample happens in the order in which it is given.
+    #[must_use]
+    pub fn new(mut events: Vec<(usize, Event)>) -> Self {
+        events.sort_by_key(|&(at, _)| at);
+        Self(events)
+    }
+
+    #[must_use]
+    pub fn events(&self) -> &[(usize, Event)] {
+        &self.0
+    }
+}
 
 /// A clock with no sound card, for a performance that is computed as fast as it goes.
 pub struct Offline;
@@ -297,13 +304,13 @@ pub struct Player<'p> {
 
 impl<'p> Player<'p> {
     #[must_use]
-    pub fn new(rate: Rate, performance: &'p [(usize, Event)]) -> Self {
+    pub fn new(rate: Rate, performance: &'p Performance) -> Self {
         Self {
             strings: Strings::new(rate),
             runner: Runner::new(Offline),
             at: 0,
-            left: performance,
-            events: performance.iter().map(|&(_, event)| event).collect(),
+            left: &performance.0,
+            events: performance.0.iter().map(|&(_, event)| event).collect(),
         }
     }
 
@@ -313,7 +320,7 @@ impl<'p> Player<'p> {
             let here = self
                 .left
                 .iter()
-                .take_while(|&&(at, _)| at <= self.at)
+                .take_while(|&&(at, _)| at == self.at)
                 .count();
             let from = self.events.len() - self.left.len();
             *out = self

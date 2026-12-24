@@ -42,12 +42,12 @@ impl Page {
         clippy::cast_sign_loss,
         clippy::cast_precision_loss
     )]
-    fn performance(mut self) -> Performance {
-        self.0.sort_by(|a, b| a.0.total_cmp(&b.0));
-        self.0
+    fn performance(self) -> Performance {
+        let events = self
+            .0
             .into_iter()
-            .map(|(second, event)| ((second * RATE as f32) as usize, event))
-            .collect()
+            .map(|(second, event)| ((second * RATE as f32) as usize, event));
+        Performance::new(events.collect())
     }
 }
 

@@ -11,20 +11,18 @@
     clippy::cast_sign_loss
 )]
 
-use std::hint::black_box;
+mod product;
+
 use std::time::Instant;
 
-use clocked::{Pool, Readout, Runner};
-use strings::{
-    Event, Finger, Hammer, Key, Mode, Offline, Performance, Player, Rate, Share, Speed, hard,
-};
+use clocked::Readout;
+use product::{Kicked, POOLED};
+use strings::{Event, Finger, Hammer, Key, Performance, Player, Rate, Share, Speed, hard};
 
 const RATE: u32 = 48_000;
 const BLOCK: usize = 128;
 /// Of one block, in microseconds.
 const TIME: f64 = BLOCK as f64 * 1e6 / RATE as f64;
-/// As many modes as a chord of a few notes has.
-const POOLED: usize = 1024;
 
 fn micros(f: impl FnOnce()) -> f64 {
     let from = Instant::now();
@@ -54,7 +52,7 @@ fn the_hard_performance(rate: Rate) {
     let performance = hard::performance(rate);
     println!(
         "the hard performance: {} events in {} s",
-        performance.len(),
+        performance.events().len(),
         hard::SECONDS
     );
     let mut out = [[0.0; 2]; BLOCK];
@@ -78,7 +76,7 @@ fn the_hard_performance(rate: Rate) {
 }
 
 /// The pedal down and one loud chord: every string rings, and no hand does anything.
-fn ringing() -> Performance {
+fn ringing() -> Vec<(usize, Event)> {
     let finger = Finger::new(0).expect("a finger");
     let hammer = Hammer::Flies(Speed::new(5.0).expect("a speed"));
     let chord = [28, 40, 52, 64, 76].map(|number| Event::Down {
@@ -94,13 +92,14 @@ fn ringing() -> Performance {
 
 fn rest_and_ringing(rate: Rate) {
     let mut out = [[0.0; 2]; BLOCK];
-    let mut rests = Player::new(rate, &[]);
+    let silence = Performance::new(Vec::new());
+    let mut rests = Player::new(rate, &silence);
     println!(
         "a block at rest: {:.2} us",
         least(2000, || rests.block(&mut out))
     );
 
-    let chord = ringing();
+    let chord = Performance::new(ringing());
     let mut rings = Player::new(rate, &chord);
     (0..200).for_each(|_| rings.block(&mut out));
     let modes = rings.strings.reading().modes;
@@ -132,6 +131,7 @@ fn to_silence(rate: Rate) {
             },
         ));
     }
+    let chord = Performance::new(chord);
     let mut player = Player::new(rate, &chord);
     let mut out = [[0.0; 2]; BLOCK];
     let mut each = Vec::new();
@@ -162,41 +162,24 @@ fn to_silence(rate: Rate) {
     }
 }
 
-/// A block of the same modes, a kick for each sample from the sum of the one before: stepped by `Pool`, and one at a time.
-fn through_pool(size: f32) {
-    let mode = |n: usize| {
-        let angle = 0.01 + 2.0 * n as f32 / POOLED as f32;
-        Mode::<Offline>::new((0.99999 * angle.cos(), 0.99999 * angle.sin()), size, 0.0)
-    };
-    let mut numbers = 0..;
-    let mut pool = Pool::<_, POOLED>::new(|| mode(numbers.next().expect("a number")));
-    for _ in 0..POOLED {
-        pool.spawn().expect("a free slot");
-    }
-    let mut runner = Runner::new(Offline);
-    let mut force = 0.0;
-    let pooled = least(200, || {
-        for _ in 0..BLOCK {
-            let out = runner.step(&mut pool, [1e-3 * force; POOLED]);
-            force = out.into_iter().flatten().sum();
-        }
-    });
-    let mut modes: Vec<_> = (0..POOLED).map(mode).collect();
-    let mut runner = Runner::new(Offline);
-    let mut alone = 0.0;
-    let one = least(200, || {
-        for _ in 0..BLOCK {
-            let kick = 1e-3 * alone;
-            alone = modes.iter_mut().map(|mode| runner.step(mode, kick)).sum();
-        }
-    });
-    assert_eq!(force.to_bits(), alone.to_bits(), "the same modes");
-    black_box(force);
+/// The same modes through `Pool` and through the array.
+fn through_the_kit(size: f32) {
+    let (mut pool, mut array) = (
+        Kicked::new(product::pool(size)),
+        Kicked::new(std::array::from_fn(|n| product::mode(n, size))),
+    );
+    let pooled = least(200, || pool.block(|out| out.into_iter().flatten().sum()));
+    let arrayed = least(200, || array.block(|out| out.into_iter().sum()));
+    assert_eq!(
+        pool.force.to_bits(),
+        array.force.to_bits(),
+        "the same modes"
+    );
     let each = |time: f64| time * 1e3 / (POOLED * BLOCK) as f64;
     println!(
-        "  that start at {size:e}: {:.2} ns through `Pool`, {:.2} ns in a loop over them",
+        "  that start at {size:e}: {:.2} ns through `Pool`, {:.2} ns through `[Mode; N]`",
         each(pooled),
-        each(one)
+        each(arrayed)
     );
 }
 
@@ -207,7 +190,7 @@ fn main() {
     to_silence(rate);
     println!("{POOLED} modes, for each and a sample:");
     // `Pool` takes and answers its arrays by value, on the stack.
-    let pools = || [1.0, 1e-40].into_iter().for_each(through_pool);
+    let pools = || [1.0, 1e-40].into_iter().for_each(through_the_kit);
     let thread = std::thread::Builder::new()
         .stack_size(64 << 20)
         .spawn(pools)

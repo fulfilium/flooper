@@ -124,6 +124,8 @@ pub enum Factors {
 #[derive(Clone)]
 pub struct Course {
     pub groups: Range<usize>,
+    /// The lanes of its groups that are modes. Those after them stay still.
+    pub partials: usize,
     /// Its entry in the vector `u` of the bridge, one for all its partials.
     pub bridge: f32,
     /// What the hammer's impulse becomes, before the shape of each partial.
@@ -185,6 +187,7 @@ impl Bank {
                 }
                 Course {
                     groups: from..self.groups.len(),
+                    partials,
                     bridge: (wire.bridged * (2.0 * strung.bridge / rate).sqrt()) as f32,
                     touch: wire.struck / (strung.mass / 2.0).sqrt(),
                 }

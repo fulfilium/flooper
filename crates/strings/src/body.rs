@@ -26,7 +26,7 @@ const ASIDE: f64 = 0.35;
 /// How much of what an ear hears depends on where along the bridge a string pulls.
 const ALONG: f64 = 0.2;
 /// So that the hard performance stays under full scale. One note struck hard has an eighth of it.
-const LEVEL: f64 = 50.0;
+const LEVEL: f64 = 0.15;
 
 #[derive(Clone, Copy)]
 struct Heard {
@@ -77,7 +77,7 @@ impl Body {
             let gain = |at: f64| {
                 let low = at / COLOUR.0;
                 let high = at / COLOUR.1;
-                LEVEL * (loss(at) * apart(at) * 2.0 * PI).sqrt() / rate * low * low
+                LEVEL * (loss(at) * apart(at) * 2.0 * PI / rate).sqrt() * low * low
                     / (1.0 + low * low)
                     / (1.0 + high * high).sqrt()
             };
@@ -121,20 +121,22 @@ impl Body {
     }
 
     /// One sample under the bridge's force, and what of it leans to the treble side.
-    #[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
+    ///
+    /// The ears hear each mode in the middle of the push. So the sum over all modes, which start in step, does not depend on how
+    /// long a sample is.
     #[inline]
+    #[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
     pub fn step(&mut self, force: f32, lean: f32) -> [f32; 2] {
         let (mut left, mut right) = ([0.0; LANES], [0.0; LANES]);
         for group in &mut self.groups {
             for i in 0..LANES {
-                group.mode.v[i] += group.push[i] * force + group.lean[i] * lean;
+                let push = group.push[i] * force + group.lean[i] * lean;
+                let (v, s) = (group.mode.v[i] + 0.5 * push, group.mode.s[i]);
+                left[i] += v * group.left[0][i] + s * group.left[1][i];
+                right[i] += v * group.right[0][i] + s * group.right[1][i];
+                group.mode.v[i] += push;
             }
             turn(std::slice::from_mut(&mut group.mode), 0.0);
-            for i in 0..LANES {
-                left[i] += group.mode.v[i] * group.left[0][i] + group.mode.s[i] * group.left[1][i];
-                right[i] +=
-                    group.mode.v[i] * group.right[0][i] + group.mode.s[i] * group.right[1][i];
-            }
         }
         [sum(&left), sum(&right)]
     }

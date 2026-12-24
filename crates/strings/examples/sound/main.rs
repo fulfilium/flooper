@@ -46,17 +46,17 @@ fn up(number: u8) -> Event {
 }
 
 /// What both ears hear, added.
-fn play(seconds: f64, performance: &Performance) -> Vec<f64> {
+fn play(seconds: f64, events: &[(usize, Event)]) -> Vec<f64> {
     let rate = Rate::new(RATE as u32).expect("a rate");
     let mut out = vec![[0.0; 2]; at(seconds)];
-    Player::new(rate, performance).block(&mut out);
+    Player::new(rate, &Performance::new(events.to_vec())).block(&mut out);
     out.iter()
         .map(|[left, right]| f64::from(left + right) / 2.0)
         .collect()
 }
 
 fn note(number: u8, speed: f32, seconds: f64) -> Vec<f64> {
-    play(seconds, &vec![(0, down(number, speed))])
+    play(seconds, &[(0, down(number, speed))])
 }
 
 /// How much of a sine of `hertz` is in the sound, as its amplitude, through a window that falls to nothing at both ends.
@@ -314,7 +314,7 @@ fn size(sound: &[f64]) -> f64 {
 fn dampers() {
     println!("dampers: how long the sound takes to fall by 40 dB after the finger leaves");
     for number in [24, 36, 48, 60, 72, 84] {
-        let sound = play(4.0, &vec![(0, down(number, 2.0)), (at(1.0), up(number))]);
+        let sound = play(4.0, &[(0, down(number, 2.0)), (at(1.0), up(number))]);
         let before = size(&sound[at(0.9)..at(1.0)]);
         let parts = sound[at(1.0)..]
             .chunks(at(0.02))
@@ -404,7 +404,7 @@ fn clicks() {
             .map(|n| (at(1.0 + f64::from(n) * 0.01), event(f32::from(n) / 40.0)))
             .collect()
     };
-    let hands: [(&str, Performance); 5] = [
+    let hands: [(&str, Vec<(usize, Event)>); 5] = [
         ("nothing", Vec::new()),
         (
             "a bend of two semitones, in 40 steps",
@@ -429,7 +429,7 @@ fn folded() {
         finger: finger(),
         by: Bend::semitones(24.0).expect("a bend"),
     };
-    let sound = play(1.5, &vec![(0, bend), (0, down(84, 5.0))]);
+    let sound = play(1.5, &[(0, bend), (0, down(84, 5.0))]);
     let found = partials(&sound[at(0.05)..], 4.0 * equal_tempered(84), 2);
     let first = amount(&sound[at(0.05)..], found[0]);
     let below = (1..100)

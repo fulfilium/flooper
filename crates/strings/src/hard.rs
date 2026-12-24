@@ -63,8 +63,7 @@ pub fn performance(rate: Rate) -> Performance {
         }
     }
     played.at(14.5, Event::Pedal(Share::NONE));
-    played.events.sort_by_key(|&(at, _)| at);
-    played.events
+    Performance::new(played.events)
 }
 
 fn by(finger: u8) -> Finger {
@@ -73,7 +72,7 @@ fn by(finger: u8) -> Finger {
 
 struct Played {
     rate: f64,
-    events: Performance,
+    events: Vec<(usize, Event)>,
 }
 
 impl Played {

@@ -5,7 +5,7 @@ use std::ops::Range;
 use crate::bank::{Bank, Course, Factors, LOOK, PIECE, Pose};
 use crate::contact::{Bow, Flight, Head};
 use crate::event::{Bend, Finger, Key, Share, Speed, Touch};
-use crate::math::LANES;
+use crate::math::exp;
 use crate::scale::strung;
 
 /// Whose hand, if any, the strings hear.
@@ -73,12 +73,13 @@ pub enum Level {
     Quiet,
 }
 
-/// The greatest `|v|` or `|s|` of a string that nobody hears. The softest strike makes ten thousand times as much.
+/// The greatest `|v|` or `|s|` of a string that nobody hears. The softest strike of a pianist makes thousands of times as much.
 const QUIET: f32 = 3.0e-7;
-/// The part of the way to a bend or a place that one piece goes, and the distance that it goes at once.
-const NEARER: f32 = 0.3;
+/// The seconds in which all but `1/e` of the way to a bend or a place is gone, and the distance that is gone at once.
+const SETTLES: f64 = 0.0019;
 const NEAR: f32 = 1.0e-3;
-/// The seconds in which a damper falls when the finger leaves at once, and how many more when it leaves slowly.
+/// The seconds in which a damper falls when the pedal or the finger leaves at once, and how many more when the finger leaves
+/// slowly. It rises in one piece: a key lifts it before its hammer lands.
 const FALLS: (f32, f32) = (0.01, 0.1);
 
 #[derive(Clone)]
@@ -99,7 +100,10 @@ pub struct Unison {
     pose: Pose,
     asked: Pose,
     way: Way,
-    /// How far the damper goes in one piece.
+    /// The part of a way that one piece goes.
+    nearer: f32,
+    /// How far a damper falls in one piece, when it falls fast, and how far this one does now.
+    fast: f32,
     falls: f32,
     /// How much speed an impulse of one gives the strings at the finger.
     give: f64,
@@ -119,6 +123,8 @@ impl Unison {
             damper,
             place: struck,
         };
+        let piece = f64::from(PIECE) / rate;
+        let fast = piece as f32 / FALLS.0;
         let mut made = Self {
             courses,
             groups,
@@ -132,7 +138,9 @@ impl Unison {
             pose,
             asked: pose,
             way: Way::There,
-            falls: 1.0,
+            nearer: 1.0 - exp(-piece / SETTLES) as f32,
+            fast,
+            falls: fast,
             give: 0.0,
             look: LOOK,
             level: Level::Quiet,
@@ -147,7 +155,7 @@ impl Unison {
         self.bend = 0.0;
         self.hammer = Hammer::Rests;
         self.rub = Rub::Off;
-        self.falls = 1.0;
+        self.falls = self.fast;
         self.level = Level::Quiet;
         self.ask(Whole::REST, Touch::Hammer);
         self.place(bank);
@@ -186,7 +194,7 @@ impl Unison {
     }
 
     pub fn modes(&self) -> usize {
-        self.groups.len() * LANES
+        self.courses.iter().map(|course| course.partials).sum()
     }
 
     /// Whether the damper lets the strings answer the others.
@@ -200,9 +208,8 @@ impl Unison {
     }
 
     /// `finger` takes the strings.
-    pub fn down(&mut self, finger: Finger, hand: Hand, whole: Whole, rate: f32) {
+    pub fn down(&mut self, finger: Finger, hand: Hand, whole: Whole) {
         self.held = Held::By(finger);
-        self.falls = PIECE as f32 / rate / FALLS.0;
         self.hear(hand, whole);
     }
 
@@ -212,11 +219,11 @@ impl Unison {
     }
 
     /// The finger that holds the strings leaves them.
-    pub fn up(&mut self, slowness: Share, whole: Whole, rate: f32) {
+    pub fn up(&mut self, slowness: Share, whole: Whole) {
         self.held = Held::Free;
         self.rub = Rub::Off;
-        self.falls = PIECE as f32 / rate / (FALLS.0 + FALLS.1 * slowness.get());
         self.lift(whole);
+        self.falls = self.fast * FALLS.0 / (FALLS.0 + FALLS.1 * slowness.get());
     }
 
     /// The finger that holds the strings is now `hand`.
@@ -233,16 +240,19 @@ impl Unison {
 
     /// The pedal or the bend of all is now `whole`.
     pub fn lift(&mut self, whole: Whole) {
-        let place = self.asked.place;
+        let before = self.asked;
         self.ask(whole, Touch::Hammer);
-        self.asked.place = place;
+        self.asked.place = before.place;
+        if self.asked.damper > before.damper {
+            self.falls = self.fast;
+        }
     }
 
     /// The strings were left out and are not any more.
-    pub fn wake(&mut self, key: Key, bank: &mut Bank) {
+    pub fn wake(&mut self, at: usize, bank: &mut Bank) {
         self.level = Level::Sounds;
         // Not all on the same sample.
-        self.look = LOOK - 5 * key.index() as u32;
+        self.look = LOOK - 5 * at as u32;
         if self.pose != self.asked {
             self.place(bank);
         }
@@ -254,7 +264,7 @@ impl Unison {
             if (to - at).abs() < NEAR {
                 to
             } else {
-                at + NEARER * (to - at)
+                at + self.nearer * (to - at)
             }
         };
         let place = nearer(self.pose.place, self.asked.place);
@@ -263,8 +273,7 @@ impl Unison {
         }
         self.pose = Pose {
             bend: nearer(self.pose.bend, self.asked.bend),
-            damper: self.pose.damper
-                + (self.asked.damper - self.pose.damper).clamp(-self.falls, self.falls),
+            damper: self.asked.damper.min(self.pose.damper + self.falls),
             place,
         };
         bank.aim(self.groups.clone(), self.pose);
