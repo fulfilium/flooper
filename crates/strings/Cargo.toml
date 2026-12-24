@@ -1,0 +1,23 @@
+[package]
+name = "strings"
+description = "Struck strings, computed: events in, two channels of samples out"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+clocked.workspace = true
+
+# The tests run here, and the example `browser` in a browser, where the randomness of proptest has no source.
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+proptest.workspace = true
+
+# The module of the scene `web/e2e/strings.test.ts`.
+[[example]]
+name = "browser"
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true

@@ -3,10 +3,10 @@
 This is the list of places where writing this looper needed a guess, a look into a library's source, a piece written by hand that looks general, or a
 way around something. It was kept from the first hour, and is now in the order of cost: first what a person would have heard, then what had to be
 written, then what had to be looked up. A number is the name of an entry and not its place, because the libraries' own pull requests name them.
-The entries 29 to 37 came later, with the picture of the Linux window, and stand together near the end.
+The entries 31 to 39 came later, with the picture of the Linux window, and stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Nine of the 37 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Nine of the 39 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -33,8 +33,7 @@ Of what is still open, in this order:
 4. **A time that says whose it is**: 7.
 5. **A module and a script for a worklet, and a Linux program, from the flake**: 9 and 1.
 6. **A press that carries a value, and a button that names its key**: 26 and 28.
-
-For a program with a window, before these: **a fill with a place of its own, and Typst as pixels**, 10 and 29. Both are written.
+7. **Columns for a product of many equal parts, and a run over a list of timed events**: 29 and 30, from the strings.
 
 ## What a person would have heard, or lost
 
@@ -341,9 +340,32 @@ A few lines each, once it was known.
 - **"It needs what it replaced"** is one way of two. The looper did that with floats. Now it keeps the last second of its input alone, and its tape in
   whole numbers, which take back what they added. That is smaller, and it let undo be exact as well.
 
+## Thousands of small states
+
+### 29. A product of many equal parts has one representation
+
+- **Wanted:** ten thousand modes, each a `Machine` of four numbers, stepped 48,000 times a second. They take the same input, and only the sum of what they
+  put out is used.
+- **Looked:** `[M; N]` and `Pool<M, N>`, which is the same with slots. They have the right meaning. The input is `[In; N]` and the output `[Out; N]` or `[Option<Out>; N]`, by value at each tick:
+  4 and 8 kB for a thousand modes, and a stack that has to be made larger for them. Each machine lies whole, so eight equal fields never lie together.
+- **Numbers** (`cargo run --release -p strings --example measure`, for a mode and a sample): 1,024 modes take 2.1 ns through `Pool` and 1.7 to 2.0 ns through the array. In columns, 9,505 modes take 0.37 to 0.65 ns, and
+  that is with the strings, the bridge and the body around them. In Chromium (`scripts/scene.sh strings`) `Pool` takes 2.8 ns. For 9,505 modes that is 2.6 ms of a block of 2.67 ms natively and 3.4 ms in Chromium, before anything else is done.
+- **Did:** `crates/strings/src/bank.rs`: groups of eight, and one loop over them.
+- **Would serve:** `Columns<M>`, where `M` says what its fields are in lanes (`trait Lanes { type Group; }`, which the derive can write, since `M` is a product of scalars), and a step that lends one input to all and folds what
+  they put out: `step_all(tick, input, fold)`. It is an instance of what the array is one of: a function `i ↦ Mᵢ` over a finite set, where only the memory differs (a representable functor, tabulated two ways).
+- **Its law:** `to_modes(step_all(columns, x)) = to_modes(columns).map(|m| m.step(x))`, bit for bit, at each tick, for the states and for the outputs. `laws::agree` states it already, and `the_bank_is_the_product_of_its_modes` is written with it.
+  The fold needs one more word than "sum": the order. Lanes first and then the eight is what a machine can do at once, and the order must be part of the meaning, or two targets disagree.
+
+### 30. Input that is rare has to be there at each tick
+
+- **Wanted:** to give a block its events, each at its own sample: a list of `(sample, event)`, with nothing for most samples.
+- **Looked:** `Machine::run`. It takes one input for each tick, `&[In]`. An input that is a slice of events is legal, but somebody has to lay out 128 slices for each block, of which 126 are empty.
+- **Did:** `Player::block` in `crates/strings/src/lib.rs`: it walks the list and calls `Runner::step` for each sample. It works, and `run` with its law of blocks is not used by it.
+- **Would serve:** `Runner::run_timed(&mut machine, events: &[(u32, Ev)], out)` for a machine whose input is `&[Ev]`. *Law:* it is `run` on the input that has at each tick the events of that tick, and so `blocks_join` holds for it, with the list cut where the block is.
+
 ## The window that shows the page's picture
 
-### 29. Typst gives no pixels
+### 31. Typst gives no pixels
 
 - **Wanted:** a `scene::Typeset` over Typst for a window. Section 7 of the machines note says "Typst in a host".
 - **Looked:** `crates/typeset`. It gives a page as SVG. Its fonts and files are private, so with `typst-render` beside it an application writes the
@@ -351,7 +373,7 @@ A few lines each, once it was known.
 - **Did:** a feature `pixels` in a patched copy, `Typesetter::draw`. The diff is in the same comment as that of 10.
 - **Would serve:** that diff. The `Typeset` over it is twenty lines of the application's.
 
-### 30. A typesetter cannot say that it has nothing to do
+### 32. A typesetter cannot say that it has nothing to do
 
 - **Wanted:** the typesetter on a thread beside the frame, asleep while nothing is asked for.
 - **Looked:** `scene::Typesetter`. Its step answers nothing, and its queue wakes nobody. In a test and on a frame's own thread that is enough; there the
@@ -359,14 +381,14 @@ A few lines each, once it was known.
 - **Did:** `still::beside`: a thread that a word from each frame wakes, and that steps as often as there can be asks.
 - **Would serve:** that function in `scene`, or a step that answers whether it typeset something.
 
-### 31. A place has to be drawn in every scene
+### 33. A place has to be drawn in every scene
 
 - **Wanted:** a button that is there in some states and not in others.
 - **Looked:** `scene::laws::painting_is_fresh`: "The places are each drawn in every scene". `Memo::frame` does not ask for it.
 - **Did:** a part that is typeset to no page (`Part::Nothing`), drawn where nothing stands. It is the page's rule too: every part stands in every state.
 - **Would serve:** the sentence at `Place` or at `Memo`, where a painter reads it.
 
-### 32. A region is an upright rectangle
+### 34. A region is an upright rectangle
 
 - **Wanted:** a press on a round disc, and on a button as wide as its words.
 - **Looked:** `Scene::regions` and `Rect::holds`. The browser takes a press by the round shape that it draws.
@@ -374,14 +396,14 @@ A few lines each, once it was known.
   memo after the frame.
 - **Would serve:** a region with round corners, as a fill has them now, and `Memo` telling the size of a layer that has one.
 
-### 33. The colours are only in a style sheet
+### 35. The colours are only in a style sheet
 
 - **Wanted:** `--ink`, `--surface` and the rest, by day and by night, in a window.
 - **Looked:** `web/src/prosopon/tokens.css`. `components::motion` is values of Rust, from which a test writes that part of the file. The colours are not.
 - **Did:** copied them by eye into `paper.rs`, with the looper's own four from `flooper.css`.
 - **Would serve:** the colours as values beside `motion`, and the style sheet written from them.
 
-### 34. A window has no canvas
+### 36. A window has no canvas
 
 - **Wanted:** a `Canvas` on the pixels of a window that allocates nothing.
 - **Looked:** `scene::Canvas`, which has one body in the kit, a test's record. `tiny-skia` makes a path and a mask for each rectangle that is not upright.
@@ -389,7 +411,7 @@ A few lines each, once it was known.
   drawn right there. Ours turns none.
 - **Would serve:** that canvas, beside `scene`, for the next program with a window.
 
-### 35. Typst sets a line by other rules than a browser
+### 37. Typst sets a line by other rules than a browser
 
 - **Wanted:** words at the places where the page has them.
 - **Looked:** CSS puts a font's ascent and descent in the middle of the line's height. Typst has edges of a font, and no height of a line.
@@ -397,14 +419,14 @@ A few lines each, once it was known.
   `panel.rs`, for one size of window.
 - **Would serve:** nothing in the libraries yet. Two applications that did this would be a reason.
 
-### 36. Nobody gives a program the page's font
+### 38. Nobody gives a program the page's font
 
 - **Wanted:** the font that the browser takes for `system-ui`.
 - **Looked:** `typeset::Typesetter::add_font`, which takes the bytes of a file.
 - **Did:** asked fontconfig for three weights of `system-ui`, as the browser does on Linux, and read the files.
 - **Would serve:** nothing in the libraries. A page's fonts come from the page there.
 
-### 37. Nobody tells a window on Linux whether the desktop is dark
+### 39. Nobody tells a window on Linux whether the desktop is dark
 
 - **Wanted:** the night, as the page has it from the browser.
 - **Looked:** `winit`. `Window::theme` answers what the program itself chose, on Wayland, and nothing on X11.

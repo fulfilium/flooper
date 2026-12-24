@@ -1,0 +1,46 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 430' font-family='system-ui, sans-serif' font-size='13'>
+<rect width='800' height='430' fill='#ffffff'/>
+<text x='20' y='26' font-size='16' font-weight='600' fill='#191919'>A harder strike is brighter, not only louder</text>
+<path d='M70 380.0H760' stroke='#e7e7e7'/>
+<text x='62' y='384.0' text-anchor='end' fill='#666666'>-120</text>
+<path d='M70 330.0H760' stroke='#e7e7e7'/>
+<text x='62' y='334.0' text-anchor='end' fill='#666666'>-100</text>
+<path d='M70 280.0H760' stroke='#e7e7e7'/>
+<text x='62' y='284.0' text-anchor='end' fill='#666666'>-80</text>
+<path d='M70 230.0H760' stroke='#e7e7e7'/>
+<text x='62' y='234.0' text-anchor='end' fill='#666666'>-60</text>
+<path d='M70 180.0H760' stroke='#e7e7e7'/>
+<text x='62' y='184.0' text-anchor='end' fill='#666666'>-40</text>
+<path d='M70 130.0H760' stroke='#e7e7e7'/>
+<text x='62' y='134.0' text-anchor='end' fill='#666666'>-20</text>
+<path d='M70 80.0H760' stroke='#e7e7e7'/>
+<text x='62' y='84.0' text-anchor='end' fill='#666666'>0</text>
+<path d='M70.0 380v5' stroke='#c2c2c2'/>
+<text x='70.0' y='400' text-anchor='middle' fill='#666666'>0</text>
+<path d='M185.0 380v5' stroke='#c2c2c2'/>
+<text x='185.0' y='400' text-anchor='middle' fill='#666666'>4</text>
+<path d='M300.0 380v5' stroke='#c2c2c2'/>
+<text x='300.0' y='400' text-anchor='middle' fill='#666666'>8</text>
+<path d='M415.0 380v5' stroke='#c2c2c2'/>
+<text x='415.0' y='400' text-anchor='middle' fill='#666666'>12</text>
+<path d='M530.0 380v5' stroke='#c2c2c2'/>
+<text x='530.0' y='400' text-anchor='middle' fill='#666666'>16</text>
+<path d='M645.0 380v5' stroke='#c2c2c2'/>
+<text x='645.0' y='400' text-anchor='middle' fill='#666666'>20</text>
+<path d='M760.0 380v5' stroke='#c2c2c2'/>
+<text x='760.0' y='400' text-anchor='middle' fill='#666666'>24</text>
+<text x='760' y='420' text-anchor='end' fill='#666666'>partial of C4</text>
+<text x='20' y='66' fill='#666666'>against the first partial, in dB</text>
+<path d='M98.8 80.0L127.5 91.0L156.2 120.0L185.0 131.8L213.8 136.6L242.5 144.8L271.2 178.6L300.0 361.0L328.8 208.3L357.5 217.0L386.2 202.8L415.0 218.9L443.8 225.3L472.5 245.8L501.2 260.8L530.0 380.0L558.8 285.7L587.5 282.6L616.2 279.9L645.0 284.5L673.8 300.0L702.5 304.9L731.2 323.8L760.0 380.0' fill='none' stroke='#6a4ce2' stroke-width='2' stroke-linejoin='round'/>
+<path d='M20 45h16' fill='none' stroke='#6a4ce2' stroke-width='2' stroke-linejoin='round'/>
+<text x='42' y='49' fill='#191919'>0.5 m/s</text>
+<path d='M98.8 80.0L127.5 88.5L156.2 117.5L185.0 126.6L213.8 135.1L242.5 133.5L271.2 160.0L300.0 337.8L328.8 185.3L357.5 192.9L386.2 181.7L415.0 184.9L443.8 188.6L472.5 205.3L501.2 218.5L530.0 380.0L558.8 245.0L587.5 238.5L616.2 244.2L645.0 257.3L673.8 270.7L702.5 275.9L731.2 300.0L760.0 380.0' fill='none' stroke='#00b894' stroke-width='2' stroke-linejoin='round'/>
+<path d='M109 45h16' fill='none' stroke='#00b894' stroke-width='2' stroke-linejoin='round'/>
+<text x='131' y='49' fill='#191919'>1 m/s</text>
+<path d='M98.8 80.0L127.5 86.9L156.2 116.5L185.0 123.3L213.8 138.0L242.5 130.4L271.2 149.9L300.0 323.0L328.8 167.4L357.5 182.2L386.2 165.9L415.0 174.6L443.8 170.3L472.5 179.3L501.2 187.3L530.0 366.1L558.8 215.5L587.5 208.1L616.2 212.9L645.0 214.4L673.8 225.9L702.5 234.9L731.2 255.5L760.0 380.0' fill='none' stroke='#f47230' stroke-width='2' stroke-linejoin='round'/>
+<path d='M184 45h16' fill='none' stroke='#f47230' stroke-width='2' stroke-linejoin='round'/>
+<text x='206' y='49' fill='#191919'>2 m/s</text>
+<path d='M98.8 80.0L127.5 85.5L156.2 114.9L185.0 121.9L213.8 132.2L242.5 134.8L271.2 145.3L300.0 313.0L328.8 151.8L357.5 175.3L386.2 156.2L415.0 163.7L443.8 170.5L472.5 167.4L501.2 166.0L530.0 339.7L558.8 189.6L587.5 188.9L616.2 191.5L645.0 198.9L673.8 198.6L702.5 201.9L731.2 219.4L760.0 380.0' fill='none' stroke='#257de0' stroke-width='2' stroke-linejoin='round'/>
+<path d='M259 45h16' fill='none' stroke='#257de0' stroke-width='2' stroke-linejoin='round'/>
+<text x='281' y='49' fill='#191919'>5 m/s</text>
+</svg>

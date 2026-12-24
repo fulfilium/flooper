@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Plays the browser scenes of web/e2e/ on the built page, in the dev shell.
 #
-#   nix develop --command scripts/scene.sh            what CI plays: the law of the drivers, and a loop the whole way
+#   nix develop --command scripts/scene.sh            what CI plays: the two laws of the same samples, and a loop the whole way
 #   nix develop --command scripts/scene.sh minute     a minute of play, and what the page measured
 #
 # The harness is Prosopon's ($PROSOPON), of the revision that the page is built with. The scenes are checked and bundled
 # beside it, in a new directory. $PROSOPON_E2E_SHOTS names where the pictures go. The microphone is a file.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-(($#)) || set -- stepped play
+(($#)) || set -- stepped strings play
 
 tree="$(mktemp -d "${TMPDIR:-/tmp}/flooper-scene.XXXXXX")"
 mkdir "$tree/site"
@@ -21,6 +21,10 @@ site="$(nix build .#default --no-link --print-out-paths)"
 cp -r --no-preserve=mode "$site/." "$tree/site/"
 mkdir "$tree/site/stepped"
 cargo run --locked --quiet -p flooper --example stepped "$tree/site/stepped"
+# The strings as a module, and what they make on this machine.
+cargo run --locked --quiet --release -p strings --example wav "$tree/site/strings"
+cargo build --locked --quiet --profile wasm-release --target wasm32-unknown-unknown -p strings --example browser
+cp target/wasm32-unknown-unknown/wasm-release/examples/browser.wasm "$tree/site/strings/"
 export FLOOPER_SITE="$tree/site"
 
 scenes=("${@/#/$tree/e2e/}")
