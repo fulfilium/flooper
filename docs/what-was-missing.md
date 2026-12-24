@@ -195,7 +195,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 
 - **Wanted:** to give a block its events, each at its own sample: a list of `(sample, event)`, with nothing for most samples.
 - **Looked:** `Machine::run`. It takes one input for each tick, `&[In]`. An input that is a slice of events is legal, but somebody has to lay out 128 slices for each block, of which 126 are empty.
-- **Did:** `Player::block` in `crates/strings/src/lib.rs`: it walks the list and calls `Runner::step` for each sample. It works, and `run` with its law of blocks is not used by it.
+- **Did:** `Player::block` in `crates/strings/src/lib.rs`: it walks the list and calls `Runner::step` for each sample. It works, and `run` with its law of blocks is not used by it. `Played` in `crates/flooper/src/keyboard.rs` is the other way: a machine that pops from a queue what is due at each tick, so `run` serves, and each sample asks the queue.
 - **Would serve:** `Runner::run_timed(&mut machine, events: &[(u32, Ev)], out)` for a machine whose input is `&[Ev]`. *Law:* it is `run` on the input that has at each tick the events of that tick, and so `blocks_join` holds for it, with the list cut where the block is.
 
 ### 9. A module for a worklet has another shape than a module for a page

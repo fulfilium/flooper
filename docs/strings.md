@@ -83,8 +83,8 @@ of the bridge and whose output is its `s`. The bank is the array of them. The la
   contact starts again: a key has one hammer.
 - *A channel is given to a new note while the old one sounds*: a string is held by a finger or by nobody. When the finger leaves, the string keeps its bend as it was and
   hears that finger no more. This is also what the MPE specification asks (2.2.6). The next note of the same channel holds another string.
-- *Two fingers on one key*: the later one holds it. When the earlier one leaves, nothing happens. When the later one leaves, the damper falls, also if the earlier one
-  is still down: a key has one damper, and the last hand on it decides.
+- *Several fingers on one key*: the string hears the one that came last. When that one leaves, it hears another that still holds the key, and the damper falls when the last of them leaves. Each finger speaks to the string from the moment that the string hears it, with the
+  bend that its hand has then.
 - *One finger holds several keys*, as a keyboard with one channel does: all of them follow it.
 - *The pedal*: a damper lies on a string when no finger holds it, as far as the pedal lets it. The pedal is a share from 0 to 1, so a half pedal is a light damper. A damper rises at once, before the hammer lands, and falls in 10 ms. When it goes down
   on strings that ring, they go on. The highest strings have no damper, as in a piano.
@@ -120,11 +120,11 @@ The crate reads no MIDI; [`keyboards.md`](keyboards.md) says how a keyboard reac
 | Event | For the string |
 |---|---|
 | `Down { key, finger, hammer }` | The damper leaves it. The hammer flies with a speed in metres a second, or stays, when the key went down too slowly |
-| `Up { key, finger, slowness }` | The damper falls back in 10 ms, or in up to 110 ms when the finger leaves slowly |
+| `Up { key, finger, slowness }` | When no other finger holds the key, the damper falls back in 10 ms, or in up to 110 ms when the finger leaves slowly |
 | `LetGo(finger)` | The finger leaves all keys that it holds, at once |
 | `Bend { finger, by }`, `BendAll` | The tension changes. The partials keep their stiffness, so they are less stretched when it rises |
 | `Press { finger, depth }` | A bow of felt lies on the string and pulls. Deeper is heavier and faster |
-| `Slide { finger, to }` | The place on the string where the bow rubs and the next hammer strikes |
+| `Slide { finger, to }` | The place on the string where the bow rubs and the next hammer strikes: from the end, over the hammer's own place, which differs from string to string, to the middle |
 | `Pedal` | All dampers that no finger holds up |
 
 **What the Osmose sends.** Its [manual](https://expressive-e.s3.amazonaws.com/CLA-Osmose/Osmose_UserManual_EN.pdf) says, for the configuration "mpe" of the External MIDI mode (pages 52, 55 to 62):
@@ -221,6 +221,16 @@ C6 bent up by two octaves, all that is below its first partial is 91 dB under it
 - The board's modes are heard alike by both ears for the most part, and each ear adds a little that is its own, a quarter of a turn away. Signs by chance, as first planned, made some neighbour keys differ by 9 dB.
 - The ears hear the board's modes in the middle of each sample's push. Without that, and with a gain that forgot the rate, a note at 192 kHz was 4 dB softer than at 48 kHz. Now a test holds the two alike.
 - A string's factors, its slopes and the shape under the finger lie in columns of their own. With one record for all of them, the block in which the dampers fall took about a quarter longer.
+
+## How loud
+
+What comes out of the strings is a pressure, in a unit such that the hard performance, fifteen fingers that strike, bend and bow with the pedal down, reaches 0.81. A soft chord reaches 0.034, 27 dB less, and the loudest single note of the first file, struck at 5 m/s, 0.13. That distance is the instrument's, and the crate keeps it.
+
+The volume belongs to the place where the instrument meets the loudspeaker, and so does what happens above full: `flooper::loud`, a machine of its own. **The page and the window start with a factor of 4**, 12 dB. The soft chord is then at 0.14 and the loudest single note at 0.52, so what one or two hands play mostly has room. The hard performance would reach 3.2.
+Above full it turns both ears down together, at once and by as much as it takes, and comes back by 10 dB in a second. So nothing clips but the top of the first wave that is too loud. *Laws* (`cargo test -p flooper loud`): nothing that comes out is above 1, and what has room is multiplied and nothing else.
+It does not look ahead: that would take away the last cut, and cost the player a delay on every note.
+
+The example that writes the files, `cargo run --release -p flooper --example wav`, and the one that plays from a keyboard go through it with the same factor. The factor is a guess until somebody has played: nobody has listened to it yet.
 
 ## What the person sees
 
