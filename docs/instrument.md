@@ -43,7 +43,7 @@ A layer has a **source**. That is the whole change: `late` was a number that eve
 - **Undo takes it out bit for bit**, by the law that was there: a layer of strings is whole numbers on the same tape.
 - **A layer of strings is never moved.** "Earlier" and "Later" are about a microphone, so `Move` means nothing on it, by the fold of the log.
 
-**One thing at a time, and not both.** I weighed recording the sum. A microphone beside a loudspeaker hears the strings again, later, so a layer of both has every note twice; and with headphones it adds the noise of the room to an instrument that has none. Who wants a voice and strings together records two layers, and can undo one.
+**One thing at a time, and not both.** I weighed recording the sum of the two. A microphone beside a loudspeaker hears the strings again, later, so a layer of both has every note twice; and with headphones it adds the noise of the room to an instrument that has none. Who wants a voice and strings together records two layers, and can undo one.
 
 **One ear.** The tape is mono, and the strings have two ears. The two are averaged before the loop, so that the loop gives back what was heard: with stereo beside a mono loop, the instrument would jump to the middle each time it comes round.
 A tape with two ears is 23 MB more and doubles what a device keeps. That is a change of its own, for the microphone too.
@@ -54,7 +54,7 @@ A tape with two ears is 23 MB more and doubles what a device keeps. That is a ch
 - **Stored:** the field `late` of a press is the number, or `None` for the strings. Every print that a device holds still reads as what it was, and nothing is migrated.
 - `Both<T> { microphone, strings }`: the two things that can be recorded. The tape keeps the last second of both, since a decision that says which one comes late; and a reading says how loud both are, since the ring draws the one that is recorded.
 - `Sound` has the instrument in it: `Played`, then `Loud`, as they were built. It adds the strings to its output and hands both samples to the tape.
-- `Session::choose` says what the next recording is made of, beside `set_late`.
+- `Session::choose(Instrument)` says what the next recording is made of, beside `set_late`.
 
 **Rates.** A browser counts at the rate of its loudspeaker: 16,000 samples a second in some headsets, and 384,000 in some cards. The strings refused all below 32,000 and above 192,000. The law that needs a bound is that the bridge gives no energy, `|u|² ≤ 2`; at 8,000 it is 0.23. So the strings take 8,000 to 768,000, and the page needs no state "no strings on this device".
 
@@ -64,6 +64,20 @@ On Linux a block is longer, and `Beat` spends one to make them even.
 **What the audio thread cannot take at once.** A page that was held up sends all that waited. The script of the audio thread keeps what is over the 256 that fit, in order, and gives it before the next block: a lost release would be a note that never ends.
 
 **What goes:** the field `late` in four types.
+
+## What was measured
+
+`scripts/scene.sh strings` prints it, on the machine of `strings.md`, which others share. The hard performance goes through the module of the audio thread as an MPE keyboard says it, while a loop of two seconds is recorded and a layer goes over it to the end. The strings run 9,505 modes, and a block has 2,667 µs.
+
+| µs for a block, in Chromium | median | 99.9th | worst |
+|---|---|---|---|
+| The strings alone, four runs | 900 to 1200 | 2300 to 3700 | 3800 to 4500 |
+| The looper and the strings, four runs | 1000 to 1400 | 1900 to 4000 | 2700 to 6500 |
+| The same, each block at its best of three runs, in six measurements | 700 to 1000 | 1200 to 1700 | 1600 to 3300 |
+
+- The looper adds less than the machine varies. The slowest blocks are those in which all dampers fall, as in the strings alone.
+- **On the audio thread, in time**, Chromium counted no sound that was not ready in one run of sixteen seconds, and 19 in another. So the hard performance is at the edge of this machine, and a phone was not tried.
+- With silence, a meter fell to the smallest number that a float has and stayed there, and a block cost 7 µs more for ever, natively. It now falls to zero.
 
 ## Files
 

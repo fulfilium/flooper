@@ -96,7 +96,7 @@ No metronome, no effects, no several tracks, no tempo, no sharing, no export and
 | `crates/flooper` | The log of what the player decided, the audio thread's machines, the ring, and what the looper says and offers in each state. No driver is in it. |
 | `crates/flooper-page` | The page's program: what stands, what it does with the browser, and the looper's picture as HTML. |
 | `crates/flooper-worklet` | The looper as the module of the browser's audio thread. |
-| `crates/strings` | Struck strings, computed: events in, two channels of samples out. An example plays them from a keyboard; the looper does not yet. |
+| `crates/strings` | Struck strings, computed: events in, two channels of samples out. An example plays them from a keyboard. The looper's audio thread plays them and records them; the page does not ask for them yet. |
 | `crates/mpe` | What the hands on a MIDI keyboard do, with MPE: bytes in, events out. |
 | `web/page` | The page's script: the microphone, the audio clock and the worklet, the MIDI keyboards, what the device keeps, and the picture of the ring. |
 | `web/e2e` | The scenes that a browser plays; `scripts/scene.sh` runs them. |
@@ -105,6 +105,7 @@ No metronome, no effects, no several tracks, no tempo, no sharing, no export and
 | [`docs/design.md`](docs/design.md) | What a looper means, and what a person sees. |
 | [`docs/strings.md`](docs/strings.md) | What the strings mean, why they are a bank of modes, and what was measured. |
 | [`docs/keyboards.md`](docs/keyboards.md) | How a MIDI keyboard plays the strings, in the browser and on Linux. |
+| [`docs/instrument.md`](docs/instrument.md) | How the strings get into the loop, and what a person will see of them. |
 | [`docs/what-was-missing.md`](docs/what-was-missing.md) | What the two libraries did not serve. |
 
 It is the third application on [Prosopon](https://github.com/fulfilium/prosopon), the page framework, and the

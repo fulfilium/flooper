@@ -58,7 +58,7 @@ A fifth keyboard is not heard, and the example says so.
 
 **The sample.** What is said is stamped when it arrives, and acts one block after its moment, wherever in the block the moment was. So what is played evenly sounds evenly while the blocks come evenly, and the cost is one block of delay, 5.3 ms at 256 samples. What comes later than its sample acts at once. When the card
 stands still, a key that is struck meanwhile sounds in the second block after it at the latest.
-On Linux `Beat` is that map. In the browser the moment is the event's own time stamp, and the pull request that lets the page play makes a sample of it.
+On Linux `Beat` is that map. In the browser a message acts at the first sample that is made after it has arrived ([`instrument.md`](instrument.md)).
 
 **ALSA's sequencer and not its raw ports:** several programs can listen to one keyboard, the sequencer tells of one that is plugged in, and another program can be joined to the looper with `aconnect`. Only devices are joined without being asked.
 

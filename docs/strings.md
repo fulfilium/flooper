@@ -153,7 +153,7 @@ fifteen fingers that bend, press and slide a hundred times a second, and all dam
 
 `cargo run --release -p strings --example measure` and `nix develop --command scripts/scene.sh strings` print them. The page's clock has steps of 100 µs. How fast the machine is changed by a factor of two within an hour, so the ranges say as much
 about it as about us. At its best of three runs, each block fits, natively and in Chromium. In single runs none was late natively, and in Chromium two of the three after the first had a late block. The worst block is the one in which all dampers fall:
-every factor of every string moves. A program that plays the strings must have a buffer for a late block. The strings were timed on the page's thread and not in an `AudioWorklet`; that is for the pull request that puts them there.
+every factor of every string moves. A program that plays the strings must have a buffer for a late block. The strings were timed on the page's thread; [`instrument.md`](instrument.md) says how they do in the looper, on the audio thread.
 
 - **How many modes fit in half a block**, with the bridge and the body: 28,500 natively when the machine is fast and 15,900 when it is slow, at 0.37 and 0.65 ns for a mode and a sample; 14,400 in Chromium.
 - **Through `Pool` as it stands**: 2.1 ns for a mode and a sample natively, and 2.8 ns in Chromium. So the 9,505 modes would take 2.6 ms of a block natively, and 3.4 ms in Chromium, with no string, bridge or body around them yet. The array `[Mode; N]` is hardly better, at 1.7 to 2.0 ns.

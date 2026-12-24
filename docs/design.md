@@ -145,12 +145,12 @@ frame. When a recording goes to the page to be kept, in part 4, it goes in piece
 
 ### What part 3 settles
 
-**A microphone's sample belongs `late` before it was heard.** The audio thread writes the sample `n` of the microphone at the place
+**A microphone's sample belongs `late` before it was heard**, and a sample of the strings is never late ([`instrument.md`](instrument.md)). The audio thread writes the sample `n` of the microphone at the place
 of `n − late`. A decision at `a` therefore changes the tape only from the thread's sample `a + late` on, and most decisions
 arrive before that: what comes late for the output is early for the tape. One rule serves both. What is written is
 `weight (n − late) · mic (n)`, where `weight` adds the edges of the intervals: a ramp up at each start and a ramp down at each end.
-A ramp has 256 steps, and each weight is a multiple of 1/256, so two ramps add up to one exactly. Each decision carries the `late`
-that it was made with, so that the tapes are a function of the log and the microphone, and of nothing else.
+A ramp has 256 steps, and each weight is a multiple of 1/256, so two ramps add up to one exactly. Each decision carries what the person played, and how
+late that was, so that the tapes are a function of the log, the microphone and the strings, and of nothing else.
 
 **The shortest interval is 4,800 samples**, a tenth of a second. A press that would end a recording or a layer sooner is a
 bounce of the switch or a slip, and means nothing: what was begun goes on. One rule for a loop and for a layer, and for "Play" and
@@ -279,15 +279,15 @@ Echo cancelling, noise suppression and automatic gain are turned off in the requ
 ## The types
 
 - `Log`: a list of `Run { opened: Opened, presses: Vec<Pressed> }`, with `Opened { rate, began }` and
-  `Pressed { at: Sample, press: Press, late: Late }`. Outside its run, a `Pressed` cannot be read out of the log.
+  `Pressed { at: Sample, press: Press, source: Source }`, with `Source::{Microphone(Late), Strings}`. Outside its run, a `Pressed` cannot be read out of the log.
   `Press::{Record, Stop, Overdub, Play, Clear, Undo, PutBack, Move}`. `Gain` goes in part 2: a device has a volume.
-- `Phase::{Empty(Back), Recording { from, late }, Stopped(Loop), Playing { from, looped }, Overdubbing { from, len, since, late }}`.
+- `Phase::{Empty(Back), Recording { from, source }, Stopped(Loop), Playing { from, looped }, Overdubbing { from, len, since, source }}`.
   A recording has no length, and a stopped loop has no place, so neither can be written.
-- `Loop { len, last: Last, late }`, with `Last::{First, Layer, Undone}`. Only the last layer can be undone or moved, so only the last one is named.
+- `Loop { len, last: Last, source }`, with `Last::{First, Layer, Undone}`. Only the last layer can be undone or moved, so only the last one is named.
 - `Back::{Nothing, Cleared(Loop)}`. "Put it back" after a clear and after an undo is one press and one verb.
 - `Stage::{Silent(Log, Quiet), Sounding, Broken}`, with `Quiet::{Ready, Asked(Press), Without(Lack)}`, and `Trouble`, closed sums, for the page and its lines.
 - `Place::{Here, Leaving, Kept, NoRoom, Barred, Elsewhere}`: where the loop is, as it stands now.
-- `Order::{Decided(Pressed), Click}` is all that the audio thread is told, and `Reading` is all that it tells.
+- `Order::{Decided(Pressed), Click}`, and what the keyboards say, is all that the audio thread is told, and `Reading` is all that it tells.
 
 What goes from the crate that was brought here: `Told`, `Trouble::unlogged`, `Press::Gain`, the copy of a whole loop
 inside one block (`Sound::seal`), the writer's thread and its named loops, which nothing read back, and the assumption that a
