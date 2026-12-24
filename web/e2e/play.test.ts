@@ -386,7 +386,8 @@ scene("a loop is there again after the page was closed", async () => {
   }
   const things = (): Promise<number> => page.evaluate(`(async () => {
     const got = request => new Promise((done, failed) => { request.onsuccess = () => done(request.result); request.onerror = failed })
-    const count = async name => got((await got(indexedDB.open(name))).transaction("things").objectStore("things").count())
+    // A thing's first piece is at place 0. The other keys are its next pieces, and whose it is.
+    const count = async name => (await got((await got(indexedDB.open(name))).transaction("things").objectStore("things").getAllKeys())).filter(([, , place]) => place === 0).length
     return await count("kept flooper 0") + await count("kept flooper 1")
   })()`)
   const bare = await turn()

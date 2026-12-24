@@ -5,6 +5,7 @@ use components::disclosure::Fold;
 use flooper::log::{Back, Late, Log, Opened, Phase, Press, Rate, Sample, Session, TAPE, Wall};
 use flooper::sound::{Order, PRESSES, Reading};
 use flooper::tape::pieces;
+use flooper::watch::Fault;
 use prodrome_json::{At, FromJson, Refused};
 use prosopon::{Never, Reply, answered};
 use serde::Serialize;
@@ -102,14 +103,8 @@ pub enum Clicks {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Trouble {
     Nothing,
-    /// The audio thread has taken nothing for as long as there were permissions, so the press was not decided.
-    HeldUp,
-    /// It was told of so late that a piece of the microphone was gone.
-    Behind,
-    /// The browser had no sound ready in time.
-    Gap,
-    /// The microphone hears the loop.
-    Leaks,
+    /// The sound went wrong, as it can on any host.
+    Sound(Fault),
     /// The browser held the sound, and the loop was stopped.
     Held,
     /// The microphone went away. This lasts.
@@ -122,12 +117,7 @@ impl Trouble {
     pub fn then(self, next: Trouble) -> Trouble {
         match self {
             Trouble::Unplugged => Trouble::Unplugged,
-            Trouble::Nothing
-            | Trouble::HeldUp
-            | Trouble::Behind
-            | Trouble::Gap
-            | Trouble::Leaks
-            | Trouble::Held => next,
+            Trouble::Nothing | Trouble::Sound(_) | Trouble::Held => next,
         }
     }
 }
@@ -293,7 +283,7 @@ impl Sounding {
         let before = self.phase();
         self.now = self.now.max(at);
         let Some(room) = self.sends.reserve() else {
-            self.trouble = self.trouble.then(Trouble::HeldUp);
+            self.trouble = self.trouble.then(Trouble::Sound(Fault::HeldUp));
             return Vec::new();
         };
         self.trouble = self.trouble.then(Trouble::Nothing);
@@ -385,7 +375,7 @@ impl Sounding {
 
     fn click(&mut self) -> Vec<Effect> {
         let Some(room) = self.sends.reserve() else {
-            self.trouble = self.trouble.then(Trouble::HeldUp);
+            self.trouble = self.trouble.then(Trouble::Sound(Fault::HeldUp));
             return Vec::new();
         };
         self.clicks = Clicks::Playing;
@@ -401,8 +391,8 @@ impl Sounding {
 
     fn news(&mut self, news: News) -> Vec<Effect> {
         match news {
-            News::Gap => self.trouble = self.trouble.then(Trouble::Gap),
-            News::Leaks => self.trouble = self.trouble.then(Trouble::Leaks),
+            News::Gap => self.trouble = self.trouble.then(Trouble::Sound(Fault::Gap)),
+            News::Leaks => self.trouble = self.trouble.then(Trouble::Sound(Fault::Leaks)),
             News::Unplugged => self.trouble = self.trouble.then(Trouble::Unplugged),
             News::Elsewhere => self.place = Place::Elsewhere,
             News::Unheard => self.clicks = Clicks::Unheard,
@@ -429,8 +419,8 @@ impl Sounding {
 
     fn hear(&mut self, told: Report) {
         self.sends.popped(told.popped);
-        if told.reading.lost.forgotten > self.told.reading.lost.forgotten {
-            self.trouble = self.trouble.then(Trouble::Behind);
+        if told.reading.fell_behind(self.told.reading) {
+            self.trouble = self.trouble.then(Trouble::Sound(Fault::Behind));
         }
         self.told = told;
     }
@@ -662,8 +652,11 @@ fn heard(input: Input<viewtree::Text>) -> Option<Msg> {
             ..
         } => Some(prodrome_json::from_slice(frame.as_bytes()).map_or(Msg::Broke, Msg::News)),
         Input::Lost { ask: Stream::Sound } => Some(Msg::Broke),
-        // The program does not ask the device to keep anything.
-        Input::Opened { ask: Stream::Sound } | Input::Kept { .. } | Input::Added { .. } => None,
+        // The program does not ask the device to keep anything, and it has one place, so a move of the address goes nowhere.
+        Input::Opened { ask: Stream::Sound }
+        | Input::Kept { .. }
+        | Input::Added { .. }
+        | Input::Moved { .. } => None,
         Input::Context(never) => match never {},
         Input::Held { ask, .. } => match ask {},
     }
@@ -756,10 +749,10 @@ mod tests {
     fn a_microphone_that_went_away_stays_away() {
         for next in [
             Trouble::Nothing,
-            Trouble::HeldUp,
-            Trouble::Behind,
-            Trouble::Gap,
-            Trouble::Leaks,
+            Trouble::Sound(Fault::HeldUp),
+            Trouble::Sound(Fault::Behind),
+            Trouble::Sound(Fault::Gap),
+            Trouble::Sound(Fault::Leaks),
             Trouble::Held,
         ] {
             assert_eq!(Trouble::Unplugged.then(next), Trouble::Unplugged);

@@ -1,53 +1,46 @@
-//! The window: keys and clicks become presses, a frame of the panel is drawn on a pixmap, and the pixmap is shown with
-//! `softbuffer`.
+//! The window: keys and clicks become touches, and a frame of the panel is drawn on the pixels of the window, which
+//! `softbuffer` shows.
 
 use std::num::NonZeroU32;
 use std::sync::Arc;
+use std::sync::mpsc::SyncSender;
 use std::time::{Duration, Instant};
 
 use clocked::Runner;
-use scene::Typesetter;
 use scene::{Point, Time};
 use softbuffer::{Context, Surface};
-use tiny_skia::PixmapMut;
 use winit::application::ApplicationHandler;
-use winit::dpi::LogicalSize;
-use winit::event::{ElementState, KeyEvent, MouseButton, WindowEvent};
+use winit::dpi::{LogicalSize, PhysicalPosition};
+use winit::event::{ElementState, KeyEvent, MouseButton, TouchPhase, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{Key, NamedKey};
 use winit::window::{Window, WindowId};
 
-use crate::canvas::Skia;
-use crate::clocks::{Deadlines, Frame, Typing};
-use crate::font::Pixels;
-use crate::panel::{Look, Panel, SIZE, Sent};
-use flooper::log::{Press, Run};
+use crate::canvas::Screen;
+use crate::clocks::{Deadlines, Frame};
+use crate::light;
+use crate::panel::{Given, Panel, Touch};
+use crate::paper::{Light, Paper, SIZE};
+use crate::still::{Typesetter, beside};
+use flooper::face::Spot;
+use flooper::log::Run;
 
 /// The frame the window draws at least this often.
 const FRAME: Duration = Duration::from_millis(16);
 
-/// How many pixels the window has for each point of the panel.
-#[allow(clippy::cast_precision_loss)]
-fn scale(window: &Window) -> f32 {
-    window.inner_size().width as f32 / SIZE.0
-}
-
 /// What a key means, parsed once where it arrives.
 #[derive(Clone, Copy)]
 enum Command {
-    Press(Press),
+    Press(Spot),
     Quit,
 }
 
 fn command(key: &Key) -> Option<Command> {
     match key.as_ref() {
-        Key::Character("r" | "R") => Some(Command::Press(Press::Record)),
-        Key::Character("s" | "S") => Some(Command::Press(Press::Stop)),
-        Key::Character("o" | "O") => Some(Command::Press(Press::Overdub)),
-        Key::Character("p" | "P") => Some(Command::Press(Press::Play)),
-        Key::Character("c" | "C") => Some(Command::Press(Press::Clear)),
-        Key::Character("u" | "U") => Some(Command::Press(Press::Undo)),
-        Key::Character("b" | "B") => Some(Command::Press(Press::PutBack)),
+        Key::Named(NamedKey::Space | NamedKey::Enter) => Some(Command::Press(Spot::Disc)),
+        Key::Character("s" | "S") => Some(Command::Press(Spot::Stop)),
+        Key::Character("u" | "U") => Some(Command::Press(Spot::Layer)),
+        Key::Character("c" | "C") => Some(Command::Press(Spot::Corner)),
         Key::Named(NamedKey::Escape) => Some(Command::Quit),
         _ => None,
     }
@@ -58,33 +51,58 @@ struct Open {
     window: Arc<Window>,
     surface: Surface<Arc<Window>, Arc<Window>>,
     pointer: Point,
-    titled: Instant,
+}
+
+impl Open {
+    fn paper(&self, light: Light) -> Paper {
+        Paper {
+            light,
+            wide: self.window.inner_size().width,
+        }
+    }
+
+    /// The point of the picture that is at a pixel of the window.
+    #[allow(clippy::cast_possible_truncation)]
+    fn point(&self, at: PhysicalPosition<f64>) -> Point {
+        let per_point = f64::from(self.paper(Light::Day).per_point());
+        Point {
+            x: (at.x / per_point) as f32,
+            y: (at.y / per_point) as f32,
+        }
+    }
 }
 
 struct App {
     panel: Panel,
-    typesetter: Typesetter<Typing, Pixels, 8>,
+    /// Wakes the typesetter.
+    typeset: SyncSender<()>,
+    light: Light,
     frames: Runner<Frame>,
-    typing: Runner<Typing>,
     deadlines: Arc<Deadlines>,
     start: Instant,
+    /// When the next frame is due.
+    due: Instant,
     open: Option<Open>,
 }
 
 impl App {
-    /// One tick of the frame clock, with a press if one came, drawn onto the surface.
-    fn frame(&mut self, key: Option<Press>, pointer: Option<Point>) {
+    /// One tick of the frame clock, with a touch if one came, drawn onto the surface.
+    fn frame(&mut self, touch: Option<Touch>) {
         let Some(open) = self.open.as_mut() else {
             return;
         };
-        let now =
-            Time::from_nanos(u64::try_from(self.start.elapsed().as_nanos()).unwrap_or(u64::MAX));
-        let look = Look { now, key, pointer };
-        match self.frames.step(&mut self.panel, look) {
-            Sent::Nothing | Sent::Queued(_) => {}
-            Sent::Refused(press) => eprintln!("the sound card is held up; {press:?} was not taken"),
-        }
-        self.typing.step(&mut self.typesetter, ());
+        let paper = open.paper(self.light);
+        let given = Given {
+            now: Time::from_nanos(
+                u64::try_from(self.start.elapsed().as_nanos()).unwrap_or(u64::MAX),
+            ),
+            touch,
+            paper,
+            missed: self.deadlines.missed(),
+        };
+        self.frames.step(&mut self.panel, given);
+        // It is awake already, or it ended, and then what was typeset stands.
+        let _ = self.typeset.try_send(());
 
         let size = open.window.inner_size();
         let (Some(width), Some(height)) =
@@ -98,38 +116,26 @@ impl App {
         let Ok(mut buffer) = open.surface.buffer_mut() else {
             return;
         };
-        let mut bytes = vec![0_u8; 4 * buffer.len()];
-        if let Some(mut pixmap) = PixmapMut::from_bytes(&mut bytes, width.get(), height.get()) {
-            pixmap.fill(tiny_skia::Color::from_rgba8(0x1b, 0x1b, 0x1b, 0xff));
-            self.panel
-                .paint(&mut Skia::new(&mut pixmap, scale(&open.window)));
-        }
-        for (pixel, rgba) in buffer.iter_mut().zip(bytes.as_chunks::<4>().0) {
-            *pixel = u32::from(rgba[0]) << 16 | u32::from(rgba[1]) << 8 | u32::from(rgba[2]);
-        }
-        if buffer.present().is_err() {
-            return;
-        }
-        if open.titled.elapsed() >= Duration::from_secs(1) {
-            open.titled = Instant::now();
-            open.window.set_title(&format!(
-                "flooper: {} blocks, {} missed",
-                self.deadlines.blocks(),
-                self.deadlines.missed()
-            ));
-        }
+        self.panel
+            .paint(&mut Screen::new(&mut buffer, size.width as usize, paper));
+        // The next frame draws anew.
+        let _ = buffer.present();
     }
 
     fn pressed(&mut self, event: &ActiveEventLoop, key: &Key) {
         match command(key) {
-            Some(Command::Press(press)) => self.frame(Some(press), None),
+            Some(Command::Press(spot)) => self.frame(Some(Touch::Key(spot))),
             Some(Command::Quit) => event.exit(),
             None => {}
         }
     }
 }
 
-impl ApplicationHandler for App {
+impl ApplicationHandler<Light> for App {
+    fn user_event(&mut self, _: &ActiveEventLoop, light: Light) {
+        self.light = light;
+    }
+
     fn resumed(&mut self, event: &ActiveEventLoop) {
         if self.open.is_some() {
             return;
@@ -154,7 +160,6 @@ impl ApplicationHandler for App {
                     window,
                     surface,
                     pointer: Point { x: 0.0, y: 0.0 },
-                    titled: Instant::now(),
                 });
             }
             Err(error) => {
@@ -167,7 +172,7 @@ impl ApplicationHandler for App {
     fn window_event(&mut self, event: &ActiveEventLoop, _: WindowId, what: WindowEvent) {
         match what {
             WindowEvent::CloseRequested => event.exit(),
-            WindowEvent::RedrawRequested => self.frame(None, None),
+            WindowEvent::RedrawRequested => self.frame(None),
             WindowEvent::KeyboardInput {
                 event:
                     KeyEvent {
@@ -176,17 +181,13 @@ impl ApplicationHandler for App {
                         repeat: false,
                         ..
                     },
+                // A key that was down already when the window came to the front is no press.
+                is_synthetic: false,
                 ..
             } => self.pressed(event, &logical_key),
             WindowEvent::CursorMoved { position, .. } => {
                 if let Some(open) = self.open.as_mut() {
-                    let scale = scale(&open.window);
-                    #[allow(clippy::cast_possible_truncation)]
-                    let (x, y) = (position.x as f32, position.y as f32);
-                    open.pointer = Point {
-                        x: x / scale,
-                        y: y / scale,
-                    };
+                    open.pointer = open.point(position);
                 }
             }
             WindowEvent::MouseInput {
@@ -195,17 +196,25 @@ impl ApplicationHandler for App {
                 ..
             } => {
                 let pointer = self.open.as_ref().map(|open| open.pointer);
-                self.frame(None, pointer);
+                self.frame(pointer.map(Touch::Pointer));
+            }
+            WindowEvent::Touch(finger) if finger.phase == TouchPhase::Started => {
+                let pointer = self.open.as_ref().map(|open| open.point(finger.location));
+                self.frame(pointer.map(Touch::Pointer));
             }
             _ => {}
         }
     }
 
     fn about_to_wait(&mut self, event: &ActiveEventLoop) {
-        event.set_control_flow(ControlFlow::WaitUntil(Instant::now() + FRAME));
-        if let Some(open) = &self.open {
-            open.window.request_redraw();
+        let now = Instant::now();
+        if now >= self.due {
+            self.due = now + FRAME;
+            if let Some(open) = &self.open {
+                open.window.request_redraw();
+            }
         }
+        event.set_control_flow(ControlFlow::WaitUntil(self.due));
     }
 }
 
@@ -213,18 +222,25 @@ impl ApplicationHandler for App {
 /// decided.
 pub fn run(
     panel: Panel,
-    typesetter: Typesetter<Typing, Pixels, 8>,
+    typesetter: Typesetter,
     deadlines: Arc<Deadlines>,
 ) -> Result<Vec<Run>, winit::error::EventLoopError> {
+    let events = EventLoop::with_user_event().build()?;
+    let desktop = events.create_proxy();
+    light::follow(move |light| {
+        // A window that is closed has no use for it.
+        let _ = desktop.send_event(light);
+    });
     let mut app = App {
         panel,
-        typesetter,
+        typeset: beside(typesetter),
+        light: Light::Day,
         frames: Runner::new(Frame),
-        typing: Runner::new(Typing),
         deadlines,
         start: Instant::now(),
+        due: Instant::now(),
         open: None,
     };
-    EventLoop::new()?.run_app(&mut app)?;
+    events.run_app(&mut app)?;
     Ok(app.panel.log().runs())
 }

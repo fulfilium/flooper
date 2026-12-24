@@ -62,7 +62,7 @@ plain.mount<never, Sub<never, never>>({
   ports: { post },
   // The program listens from when the sound begins until it ends, so there is nothing to stop.
   listen: (ask: Handle, _source, send) => {
-    news = frame => send({ type: "Heard", ask, frame, at: null })
+    news = frame => send({ type: "Heard", ask, id: "", frame, at: null })
     playing?.tell(news)
     void playing?.ended.then(() => send({ type: "Lost", ask }))
     return () => {}

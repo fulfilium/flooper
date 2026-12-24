@@ -5,28 +5,28 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use clocked::{Clock, Queue, Write, latest, queue};
 use flooper::log::{Late, Log, Opened, Session, Wall};
 use flooper::sound::{Ends, MIC, Reading, Sound};
-use scene::{Typesetter, typesetting};
+use scene::typesetting;
 
-use crate::clocks::{Capture, RATE, Typing};
-use crate::font::Pixels;
-use crate::panel::{PLACES, Panel};
+use crate::clocks::{Capture, RATE};
+use crate::panel::Panel;
+use crate::still::{Typesetter, Typst};
 
 /// What each thread takes: the audio clock's looper, the window's panel, which decides, and its typesetter, and the end
 /// the microphone's callback holds.
 pub struct Wired<C: Clock> {
     pub sound: Sound<C>,
     pub panel: Panel,
-    pub typesetter: Typesetter<Typing, Pixels, 8>,
+    pub typesetter: Typesetter,
     pub mic: Write<Capture, Queue<f32, MIC>>,
 }
 
 /// The program's parts, and a run of the log that begins now.
 #[must_use]
-pub fn wired<C: Clock>() -> Wired<C> {
+pub fn wired<C: Clock>(typst: Typst) -> Wired<C> {
     let (presses_in, presses) = queue();
     let (mic_in, mic) = queue();
     let (shown, shown_out) = latest(Reading::REST);
-    let (typesetter, labels) = typesetting::<Typing, _, _, 8, 16, PLACES>(Pixels);
+    let (typesetter, stills) = typesetting(typst);
     // A clock that stands before 1970 is one that nobody set.
     let since = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -46,7 +46,7 @@ pub fn wired<C: Clock>() -> Wired<C> {
             mic,
             shown,
         }),
-        panel: Panel::new(session, presses_in, shown_out, labels),
+        panel: Panel::new(session, presses_in, shown_out, stills),
         typesetter,
         mic: mic_in,
     }
