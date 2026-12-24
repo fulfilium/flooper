@@ -1,7 +1,7 @@
 //! The driver that is stepped a block at a time by whoever has a block of the microphone: the audio thread of a browser,
 //! which is asked for each block, and a test, which has the whole of it.
 
-use clocked::{Clock, Latest, Queue, Read, Runner, Tick, Write, latest, queue};
+use clocked::{Clock, Full, Latest, Queue, Read, Runner, Write, latest, queue};
 
 use crate::log::Pressed;
 use crate::sound::{Ends, MIC, Order, PRESSES, Reading, Sound};
@@ -14,22 +14,19 @@ impl Clock for Stepped {}
 pub struct Beside;
 impl Clock for Beside {}
 
-/// The writing end of the decisions.
-pub type Presses = Write<Beside, Queue<Order, PRESSES>>;
-
-/// The looper and the far ends of its buffers. `P` is what fills the queue of decisions, or its writing end itself.
-pub struct Driver<P> {
+/// The looper and the far ends of its buffers.
+pub struct Driver {
     pub sound: Sound<Stepped>,
     audio: Runner<Stepped>,
     beside: Runner<Beside>,
-    presses: P,
+    presses: Write<Beside, Queue<Order, PRESSES>>,
     mic: Write<Beside, Queue<f32, MIC>>,
     shown: Read<Beside, Latest<Reading>>,
 }
 
-impl<P> Driver<P> {
-    /// The looper at rest; `fill` makes what fills the queue of decisions from its writing end.
-    pub fn new(fill: impl FnOnce(Presses) -> P) -> Self {
+impl Default for Driver {
+    /// The looper at rest.
+    fn default() -> Self {
         let (presses, presses_out) = queue();
         let (mic, mic_out) = queue();
         let (shown_in, shown) = latest(Reading::REST);
@@ -41,17 +38,25 @@ impl<P> Driver<P> {
             }),
             audio: Runner::new(Stepped),
             beside: Runner::new(Beside),
-            presses: fill(presses),
+            presses,
             mic,
             shown,
         }
     }
+}
 
-    /// One tick for what fills the queue of decisions, before the next block.
-    pub fn press(&mut self, mut each: impl FnMut(&mut P, Tick<Beside>)) {
-        for t in self.beside.block(1) {
-            each(&mut self.presses, t);
-        }
+impl Driver {
+    /// Gives the audio thread `order` before its next block, or back when [`PRESSES`] orders wait already.
+    ///
+    /// # Errors
+    /// The order.
+    pub fn send(&mut self, order: Order) -> Result<(), Full<Order>> {
+        self.presses.push(self.beside.tick(), order)
+    }
+
+    /// How many orders the audio thread has taken.
+    pub fn popped(&mut self) -> u32 {
+        self.presses.popped(self.beside.tick())
     }
 
     /// Makes one block, as long as `mic`, into `out`.
@@ -74,21 +79,7 @@ impl<P> Driver<P> {
     }
 
     pub fn reading(&mut self) -> Reading {
-        let mut reading = Reading::REST;
-        for t in self.beside.block(1) {
-            reading = self.shown.read(t);
-        }
-        reading
-    }
-}
-
-impl Driver<Presses> {
-    /// Gives the audio thread `order` before its next block.
-    ///
-    /// # Panics
-    /// When [`PRESSES`] orders wait already.
-    pub fn send(&mut self, order: Order) {
-        self.press(|presses, t| assert!(presses.push(t, order).is_ok(), "the presses fit"));
+        self.shown.read(self.beside.tick())
     }
 }
 
@@ -101,15 +92,19 @@ pub struct Sent {
 
 /// The output for the whole of `mic`, cut into blocks of `cuts` samples, taken in turn, and also where a decision
 /// arrives.
+///
+/// # Panics
+/// When more than [`PRESSES`] decisions wait at once.
 #[must_use]
-pub fn play(mic: &[f32], sent: &[Sent], cuts: &[usize]) -> (Vec<f32>, Driver<Presses>) {
-    let mut driver = Driver::new(|presses| presses);
+pub fn play(mic: &[f32], sent: &[Sent], cuts: &[usize]) -> (Vec<f32>, Driver) {
+    let mut driver = Driver::default();
     let mut out = vec![0.0; mic.len()];
     let (mut sent, mut cuts) = (sent.iter().peekable(), cuts.iter().cycle());
     let mut at = 0;
     while at < mic.len() {
         while let Some(due) = sent.next_if(|sent| sent.arrives <= at) {
-            driver.send(Order::Decided(due.pressed));
+            let taken = driver.send(Order::Decided(due.pressed));
+            assert_eq!(taken, Ok(()), "the presses fit");
         }
         let cut = cuts.next().map_or(mic.len(), |cut| at + cut);
         let arrival = sent.peek().map_or(mic.len(), |sent| sent.arrives);

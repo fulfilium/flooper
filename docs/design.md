@@ -133,7 +133,7 @@ permission comes back when the reader has taken the message out.** A writer star
 places. With none left, the queue is full, and the writer learns it at its own end, as it does with the direct one. Then a
 queue, a port and a queue make a queue, with no exception, and only the moment of reading moves, which is what a buffer leaves
 open. A latest has one permission: the audio thread sends its reading once for each time that the page asks. It names
-nothing of a looper. It is built here in part 2, in `crates/port`, and the list of what was missing asks for it in `clocked`.
+nothing of a looper. It was built here in part 2, and is `clocked::Sends` now.
 
 **On the page, the program is the writing end.** `update` answers with a list of effects, which is a queue already, and the host
 posts them in that order. What the program has to hold is the count of its permissions. The answer to the effect is

@@ -5,7 +5,7 @@ import type ring from "./ring"
 
 export namespace sound {
   /** What the audio thread answers an order with. */
-  export type Report = { readonly reading: readonly number[]; readonly missed: number | null }
+  export type Report = { readonly popped: number; readonly reading: readonly number[]; readonly missed: number | null }
 
   export type Sound = {
     /** The rate, the wall time of sample 0, the sample heard now, and how many samples late the microphone is. */
@@ -107,12 +107,16 @@ export namespace sound {
 
       let tell = (_frame: string): void => {}
       const waiting: ((report: Report) => void)[] = []
+      let answered = 0
       // One question for a reading is out at a time.
       let asked = false
-      looper.port.onmessage = ({ data }: MessageEvent<{ readonly back: number; readonly asked: boolean; readonly reading: Uint8Array }>) => {
+      looper.port.onmessage = ({ data }: MessageEvent<{ readonly popped: number; readonly asked: boolean; readonly reading: Uint8Array }>) => {
         const missed = context.playbackStats?.underrunEvents
         asked &&= !data.asked
-        for (const answer of waiting.splice(0, data.back)) answer({ reading: [...data.reading], missed: missed ?? null })
+        // The module's count is a wasm number, which has a sign here.
+        const popped = data.popped >>> 0
+        for (const answer of waiting.splice(0, (popped - answered) >>> 0)) answer({ popped, reading: [...data.reading], missed: missed ?? null })
+        answered = popped
         watch.hear(data.reading, missed).forEach(tell)
       }
       const now = heard(performance.now())

@@ -129,6 +129,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
+name = "base64"
+version = "0.22.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
+
+[[package]]
 name = "bit-set"
 version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -350,12 +356,12 @@ dependencies = [
 [[package]]
 name = "clocked"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=5f579885d182b28ecf5a4f1b656a40a52c7b1e14#5f579885d182b28ecf5a4f1b656a40a52c7b1e14"
+source = "git+https://github.com/fulfilium/prosopon?rev=a77c4f070c11efe095956e339a31c171ab54bf89#a77c4f070c11efe095956e339a31c171ab54bf89"
 
 [[package]]
 name = "components"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=5f579885d182b28ecf5a4f1b656a40a52c7b1e14#5f579885d182b28ecf5a4f1b656a40a52c7b1e14"
+source = "git+https://github.com/fulfilium/prosopon?rev=a77c4f070c11efe095956e339a31c171ab54bf89#a77c4f070c11efe095956e339a31c171ab54bf89"
 dependencies = [
  "clocked",
  "scene",
@@ -729,7 +735,6 @@ version = "0.0.0"
 dependencies = [
  "chrono",
  "clocked",
- "port",
  "prodrome-core",
  "proptest",
 ]
@@ -752,9 +757,9 @@ dependencies = [
 name = "flooper-page"
 version = "0.0.0"
 dependencies = [
+ "clocked",
  "components",
  "flooper",
- "port",
  "prodrome-json",
  "prosopon",
  "serde",
@@ -769,7 +774,6 @@ version = "0.0.0"
 dependencies = [
  "clocked",
  "flooper",
- "port",
 ]
 
 [[package]]
@@ -1580,14 +1584,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "port"
-version = "0.0.0"
-dependencies = [
- "clocked",
- "proptest",
-]
-
-[[package]]
 name = "proc-macro-crate"
 version = "3.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1812,11 +1808,13 @@ dependencies = [
 [[package]]
 name = "prosopon"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=5f579885d182b28ecf5a4f1b656a40a52c7b1e14#5f579885d182b28ecf5a4f1b656a40a52c7b1e14"
+source = "git+https://github.com/fulfilium/prosopon?rev=a77c4f070c11efe095956e339a31c171ab54bf89#a77c4f070c11efe095956e339a31c171ab54bf89"
 dependencies = [
+ "base64",
  "prodrome-json",
  "serde",
  "serde_json",
+ "sha2",
  "ts-rs",
  "viewtree",
 ]
@@ -1934,7 +1932,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.4.15",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -1971,7 +1969,7 @@ dependencies = [
 [[package]]
 name = "scene"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=5f579885d182b28ecf5a4f1b656a40a52c7b1e14#5f579885d182b28ecf5a4f1b656a40a52c7b1e14"
+source = "git+https://github.com/fulfilium/prosopon?rev=a77c4f070c11efe095956e339a31c171ab54bf89#a77c4f070c11efe095956e339a31c171ab54bf89"
 dependencies = [
  "clocked",
  "serde",
@@ -2445,7 +2443,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 [[package]]
 name = "viewtree"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=5f579885d182b28ecf5a4f1b656a40a52c7b1e14#5f579885d182b28ecf5a4f1b656a40a52c7b1e14"
+source = "git+https://github.com/fulfilium/prosopon?rev=a77c4f070c11efe095956e339a31c171ab54bf89#a77c4f070c11efe095956e339a31c171ab54bf89"
 dependencies = [
  "clocked",
  "prodrome-json",
@@ -2458,7 +2456,7 @@ dependencies = [
 [[package]]
 name = "viewtree-derive"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=5f579885d182b28ecf5a4f1b656a40a52c7b1e14#5f579885d182b28ecf5a4f1b656a40a52c7b1e14"
+source = "git+https://github.com/fulfilium/prosopon?rev=a77c4f070c11efe095956e339a31c171ab54bf89#a77c4f070c11efe095956e339a31c171ab54bf89"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2785,15 +2783,6 @@ name = "windows-sys"
 version = "0.52.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "282be5f36a8ce781fad8c8ae18fa3f9beff57ec1b52cb3de0789201425d9a33d"
-dependencies = [
- "windows-targets",
-]
-
-[[package]]
-name = "windows-sys"
-version = "0.59.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1e38bc4d79ed67fd075bcc251a1c39b32a1776bbe92e5bef1f0bf1f8c531853b"
 dependencies = [
  "windows-targets",
 ]

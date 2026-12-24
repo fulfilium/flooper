@@ -70,7 +70,6 @@ No metronome, no effects, no several tracks, no tempo, no sharing, no export and
 | | |
 |---|---|
 | `crates/flooper` | The log of what the player decided, and the audio thread's machines. No driver is in it. |
-| `crates/port` | A queue whose two ends are in two memories, with a browser's message port between them. |
 | `crates/flooper-page` | The page's program: what stands, what a press does, and what a person sees. |
 | `crates/flooper-worklet` | The looper as the module of the browser's audio thread. |
 | `web/page` | The page's script: the microphone, the audio clock and the worklet, the moment of a press, and the picture of the ring. |

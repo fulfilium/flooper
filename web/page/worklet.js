@@ -1,6 +1,6 @@
 // The browser's audio thread: it gives each block of the microphone to the module of `crates/flooper-worklet` and plays
 // what that answers. A message from the page is an order, or empty when the page asks for a reading. The first one to the page
-// is the browser's sample at which this clock began, and each later one is a reading, which gives permissions back.
+// is the browser's sample at which this clock began, and each later one is a reading, with the number of orders taken so far.
 
 registerProcessor(
   "looper",
@@ -17,6 +17,7 @@ registerProcessor(
       // The browser's sample at which the next block should begin.
       this.next = undefined
       this.asked = false
+      this.popped = 0
       this.port.onmessage = ({ data }) => {
         if (data.length === 0) {
           this.asked = true
@@ -40,11 +41,12 @@ registerProcessor(
       this.next += 128
       if (microphone === undefined) this.samples.fill(0)
       else this.samples.set(microphone)
-      const back = this.looper.block()
+      const popped = this.looper.block()
       out.set(this.samples)
-      if (back > 0 || this.asked) {
+      if (popped !== this.popped || this.asked) {
+        this.popped = popped
         this.looper.reading()
-        this.port.postMessage({ back, asked: this.asked, reading: this.message.slice() })
+        this.port.postMessage({ popped, asked: this.asked, reading: this.message.slice() })
         this.asked = false
       }
       return true
