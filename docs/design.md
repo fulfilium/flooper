@@ -217,28 +217,38 @@ layer that is moved lies as many samples further as the number is less, and the 
 opens. A looper makes up to 23 MB with each layer and throws most of it away, so one set for all would grow without limit. There are two
 sets, and one loop in one of them.
 
-**A set holds a loop when it holds its last thing.** The things of a set are the pieces of the two tapes, 16,384 samples each, and then the *loop*: the
-decisions of the log, the rate, and the names of the pieces. The loop is asked for last. A set without it is a
-write that did not end, and is nothing. So a page that is closed in the middle comes back with the loop before.
+**A set holds a loop when it holds its last thing.** The things of a set are the pieces of the two tapes, 14,400 samples each, of which a tape
+has a whole number, and then the *head*: the decisions of the log from the last "Record" on, the names of the pieces, and a number that is greater than
+that of every loop before. The head is asked for last. A set without it is a write that did not end, and is nothing. So a page that is
+closed in the middle comes back with the loop before.
 
-**When.** A recording or a layer is kept when the last of it has come in. The audio thread gives its tapes out in pieces, one for each permission, as
-everything crosses. If another layer begins meanwhile, that copy is given up, and the next one has all of it. When the browser has the
-loop, the other set is forgotten. "Undo", "Put it back", "Clear", "Earlier" and "Later" change no sample, so they add one small thing to the set.
+**When.** A recording or a layer is kept when the last of it has come in. The page asks for one piece after another, and the audio thread gives
+one only while its tapes lie still. With each it says how many recordings have begun, which is the name of what is on the tapes: if another one
+began meanwhile, that copy is given up, and the next one has all of it. When the browser has the loop, the other set is
+forgotten. "Undo", "Put it back", "Clear", "Earlier" and "Later" change no sample, so they add one small thing to the set.
 
-**Coming back.** The first picture has the ring and "Stopped", for the flags hold what the device held. The first press asks for the microphone as
-always, opens the clock at the rate of the loop, gives the tapes to the audio thread, and plays. A recording at one rate cannot sound right at
-another, so the loop says the rate and not the browser. The log opens a new run, and the fold of it is the loop, stopped.
+**Coming back.** The first picture has the ring and "Stopped", because the program opens with the log that the device held. Any press asks for the
+microphone as always, opens the clock at the rate of the loop, gives the tapes to the audio thread, and then does what it says: it plays, undoes or
+clears. A recording at one rate cannot sound right at another, so the loop says the rate and not the browser. The log opens a new run, and
+the fold of it is the loop, stopped. A loop that was cleared is forgotten when the page opens again.
 
-**What can go wrong**, a line for each. *No room:* "This device has no room to keep the loop. It is gone when you close the page, unless you free some
-space." *The browser keeps nothing:* "Your browser does not keep the loop. It is gone when you close the page." *Another tab began a loop
-of its own:* "Another tab keeps its loop now, and not this one."
+**A tape that is full ends its recording with a press of its own.** Nobody pressed, and the state was a function of the time. But a clock that is gone
+has no time, so without the press the log of a full tape would fold to nothing.
 
-**The laws.** The pieces of a tape, put together, are the tape. A session that is closed and opened gives the samples and the loop that it had. A set
-that lacks a piece is no loop.
+**What can go wrong**, a line for each. *No room*, *the browser keeps nothing*, and *another tab took the place*: the words are in the table
+of the states below. In each, the next press tries again. Two tabs take the place from each other, and the last one used has it.
+
+**The laws.** A session that is closed and opened gives the samples and the loop that it had, and goes on from them
+(`a_session_opens_again_on_the_loop_it_had`). However far a write came, the device holds a whole loop, that one or the one before
+(`a_loop_is_held_whole_or_the_one_before_is`). The scene "a loop is there again after the page was closed" compares every sample of a turn.
 
 **The five questions.** *Meaning:* a value that outlives the page. *Already there:* `device`, for the bytes and the answer; the log, for
-the state. *Law:* open after close is the identity. *By construction:* only the last thing makes a set a loop. *What goes:* `localStorage` and
-the number in it, which becomes a thing of the set as well.
+the state. *Law:* open after close is the identity. *By construction:* only the head makes a set a loop. *What goes:* nothing.
+The number of the device, how late it is, stays in `localStorage`. It belongs to the device and not to a loop: it is there before the first loop,
+and a "Clear" leaves it. In the sets it would have to be copied from each to the other, and in a set of its own each change of it would stay for good.
+
+**What was planned otherwise.** The note before the build gave a permission for each piece. The page asks for one at a time and waits, which is the same
+with less. It had the number in the set too.
 
 ## In time
 
@@ -267,7 +277,8 @@ Echo cancelling, noise suppression and automatic gain are turned off in the requ
   A recording has no length, and a stopped loop has no place, so neither can be written.
 - `Loop { len, last: Last, late }`, with `Last::{First, Layer, Undone}`. Only the last layer can be undone or moved, so only the last one is named.
 - `Back::{Nothing, Cleared(Loop)}`. "Put it back" after a clear and after an undo is one press and one verb.
-- `Stage::{Ready, Asked, Without(Lack), Sounding, Broken}` and `Trouble`, closed sums, for the page and its lines.
+- `Stage::{Silent(Log, Quiet), Sounding, Broken}`, with `Quiet::{Ready, Asked(Press), Without(Lack)}`, and `Trouble`, closed sums, for the page and its lines.
+- `Place::{Here, Leaving, Kept, NoRoom, Barred, Elsewhere}`: where the loop is, as it stands now.
 - `Order::{Decided(Pressed), Click}` is all that the audio thread is told, and `Reading` is all that it tells.
 
 What goes from the crate that was brought here: `Told`, `Trouble::unlogged`, `Press::Gain`, the copy of a whole loop
@@ -334,7 +345,7 @@ you pressed now: it closes up as you play, and at the press nothing jumps.
 | **Moved by ear.** While the loop plays: the outer bars move as the layer does, and the line says the number. |  | <img src="page/moved-by-ear.png" width="220"> |
 | **Stopped.** The ring is pale and has no hand. "Clear" is in the corner, away from where "Stop" was. | <img src="drawings/stopped.png" width="220"> | <img src="page/stopped.png" width="220"> |
 | **Cleared.** The first page, with the way back where "Clear" was. | <img src="drawings/cleared.png" width="220"> | <img src="page/cleared.png" width="220"> |
-| **Back after closing.** The loop is there, stopped, because a browser lets no page sound before a press. Part 4. | <img src="drawings/come-back.png" width="220"> |  |
+| **Back after closing.** The loop is there, stopped, because a browser lets no page sound before a press. | <img src="drawings/come-back.png" width="220"> | <img src="page/back-after-closing.png" width="220"> |
 | **Setting the time.** In a fold, because most people set it once or never. | <img src="drawings/timing.png" width="220"> | <img src="page/timing.png" width="220"> |
 | **The clicks were heard.** The number, and what it is for. |  | <img src="page/timing-heard.png" width="220"> |
 | **The clicks were not heard.** What to try, and the way by ear. | <img src="drawings/timing-not-heard.png" width="220"> | <img src="page/timing-not-heard.png" width="220"> |
@@ -342,12 +353,15 @@ you pressed now: it closes up as you play, and at the press nothing jumps.
 | **The person said no.**  | <img src="drawings/refused.png" width="220"> | <img src="page/refused.png" width="220"> |
 | **The speaker leaks into the microphone.**  | <img src="drawings/speaker-leaks.png" width="220"> | <img src="page/speaker-leaks.png" width="220"> |
 | **A deadline was missed.**  | <img src="drawings/missed.png" width="220"> | <img src="page/missed.png" width="220"> |
-| **The microphone went away while the loop played.** What to do costs the loop until part 4 keeps it, and the line says so. |  | <img src="page/unplugged.png" width="220"> |
+| **The microphone went away while the loop played.** The loop is kept, so opening the page anew costs nothing. |  | <img src="page/unplugged.png" width="220"> |
 | **The phone put the page away.** Going away is a "Stop", so the loop waits. Where nothing sounded and nothing was recorded, nothing was stopped, and no line says so. | <img src="drawings/was-away.png" width="220"> | <img src="page/was-away.png" width="220"> |
 | **The sound takes no more presses.** The press changed nothing, and the line says so. |  | <img src="page/held-up.png" width="220"> |
 | **A press came more than a second late.**  |  | <img src="page/behind.png" width="220"> |
-| **The sound broke.** There is no loop left to play. |  | <img src="page/broken.png" width="220"> |
-| **No room on the device.** Part 4. | <img src="drawings/not-kept.png" width="220"> |  |
+| **The sound broke.** What was kept is there when the page is opened again. |  | <img src="page/broken.png" width="220"> |
+| **Kept.** The line at the foot says it, and nothing else changes. Until then it says only that no sound leaves this device. |  | <img src="page/kept.png" width="220"> |
+| **No room on the device.** The loop plays on. | <img src="drawings/not-kept.png" width="220"> | <img src="page/no-room.png" width="220"> |
+| **The browser keeps nothing**, as in some private windows. |  | <img src="page/not-kept.png" width="220"> |
+| **Another tab took the place.** |  | <img src="page/another-tab.png" width="220"> |
 | **At night.** | <img src="drawings/dark-adding.png" width="220"> | <img src="page/dark.png" width="220"> |
 | **Wide.** | <img src="drawings/wide-playing.png" width="360"> | <img src="page/wide.png" width="360"> |
 | **On its side, and on a small phone.** | | <img src="page/side.png" width="360"> <img src="page/small.png" width="180"> |
@@ -376,8 +390,13 @@ plain page of part 2 had under "More". That page is gone.
 | Just tapped | The disc fills or empties, and the word changes. No picture waits for the audio thread, because the page decides. |
 | On its way | Nothing more. The sound follows within the time that the device needs. |
 | Kept on the device, no network | The same. There is no network in this program after the page is open. |
-| Refused | Only the microphone can be refused: "The browser does not let this page use the microphone. Allow it beside the page's address, then press to record." |
-| Lost | "This device has no room to keep the loop. It is gone when you close the page, unless you free some space." |
+| Refused | Only the microphone can be refused: "The browser does not let this page use the microphone. Allow it beside the page's address, then press again." |
+| On its way to the device | Nothing. The loop plays, and the foot changes when the device has it. |
+| Kept | "This device keeps your loop. No sound leaves it." |
+| No room | "This device has no room to keep your loop. Free some space and press again, or your last recording is gone when you close the page." |
+| Barred | "Your browser does not keep your loop. It is gone when you close the page. A window that is not private may keep it." |
+| Another tab | "This device keeps one loop, and that is another tab's now. Press again to keep this one instead." |
+| Back after closing | "Stopped", "Your loop is still here.", and the ring as it was. |
 | Done | The state itself. No notice. |
 | Undone | "Undo" for a layer, and "Put it back" for an undo and for a clear. |
 | Pressed twice by a slip | A second press within a tenth of a second means nothing. What was begun goes on. |
@@ -413,5 +432,5 @@ right.
    give the same samples.
 3. **The page a person uses.** The window, `late`, the hand, every state above but those of a layer's undo, drawn from the built
    page. "What part 3 settles" says what the drawings had left open.
-4. **Layers, undo, and the loop kept on the device.** First undo and the moves by ear, on two tapes; then the log and the samples in the browser's storage.
+4. **Layers, undo, and the loop kept on the device.** First undo and the moves by ear, on two tapes; then the loop in the browser's storage.
 5. **`what-was-missing.md`, finished**, in the order of what each entry cost.

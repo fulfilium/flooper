@@ -22,7 +22,10 @@ If your layers come round late, open "Do layers sound late?". While a layer play
 loop is stopped, the page can also play five clicks and hear when they come back in through the microphone. Either way every later layer is
 set the same. It is done once for a device.
 
-Only the last layer can be undone, and a loop is gone when the page closes. It is tried in Chromium 154 only.
+Your loop is there again when you open the page the next time: the browser keeps it on this device, one loop for all tabs. The line at the foot of
+the page says when it is kept. A new recording or "Clear" takes its place.
+
+Only the last layer can be undone. It is tried in Chromium 154 only.
 [`docs/design.md`](docs/design.md) says what a looper means, shows each state of the page and gives the order of the work.
 
 ## Try it on Linux
