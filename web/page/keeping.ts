@@ -91,7 +91,7 @@ export namespace keeping {
     const add = async (set: Set, thing: string | undefined): Promise<Came> => {
       if (thing === undefined) throw new Error("a thing has a name")
       set.dirty = true
-      return Promise.race([set.device.keep([JSON.parse(thing) as Named]), set.lost])
+      return Promise.race([set.device.keep([JSON.parse(thing) as Named], "Person"), set.lost])
     }
 
     let wanted: Loop | undefined

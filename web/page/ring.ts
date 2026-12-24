@@ -42,7 +42,7 @@ export namespace ring {
     if (hand === undefined) return
     pen.lineCap = "round"
     // A gap around the hand, so that it is seen among the bars.
-    stroke(pen, colour("--surface"), 12, () => spoke(pen, hand, INNER - 8, HAND))
+    stroke(pen, colour("--ground"), 12, () => spoke(pen, hand, INNER - 8, HAND))
     stroke(pen, colour("--ink"), 5, () => spoke(pen, hand, INNER - 8, HAND))
     pen.beginPath()
     pen.arc(HAND * Math.sin(hand * 2 * Math.PI), -HAND * Math.cos(hand * 2 * Math.PI), 8, 0, 2 * Math.PI)

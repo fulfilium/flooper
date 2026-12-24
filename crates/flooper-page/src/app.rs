@@ -654,6 +654,8 @@ fn heard(input: Input<viewtree::Text>) -> Option<Msg> {
         Input::Lost { ask: Stream::Sound } => Some(Msg::Broke),
         // The program does not ask the device to keep anything.
         Input::Opened { ask: Stream::Sound } | Input::Kept { .. } | Input::Added { .. } => None,
+        // The page has one place, so a move of its address goes nowhere.
+        Input::Moved { .. } => None,
         Input::Context(never) => match never {},
         Input::Held { ask, .. } => match ask {},
     }
