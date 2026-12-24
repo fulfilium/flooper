@@ -123,8 +123,11 @@ impl Bow {
         }
         let (slow, more) = (grip * SLIDES, grip * (STICKS - SLIDES) * BETWEEN);
         let width = BETWEEN + apart.abs();
-        let half = 0.5 * (width + slow * give);
-        let slides = (half - (half * half - give * (slow * width + more)).max(0.0).sqrt()) / give;
+        let sum = width + slow * give;
+        let root = (sum * sum - 4.0 * give * (slow * width + more))
+            .max(0.0)
+            .sqrt();
+        let slides = 0.5 * (sum - root) / give;
         slides.copysign(apart)
     }
 }
