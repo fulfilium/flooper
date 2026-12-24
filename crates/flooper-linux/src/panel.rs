@@ -1,6 +1,7 @@
 //! The window's side of the looper. It decides, as the page's program does, and draws the same picture as a scene: what stands
 //! still is typeset, and the bars of the ring and its hand are fills that turn, made anew in each frame. A press is stamped
-//! with the sample that is heard at its frame, and the hand points at that same sample.
+//! with the last sample that the card has made at its frame, for it does not say which one is heard, and the hand points at
+//! that same sample.
 
 use clocked::{Latest, Machine, Queue, Read, Tick, Write};
 use flooper::face::{Face, Look, PRIVATE, Spot};
@@ -26,8 +27,8 @@ const STOP: Place = Place(4);
 const SAYS: Place = Place(5);
 const FOOTER: Place = Place(6);
 
-/// Room for every part that a session shows by day, so that each is typeset once.
-const SLOTS: usize = 24;
+/// Room for every part that a session shows by day or by night, so that each is typeset once.
+pub const SLOTS: usize = 32;
 
 pub type Stills = Memo<Frame, Typst, ASKS, SLOTS, PLACES>;
 
@@ -314,8 +315,8 @@ impl Panel {
     }
 }
 
-/// A press lands on what the frame before drew, which is what the person pressed; then the panel draws anew. The sample that
-/// is heard is the last one the looper told of, as of the frame that reads it: the card says no more.
+/// A press is what stood at its place in the frame before; then the panel draws anew. A button's words are a frame or two
+/// behind what it does, for as long as they are typeset.
 impl Machine for Panel {
     type Clock = Frame;
     type In<'t> = Given;

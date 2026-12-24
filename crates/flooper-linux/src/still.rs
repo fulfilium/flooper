@@ -160,7 +160,7 @@ fn document(part: Part, colours: &Colours, family: &str) -> Option<String> {
 #pad(1pt, block(width: 100%, inset: (x: 13pt, y: 9pt), radius: 7pt, stroke: 2pt + rgb("{}"))[#line(17pt, {LINE}, weight: "bold", {what:?}) \ #line(17pt, {LINE}, {then:?})])
 {}"#,
                 hex(colours.ink),
-                words.map_or(String::new(), say)
+                words.map_or(String::new(), |words| format!("#v(12pt)\n{}", say(words)))
             )
         }
         Part::Foot(words) => format!(
@@ -232,7 +232,7 @@ impl scene::Typeset for Typst {
                 .draw(MAIN, paper.per_point())
                 .map_err(|faults| lines(&faults))
         });
-        // A part is typeset once, so a fault of a document is told once.
+        // The memo keeps what is answered, so a fault of a document is not told in each frame.
         drawn.unwrap_or_else(|fault| {
             eprintln!("{part:?} is not drawn: {fault}");
             Vec::new()

@@ -14,7 +14,7 @@ use scene::{Item, Point, Scene, Time, Typeset};
 
 use crate::canvas::Screen;
 use crate::clocks::{Capture, Card, Frame, Typing};
-use crate::panel::{Given, PLACES, Panel, Sent, Touch};
+use crate::panel::{Given, PLACES, Panel, SLOTS, Sent, Touch};
 use crate::paper::{Light, Paper, SIZE};
 use crate::still::{ASKS, Part, Still, Typesetter, Typst};
 use crate::wire::{Wired, wired};
@@ -202,7 +202,7 @@ fn the_panel_and_the_audio_thread_say_the_same() {
     // and a queue shorter than a frame's asks, whose typesetter makes a layer every eighth frame.
     let runners = || (Runner::new(Typing), Runner::new(Frame));
     let (typing, frames) = runners();
-    scene::laws::painting_is_fresh::<_, _, _, _, 8, 24, PLACES>(
+    scene::laws::painting_is_fresh::<_, _, _, _, ASKS, SLOTS, PLACES>(
         typing,
         frames,
         || Plain,

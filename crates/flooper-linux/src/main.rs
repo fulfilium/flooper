@@ -5,7 +5,7 @@
 
 use std::process::ExitCode;
 
-use flooper::log::{Phase, Run};
+use flooper::log::Run;
 use flooper_linux::still::Typst;
 use flooper_linux::wire::{Wired, wired};
 use flooper_linux::{device, window};
@@ -45,7 +45,6 @@ fn main() -> ExitCode {
             for Run { presses, .. } in &runs {
                 println!("{} decisions in the log", presses.len());
             }
-            println!("the loop: {:?}", Phase::of(&runs));
             ExitCode::SUCCESS
         }
         Err(error) => {

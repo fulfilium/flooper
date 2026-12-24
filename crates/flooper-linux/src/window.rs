@@ -10,8 +10,8 @@ use clocked::Runner;
 use scene::{Point, Time};
 use softbuffer::{Context, Surface};
 use winit::application::ApplicationHandler;
-use winit::dpi::LogicalSize;
-use winit::event::{ElementState, KeyEvent, MouseButton, WindowEvent};
+use winit::dpi::{LogicalSize, PhysicalPosition};
+use winit::event::{ElementState, KeyEvent, MouseButton, TouchPhase, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{Key, NamedKey};
 use winit::window::{Window, WindowId};
@@ -60,6 +60,16 @@ impl Open {
             wide: self.window.inner_size().width,
         }
     }
+
+    /// The point of the picture that is at a pixel of the window.
+    #[allow(clippy::cast_possible_truncation)]
+    fn point(&self, at: PhysicalPosition<f64>) -> Point {
+        let per_point = f64::from(self.paper(Light::Day).per_point());
+        Point {
+            x: (at.x / per_point) as f32,
+            y: (at.y / per_point) as f32,
+        }
+    }
 }
 
 struct App {
@@ -70,6 +80,8 @@ struct App {
     frames: Runner<Frame>,
     deadlines: Arc<Deadlines>,
     start: Instant,
+    /// When the next frame is due.
+    due: Instant,
     open: Option<Open>,
 }
 
@@ -169,17 +181,13 @@ impl ApplicationHandler<Light> for App {
                         repeat: false,
                         ..
                     },
+                // A key that was down already when the window came to the front is no press.
+                is_synthetic: false,
                 ..
             } => self.pressed(event, &logical_key),
             WindowEvent::CursorMoved { position, .. } => {
                 if let Some(open) = self.open.as_mut() {
-                    let scale = open.paper(self.light).per_point();
-                    #[allow(clippy::cast_possible_truncation)]
-                    let (x, y) = (position.x as f32, position.y as f32);
-                    open.pointer = Point {
-                        x: x / scale,
-                        y: y / scale,
-                    };
+                    open.pointer = open.point(position);
                 }
             }
             WindowEvent::MouseInput {
@@ -190,15 +198,23 @@ impl ApplicationHandler<Light> for App {
                 let pointer = self.open.as_ref().map(|open| open.pointer);
                 self.frame(pointer.map(Touch::Pointer));
             }
+            WindowEvent::Touch(finger) if finger.phase == TouchPhase::Started => {
+                let pointer = self.open.as_ref().map(|open| open.point(finger.location));
+                self.frame(pointer.map(Touch::Pointer));
+            }
             _ => {}
         }
     }
 
     fn about_to_wait(&mut self, event: &ActiveEventLoop) {
-        event.set_control_flow(ControlFlow::WaitUntil(Instant::now() + FRAME));
-        if let Some(open) = &self.open {
-            open.window.request_redraw();
+        let now = Instant::now();
+        if now >= self.due {
+            self.due = now + FRAME;
+            if let Some(open) = &self.open {
+                open.window.request_redraw();
+            }
         }
+        event.set_control_flow(ControlFlow::WaitUntil(self.due));
     }
 }
 
@@ -222,6 +238,7 @@ pub fn run(
         frames: Runner::new(Frame),
         deadlines,
         start: Instant::now(),
+        due: Instant::now(),
         open: None,
     };
     events.run_app(&mut app)?;
