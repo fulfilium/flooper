@@ -15,13 +15,14 @@ serves the page at `http://127.0.0.1:8788`, on this machine alone. `nix run . 90
 that the loop does not come back in through the microphone. A loop is at most a minute long.
 
 Press the disc to record, and again when the loop should come round; again to add to it, and again when the layer is done. A press counts
-when your finger comes down. The space bar and Enter press the disc too. "Stop" stops it, and then "Clear" throws the loop away and "Put
-it back" brings it back.
+when your finger comes down. The space bar and Enter press the disc too. "Undo" takes the last layer
+away. "Stop" stops the loop, and then "Clear" throws it away. "Put it back" brings back what either of them took, until you record again.
 
-If your layers come round late, stop the loop and open "Do layers sound late?". The page plays five clicks, hears when they come
-back in through the microphone, and sets every later layer by that. It is done once for a device.
+If your layers come round late, open "Do layers sound late?". While a layer plays, "Earlier" and "Later" move it until it is in time. When the
+loop is stopped, the page can also play five clicks and hear when they come back in through the microphone. Either way every later layer is
+set the same. It is done once for a device.
 
-There is no undo of a layer yet, and a loop is gone when the page closes. It is tried in Chromium 154 only.
+Only the last layer can be undone, and a loop is gone when the page closes. It is tried in Chromium 154 only.
 [`docs/design.md`](docs/design.md) says what a looper means, shows each state of the page and gives the order of the work.
 
 ## Try it on Linux
@@ -30,7 +31,7 @@ There is no undo of a layer yet, and a loop is gone when the page closes. It is 
 nix run .#linux
 ```
 
-It takes the default sound card, which must give 32-bit floats at 48 kHz in and out. `r` records, `s` stops, `o` adds on top, `p` plays, `c` clears and `b` puts back; escape quits. A loop
+It takes the default sound card, which must give 32-bit floats at 48 kHz in and out. `r` records, `s` stops, `o` adds on top, `p` plays, `u` undoes the last layer, `c` clears and `b` puts back; escape quits. A loop
 is at most a minute long. When it closes, it prints how many decisions its log has and the blocks that missed their deadline.
 
 ## Measure it
