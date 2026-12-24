@@ -31,6 +31,7 @@ Of what is still open, in this order:
 3. **Effects and inputs of the program's own**: 13 and 17 are one parameter.
 4. **A time that says whose it is**: 7.
 5. **A module and a script for a worklet, and a Linux program, from the flake**: 9 and 1.
+6. **A press that carries a value, and a button that names its key**: 26 and 28.
 
 ## What a person would have heard, or lost
 
@@ -315,7 +316,8 @@ A few lines each, once it was known.
 - **Looked:** `web/src/prosopon/press.ts`. It rounds the moment, on the clock of `Date.now()`, which says whole milliseconds. The browser says which sample is
   heard on the clock of `performance.now()`, in parts of one, so the way back needs `Date.now()` again.
 - **Did:** that, in one line of `main.ts`. In six runs of the first scene a loop closed up to 32 samples from where it was pressed, 0.7 ms, and with
-  `presses.ts` up to 7. Nobody hears that. But the clock on the wall may also be set while the page is open, and a press on that day is anywhere.
+  `presses.ts` up to 7. Nobody hears that. A change of the clock on the wall counts only when it falls between the two readings of it, `press.ts`'s at the event and
+  `main.ts`'s a moment later.
 - **Would serve:** the moment as the event has it, in milliseconds from the page's start with their parts, and one function to the wall for who needs a date.
 
 ### 23. Bytes go through text to be kept
