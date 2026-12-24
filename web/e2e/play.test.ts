@@ -4,12 +4,10 @@
 
 import assert from "node:assert/strict"
 import { join } from "node:path"
-import { SHOTS, serveSite, suite } from "../harness/harness"
+import { SHOTS } from "../harness/harness"
+import { built } from "./built"
 
-const site = process.env["FLOOPER_SITE"]
-if (site === undefined) throw new Error("FLOOPER_SITE names no built page: run scripts/scene.sh")
-const address = await serveSite(site)
-const { page, scene } = await suite("play")
+const { address, page, scene } = await built("play")
 
 // Beside the looper, on the same clock: what goes into it and what comes out, block by block.
 const TAP = `registerProcessor("tap", class extends AudioWorkletProcessor {
@@ -63,24 +61,11 @@ await page.beforeEveryDocument(`
   }`)
 
 const says = (words: string): Promise<void> => page.waitFor(`document.body.innerText.includes(${JSON.stringify(words)})`)
-// A button that acts when the finger comes down is another one before the finger leaves, so the harness, which looks for the
-// click, says that it missed. The finger is put down on it by hand.
-const press = async (words: string): Promise<void> => {
-  await page.waitFor(`[...document.querySelectorAll("button")].some(button => button.textContent.trim() === ${JSON.stringify(words)})`)
-  const at = await page.evaluate<readonly [number, number] | null>(`(() => {
-    const button = [...document.querySelectorAll(".now button")].find(button => button.textContent.trim() === ${JSON.stringify(words)})
-    if (button === undefined) return null
-    const { x, y, width, height } = button.getBoundingClientRect()
-    return [x + width / 2, y + height / 2]
-  })()`)
-  if (at === null) return page.clickText("button", words)
-  await page.pointer("Down", at, "Mouse")
-  await page.pointer("Up", at, "Mouse")
-}
+const press = (words: string): Promise<void> => page.clickText("button", words)
 const pass = (ms: number): Promise<void> => page.evaluate(`new Promise(passed => setTimeout(passed, ${ms}))`)
 
 // Where the disc and the places stand, which is the same in every state, so that no finger finds another button.
-const PLACES = `JSON.stringify([".disc", ".place", ".place.now", ".corner"].map(part => {
+const PLACES = `JSON.stringify([".disc", ".place", ".place + .place", ".corner"].map(part => {
   const { x, y, width, height } = document.querySelector(part).getBoundingClientRect()
   return [x, y + scrollY, width, height].map(Math.round)
 }))`
@@ -102,7 +87,7 @@ const elsewhere = async (): Promise<void> => {
     await pass(100)
     await page.screenshot(join(SHOTS, `${name}.png`))
     assert.ok(await page.evaluate(`document.documentElement.scrollWidth <= ${width}`), `${name}: the page is wider than the window`)
-    assert.ok(await page.evaluate(`document.querySelector(".place.now button").getBoundingClientRect().bottom <= ${height}`), `${name}: "Stop" is out of reach`)
+    assert.ok(await page.evaluate(`document.querySelector(".place + .place button").getBoundingClientRect().bottom <= ${height}`), `${name}: "Stop" is out of reach`)
   }
   await page.viewport(390, 844)
   await pass(100)
@@ -292,7 +277,7 @@ const tab = async (words: string, presses = true): Promise<void> => {
   if (!presses) return
   await page.evaluate(`(tab => {
     const button = [...tab.document.querySelectorAll("button")].find(button => button.textContent.trim() === ${JSON.stringify(words)})
-    if (button.closest(".now")) button.dispatchEvent(new tab.PointerEvent("pointerdown", { bubbles: true, isPrimary: true }))
+    if (button.closest(".disc, .place + .place") && button.textContent !== "Press to play") button.dispatchEvent(new tab.PointerEvent("pointerdown", { bubbles: true, isPrimary: true }))
     else button.click()
   })(document.querySelector("iframe").contentWindow)`)
 }
@@ -349,7 +334,7 @@ scene("what the page says of a microphone that went away follows from where the 
   await tab("Press to add")
   await pass(500)
   await tab("Press to finish")
-  await says("this device keeps the loop of another tab.")
+  await says("another tab changed what this device keeps.")
   await picture("unplugged-another-tab")
   await press("Stop")
   await says(KEPT)
@@ -464,10 +449,31 @@ scene("a loop is there again after the page was closed", async () => {
   await tab("Press to add")
   await pass(500)
   await tab("Press to finish")
-  await says("that is another tab’s now")
+  await says("Another tab changed what this device keeps")
   await picture("another-tab")
   await press("Press to play")
   await says(KEPT)
+  await press("Stop")
+  await says("Stopped")
+  await says(KEPT)
+
+  // Who clears the loop in front of them does not mean the one that the other tab keeps.
+  await tab("Press to add")
+  await pass(500)
+  await tab("Press to finish")
+  await says("Another tab changed what this device keeps")
+  const theirs = await things()
+  await press("Clear")
+  await says("The loop is cleared.")
+  await pass(500)
+  await picture("cleared-beside-another-tab")
+  assert.equal(await things(), theirs, "the loop of the other tab is as it was")
+  assert.ok(!(await page.evaluate<string>("document.body.innerText")).includes("Another tab"), "nothing is said of a loop that is cleared")
+  assert.ok(await page.evaluate(`document.querySelector("iframe").contentDocument.body.textContent.includes(${JSON.stringify(KEPT)})`), "the other tab keeps its loop")
+  await page.navigate(address)
+  await says("Your loop is still here.")
+  await press("Press to play")
+  await says("Playing")
   await press("Stop")
   await says("Stopped")
   await press("Clear")
@@ -486,7 +492,7 @@ scene("a button acts when the finger comes down, and what stands under the finge
   await pass(300)
   const middle = async (part: string): Promise<readonly [number, number]> =>
     page.evaluate(`(({ x, y, width, height }) => [x + width / 2, y + height / 2])(document.querySelector(${JSON.stringify(part)}).getBoundingClientRect())`)
-  const [disc, stop] = [await middle(".disc"), await middle(".place.now")]
+  const [disc, stop] = [await middle(".disc"), await middle(".place + .place")]
   await page.pointer("Down", disc, "Finger")
   await says("Playing")
   await page.pointer("Up", disc, "Finger")

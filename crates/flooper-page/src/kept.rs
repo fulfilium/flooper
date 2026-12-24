@@ -68,18 +68,18 @@ impl Copy {
 }
 
 /// What was kept last.
-pub enum Found {
-    /// No loop, or one that was cleared. These sets have a head and are to be forgotten in this order: an older loop goes first,
-    /// for it would be found if the head that cleared the last one went before it.
-    Cleared(Vec<usize>),
-    Loop(Box<Held>),
+pub struct Found {
+    /// The sets that have a head, the last one last. What was cleared is forgotten in this order, for an older loop would be
+    /// found if the head that cleared the last one went before it.
+    pub sets: Vec<usize>,
+    /// The last one, which the next loop to keep has to come after, also when it was cleared.
+    pub copy: Copy,
+    /// The loop of the last one, unless it was cleared.
+    pub held: Option<Held>,
 }
 
 /// The loop that a device holds.
 pub struct Held {
-    /// Which of the sets has it.
-    pub set: usize,
-    pub copy: Copy,
     pub log: Log,
     pub rate: Rate,
     pub looped: Loop,
@@ -117,28 +117,30 @@ impl Found {
             })
             .collect();
         heads.sort_by_key(|(_, head, _)| (head.turn, head.events.len()));
-        let mut cleared: Vec<usize> = heads.iter().map(|(set, ..)| *set).collect();
-        cleared.dedup();
-        heads
-            .pop()
-            .and_then(Held::of)
-            .map_or(Found::Cleared(cleared), |held| Found::Loop(Box::new(held)))
+        let mut sets: Vec<usize> = heads.iter().map(|(set, ..)| *set).collect();
+        sets.dedup();
+        let (copy, held) = heads.pop().map_or_else(
+            || (Copy::default(), None),
+            |(
+                _,
+                Head {
+                    turn,
+                    events,
+                    pieces,
+                },
+                samples,
+            )| { (Copy { turn, pieces }, Held::of(&events, samples)) },
+        );
+        Found { sets, copy, held }
     }
 }
 
 impl Held {
-    /// The loop of this head, unless it was cleared.
-    fn of((set, head, samples): (usize, Head, Vec<u8>)) -> Option<Held> {
-        let Head {
-            turn,
-            events,
-            pieces,
-        } = head;
-        let log = Log::parse(&events)?;
+    /// The loop that rests on these decisions, unless it was cleared.
+    fn of(events: &[String], samples: Vec<u8>) -> Option<Held> {
+        let log = Log::parse(events)?;
         let runs = log.runs();
         Some(Held {
-            set,
-            copy: Copy { turn, pieces },
             rate: runs.last()?.opened.rate,
             looped: Phase::of(&runs).reopened().looped()?,
             log,
@@ -215,15 +217,17 @@ mod tests {
             let turned = turned.min(second.len());
             second.rotate_left(turned);
             let sets = [first, second].map(|things| Device::Clearable { things });
-            let Found::Loop(held) = Found::of(&sets) else { panic!("a loop is there") };
-            prop_assert_eq!(held.set, usize::from(whole));
+            let found = Found::of(&sets);
+            let held = found.held.unwrap();
+            prop_assert_eq!(found.sets.last(), Some(&usize::from(whole)));
             prop_assert_eq!(held.looped.len.get(), if whole { 20_000 } else { 10_000 });
             let starts: Vec<u8> = held.samples.chunks(57_600).map(|piece| piece[0]).collect();
             prop_assert_eq!(starts, if whole { vec![5, 6, 7, 8] } else { vec![1, 2] });
         }
     }
 
-    /// The page can end before it forgets the loop before. A clear is then the last word on both, and the older goes first.
+    /// The page can end before it forgets the loop before. A clear is then the last word on both, and the older goes first. A page
+    /// that is open forgets neither, and what it keeps next is the last word in its turn.
     #[test]
     fn a_loop_that_was_cleared_brings_back_no_older_one() {
         let kept = |copy: &mut Copy, session: &Session| -> Vec<Thing> {
@@ -238,16 +242,28 @@ mod tests {
         let _ = cleared.press(Sample(30_000), Press::Clear);
         let second = kept(&mut one.next(), &cleared);
         let on_its_way = vec![second[0].clone()];
-        let forgets =
-            |sets: [&Vec<Thing>; 2]| match Found::of(&sets.map(|things| Device::Clearable {
+        let found = |sets: [&Vec<Thing>; 2]| {
+            Found::of(&sets.map(|things| Device::Clearable {
                 things: things.clone(),
-            })) {
-                Found::Cleared(sets) => sets,
-                Found::Loop(_) => panic!("it was cleared"),
-            };
+            }))
+        };
+        let forgets = |sets| {
+            let found = found(sets);
+            assert!(found.held.is_none());
+            found.sets
+        };
         assert_eq!(forgets([&first, &second]), [0, 1]);
         assert_eq!(forgets([&second, &first]), [1, 0]);
         assert_eq!(forgets([&second, &on_its_way]), [0]);
         assert_eq!(forgets([&on_its_way, &Vec::new()]), [0; 0]);
+
+        // A page that is open forgets neither, and what it keeps next is the last word in its turn.
+        let next = kept(
+            &mut found([&on_its_way, &second]).copy.next(),
+            &session(10_000),
+        );
+        let after = found([&next, &second]);
+        assert!(after.held.is_some());
+        assert_eq!(after.sets, [1, 0]);
     }
 }
