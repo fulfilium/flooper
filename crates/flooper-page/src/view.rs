@@ -10,7 +10,7 @@ use viewtree::Attr::{Data, Role};
 use viewtree::kit::para;
 use viewtree::{Node, view};
 
-use crate::app::{Clicks, Lack, Model, Msg, Sounding, Stage, Trouble};
+use crate::app::{Browser, Clicks, Lack, Memory, Model, Msg, Sounding, Stage, Trouble};
 
 const PRIVATE: &str = "No sound leaves this device.";
 
@@ -200,14 +200,9 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
         | Phase::Overdubbing { .. } => None,
     };
     // Where the browser holds the sound, a press gives it back, and that needs a whole press.
-    let acts = match sounding.trouble {
-        Trouble::Held => Acts::Up,
-        Trouble::Nothing
-        | Trouble::HeldUp
-        | Trouble::Behind
-        | Trouble::Gap
-        | Trouble::Leaks
-        | Trouble::Unplugged => Acts::Down,
+    let acts = match sounding.browser {
+        Browser::Holds => Acts::Up,
+        Browser::Runs => Acts::Down,
     };
     let around = Around {
         corner,
@@ -264,10 +259,16 @@ fn late(sounding: &Sounding) -> Vec<Page> {
             "The clicks were not heard. Turn the sound up, hold the microphone closer, and try again.".to_owned(),
             Some(clicks()),
         ),
-        Clicks::Heard(late) => (
+        Clicks::Heard(late, memory) => (
             format!(
-                "The clicks came back after {}. Your next layers are set by that, and this device remembers it.",
-                seconds(rate, late)
+                "The clicks came back after {}. Your next layers are set by that{}",
+                seconds(rate, late),
+                match memory {
+                    Memory::Asked => ".",
+                    Memory::Keeps => ", and this device remembers it.",
+                    Memory::Forgets =>
+                        ". Your browser does not keep it, so play the clicks again next time.",
+                }
             ),
             Some(clicks()),
         ),

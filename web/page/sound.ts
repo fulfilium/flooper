@@ -15,8 +15,8 @@ export namespace sound {
     readonly send: (order: Uint8Array) => Promise<Report>
     /** Gives what is news to `told`, each as the frame of a stream. */
     readonly tell: (told: (frame: string) => void) => void
-    /** Keeps how many samples late this device is for the next time. */
-    readonly keep: (late: number) => void
+    /** Keeps how many samples late this device is for the next time, and answers whether the browser did. */
+    readonly keep: (late: number) => boolean
     /** What the ring shows now. Asks the audio thread how loud it is, too. */
     readonly shown: () => ring.Shown
     /** Goes on where the browser held the sound. */
@@ -39,6 +39,15 @@ export namespace sound {
       return late === null ? null : Number(late)
     } catch {
       return null
+    }
+  }
+
+  const keep = (late: number): boolean => {
+    try {
+      localStorage.setItem(LATE, String(late))
+      return true
+    } catch {
+      return false
     }
   }
 
@@ -125,7 +134,7 @@ export namespace sound {
           return new Promise(answer => waiting.push(answer))
         },
         tell: told => (tell = told),
-        keep: late => localStorage.setItem(LATE, String(late / rate)),
+        keep: late => keep(late / rate),
         shown: () => {
           if (!asked) looper.port.postMessage(new Uint8Array())
           asked = true

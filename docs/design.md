@@ -203,7 +203,8 @@ property of the device and not of the person, and it is one number.
 - **The same match finds the speaker that leaks into the microphone**: the microphone looks like our own output, `late`
   samples ago.
 
-The measured number is kept on the device, in seconds, and holds for the next visit.
+The measured number is kept on the device, in seconds, and holds for the next visit. Where the browser keeps nothing, it holds until the page is
+closed, and the page says that.
 
 Echo cancelling, noise suppression and automatic gain are turned off in the request for the microphone.
 
@@ -292,7 +293,7 @@ you pressed now: it closes up as you play, and at the press nothing jumps.
 | **The speaker leaks into the microphone.**  | <img src="drawings/speaker-leaks.png" width="220"> | <img src="page/speaker-leaks.png" width="220"> |
 | **A deadline was missed.**  | <img src="drawings/missed.png" width="220"> | <img src="page/missed.png" width="220"> |
 | **The microphone went away while the loop played.** What to do costs the loop until part 4 keeps it, and the line says so. |  | <img src="page/unplugged.png" width="220"> |
-| **The phone put the page away.** Going away is a "Stop", so the loop waits. | <img src="drawings/was-away.png" width="220"> | <img src="page/was-away.png" width="220"> |
+| **The phone put the page away.** Going away is a "Stop", so the loop waits. Where nothing sounded and nothing was recorded, nothing was stopped, and no line says so. | <img src="drawings/was-away.png" width="220"> | <img src="page/was-away.png" width="220"> |
 | **The sound takes no more presses.** The press changed nothing, and the line says so. |  | <img src="page/held-up.png" width="220"> |
 | **A press came more than a second late.**  |  | <img src="page/behind.png" width="220"> |
 | **The sound broke.** There is no loop left to play. |  | <img src="page/broken.png" width="220"> |

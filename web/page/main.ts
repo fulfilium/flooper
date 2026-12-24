@@ -35,8 +35,7 @@ const post = (path: string, body: unknown): Promise<Answer> => {
     case "/sound":
       return playing.send(Uint8Array.from(body as readonly number[])).then(effects.done)
     case "/late":
-      playing.keep(body as number)
-      return Promise.resolve(effects.done(null))
+      return Promise.resolve(playing.keep(body as number) ? effects.done(null) : broke("the browser keeps nothing for this page"))
     default:
       return Promise.resolve(plain.refused(path))
   }

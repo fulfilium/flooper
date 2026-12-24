@@ -54,6 +54,7 @@ pub struct Sounding {
     pub now: Sample,
     pub told: Report,
     pub trouble: Trouble,
+    pub browser: Browser,
     pub clicks: Clicks,
 }
 
@@ -63,10 +64,10 @@ pub enum Clicks {
     NotPlayed,
     Playing,
     Unheard,
-    Heard(Late),
+    Heard(Late, Memory),
 }
 
-/// What went wrong last. The next press takes it away, unless it lasts.
+/// What went wrong last.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Trouble {
     Nothing,
@@ -85,7 +86,9 @@ pub enum Trouble {
 }
 
 impl Trouble {
-    fn pressed(self) -> Trouble {
+    /// What stands when `next` comes, which is [`Trouble::Nothing`] at a press. A microphone that went away stays away.
+    #[must_use]
+    pub fn then(self, next: Trouble) -> Trouble {
         match self {
             Trouble::Unplugged => Trouble::Unplugged,
             Trouble::Nothing
@@ -93,9 +96,26 @@ impl Trouble {
             | Trouble::Behind
             | Trouble::Gap
             | Trouble::Leaks
-            | Trouble::Held => Trouble::Nothing,
+            | Trouble::Held => next,
         }
     }
+}
+
+/// Whether the browser lets the sound run. Where it holds it, only a whole press gives it back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Browser {
+    Runs,
+    Holds,
+}
+
+/// Whether the browser keeps the number for the next visit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Memory {
+    /// It was asked, and has not answered.
+    Asked,
+    Keeps,
+    /// It keeps nothing for this page, or has no room.
+    Forgets,
 }
 
 /// What the audio thread answers a decision with.
@@ -132,8 +152,7 @@ pub enum Msg {
     Click,
     Broke,
     Late,
-    /// An answer that says nothing new.
-    Kept,
+    Kept(Memory),
 }
 
 /// The audio clock as it began, and the sample heard when it did.
@@ -201,6 +220,7 @@ impl Sounding {
                 missed: None,
             },
             trouble: Trouble::Nothing,
+            browser: Browser::Runs,
             clicks: Clicks::NotPlayed,
         }
     }
@@ -213,10 +233,11 @@ impl Sounding {
     fn decide(&mut self, press: Press, at: Sample) -> Vec<Effect> {
         self.now = self.now.max(at);
         let Some(room) = self.sends.reserve() else {
-            self.trouble = Trouble::HeldUp;
+            self.trouble = self.trouble.then(Trouble::HeldUp);
             return Vec::new();
         };
-        self.trouble = self.trouble.pressed();
+        self.trouble = self.trouble.then(Trouble::Nothing);
+        self.browser = Browser::Runs;
         let Some(pressed) = self.session.press(at, press) else {
             return Vec::new();
         };
@@ -258,7 +279,7 @@ impl Sounding {
 
     fn click(&mut self) -> Vec<Effect> {
         let Some(room) = self.sends.reserve() else {
-            self.trouble = Trouble::HeldUp;
+            self.trouble = self.trouble.then(Trouble::HeldUp);
             return Vec::new();
         };
         self.clicks = Clicks::Playing;
@@ -269,22 +290,38 @@ impl Sounding {
         )]
     }
 
+    fn kept(&mut self, memory: Memory) -> Vec<Effect> {
+        match &mut self.clicks {
+            Clicks::Heard(_, asked) => *asked = memory,
+            // The clicks play again, and have a number of their own.
+            Clicks::NotPlayed | Clicks::Playing | Clicks::Unheard => {}
+        }
+        Vec::new()
+    }
+
     fn news(&mut self, news: News) -> Vec<Effect> {
         match news {
-            News::Gap => self.trouble = Trouble::Gap,
-            News::Leaks => self.trouble = Trouble::Leaks,
-            News::Unplugged => self.trouble = Trouble::Unplugged,
+            News::Gap => self.trouble = self.trouble.then(Trouble::Gap),
+            News::Leaks => self.trouble = self.trouble.then(Trouble::Leaks),
+            News::Unplugged => self.trouble = self.trouble.then(Trouble::Unplugged),
             News::Unheard => self.clicks = Clicks::Unheard,
             News::Late { samples } => {
                 let late = Late::clamped(samples);
-                self.clicks = Clicks::Heard(late);
+                self.clicks = Clicks::Heard(late, Memory::Asked);
                 self.session.set_late(late);
                 let kept = Parcel::Samples(late.samples());
                 return vec![post(Ask::Kept, LATE, kept)];
             }
             News::Held { at } => {
+                let stopped = match self.session.phase(Sample(at)) {
+                    Phase::Empty(_) | Phase::Stopped { .. } => self.trouble,
+                    Phase::Recording { .. } | Phase::Playing { .. } | Phase::Overdubbing { .. } => {
+                        Trouble::Held
+                    }
+                };
                 let effects = self.decide(Press::Stop, Sample(at));
-                self.trouble = Trouble::Held;
+                self.trouble = self.trouble.then(stopped);
+                self.browser = Browser::Holds;
                 return effects;
             }
         }
@@ -294,7 +331,7 @@ impl Sounding {
     fn hear(&mut self, told: Report) {
         self.sends.back();
         if told.reading.lost.forgotten > self.told.reading.lost.forgotten {
-            self.trouble = Trouble::Behind;
+            self.trouble = self.trouble.then(Trouble::Behind);
         }
         self.told = told;
     }
@@ -356,7 +393,7 @@ impl Program for Flooper {
                 model.late = model.late.flip();
                 Vec::new()
             }
-            Msg::Kept => Vec::new(),
+            Msg::Kept(memory) => model.sounding(|sounding| sounding.kept(memory)),
         }
     }
 
@@ -456,7 +493,13 @@ fn heard(input: Input<viewtree::Text>) -> Option<Msg> {
             answer,
         } => Some(answered(answer).map_or(Msg::Broke, |now| Msg::Heard(Sample(now), from))),
         // Where the browser keeps nothing, the number holds until the page is closed.
-        Input::Answered { ask: Ask::Kept, .. } => Some(Msg::Kept),
+        Input::Answered {
+            ask: Ask::Kept,
+            answer,
+        } => Some(Msg::Kept(match answer {
+            Answer::Done { .. } => Memory::Keeps,
+            Answer::Refused { .. } | Answer::Unreached => Memory::Forgets,
+        })),
         Input::Heard {
             ask: Stream::Sound,
             frame,
@@ -486,5 +529,26 @@ impl Hosted for Flooper {
         ask: impl FnOnce(Handle) -> Option<Slot>,
     ) -> Option<Msg> {
         reply.resolve(ask).and_then(|reply| heard(reply.with(text)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Trouble;
+
+    /// Nothing takes the place of a microphone that went away, and it takes the place of all else.
+    #[test]
+    fn a_microphone_that_went_away_stays_away() {
+        for next in [
+            Trouble::Nothing,
+            Trouble::HeldUp,
+            Trouble::Behind,
+            Trouble::Gap,
+            Trouble::Leaks,
+            Trouble::Held,
+        ] {
+            assert_eq!(Trouble::Unplugged.then(next), Trouble::Unplugged);
+            assert_eq!(next.then(Trouble::Unplugged), Trouble::Unplugged);
+        }
     }
 }
