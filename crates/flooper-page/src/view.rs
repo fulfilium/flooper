@@ -254,7 +254,7 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
         corner,
         layer,
         stop,
-        trouble: said(sounding.trouble).or_else(|| lacks(sounding.place)),
+        trouble: said(sounding.trouble, phase, sounding.place).or_else(|| lacks(sounding.place)),
         say,
         fold,
     };
@@ -286,7 +286,7 @@ fn lacks(place: Place) -> Option<[&'static str; 2]> {
 }
 
 /// What went wrong, and one thing to do.
-fn said(trouble: Trouble) -> Option<[&'static str; 2]> {
+fn said(trouble: Trouble, phase: Phase, place: Place) -> Option<[&'static str; 2]> {
     match trouble {
         Trouble::Nothing => None,
         Trouble::HeldUp => Some([
@@ -309,10 +309,40 @@ fn said(trouble: Trouble) -> Option<[&'static str; 2]> {
             "The sound was stopped while this page was away.",
             "Press to play.",
         ]),
-        Trouble::Unplugged => Some([
-            "The microphone went away.",
-            "Your loop still plays. To record again, plug the microphone in and open this page anew.",
-        ]),
+        Trouble::Unplugged => Some(unplugged(phase, place)),
+    }
+}
+
+/// This stands for as long as the page is open, so it says where the loop is too. Only a page that is opened anew asks for the
+/// microphone again, and that costs a loop that is not kept.
+fn unplugged(phase: Phase, place: Place) -> [&'static str; 2] {
+    const AWAY: &str = "The microphone went away.";
+    match phase {
+        Phase::Empty(_) => [AWAY, "To record, plug it in and open this page anew."],
+        Phase::Recording { .. } | Phase::Overdubbing { .. } => {
+            [AWAY, "Press to end what you are recording."]
+        }
+        Phase::Stopped(_) | Phase::Playing { .. } => match place {
+            Place::Kept => [
+                AWAY,
+                "Your loop is kept. To record again, plug the microphone in and open this page anew.",
+            ],
+            Place::Here | Place::Leaving(_) => {
+                [AWAY, "Your loop is not kept yet. Leave this page open."]
+            }
+            Place::NoRoom => [
+                "The microphone went away, and this device has no room to keep your loop.",
+                "Free some space and press again. Leave this page open until then, or your last recording is gone.",
+            ],
+            Place::Barred => [
+                "The microphone went away, and your browser does not keep your loop.",
+                "Play it for as long as this page is open. To record again you have to open the page anew, and that loses the loop.",
+            ],
+            Place::Elsewhere => [
+                "The microphone went away, and this device keeps the loop of another tab.",
+                "Press again to keep this one instead. Leave this page open until then.",
+            ],
+        },
     }
 }
 

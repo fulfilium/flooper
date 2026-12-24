@@ -230,13 +230,17 @@ forgotten. "Undo", "Put it back", "Clear", "Earlier" and "Later" change no sampl
 **Coming back.** The first picture has the ring and "Stopped", because the program opens with the log that the device held. Any press asks for the
 microphone as always, opens the clock at the rate of the loop, gives the tapes to the audio thread, and then does what it says: it plays, undoes or
 clears. A recording at one rate cannot sound right at another, so the loop says the rate and not the browser. The log opens a new run, and
-the fold of it is the loop, stopped. A loop that was cleared is forgotten when the page opens again.
+the fold of it is the loop, stopped. A loop that was cleared is forgotten when the page opens again, and an older one before it. A set without a head is left
+alone, for another tab may be writing its first loop there; whoever writes to it next empties it before.
 
 **A tape that is full ends its recording with a press of its own.** Nobody pressed, and the state was a function of the time. But a clock that is gone
 has no time, so without the press the log of a full tape would fold to nothing.
 
 **What can go wrong**, a line for each. *No room*, *the browser keeps nothing*, and *another tab took the place*: the words are in the table
 of the states below. In each, the next press tries again. Two tabs take the place from each other, and the last one used has it.
+
+**An answer names the ask that it answers.** An undo while the layer is on its way asks again, and the device answers both. The place is what it
+said to the last one (`the_place_is_what_the_last_ask_was_answered`).
 
 **The laws.** A session that is closed and opened gives the samples and the loop that it had, and goes on from them
 (`a_session_opens_again_on_the_loop_it_had`). However far a write came, the device holds a whole loop, that one or the one before
@@ -353,7 +357,13 @@ you pressed now: it closes up as you play, and at the press nothing jumps.
 | **The person said no.**  | <img src="drawings/refused.png" width="220"> | <img src="page/refused.png" width="220"> |
 | **The speaker leaks into the microphone.**  | <img src="drawings/speaker-leaks.png" width="220"> | <img src="page/speaker-leaks.png" width="220"> |
 | **A deadline was missed.**  | <img src="drawings/missed.png" width="220"> | <img src="page/missed.png" width="220"> |
-| **The microphone went away while the loop played.** The loop is kept, so opening the page anew costs nothing. |  | <img src="page/unplugged.png" width="220"> |
+| **The microphone went away while it records.** The press still ends the recording. |  | <img src="page/unplugged-recording.png" width="220"> |
+| **The microphone went away before the loop is kept.** Leave the page open for a moment. |  | <img src="page/unplugged-on-its-way.png" width="220"> |
+| **The microphone went away and the loop is kept.** Opening the page anew costs nothing. |  | <img src="page/unplugged-kept.png" width="220"> |
+| **The microphone went away and there is no room.** Free some space and press, and do not close the page. |  | <img src="page/unplugged-no-room.png" width="220"> |
+| **The microphone went away and the browser keeps nothing.** Opening the page anew loses the loop, and the box says so. |  | <img src="page/unplugged-not-kept.png" width="220"> |
+| **The microphone went away and another tab keeps its own.** A press keeps this loop instead. |  | <img src="page/unplugged-another-tab.png" width="220"> |
+| **The microphone went away and the loop was cleared.** The box speaks of no loop. |  | <img src="page/unplugged-cleared.png" width="220"> |
 | **The phone put the page away.** Going away is a "Stop", so the loop waits. Where nothing sounded and nothing was recorded, nothing was stopped, and no line says so. | <img src="drawings/was-away.png" width="220"> | <img src="page/was-away.png" width="220"> |
 | **The sound takes no more presses.** The press changed nothing, and the line says so. |  | <img src="page/held-up.png" width="220"> |
 | **A press came more than a second late.**  |  | <img src="page/behind.png" width="220"> |

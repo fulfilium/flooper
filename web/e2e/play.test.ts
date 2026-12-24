@@ -313,6 +313,51 @@ const REFUSES = (name: string): string =>
   `void (window.put ??= IDBObjectStore.prototype.put, IDBObjectStore.prototype.put = () => { throw new DOMException("no", "${name}") })`
 const TAKES = "void (IDBObjectStore.prototype.put = put)"
 
+scene("what the page says of a microphone that went away follows from where the loop is", async () => {
+  const KEPT = "This device keeps your loop."
+  await fresh()
+  await press("Press to record")
+  await says("Recording")
+  await pass(500)
+  await page.evaluate('void track.dispatchEvent(new Event("ended"))')
+  await says("Press to end what you are recording.")
+  await picture("unplugged-recording")
+  await page.evaluate(HOLDS)
+  await press("Press to loop")
+  await says("Your loop is not kept yet.")
+  await page.waitFor("held.length > 0")
+  await picture("unplugged-on-its-way")
+  await page.evaluate("released()")
+  await says("Your loop is kept.")
+  await says(KEPT)
+  await picture("unplugged-kept")
+  await page.evaluate(REFUSES("QuotaExceededError"))
+  await press("Press to add")
+  await pass(300)
+  await press("Press to finish")
+  await says("this device has no room to keep your loop.")
+  await picture("unplugged-no-room")
+  await page.evaluate(REFUSES("InvalidStateError"))
+  await press("Stop")
+  await says("your browser does not keep your loop.")
+  await picture("unplugged-not-kept")
+  await page.evaluate(TAKES)
+  await press("Press to play")
+  await says(KEPT)
+  await page.evaluate(TAB)
+  await tab("Press to play")
+  await tab("Press to add")
+  await pass(500)
+  await tab("Press to finish")
+  await says("this device keeps the loop of another tab.")
+  await picture("unplugged-another-tab")
+  await press("Stop")
+  await says(KEPT)
+  await press("Clear")
+  await says("To record, plug it in and open this page anew.")
+  await picture("unplugged-cleared")
+})
+
 scene("a loop is there again after the page was closed", async () => {
   const KEPT = "This device keeps your loop."
   const again = async (words: string): Promise<void> => {
