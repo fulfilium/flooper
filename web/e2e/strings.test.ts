@@ -2,12 +2,9 @@
 // how long each block took. `scripts/scene.sh strings` prints it.
 
 import assert from "node:assert/strict"
-import { serveSite, suite } from "../harness/harness"
+import { built } from "./built"
 
-const site = process.env["FLOOPER_SITE"]
-if (site === undefined) throw new Error("FLOOPER_SITE names no built page: run scripts/scene.sh")
-const address = await serveSite(site)
-const { page, scene } = await suite("strings")
+const { address, page, scene } = await built("strings")
 
 type Run = { readonly samples: number; readonly differ: number; readonly loud: number; readonly modes: number; readonly times: readonly number[] }
 

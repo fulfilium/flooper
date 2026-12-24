@@ -292,6 +292,29 @@ change and gave the same samples, so what follows is about what stands around a 
 - **Did:** `web/page/keys.ts`: a click on the disc with the moment of the key.
 - **Would serve:** a button that names its key, as `aria-keyshortcuts` does, and is pressed by it with the same moment.
 
+## Thousands of small states
+
+### 29. A product of many equal parts has one representation
+
+- **Wanted:** ten thousand modes, each a `Machine` of four numbers, stepped 48,000 times a second. They take the same input, and only the sum of what they
+  put out is used.
+- **Looked:** `Pool<M, N>`. It is the right meaning, with slots besides. Its input is `[In; N]` and its output `[Option<Out>; N]`, both by value at each tick: 4 and 8 kB for a thousand modes,
+  and a stack that has to be made larger for them. Each slot holds its machine whole, so eight equal fields never lie together.
+- **Numbers** (`cargo run --release -p strings --example measure`, 1,024 modes, for a mode and a sample): 1.63 ns through `Pool`, 0.66 ns in a loop over the same machines, 0.43 ns in columns
+  with the strings, the bridge and the body around them. With 10,344 modes a block of 2.67 ms takes 0.57 ms in columns, and would take 2.2 ms through `Pool`.
+- **Did:** `crates/strings/src/bank.rs`: groups of eight, and one loop over them.
+- **Would serve:** `Columns<M>`, where `M` says what its fields are in lanes (`trait Lanes { type Group; }`, which the derive can write, since `M` is a product of scalars), and a step that lends one input to all and folds what
+  they put out: `step_all(tick, input, fold)`. It is an instance of what `Pool` is one of: a function `i ↦ Mᵢ` over a finite set, where only the memory differs (a representable functor, tabulated two ways).
+- **Its law:** `to_modes(step_all(columns, x)) = to_modes(columns).map(|m| m.step(x))`, bit for bit, at each tick, for the states and for the outputs. `laws::agree` states it already, and `the_bank_is_the_product_of_its_modes` is written with it.
+  The fold needs one more word than "sum": the order. Lanes first and then the eight is what a machine can do at once, and the order must be part of the meaning, or two targets disagree.
+
+### 30. Input that is rare has to be there at each tick
+
+- **Wanted:** to give a block its events, each at its own sample: a list of `(sample, event)`, with nothing for most samples.
+- **Looked:** `Machine::run`. It takes one input for each tick, `&[In]`. An input that is a slice of events is legal, but somebody has to lay out 128 slices for each block, of which 126 are empty.
+- **Did:** `Player::block` in `crates/strings/src/lib.rs`: it walks the list and calls `Runner::step` for each sample. It works, and `run` with its law of blocks is not used by it.
+- **Would serve:** `Runner::run_timed(&mut machine, events: &[(u32, Ev)], out)` for a machine whose input is `&[Ev]`. *Law:* it is `run` on the input that has at each tick the events of that tick, and so `blocks_join` holds for it, with the list cut where the block is.
+
 ## What this adds to the list of lalia
 
 - **Its 12, a press has no time.** The looper needs two things of a press that its page is not told: when the finger came down,
