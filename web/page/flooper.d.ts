@@ -18,15 +18,17 @@ export class Watch {
   hand(at: number): number | undefined
 }
 
-/** The MIDI keyboards, each by the name of its port. What it answers is what they say, as bytes for the audio thread; nothing when
+/** The keyboards, the page's own keys among them, each by the name of its port. What it answers is what they say, as bytes for the audio thread; nothing when
  * it is not for the strings. */
 export class Keyboards {
   constructor()
-  /** Listens to a port. A fifth keyboard is not heard, and neither are the ports of an Osmose where its keys are not. */
-  plug(port: string, name: string): void
+  /** Listens to a port, and answers whether it does from now on. A fifth keyboard is not heard, and neither are the ports of an Osmose where its keys are not. */
+  plug(port: string, name: string): boolean
   read(port: string, bytes: Uint8Array): Uint8Array
   /** The port is gone, and its notes end. */
   unplug(port: string): Uint8Array
+  /** All notes end, and what the keyboards had set is forgotten. */
+  let_go(): Uint8Array
 }
 
 /** A loop on its way to the device. What it answers is a thing with its name, as JSON. */
