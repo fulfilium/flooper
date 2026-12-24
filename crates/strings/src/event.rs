@@ -101,8 +101,8 @@ impl Speed {
             .then_some(Self(metres_a_second))
     }
 
-    /// The speed that a player piano gives the hammer for a MIDI velocity: `velocity = 52 + 25 log2(speed)`, from 0.24 to 8
-    /// metres a second (Goebl and Bresin, J. Acoust. Soc. Am. 114, 2003, note on the Disklavier's map).
+    /// The speed that a computer-controlled grand gives the hammer for a MIDI velocity: `velocity = 52 + 25 log2(speed)`, from 0.24 to 8
+    /// metres a second (Goebl and Bresin, J. Acoust. Soc. Am. 114, 2003, note 11, for a Bösendorfer SE).
     #[must_use]
     pub fn midi(velocity: u8) -> Self {
         // The same on every machine, which a logarithm of the system's library is not.
