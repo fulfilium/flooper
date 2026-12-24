@@ -1,5 +1,6 @@
 // The law of the drivers: the browser's audio thread and the stepped driver of `crates/flooper` make the same samples of
-// the same microphone and the same decisions, bit for bit, when the decisions arrive late by the same.
+// the same microphone and the same decisions, bit for bit, when the decisions arrive late by the same, and when the browser
+// leaves out some blocks after the first, as Chromium does.
 
 import assert from "node:assert/strict"
 import { serveSite, suite } from "../harness/harness"
@@ -16,6 +17,11 @@ const ANSWERS = `
     constructor(options) {
       super(options)
       this.port.addEventListener("message", () => this.port.postMessage("here"))
+      this.blocks = 0
+    }
+    process(...block) {
+      const left = this.blocks++ in { 1: 0, 2: 0, 3: 0, 4: 0 }
+      return left || super.process(...block)
     }
   })`
 

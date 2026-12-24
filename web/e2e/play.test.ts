@@ -15,7 +15,10 @@ const { page, scene } = await suite("play")
 const TAP = `registerProcessor("tap", class extends AudioWorkletProcessor {
   process([[microphone], [out]]) {
     const block = x => x === undefined ? new Float32Array(128) : x.slice()
-    if (this.began === undefined) this.port.postMessage(this.began = currentFrame)
+    if (this.next === undefined) this.port.postMessage(this.next = currentFrame)
+    // A block that the browser left out.
+    for (; this.next < currentFrame; this.next += 128) this.port.postMessage([block(), block()])
+    this.next += 128
     this.port.postMessage([block(microphone), block(out)])
     return true
   }

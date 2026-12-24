@@ -66,6 +66,13 @@ impl<P> Driver<P> {
             .run(&mut self.sound, &[(); MIC][..mic.len()], out);
     }
 
+    /// Makes `len` samples that nobody asked for and nobody hears, where a driver's clock went on without a block. The
+    /// microphone left them out.
+    pub fn miss(&mut self, len: usize) {
+        self.audio
+            .run(&mut self.sound, &[(); MIC][..len], &mut [0.0; MIC][..len]);
+    }
+
     pub fn reading(&mut self) -> Reading {
         let mut reading = Reading::REST;
         for t in self.beside.block(1) {

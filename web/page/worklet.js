@@ -14,7 +14,8 @@ registerProcessor(
       this.samples = new Float32Array(looper.memory.buffer, samples, 128)
       this.message = new Uint8Array(looper.memory.buffer, message, looper.reading_length())
       this.taken = true
-      this.began = false
+      // The browser's sample at which the next block should begin.
+      this.next = undefined
       this.asked = false
       this.port.onmessage = ({ data }) => {
         if (data.length === 0) {
@@ -29,10 +30,14 @@ registerProcessor(
     // What is thrown here ends the sound, and the page is told.
     process([[microphone]], [[out]]) {
       if (!this.taken) throw new Error("a message was no order, or one too many")
-      if (!this.began) {
-        this.began = true
+      if (this.next === undefined) {
+        this.next = currentFrame
         this.port.postMessage(currentFrame)
       }
+      // Chromium may leave out some blocks after the first, and its clock goes on. It may also say the last block's sample
+      // again, and be right at the next one.
+      for (; this.next < currentFrame; this.next += 128) this.looper.miss()
+      this.next += 128
       if (microphone === undefined) this.samples.fill(0)
       else this.samples.set(microphone)
       const back = this.looper.block()
