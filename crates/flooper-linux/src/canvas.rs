@@ -8,10 +8,11 @@ use crate::paper::Paper;
 /// Red, green and blue, and nothing in the highest byte, as a window's surface has them.
 type Pixel = u32;
 
-/// `under` with `over` on it, whose colours are multiplied by `alpha` already. All are of 255.
-fn on(under: Pixel, over: [u32; 3], alpha: u32) -> Pixel {
+/// `under` with `over` on it: red, green and blue, multiplied by the alpha already, and the alpha. All are of 255.
+fn on(under: Pixel, over: [u32; 4]) -> Pixel {
+    let [red, green, blue, alpha] = over;
     let [_, r, g, b] = under.to_be_bytes().map(u32::from);
-    let [r, g, b] = [(r, over[0]), (g, over[1]), (b, over[2])]
+    let [r, g, b] = [(r, red), (g, green), (b, blue)]
         .map(|(under, over)| (over + (under * (255 - alpha) + 127) / 255).min(255));
     r << 16 | g << 8 | b
 }
@@ -110,11 +111,12 @@ impl Canvas<Vec<Pixels>> for Screen<'_> {
                 let step = x as f32;
                 let over_x = (start.x + step * back.a).abs() - half.x + round;
                 let over_y = (start.y + step * back.b).abs() - half.y + round;
-                let corner = over_x.max(0.0).hypot(over_y.max(0.0));
+                let (beyond_x, beyond_y) = (over_x.max(0.0), over_y.max(0.0));
+                let corner = (beyond_x * beyond_x + beyond_y * beyond_y).sqrt();
                 let outside = over_x.max(over_y).min(0.0) + corner - round;
                 let part = alpha * (0.5 - outside * per_point).clamp(0.0, 1.0);
-                let over = [red, green, blue].map(|colour| (colour * part).round() as u32);
-                *pixel = on(*pixel, over, (255.0 * part).round() as u32);
+                let over = [red, green, blue, 255.0].map(|full| (full * part + 0.5) as u32);
+                *pixel = on(*pixel, over);
             }
         }
     }
@@ -132,9 +134,11 @@ impl Canvas<Vec<Pixels>> for Screen<'_> {
         for page in pages {
             let rows = self.pixels.chunks_exact_mut(self.wide).skip(top);
             for (row, over) in rows.zip(page.rows()) {
-                for (pixel, over) in row.iter_mut().skip(left).zip(over) {
-                    let [r, g, b, alpha] = over.map(|part| (u32::from(part) * opacity + 127) / 255);
-                    *pixel = on(*pixel, [r, g, b], alpha);
+                // Most of a layer is empty.
+                let drawn = |(_, over): &(_, &[u8; 4])| over[3] > 0;
+                for (pixel, over) in row.iter_mut().skip(left).zip(over).filter(drawn) {
+                    let over = over.map(|part| (u32::from(part) * opacity + 127) / 255);
+                    *pixel = on(*pixel, over);
                 }
             }
         }

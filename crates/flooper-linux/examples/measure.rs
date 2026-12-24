@@ -10,16 +10,16 @@ use std::time::{Duration, Instant};
 
 use clocked::laws::{self, Counting};
 use clocked::{Periodic, Queue, Runner, Write};
-use flooper::face::Spot;
-use flooper::log::Sample;
+use flooper::face::{Face, Spot};
+use flooper::log::{Late, Phase, Sample};
 use flooper::sound::{MIC, Sound};
 use flooper_linux::canvas::Screen;
 use flooper_linux::clocks::{Capture, Card, Deadlines, Frame};
 use flooper_linux::panel::{Given, Panel, Touch};
 use flooper_linux::paper::{Light, Paper};
-use flooper_linux::still::{Typesetter, Typst, beside};
+use flooper_linux::still::{Part, Still, Typesetter, Typst, beside};
 use flooper_linux::wire::{Wired, wired};
-use scene::Time;
+use scene::{Time, Typeset};
 
 #[global_allocator]
 static COUNTING: Counting = Counting;
@@ -212,6 +212,32 @@ fn frames(mut took: Vec<Duration>) {
     );
 }
 
+/// How long the disc takes to be typeset, for the first of all parts and for one after it.
+fn typeset(mut typst: Typst) {
+    let mut took = |phase| {
+        let face = Face::of(phase);
+        let part = Part::Disc {
+            look: face.look,
+            sign: face.sign,
+            word: face.word,
+            words: face.disc.words,
+        };
+        let paper = Paper {
+            light: Light::Day,
+            wide: WIDE,
+        };
+        let before = Instant::now();
+        typst.typeset(Still { part, paper });
+        before.elapsed()
+    };
+    let first = took(Phase::REST);
+    let (from, late) = (Sample(0), Late::NONE);
+    let next = took(Phase::Recording { from, late });
+    println!(
+        "the disc is typeset in {first:.2?} when it is the first part, and in {next:.2?} after another"
+    );
+}
+
 fn main() {
     let seconds: f64 = std::env::args()
         .nth(1)
@@ -223,6 +249,7 @@ fn main() {
         typesetter,
         mic,
     } = wired::<Card>(Typst::of_desktop().expect("the desktop has a font"));
+    typeset(Typst::of_desktop().expect("the desktop has a font"));
     let start = Instant::now() + Duration::from_millis(200);
     let pace = Pace {
         start,
