@@ -6,11 +6,11 @@ import type { Sub } from "../wire/generated/prosopon"
 import type { Answer, Handle } from "../wire/generated/viewtree"
 import init, { FlooperPage } from "./flooper.js"
 import keeping from "./keeping"
-import presses from "./presses"
+import keys from "./keys"
 import ring from "./ring"
 import sound from "./sound"
 
-const { moment } = presses.listen()
+keys.listen()
 let playing: sound.Sound | null = null
 let news = (_: string): void => {}
 const kept = await init({ module_or_path: new URL("./flooper_bg.wasm", import.meta.url) }).then(() =>
@@ -40,7 +40,8 @@ const post = (path: string, body: unknown): Promise<Answer> => {
   if (playing === null) return Promise.resolve(plain.refused(path))
   switch (path) {
     case "/heard":
-      return Promise.resolve(effects.done(playing.heard(moment())))
+      // The framework tells a moment by the clock on the wall, and the sound is asked by the page's.
+      return Promise.resolve(effects.done(playing.heard(performance.now() - (Date.now() - (body as number)))))
     case "/now":
       return Promise.resolve(effects.done(playing.heard(performance.now())))
     case "/sound":

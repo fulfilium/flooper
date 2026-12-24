@@ -9,13 +9,13 @@ use prodrome_json::{At, FromJson, Refused};
 use prosopon::{Never, Reply, answered};
 use serde::Serialize;
 use viewtree::host::Hosted;
-use viewtree::{Answer, Beside, Handle, Node, Program, Subs};
+use viewtree::{Answer, Beside, Handle, Moment, Node, Program, Subs};
 
 use crate::watch::News;
 
 /// Asks for the microphone, and starts the audio thread when it is there.
 const MICROPHONE: &str = "/microphone";
-/// Asks for the sample that was heard when the person pressed.
+/// Asks for the sample that was heard at a moment.
 const HEARD: &str = "/heard";
 /// Asks for the sample that is heard now.
 const NOW: &str = "/now";
@@ -173,8 +173,8 @@ pub enum Msg {
     /// The microphone is there, and the sound has begun.
     Began(Begun),
     Lacks(Lack),
-    /// The person pressed; which sample was that?
-    Press(Press),
+    /// The person pressed at this moment; which sample was that?
+    Press(Press, Moment),
     Decide(Press, Sample),
     Told(Report),
     News(News),
@@ -221,7 +221,7 @@ pub enum Stream {
 
 viewtree::kinded!(Stream: Sound);
 
-/// What the program posts: a question, an order as its bytes, a number of samples, or what is to be kept of the loop beside its
+/// What the program posts: a question, an order as its bytes, a number of samples, a moment, or what is to be kept of the loop beside its
 /// samples.
 #[derive(Clone, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
@@ -229,6 +229,7 @@ pub enum Parcel {
     Question,
     Order(Vec<u8>),
     Samples(u32),
+    Moment(i64),
     Loop {
         /// How many recordings had begun when the loop was so.
         begun: u32,
@@ -322,6 +323,8 @@ impl Sounding {
                 return None;
             }
             Phase::Empty(Back::Nothing) => return None,
+            // Who clears the loop in front of them does not mean the one of another tab.
+            Phase::Empty(Back::Cleared(_)) if self.place == Place::Elsewhere => return None,
             Phase::Empty(Back::Cleared(looped))
             | Phase::Stopped(looped)
             | Phase::Playing { looped, .. } => looped,
@@ -474,7 +477,9 @@ impl Program for Flooper {
                 *quiet = Quiet::Without(lack);
                 Vec::new()
             }),
-            Msg::Press(press) => vec![post(Ask::Heard(press), HEARD, Parcel::Question)],
+            Msg::Press(press, Moment(at)) => {
+                vec![post(Ask::Heard(press), HEARD, Parcel::Moment(at))]
+            }
             Msg::Decide(press, at) => model.sounding(|sounding| sounding.decide(press, at)),
             Msg::Told(report) => model.sounding(|sounding| {
                 sounding.hear(report);
@@ -502,7 +507,7 @@ impl Program for Flooper {
             }),
             Msg::Move(late) => {
                 let mut effects = model.sounding(|sounding| vec![sounding.set_late(late)]);
-                effects.extend(Self::update(model, Msg::Press(Press::Move)));
+                effects.push(post(Ask::Heard(Press::Move), NOW, Parcel::Question));
                 effects
             }
         }
