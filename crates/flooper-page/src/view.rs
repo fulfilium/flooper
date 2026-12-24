@@ -1,11 +1,11 @@
 //! What a person sees: the loop as a ring around one disc, whose word says what is and whose sign shows what a press does;
-//! two places under it; and a corner for what throws a loop away.
+//! two places under it, for the last layer and for "Stop"; and a corner for what throws a loop away.
 //!
 //! Every part stands in every state, so nothing moves under a finger. What stands in a part of the class `now` is pressed
 //! when the finger comes down (`main.ts`).
 
 use components::{Disclosure, Go, button};
-use flooper::log::{Back, Late, Phase, Press, Rate};
+use flooper::log::{Back, Last, Late, Loop, Phase, Press, Rate};
 use viewtree::Attr::{Data, Role};
 use viewtree::kit::para;
 use viewtree::{Node, view};
@@ -32,6 +32,7 @@ struct Disc {
 #[derive(Default)]
 struct Around {
     corner: Option<Page>,
+    layer: Option<Page>,
     stop: Option<Page>,
     trouble: Option<[&'static str; 2]>,
     say: Option<&'static str>,
@@ -135,7 +136,7 @@ fn drawn(acts: Acts, disc: Disc, around: Around, foot: &str) -> Page {
                 view! { Div {viewtree::Attr::Class => presses} [press] },
             ] },
         ] },
-        view! { Div "places" [view! { Div "place" }, view! { Div "place now" [around.stop] }] },
+        view! { Div "places" [view! { Div "place" [around.layer] }, view! { Div "place now" [around.stop] }] },
         view! { Div "trouble" {Role => "status"} [trouble] },
         say,
         around.fold,
@@ -160,7 +161,7 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
         ),
         Phase::Playing { .. } => ("playing", "plus", "Playing", "Press to add", Press::Overdub),
         Phase::Overdubbing { .. } => ("adding", "tick", "Adding", "Press to finish", Press::Play),
-        Phase::Stopped { .. } => (
+        Phase::Stopped(_) => (
             "stopped",
             "triangle",
             "Stopped",
@@ -176,24 +177,35 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
     };
     let (corner, stop, say) = match phase {
         Phase::Empty(Back::Nothing) => (None, None, None),
-        Phase::Empty(Back::Cleared { .. }) => (
+        Phase::Empty(Back::Cleared(_)) => (
             Some(act("Put it back", Press::PutBack)),
             None,
             Some("The loop is cleared."),
         ),
-        Phase::Stopped { .. } => (Some(act("Clear", Press::Clear)), None, None),
+        Phase::Stopped(_) => (Some(act("Clear", Press::Clear)), None, None),
         Phase::Recording { .. } | Phase::Playing { .. } | Phase::Overdubbing { .. } => {
             (None, Some(act("Stop", Press::Stop)), None)
         }
     };
+    let looped = match phase {
+        Phase::Stopped(looped) | Phase::Playing { looped, .. } => Some(looped),
+        Phase::Empty(_) | Phase::Recording { .. } | Phase::Overdubbing { .. } => None,
+    };
+    let layer = match looped.map(|looped| looped.last) {
+        Some(Last::Layer) => Some(act("Undo", Press::Undo)),
+        Some(Last::Undone) => Some(act("Put it back", Press::PutBack)),
+        Some(Last::First) | None => None,
+    };
+    let fold = |looped, clicks| {
+        Disclosure::new("Do layers sound late?", model.late, "late")
+            .drawn("", Msg::Late, || late(sounding, looped, clicks))
+    };
     let fold = match phase {
-        Phase::Stopped { .. } => Some(
-            Disclosure::new("Do layers sound late?", model.late, "late").drawn(
-                "",
-                Msg::Late,
-                || late(sounding),
-            ),
-        ),
+        Phase::Stopped(looped) => Some(fold(looped, clicks(sounding))),
+        // The clicks would play into the loop.
+        Phase::Playing { looped, .. } if looped.last == Last::Layer => {
+            Some(fold(looped, Vec::new()))
+        }
         Phase::Empty(_)
         | Phase::Recording { .. }
         | Phase::Playing { .. }
@@ -206,6 +218,7 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
     };
     let around = Around {
         corner,
+        layer,
         stop,
         trouble: said(sounding.trouble),
         say,
@@ -245,9 +258,8 @@ fn said(trouble: Trouble) -> Option<[&'static str; 2]> {
     }
 }
 
-/// The measurement of the device, and what the audio thread said at the last press.
-fn late(sounding: &Sounding) -> Vec<Page> {
-    let rate = sounding.session.rate();
+/// The measurement of the device.
+fn clicks(sounding: &Sounding) -> Vec<Page> {
     let clicks = || button("Play five clicks", Go::Act(Msg::Click));
     let (words, again) = match sounding.clicks {
         Clicks::NotPlayed => (
@@ -256,22 +268,58 @@ fn late(sounding: &Sounding) -> Vec<Page> {
         ),
         Clicks::Playing => ("Listening for five clicks.".to_owned(), None),
         Clicks::Unheard => (
-            "The clicks were not heard. Turn the sound up, hold the microphone closer, and try again.".to_owned(),
+            "The clicks were not heard. Turn the sound up, hold the microphone closer, and try again. Or add a layer, and move it by ear.".to_owned(),
             Some(clicks()),
         ),
-        Clicks::Heard(late, memory) => (
+        Clicks::Heard(late) => (
             format!(
-                "The clicks came back after {}. Your next layers are set by that{}",
-                seconds(rate, late),
-                match memory {
-                    Memory::Asked => ".",
-                    Memory::Keeps => ", and this device remembers it.",
-                    Memory::Forgets =>
-                        ". Your browser does not keep it, so play the clicks again next time.",
-                }
+                "The clicks came back after {}. Your next layers are set by that.",
+                seconds(sounding.session.rate(), late)
             ),
             Some(clicks()),
         ),
+    };
+    [para("words", words.as_str())]
+        .into_iter()
+        .chain(again)
+        .collect()
+}
+
+/// How far a layer is moved by one press: five milliseconds are just heard.
+const STEP: u32 = 200;
+
+/// The last layer is moved by ear, and the next ones follow it.
+fn moves(rate: Rate, late: Late) -> Vec<Page> {
+    let step = rate.hertz() / STEP;
+    let to = |words, samples: u32| {
+        let to = Late::clamped(samples);
+        (to != late).then(|| button(words, Go::Act(Msg::Move(to))))
+    };
+    let earlier = to("Earlier", late.samples() + step);
+    let later = to("Later", late.samples().saturating_sub(step));
+    vec![
+        para(
+            "words",
+            "Move your last layer until it is in time. Your next layers are set the same.",
+        ),
+        view! { Div "moves" [view! { Div "place" [earlier] }, view! { Div "place" [later] }] },
+        para("words", format!("Set to {}.", seconds(rate, late)).as_str()),
+    ]
+}
+
+/// How the device is set, and what the audio thread said at the last press.
+fn late(sounding: &Sounding, looped: Loop, clicks: Vec<Page>) -> Vec<Page> {
+    let rate = sounding.session.rate();
+    let moves = match looped.last {
+        Last::Layer => moves(rate, looped.late),
+        Last::First | Last::Undone => Vec::new(),
+    };
+    let memory = match sounding.memory {
+        Memory::Unknown => None,
+        Memory::Keeps => Some("This device remembers how late it is."),
+        Memory::Forgets => {
+            Some("Your browser does not keep how late this device is, so set it again next time.")
+        }
     };
     let reading = sounding.told.reading;
     let missed = match sounding.told.missed {
@@ -279,33 +327,30 @@ fn late(sounding: &Sounding) -> Vec<Page> {
         None => "This browser does not say how often the sound was not ready.".to_owned(),
     };
     let lines = [
-        sounding
-            .phase()
-            .len()
-            .map(|len| format!("The loop: {}", lasts(rate, len.get() as u64))),
-        Some(format!(
+        format!("The loop: {}", lasts(rate, looped.len.get() as u64)),
+        format!(
             "From the last press to its sound: {}",
             lasts(rate, reading.late)
-        )),
-        Some(format!(
+        ),
+        format!(
             "From a sound to the microphone: {}",
             seconds(rate, sounding.session.late())
-        )),
-        Some(missed),
-        Some(format!(
+        ),
+        missed,
+        format!(
             "What the microphone left out: {}",
             lasts(rate, reading.lost.silent)
-        )),
-        Some(format!("Samples in a second: {}", rate.hertz())),
+        ),
+        format!("Samples in a second: {}", rate.hertz()),
     ];
     let lines: Vec<Page> = lines
         .into_iter()
-        .flatten()
         .map(|line| para("measure", line.as_str()))
         .collect();
-    [para("words", words.as_str())]
+    moves
         .into_iter()
-        .chain(again)
+        .chain(clicks)
+        .chain(memory.map(|words| para("words", words)))
         .chain([view! { Div [lines] }])
         .collect()
 }

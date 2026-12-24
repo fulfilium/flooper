@@ -15,7 +15,10 @@ const { page, scene } = await suite("play")
 const TAP = `registerProcessor("tap", class extends AudioWorkletProcessor {
   process([[microphone], [out]]) {
     const block = x => x === undefined ? new Float32Array(128) : x.slice()
-    if (this.began === undefined) this.port.postMessage(this.began = currentFrame)
+    if (this.next === undefined) this.port.postMessage(this.next = currentFrame)
+    // A block that the browser left out.
+    for (; this.next < currentFrame; this.next += 128) this.port.postMessage([block(), block()])
+    this.next += 128
     this.port.postMessage([block(microphone), block(out)])
     return true
   }
@@ -116,7 +119,8 @@ type Heard = {
 
 const TAPPED = `
   const join = side => { const all = new Float32Array(128 * tapped.length); tapped.forEach((pair, n) => all.set(pair[side], 128 * n)); return all }
-  const [microphone, out] = [join(0), join(1)]
+  // The tape keeps the microphone in steps of 24 bits.
+  const [microphone, out] = [join(0).map(x => Math.trunc(x * 2 ** 23) / 2 ** 23), join(1)]
   const RAMP = 256`
 
 // A loop of a length, on a device that is late, gives at sample n of its k-th turn what the microphone gave k lengths
@@ -166,6 +170,13 @@ const LAYER = `((length, late) => {${TAPPED}
   return { same, more, fading }
 })`
 
+// What the last whole turn gave at each place of the loop.
+const turnOf = (length: number): Promise<number[]> => page.evaluate(`(() => {${TAPPED}
+  const turn = new Array(${length})
+  for (let n = out.length - ${length}; n < out.length; n++) turn[n % ${length}] = out[n]
+  return turn
+})()`)
+
 const LATE = /From a sound to the microphone: ([0-9.]+) s/
 const read = async (line: RegExp): Promise<number> => Number(line.exec(await page.evaluate<string>("document.body.innerText"))?.[1])
 
@@ -187,6 +198,8 @@ scene("a person records, hears it come round exactly, adds to it, stops, clears 
   assert.ok(heard.laterTurns > 0.5, `${heard.laterTurns} later turns`)
   assert.equal(heard.wrong, 0)
 
+  const bare = await turnOf(heard.length)
+
   await press("Press to add")
   await says("Adding")
   await pass(700)
@@ -200,6 +213,39 @@ scene("a person records, hears it come round exactly, adds to it, stops, clears 
   assert.ok(layer.fading <= 512, `${layer.fading} places are neither`)
 
   await elsewhere()
+
+  // A turn, once what was pressed has reached the output.
+  const nextTurn = async (): Promise<number[]> => {
+    await pass((1_000 * heard.length) / heard.rate + 500)
+    return turnOf(heard.length)
+  }
+  const layered = await turnOf(heard.length)
+  await press("Undo")
+  await says("Put it back")
+  assert.deepEqual(await nextTurn(), bare, "without the layer, the loop is what it was")
+  await picture("layer-undone")
+  await press("Put it back")
+  await says("Undo")
+  assert.deepEqual(await nextTurn(), layered, "put back, the layer is what it was")
+
+  // By ear: each press moves the layer by five milliseconds, and leaves the loop under it.
+  await press("Do layers sound late?")
+  const step = Math.floor(heard.rate / 200)
+  const moved = async (by: number): Promise<void> => {
+    const turn = await nextTurn()
+    const at = (n: number): number => (n + heard.length) % heard.length
+    const added = (all: readonly number[], n: number): number => (all[n] ?? NaN) - (bare[n] ?? NaN)
+    const wrong = turn.filter((_, n) => added(turn, at(n + by)) !== added(layered, n)).length
+    assert.equal(wrong, 0, `${wrong} places of a layer that was moved by ${by} samples`)
+  }
+  for (let n = 0; n < 3; n++) await press("Earlier")
+  await moved(-3 * step)
+  await says("This device remembers how late it is.")
+  await picture("moved-by-ear")
+  assert.ok(Math.abs((await read(LATE)) - (heard.late + 3 * step) / heard.rate) < 0.001, "the device is as late as the layer was moved")
+  for (let n = 0; n < 3; n++) await press("Later")
+  await moved(0)
+  await press("Do layers sound late?")
 
   await press("Stop")
   await says("Stopped")

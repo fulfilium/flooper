@@ -40,14 +40,11 @@ and the same sound coming back in. Four things follow, and each is a law to test
 - **The first recording is a layer too.** It is the layer whose interval is one turn of the loop.
 - **The seam makes no click.** The fades of two intervals that touch add up to one: `w[a,b) + w[b,c) = w[a,c)`. The end
   of a recording therefore fades into its own beginning, by the same rule as any layer. No separate crossfade is written.
-- **Undo is exact.** The loop is a left fold of additions. Dropping the last layer gives the sum before it, with the same
-  bits. Subtracting a layer would not: `(a + b) − b` is not `a` in floats.
+- **Undo is exact.** The samples of a layer are whole numbers, and whole numbers add in any order and take back what they added.
+  Floats do not: `(a + b) − b` is not `a`.
 
-**Undo needs no memory that grows.** A left fold may be cut anywhere: folding `l₂` onto `(base + l₁)` is folding `l₁, l₂`
-onto `base`, bit for bit. So two sums are kept, `base` and the last layer. When a new layer begins, the one before it is
-added into `base`, some samples at a time, and nobody can hear when. That needs three tapes of fixed size. It is done
-within a quarter of a second for the longest loop. A layer that begins sooner than that continues the one before it: two
-presses that close together are a fumble, and one undo takes both away. There is no state in which a layer is refused.
+**Undo needs no memory that grows.** Two sums are kept, `base` and the last layer. When a new layer begins, the one before it goes into
+`base`, some samples at a time, and nobody can hear when. "What part 4 settles" says how.
 
 **A sample number says nothing without its clock.** A reload makes a new audio context, which counts from 0 again, and it
 may count at another rate: a microphone and a context of different rates cannot be joined in every browser. Firefox
@@ -108,9 +105,8 @@ the ring: a behaviour, sampled at each frame  ◀── Latest ── a reading,
    moment (`getOutputTimestamp`), and an event carries its own moment on the same clock. In the trial the thread that makes
    the sound was 31 to 42 ms ahead of that sample, and the difference changed from press to press. A stamp by arrival
    puts this change into the length of the loop.
-3. **When a message arrives does not matter.** The audio thread keeps the last second: of the microphone, and of what its
-   writes replaced on the tape. A decision that comes 40 ms late takes the tape back to its sample, bit for bit, and what was
-   heard since is written again as the decision says. The law: for any delay below that second, the tapes are the same.
+3. **When a message arrives does not matter.** The audio thread keeps the last second: of the microphone. When a decision comes 40 ms late,
+   what was written since its sample is taken back, bit for bit, and written again as the decision says. The law: for any delay below that second, the tapes are the same.
    A decision that comes before its sample waits for it. The second is 48,000 samples.
    **Above that second** the start of what was played is lost, and no rule can bring it back. The tape goes back as far as it
    can, the log keeps the true sample, and the audio thread counts the samples it could not keep. The person sees one line:
@@ -126,7 +122,8 @@ the ring: a behaviour, sampled at each frame  ◀── Latest ── a reading,
    earlier sample. If it did, a "Stop" could stand before its "Record". And no sample is heard before it is made: when a phone
    holds the sound, the page's clock goes on, and a map without this bound puts the next press that much in the future. The
    samples are the looper's own: its sample 0 is the first that it made, and the browser's clock runs for some 40 ms before
-   that. The worklet says at which of the browser's samples it began, and the map takes that off. Where a browser gives no
+   that. The worklet says at which of the browser's samples it began, and the map takes that off. Chromium may leave out
+   some blocks just after, and its clock goes on. The looper lets those blocks pass as silence, so its samples stay the browser's. Where a browser gives no
    `getOutputTimestamp`, the sample is the context's `currentTime` less its `outputLatency`, asked at the moment of the press.
 
 **The one general piece is a buffer across a port.** `clocked` has the buffers and a browser has message ports. A port keeps
@@ -188,7 +185,33 @@ loop matches too, but not at one shift. Sixteen samples are averaged into one be
 **Going away.** When the browser holds the sound (its context is suspended), the page presses "Stop" at the sample at which it stood,
 and says so. A tab in the background that still sounds is left alone.
 
-**Left for part 4:** "Undo" of a layer, and "Earlier" and "Later". They move the last layer, which needs a tape of its own.
+### What part 4 settles
+
+**The samples of a tape are whole numbers.** The note before the build kept every layer in the order of a left fold of floats. That order has a
+price: a layer cannot go into `base` before its last sample has been heard, and a decision may come a second late, so two
+layers in quick succession would have had to be one. Whole numbers have no order to keep. A sample is an `i32` in steps of 2⁻²³,
+which is what a microphone of 24 bits gives, and there is room for 256 layers at full loudness. What went: the third tape, the
+rule that a quick layer continues the one before it, and the memory of what each write replaced.
+
+**Two tapes, `base` and `last`.** What sounds is their sum, or `base` alone when the last layer is undone. An undo changes the log
+and no sample. When a new layer begins, `last` goes into `base`, or away if it was undone. That is done by pages of 256 samples: a page is
+settled before the first write on it, and three more for each sample of the clock. The longest loop is settled within 3,750
+samples, and no layer is shorter than 4,800. When decisions come in a heap, after the thread stood still, the rest is settled at
+once: the tapes are the same.
+
+**A layer keeps how late it is, and is read by it.** `last` holds a sample at the place where the thread was when it came in, and `late` is
+taken off when it is read. "Earlier" and "Later" are one press, `Move`, which carries the lateness it chose, as every press does. They change
+that number and no sample, so back is exact. Each step is five milliseconds. The lateness that sounds right is the
+device's, so the next layers take it and the device keeps it, as it keeps the number of the clicks.
+
+**Each change of what sounds is one fade.** Undo, a move and "Put it back" change the loop in its middle, as "Stop" does. The gate keeps the
+256 samples that would have come, and fades from them to what comes now. Before, it could only open and close.
+
+**The laws**, in `crates/flooper/src/tests.rs`. A layer that is undone leaves the loop as if it had never been played, and put back, as if it
+had never been undone: for decisions that come up to a second late, while the layer's end still comes in, and with another layer after it. A
+layer that is moved lies as many samples further as the number is less, and the loop under it stays.
+
+**The loop kept on the device** is the next pull request. It waits for the place that Prosopon is making for what a program keeps.
 
 ## In time
 
@@ -199,7 +222,7 @@ property of the device and not of the person, and it is one number.
 - **Set once, by a measurement.** The page plays five clicks and finds the shift at which the microphone matches them best.
   It is a machine over the same clock, so a test can give it a microphone that is late by a known number.
 - **Or by ear.** Where the clicks are not heard, "Earlier" and "Later" move the last layer while it plays. The shift that
-  sounds right is the number.
+  sounds right is the number, and it is kept as the measured one is.
 - **The same match finds the speaker that leaks into the microphone**: the microphone looks like our own output, `late`
   samples ago.
 
@@ -212,12 +235,11 @@ Echo cancelling, noise suppression and automatic gain are turned off in the requ
 
 - `Log`: a list of `Run { opened: Opened, presses: Vec<Pressed> }`, with `Opened { rate, began }` and
   `Pressed { at: Sample, press: Press, late: Late }`. Outside its run, a `Pressed` cannot be read out of the log.
-  `Press::{Record, Stop, Overdub, Play, Clear, PutBack}`; part 4 adds `Undo`. `Gain` goes in part 2: a device has a volume.
-- `Phase::{Empty(Back), Recording { from }, Stopped { len }, Playing { from, len }, Overdubbing { from, len, since }}`.
+  `Press::{Record, Stop, Overdub, Play, Clear, Undo, PutBack, Move}`. `Gain` goes in part 2: a device has a volume.
+- `Phase::{Empty(Back), Recording { from, late }, Stopped(Loop), Playing { from, looped }, Overdubbing { from, len, since, late }}`.
   A recording has no length, and a stopped loop has no place, so neither can be written.
-- In part 4 the length becomes `Loop { len, last: Last }`, with `Last::{None, Sounds(Interval), Undone(Interval)}`. Only the last layer can be undone,
-  so only the last one is named.
-- `Back::{Nothing, Cleared { len }}`. "Put it back" after a clear and after an undo is one press and one verb.
+- `Loop { len, last: Last, late }`, with `Last::{First, Layer, Undone}`. Only the last layer can be undone or moved, so only the last one is named.
+- `Back::{Nothing, Cleared(Loop)}`. "Put it back" after a clear and after an undo is one press and one verb.
 - `Stage::{Ready, Asked, Without(Lack), Sounding, Broken}` and `Trouble`, closed sums, for the page and its lines.
 - `Order::{Decided(Pressed), Click}` is all that the audio thread is told, and `Reading` is all that it tells.
 
@@ -237,7 +259,7 @@ counted from 1970. *Law:* the fold of a list of runs is the fold of the last one
 stopped. *By construction:* the log gives a `Pressed` only inside its `Run`. *What goes:* instants of 1970 in the store, and
 `RATE` in the core. This is entry 7 of the list, "a time does not say whose it is", found again in a log.
 
-**The past.** *Meaning:* the last second, as pairs of what was heard and what a write replaced. *Already there:* no.
+**The past.** *Meaning:* the last second of the microphone. *Already there:* no.
 *Law:* a decision that comes late leaves the tape that it would have left on time. *By construction:* one function
 writes the tape, and one takes it back; a decision that is on time is the case where there is nothing to take back.
 *What goes:* a special case for each kind of press that is late.
@@ -280,14 +302,15 @@ you pressed now: it closes up as you play, and at the press nothing jumps.
 | **Recording.** "Stop" keeps the recording and makes no sound. | <img src="drawings/recording.png" width="220"> | <img src="page/recording.png" width="220"> |
 | **Playing.**  | <img src="drawings/playing.png" width="220"> | <img src="page/playing.png" width="220"> |
 | **Adding.**  | <img src="drawings/adding.png" width="220"> | <img src="page/adding.png" width="220"> |
-| **Playing, with a layer.** "Undo" comes in part 4, in the empty place at the left. "Stop" has not moved. | <img src="drawings/playing-with-a-layer.png" width="220"> | <img src="page/playing-with-a-layer.png" width="220"> |
-| **The layer is undone.** "Put it back" stands where "Undo" was, until the next layer. Part 4. | <img src="drawings/layer-undone.png" width="220"> |  |
+| **Playing, with a layer.** "Undo" is at the left, in the place that was empty. "Stop" has not moved. | <img src="drawings/playing-with-a-layer.png" width="220"> | <img src="page/playing-with-a-layer.png" width="220"> |
+| **The layer is undone.** "Put it back" stands where "Undo" was, until the next layer. The outer bars are gone. | <img src="drawings/layer-undone.png" width="220"> | <img src="page/layer-undone.png" width="220"> |
+| **Moved by ear.** While the loop plays: the outer bars move as the layer does, and the line says the number. |  | <img src="page/moved-by-ear.png" width="220"> |
 | **Stopped.** The ring is pale and has no hand. "Clear" is in the corner, away from where "Stop" was. | <img src="drawings/stopped.png" width="220"> | <img src="page/stopped.png" width="220"> |
 | **Cleared.** The first page, with the way back where "Clear" was. | <img src="drawings/cleared.png" width="220"> | <img src="page/cleared.png" width="220"> |
 | **Back after closing.** The loop is there, stopped, because a browser lets no page sound before a press. Part 4. | <img src="drawings/come-back.png" width="220"> |  |
 | **Setting the time.** In a fold, because most people set it once or never. | <img src="drawings/timing.png" width="220"> | <img src="page/timing.png" width="220"> |
 | **The clicks were heard.** The number, and what it is for. |  | <img src="page/timing-heard.png" width="220"> |
-| **The clicks were not heard.** What to try. The way by ear is for part 4. | <img src="drawings/timing-not-heard.png" width="220"> | <img src="page/timing-not-heard.png" width="220"> |
+| **The clicks were not heard.** What to try, and the way by ear. | <img src="drawings/timing-not-heard.png" width="220"> | <img src="page/timing-not-heard.png" width="220"> |
 | **No microphone.**  | <img src="drawings/no-microphone.png" width="220"> | <img src="page/no-microphone.png" width="220"> |
 | **The person said no.**  | <img src="drawings/refused.png" width="220"> | <img src="page/refused.png" width="220"> |
 | **The speaker leaks into the microphone.**  | <img src="drawings/speaker-leaks.png" width="220"> | <img src="page/speaker-leaks.png" width="220"> |
@@ -331,8 +354,8 @@ plain page of part 2 had under "More". That page is gone.
 | Done | The state itself. No notice. |
 | Undone | "Undo" for a layer, and "Put it back" for an undo and for a clear. |
 | Pressed twice by a slip | A second press within a tenth of a second means nothing. What was begun goes on. |
-| "Undo" while a layer is being added (part 4) | The place is empty. A layer is finished first, and then "Undo" takes it away. |
-| "Put it back" after a new recording began | It is gone. The new recording writes over the loop that was cleared. |
+| "Undo" while a layer is being added | The place is empty. A layer is finished first, and then "Undo" takes it away. |
+| "Put it back" after a new layer or a new recording began | It is gone. The new one is written where the old one was. |
 
 "Undo", "Put it back", "Stop" and "Clear" have the same lines. Each changes the ring at once, and none asks "are you sure".
 
@@ -363,5 +386,5 @@ right.
    give the same samples.
 3. **The page a person uses.** The window, `late`, the hand, every state above but those of a layer's undo, drawn from the built
    page. "What part 3 settles" says what the drawings had left open.
-4. **Layers, undo, and the loop kept on the device.** The three tapes; the log and the samples in the browser's storage.
+4. **Layers, undo, and the loop kept on the device.** First undo and the moves by ear, on two tapes; then the log and the samples in the browser's storage.
 5. **`what-was-missing.md`, finished**, in the order of what each entry cost.

@@ -94,6 +94,7 @@ body { margin: 0; }
 
 .places { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); width: min(100%, 22rem); height: 60px; margin-top: var(--s-2); }
 .place { display: grid; }
+.moves { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); width: 100%; min-height: 48px; }
 .place .button, .corner .button, .fold-body .button {
   border: 2px solid var(--rule);
   border-radius: var(--r-pill);

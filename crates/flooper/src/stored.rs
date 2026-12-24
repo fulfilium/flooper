@@ -28,31 +28,34 @@ const OPEN: Constructor = (
     "Open",
     &["session", "at", "actor", "number", "rate", "began"],
 );
-const RECORD: Constructor = (
-    "Record",
-    &["session", "at", "actor", "number", "sample", "late"],
-);
-const STOP: Constructor = (
-    "Stop",
-    &["session", "at", "actor", "number", "sample", "late"],
-);
-const OVERDUB: Constructor = (
-    "Overdub",
-    &["session", "at", "actor", "number", "sample", "late"],
-);
-const PLAY: Constructor = (
-    "Play",
-    &["session", "at", "actor", "number", "sample", "late"],
-);
+/// A press, by its name.
+const fn pressed(press: Press) -> Constructor {
+    let name = match press {
+        Press::Record => "Record",
+        Press::Stop => "Stop",
+        Press::Overdub => "Overdub",
+        Press::Play => "Play",
+        Press::Clear => "Clear",
+        Press::Undo => "Undo",
+        Press::PutBack => "PutBack",
+        Press::Move => "Move",
+    };
+    (
+        name,
+        &["session", "at", "actor", "number", "sample", "late"],
+    )
+}
 
-const CLEAR: Constructor = (
-    "Clear",
-    &["session", "at", "actor", "number", "sample", "late"],
-);
-const PUT_BACK: Constructor = (
-    "PutBack",
-    &["session", "at", "actor", "number", "sample", "late"],
-);
+/// Every constructor: a run's, then each press's.
+const EVENTS: [Constructor; Press::ALL.len() + 1] = {
+    let mut events = [OPEN; Press::ALL.len() + 1];
+    let mut n = 0;
+    while n < Press::ALL.len() {
+        events[n + 1] = pressed(Press::ALL[n]);
+        n += 1;
+    }
+    events
+};
 
 /// What the store holds for one decision, and how many decisions came before it. Two decisions at one sample can print
 /// alike, and the store keeps one event for a print, so the number keeps each its own.
@@ -105,7 +108,7 @@ impl Body for Numbered {
 
     const NAME: &'static str = "Decision";
 
-    const EVENTS: &'static [Constructor] = &[OPEN, RECORD, STOP, OVERDUB, PLAY, CLEAR, PUT_BACK];
+    const EVENTS: &'static [Constructor] = &EVENTS;
 
     fn writes(&self) -> impl Iterator<Item = Only> {
         [Only].into_iter()
@@ -116,31 +119,16 @@ impl Body for Numbered {
             Decision::Opened(Opened { rate, began }) => {
                 (OPEN, vec![rate.hertz().to_value(), began.0.to_value()])
             }
-            Decision::Pressed(Pressed { at, press, late }) => {
-                let constructor = match press {
-                    Press::Record => RECORD,
-                    Press::Stop => STOP,
-                    Press::Overdub => OVERDUB,
-                    Press::Play => PLAY,
-                    Press::Clear => CLEAR,
-                    Press::PutBack => PUT_BACK,
-                };
-                (
-                    constructor,
-                    vec![at.0.to_value(), late.samples().to_value()],
-                )
-            }
+            Decision::Pressed(Pressed { at, press, late }) => (
+                pressed(press),
+                vec![at.0.to_value(), late.samples().to_value()],
+            ),
         };
         let leading = [self.number.to_value()];
         (constructor, leading.into_iter().chain(own).collect())
     }
 
     fn parse(fields: &mut Fields) -> Result<Stored, ProdromeError> {
-        let pressed = |fields: &mut Fields, press| {
-            let at = Sample(fields.get("sample")?);
-            let late = Late::clamped(fields.get("late")?);
-            Ok::<_, ProdromeError>(Decision::Pressed(Pressed { at, press, late }))
-        };
         let decision = match fields.name() {
             "Open" => Decision::Opened(Opened {
                 rate: NonZeroU32::new(fields.get("rate")?)
@@ -148,13 +136,15 @@ impl Body for Numbered {
                     .ok_or_else(|| ProdromeError::invalid("Open.rate is zero"))?,
                 began: Wall(fields.get("began")?),
             }),
-            "Record" => pressed(fields, Press::Record)?,
-            "Stop" => pressed(fields, Press::Stop)?,
-            "Overdub" => pressed(fields, Press::Overdub)?,
-            "Play" => pressed(fields, Press::Play)?,
-            "Clear" => pressed(fields, Press::Clear)?,
-            "PutBack" => pressed(fields, Press::PutBack)?,
-            other => return Err(no_arm(Self::NAME, other)),
+            name => {
+                let press = Press::ALL
+                    .into_iter()
+                    .find(|&press| pressed(press).0 == name)
+                    .ok_or_else(|| no_arm(Self::NAME, name))?;
+                let at = Sample(fields.get("sample")?);
+                let late = Late::clamped(fields.get("late")?);
+                Decision::Pressed(Pressed { at, press, late })
+            }
         };
         Ok(Event::of(
             fields.get("session")?,

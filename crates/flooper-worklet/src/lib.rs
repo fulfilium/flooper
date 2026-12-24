@@ -46,6 +46,11 @@ impl Looper {
         arrived
     }
 
+    /// A block that the browser's clock counted and nobody asked for.
+    pub fn miss(&mut self) {
+        self.driver.miss(BLOCK);
+    }
+
     pub fn block(&mut self) -> usize {
         let mut back = 0;
         self.driver.press(|arrives, t| back = arrives.carry(t));
@@ -99,11 +104,17 @@ pub extern "C" fn block() -> usize {
     LOOPER.with_borrow_mut(Looper::block)
 }
 
+/// Lets a block pass that the browser did not ask for.
+#[unsafe(no_mangle)]
+pub extern "C" fn miss() {
+    LOOPER.with_borrow_mut(Looper::miss);
+}
+
 #[cfg(test)]
 mod tests {
     use clocked::laws::{self, Counting};
     use flooper::log::{Late, Press, Pressed, Sample};
-    use flooper::sound::PAST;
+    use flooper::tape::PAST;
 
     use super::*;
 

@@ -52,12 +52,14 @@ pub fn meter(reading: Reading, now: Sample) -> f32 {
 #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
 #[must_use]
 pub fn head(phase: Phase, now: Sample) -> f32 {
-    match phase.by(now) {
-        Phase::Playing { from, len } | Phase::Overdubbing { from, len, .. } => {
-            turned(from, len, now) as f32
+    let phase = phase.by(now);
+    match phase {
+        Phase::Recording { from, .. } => now.since(from) as f32 / TAPE as f32,
+        Phase::Empty(_) | Phase::Stopped(_) | Phase::Playing { .. } | Phase::Overdubbing { .. } => {
+            phase
+                .sounds()
+                .map_or(0.0, |(from, looped)| turned(from, looped.len, now) as f32)
         }
-        Phase::Recording { from } => now.since(from) as f32 / TAPE as f32,
-        Phase::Empty(_) | Phase::Stopped { .. } => 0.0,
     }
 }
 
@@ -68,7 +70,9 @@ fn label(press: Press) -> &'static str {
         Press::Overdub => "OVERDUB",
         Press::Play => "PLAY",
         Press::Clear => "CLEAR",
+        Press::Undo => "UNDO",
         Press::PutBack => "PUT BACK",
+        Press::Move => "MOVE",
     }
 }
 

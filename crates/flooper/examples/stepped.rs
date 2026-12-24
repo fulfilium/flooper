@@ -27,13 +27,15 @@ fn late() -> Late {
 }
 
 /// Each press, the sample it was made at, and how much later it arrives: from at once to most of a second.
-const PRESSES: [(usize, Press, usize); 11] = [
+const PRESSES: [(usize, Press, usize); 13] = [
     (20_011, Press::Record, 0),
     (97_350, Press::Play, 1_900),
     (150_001, Press::Overdub, 2_100),
     (270_777, Press::Play, 40_000),
     (330_000, Press::Overdub, 700),
     (333_000, Press::Play, 6_000),
+    (345_000, Press::Undo, 3_000),
+    (365_000, Press::PutBack, 900),
     (400_003, Press::Stop, 1_800),
     (430_000, Press::Play, 1_800),
     (520_500, Press::Record, 47_000),

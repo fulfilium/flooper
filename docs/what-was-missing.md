@@ -190,6 +190,17 @@ change and gave the same samples, so what follows is about what stands around a 
 - **Did:** a `press` of my own in two scenes, with `page.pointer("Down", …)` and `("Up", …)`.
 - **Would serve:** a press that went down on the node counts when the page has clicked the node itself.
 
+### 19. A block can be left out, and a driver counts only the blocks it gets
+
+- **Wanted:** the sample that a person hears at a press is the looper's own sample of that number.
+- **Looked:** `Runner::run`. It numbers the samples it is asked for. Nothing says what a driver owes when the device's clock goes on
+  without asking. Chromium does so just after an audio node's first block: up to ten blocks were left out on a busy machine, and each press of
+  that visit then stood up to 29 ms from where it was heard. A scene that compares the press with the samples found it, on CI.
+- **Did:** the worklet compares its count with the browser's `currentFrame`, and `Driver::miss` runs the blocks between, with no microphone and
+  for nobody's ears (`worklet.js`, `stepped.rs`).
+- **Would serve:** a `Runner` that is told the device's sample with each block, and runs the ticks between. With it, a sentence on what a machine's
+  inputs hold in ticks that no driver filled.
+
 ## What this adds to the list of lalia
 
 - **Its 12, a press has no time.** The looper needs two things of a press that its page is not told: when the finger came down,

@@ -10,7 +10,7 @@ pub mod log;
 pub mod sound;
 pub mod stepped;
 pub mod stored;
-pub mod taking;
+pub mod tape;
 
 #[cfg(test)]
 mod tests;
