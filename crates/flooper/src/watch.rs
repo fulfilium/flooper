@@ -96,11 +96,10 @@ impl Watch {
         let sounds = self.ring.hand(reading.at).is_some();
         let gap = missed_before.is_some_and(|before| missed.is_some_and(|now| now > before));
         let leaks = (before.room, reading.room) == (Room::Apart, Room::Leaks);
-        let behind = reading.lost.forgotten > before.lost.forgotten;
         [
             (gap && sounds).then_some(Fault::Gap),
             leaks.then_some(Fault::Leaks),
-            behind.then_some(Fault::Behind),
+            reading.fell_behind(before).then_some(Fault::Behind),
         ]
         .into_iter()
         .flatten()

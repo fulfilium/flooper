@@ -7,7 +7,6 @@
 use components::{Disclosure, Go, button};
 use flooper::face::{Act, Face, Look, PRIVATE, Sign};
 use flooper::log::{Last, Late, Loop, Phase, Press, Rate};
-use flooper::watch::Fault;
 use viewtree::Attr::{Data, Role};
 use viewtree::kit::para;
 use viewtree::{Moment, Node, When, view};
@@ -281,10 +280,7 @@ fn lacks(phase: Phase, place: Place) -> Option<[&'static str; 2]> {
 fn said(trouble: Trouble, phase: Phase, place: Place) -> Option<[&'static str; 2]> {
     match trouble {
         Trouble::Nothing => None,
-        Trouble::HeldUp => Some(Fault::HeldUp.says()),
-        Trouble::Behind => Some(Fault::Behind.says()),
-        Trouble::Gap => Some(Fault::Gap.says()),
-        Trouble::Leaks => Some(Fault::Leaks.says()),
+        Trouble::Sound(fault) => Some(fault.says()),
         Trouble::Held => Some([
             "The sound was stopped while this page was away.",
             "Press to play.",

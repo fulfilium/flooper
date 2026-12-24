@@ -21,7 +21,7 @@ pub struct Said {
 /// happened.
 const KEPT: Moment = 1_000.0;
 
-/// Room for the moments of [`KEPT`], one for each millisecond of it, so that a frame allocates nothing.
+/// Room for the moments of [`KEPT`], for a host that asks up to a thousand times in a second. It allocates nothing then.
 const ROOM: usize = 1_024;
 
 /// The map. What the driver says may jump, back as well as forward. A later moment never gets an earlier sample, and a

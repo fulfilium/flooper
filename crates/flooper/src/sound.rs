@@ -116,6 +116,12 @@ impl Reading {
             found: Found::Unheard,
         },
     };
+
+    /// Whether the audio thread was told of a decision too late to keep all of the microphone, since the reading `before`.
+    #[must_use]
+    pub fn fell_behind(self, before: Reading) -> bool {
+        self.lost.forgotten > before.lost.forgotten
+    }
 }
 
 /// Where a loop that plays from `from` is at `at`.

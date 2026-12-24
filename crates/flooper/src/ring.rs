@@ -11,8 +11,8 @@ use crate::tape::{float, heard};
 /// The bars of the ring.
 pub const BARS: usize = 180;
 
-/// Readings that are closer than this many samples are one, as loud as the louder. It is the shortest block that a driver
-/// makes, and there is one reading in a block.
+/// Readings that are closer than this many samples are one, as loud as the louder. A browser's block is as
+/// long, and there is one reading in a block.
 const APART: usize = 128;
 
 /// The most readings that a first turn has.
