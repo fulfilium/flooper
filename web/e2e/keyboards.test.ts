@@ -14,9 +14,9 @@ const opened = <T>(access: string, then: string): Promise<T> =>
     await init({ module_or_path: "flooper_bg.wasm" })
     const { default: keyboards } = await import("./keyboards.js")
     const told = []
-    const input = (id, name) => Object.assign(Object.create(MIDIInput.prototype, { id: { value: id }, name: { value: name }, manufacturer: { value: "" }, state: { value: "connected", writable: true },
+    const input = (id, name, maker = "") => Object.assign(Object.create(MIDIInput.prototype, { id: { value: id }, name: { value: name }, manufacturer: { value: maker }, state: { value: "connected", writable: true },
       onmidimessage: { value: null, writable: true } }))
-    const access = { inputs: new Map([["1", input("1", "Osmose Port 1")]]), onstatechange: null }
+    const access = { inputs: new Map([["1", input("1", "Osmose Port 1")], ["3", input("3", "MIDIIN2 (Osmose 61)")], ["4", input("4", "MIDIIN2 (Osmose 61)", "Any maker")]]), onstatechange: null }
     Object.defineProperty(navigator, "requestMIDIAccess", { configurable: true, value: ${access} })
     const answer = await keyboards.open((moment, bytes) => told.push([moment, [...bytes]]))
     ${then}
@@ -39,6 +39,8 @@ scene("what a keyboard says reaches the page with its moment, also from one that
     }
     const [first, second] = [access.inputs.get("1"), input("2", "Any")]
     say(first, 0x91, 60, 90)
+    say(access.inputs.get("3"), 0x91, 60, 90)
+    say(access.inputs.get("4"), 0x91, 60, 90)
     say(first, 0xd1, 80)
     say(first, 0xb1, 74, 30)
     say(first, 0xf8)
@@ -50,9 +52,9 @@ scene("what a keyboard says reaches the page with its moment, also from one that
     return { answer, stamps, told }`,
   )
   assert.equal(answer, null)
-  const [strike, , deeper, , pressed] = stamps
+  const [strike, , , , deeper, , pressed] = stamps
   // Each begins with the number of its keyboard. The Osmose's channel pressure is left out, and its controller 74 is a key pressed
-  // deeper. A clock is nothing, and a keyboard that goes is told once.
+  // deeper. What its second port on Windows repeats is not heard. A clock is nothing, and a keyboard that goes is told once.
   assert.deepEqual(told.slice(0, 3), [
     [strike, [0, 0x91, 60, 90]],
     [deeper, [0, 0xd1, 30, 30]],

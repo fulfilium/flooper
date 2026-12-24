@@ -26,9 +26,9 @@ struct Keyboard {
     deeper: Deeper,
 }
 
-/// The last words of the names of an Osmose's ports, and the first of them on Windows, that do not say what is played: its manual
-/// (page 15) tells to use the first port alone.
-const BESIDE: [&str; 9] = [
+/// The last words of the names of an Osmose's ports that do not say what is played: its manual (page 15) tells to use the first
+/// port alone.
+const BESIDE: [&str; 8] = [
     "engine",
     "interface",
     "control",
@@ -37,19 +37,23 @@ const BESIDE: [&str; 9] = [
     "3",
     "4",
     "5",
-    "midiin",
 ];
 
+/// How Windows begins the name of each port of a device but the first, before the number.
+const NOT_FIRST: &str = "midiin";
+
 impl Keyboard {
-    /// The keyboard whose port the system calls `name`, unless the port is one beside its keys. An Osmose sends its "aftertouch" as
-    /// controller 74 (its manual, page 52).
+    /// The keyboard whose port the system calls `name`, which its maker's may stand before, unless the port is one
+    /// beside its keys. An Osmose sends its "aftertouch" as controller 74 (its manual, page 52).
     fn named(name: &str) -> Option<Self> {
         let name = name.to_ascii_lowercase();
+        let mut words = name
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|word| !word.is_empty());
         let deeper = if !name.contains("osmose") {
             Deeper::Pressure
-        } else if BESIDE
-            .iter()
-            .any(|word| name.starts_with(word) || name.trim_end().ends_with(&format!(" {word}")))
+        } else if words.clone().any(|word| word.starts_with(NOT_FIRST))
+            || words.next_back().is_some_and(|last| BESIDE.contains(&last))
         {
             return None;
         } else {
@@ -485,6 +489,8 @@ mod tests {
             "Osmose daw control",
             "Osmose haken",
             "MIDIIN2 (Osmose 61)",
+            " MIDIIN2 (Osmose 61)",
+            "Any maker MIDIIN5 (Osmose)",
             "Osmose Osmose MIDI 2",
         ] {
             assert_eq!(plug(name), Plugged::Beside, "{name}");
