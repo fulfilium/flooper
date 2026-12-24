@@ -1,11 +1,12 @@
 // The browser's audio thread: it gives each block of the microphone to the module of `crates/flooper-worklet` and plays
-// what that answers. A message from the page is an order, or empty when the page asks for a reading. The first one to the page
-// is the browser's sample at which this clock began, and each later one is a reading, with the number of orders taken so far.
+// what that answers. A message from the page is an order, or empty when the page asks for a reading, or the number of a piece of
+// the tapes. The first one to the page is the browser's sample at which this clock began. Each later one is a reading, with
+// the number of orders taken so far, or a piece, with the number of recordings begun so far.
 
 registerProcessor(
   "looper",
   class extends AudioWorkletProcessor {
-    constructor({ processorOptions: { module } }) {
+    constructor({ processorOptions: { module, kept } }) {
       super()
       const looper = new WebAssembly.Instance(module, {}).exports
       this.looper = looper
@@ -13,12 +14,23 @@ registerProcessor(
       const [samples, message] = [looper.samples(), looper.message()]
       this.samples = new Float32Array(looper.memory.buffer, samples, 128)
       this.message = new Uint8Array(looper.memory.buffer, message, looper.reading_length())
+      const piece = n => new Uint8Array(looper.memory.buffer, looper.piece(n), looper.piece_length())
       this.taken = true
+      if (kept !== undefined) {
+        kept.places.forEach((place, n) => piece(place).set(kept.samples.subarray(n * looper.piece_length(), (n + 1) * looper.piece_length())))
+        this.message.set(kept.looped)
+        this.taken = looper.reopen() !== 0
+      }
       // The browser's sample at which the next block should begin.
       this.next = undefined
       this.asked = false
       this.popped = 0
       this.port.onmessage = ({ data }) => {
+        if (typeof data === "number") {
+          const samples = looper.whole() ? piece(data).slice() : null
+          this.port.postMessage({ begun: looper.begun() >>> 0, samples }, samples === null ? [] : [samples.buffer])
+          return
+        }
         if (data.length === 0) {
           this.asked = true
           return

@@ -4,8 +4,9 @@
 
 use std::num::NonZeroUsize;
 
-use flooper::log::{Last, Late, Phase, Pressed, Sample, TAPE};
+use flooper::log::{Last, Late, Loop, Phase, Pressed, Sample, TAPE};
 use flooper::sound::{Reading, position, turned};
+use flooper::tape::{float, heard};
 
 /// The bars of the ring.
 pub const BARS: usize = 180;
@@ -77,6 +78,29 @@ impl Ring {
             last: [0.0; BARS],
             read: since,
         }
+    }
+
+    /// The ring of a loop that lies on two tapes: all the recordings but the last, as they are heard, and the last, as it
+    /// came in.
+    #[must_use]
+    pub fn kept(looped: Loop, under: &[i32], came: &[i32]) -> Ring {
+        let Loop { len, last, late } = looped;
+        let mut ring = Ring::of(Phase::Stopped(looped), late, Sample(0), Sample(0));
+        let loud = |bars: &mut Bars, place: usize, x: i32| {
+            let bar = &mut bars[bar(place as u64, len.get() as u64)];
+            *bar = bar.max(float(x).abs());
+        };
+        for (place, &x) in under.iter().enumerate() {
+            loud(&mut ring.under, place, x);
+        }
+        let onto = match last {
+            Last::First => &mut ring.under,
+            Last::Layer | Last::Undone => &mut ring.last,
+        };
+        for (place, &x) in came.iter().enumerate() {
+            loud(onto, heard(looped, place), x);
+        }
+        ring
     }
 
     pub fn follow(&mut self, pressed: Pressed) {

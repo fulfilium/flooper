@@ -142,9 +142,9 @@ change and gave the same samples, so what follows is about what stands around a 
 - **Did:** `for t in runner.block(1)` for the messages (`stepped.rs`). The samples are ticks of a clock without a rate, and the rate
   stands in the log beside them.
 - **Would serve:** `Runner::now(&self) -> Tick<C>`, and a clock whose period is a value that its runner holds.
+- **Served** by Prosopon #115 in its first half: `Runner::tick`. The rate still stands beside the clock.
 
 ## The page, in part 2
-- **Served** by Prosopon #115 in its first half: `Runner::tick`. The rate still stands beside the clock.
 
 ### 13. A page with effects of its own has to dress them as posts
 
@@ -215,6 +215,52 @@ change and gave the same samples, so what follows is about what stands around a 
   out just after the first, and the machine is then behind for good. The sentence needs 19: compare the count with `currentFrame` at each block.
 - **"It needs what it replaced"** is one way of two. The looper did that with floats. Now it keeps the last second of its input alone, and its tape in
   whole numbers, which take back what they added. That is smaller, and it let undo be exact as well.
+
+## The loop kept on the device
+
+### 21. What the device keeps only grows, and a loop is replaced
+
+- **Wanted:** to keep the loop as it stands: up to 23 MB, all of it other after a layer.
+- **Looked:** `prosopon::kept` and `web/src/prosopon/device.ts`. A set is a union, which is right for facts and needs no lock. The one way to make it
+  smaller is to forget all of it, and a page that dies between "forget" and "keep" has nothing. `device.open` reads all of a set, so what was
+  thrown away is paid for at each opening.
+- **Did:** two sets, and the loop in one of them (`web/page/keeping.ts`, 130 lines). The other gets the next loop, a head that names its pieces last,
+  and then the first set is forgotten. `forget` starts every tab again, so the script opens the set anew, and has to tell its own "forget" from
+  that of another tab. The handlers of `Effect::Keep` know one set, so it goes by a `Post`.
+- **Would serve:** `keep(things)` with a thing that names the others, and a sweep of what no such thing names: a root, as a store of objects has. "The
+  greatest root holds, and what it does not reach may go" is one more law on the same set, and it is atomic in the one transaction that writes it.
+
+### 22. A thing does not say its name
+
+- **Wanted:** a head that names the pieces, by the names under which the device has them.
+- **Looked:** `Named`. It makes the name, and its fields are private. `Device` gives the things back without names, in no order.
+- **Did:** wrote a `Named` as JSON and read the name out of that; at opening, once for each thing, which makes the hash and the text again.
+- **Would serve:** `Thing::name(&self) -> &Name`, and the names in `Device`.
+
+### 23. Bytes go through text to be kept
+
+- **Wanted:** to hand the browser's database the samples that the script has as bytes already.
+- **Looked:** `device.keep` takes base64 in a JSON of the program, and `held` gives base64 back.
+- **Did:** that. The loop goes from the script into the module, out as text, and back to bytes in `device.ts`. A minute's loop, 400 pieces, is kept in
+  2.8 s and is there 0.7 s after the page is opened, so nobody waits for it; the work is on the page's thread, not the sound's.
+- **Would serve:** a `keep` that takes a `Uint8Array` too.
+
+### 24. A state that only the time changed is lost with its clock
+
+- **Wanted:** the fold of the log to be the loop, at any later visit.
+- **Looked:** my own `Phase::by`: a recording that filled the tape plays from there on, as a function of the time. The log had "Record" and nothing after it,
+  and the laws agreed, for they all asked at a time. When the page was opened again there was no time to ask at, and the loop of a minute was gone. The scene
+  that keeps such a loop found it.
+- **Did:** the page presses "Play" when the tape is full.
+- **Would serve:** a sentence in section 14 of the machines note: what a log's fold takes from the time has to be written down before the clock ends.
+
+### 25. A set that cannot be forgotten throws
+
+- **Wanted:** to empty a set before a loop is written to it, and to tell the person when the device refuses that.
+- **Looked:** `device.ts`. `keep` answers "Kept", "NoRoom" or "Barred". `forget` promises nothing, and rejects with the browser's own exception. It also
+  calls `restart` when it failed, as when it did it. The page waited for an answer that never came, and said "not kept yet" from then on.
+- **Did:** caught it in `keeping.ts`, and told a full device from the rest by the name of the exception, as `device.ts` does inside.
+- **Would serve:** `forget: () => Promise<Keeping>`, with the same three answers.
 
 ## What this adds to the list of lalia
 

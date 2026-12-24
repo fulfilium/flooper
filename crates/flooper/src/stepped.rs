@@ -78,6 +78,12 @@ impl Driver {
             .run(&mut self.sound, &[(); MIC][..len], &mut [0.0; MIC][..len]);
     }
 
+    /// Whether the tapes lie still, as of the last block.
+    pub fn whole(&mut self) -> bool {
+        let now = self.reading().at;
+        self.sound.tape().whole(now)
+    }
+
     pub fn reading(&mut self) -> Reading {
         self.shown.read(self.beside.tick())
     }

@@ -47,7 +47,8 @@ fn came(Loop { len, late, .. }: Loop, heard: usize) -> usize {
 }
 
 /// The place in the loop of what lies at `came` on `last`.
-fn heard(Loop { len, late, .. }: Loop, came: usize) -> usize {
+#[must_use]
+pub fn heard(Loop { len, late, .. }: Loop, came: usize) -> usize {
     (came + len.get() - late.samples() as usize % len) % len
 }
 
@@ -82,6 +83,23 @@ impl Layer {
     fn place(&self, n: Sample) -> usize {
         (n.since(self.from) % self.len.get() as u64) as usize
     }
+}
+
+/// The samples of a piece, in which the tapes are taken to a device that keeps them, and given back.
+pub const PIECE: usize = 14_400;
+const _: () = assert!(TAPE.is_multiple_of(PIECE));
+
+/// The pieces of a tape.
+#[allow(clippy::cast_possible_truncation)]
+const PIECES: u32 = (TAPE / PIECE) as u32;
+
+/// The pieces that a loop of `len` samples lies on: those of `base`, then those of `last`.
+// A tape has far fewer pieces than a `u32` counts.
+#[allow(clippy::cast_possible_truncation)]
+#[must_use]
+pub fn pieces(len: NonZeroUsize) -> Vec<u32> {
+    let each = len.get().div_ceil(PIECE) as u32;
+    (0..each).chain(PIECES..PIECES + each).collect()
 }
 
 /// The samples of a page.
@@ -122,6 +140,8 @@ pub struct Tape {
     ending: [Option<(Layer, Loop)>; ENDING],
     /// The last [`PAST`] samples of the microphone.
     past: Box<[i32]>,
+    /// The recordings that began.
+    begun: u32,
 }
 
 impl Default for Tape {
@@ -138,6 +158,7 @@ impl Default for Tape {
             layer: None,
             ending: [None; ENDING],
             past: silence(0, PAST),
+            begun: 0,
         }
     }
 }
@@ -233,6 +254,7 @@ impl Tape {
 
     /// Begins to record `layer`, onto a loop or as another loop. Answers the samples that are too long ago to take.
     pub fn begin(&mut self, layer: Layer, onto: Option<Loop>, now: Sample) -> u64 {
+        self.begun += 1;
         self.sweep(self.work.pages);
         let before = self.layer.take();
         match onto {
@@ -254,6 +276,32 @@ impl Tape {
             done: std::mem::take(&mut self.work.done),
         };
         self.change(None, layer, layer.since, now)
+    }
+
+    #[must_use]
+    pub fn begun(&self) -> u32 {
+        self.begun
+    }
+
+    /// Whether the tapes lie still at `now` until another recording begins: all of the last one has come in, and nothing is
+    /// left to do.
+    #[must_use]
+    pub fn whole(&self, now: Sample) -> bool {
+        let ending = self.ending.iter().flatten().map(|(layer, _)| layer);
+        let came = |layer: &Layer| {
+            let tail = u64::from(layer.late.samples()) + u64::from(RAMP);
+            layer.until.is_some_and(|until| until.0 + tail <= now.0)
+        };
+        self.work.next == self.work.pages && self.layer.iter().chain(ending).all(came)
+    }
+
+    /// The piece `n`, as [`pieces`] counts them.
+    pub fn piece(&mut self, n: u32) -> &mut [i32] {
+        let (tape, n) = match n.checked_sub(PIECES) {
+            None => (&mut self.base, n),
+            Some(n) => (&mut self.last, n),
+        };
+        &mut tape[n as usize * PIECE..][..PIECE]
     }
 
     /// What lies at `place` of `looped`.

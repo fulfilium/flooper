@@ -1,6 +1,7 @@
 //! The looper's page. It decides, and writes the log; the audio thread follows what it posts.
 
 pub mod app;
+pub mod kept;
 pub mod ring;
 mod view;
 pub mod watch;
@@ -13,10 +14,14 @@ viewtree::export_element!(FlooperPage = app::Flooper);
 mod script {
     use std::num::NonZeroU32;
 
+    use clocked::Crosses;
     use flooper::heard::Said;
     use flooper::log::{Rate, Sample};
+    use prosopon::Device;
     use wasm_bindgen::JsError;
     use wasm_bindgen::prelude::wasm_bindgen;
+
+    use crate::ring::Ring;
 
     #[wasm_bindgen]
     pub struct Watch(crate::watch::Watch);
@@ -26,7 +31,7 @@ mod script {
         #[wasm_bindgen(constructor)]
         pub fn new(rate: u32) -> Result<Watch, JsError> {
             let rate = NonZeroU32::new(rate).ok_or_else(|| JsError::new("the rate is zero"))?;
-            Ok(Watch(crate::watch::Watch::new(Rate(rate))))
+            Ok(Watch(crate::watch::Watch::new(Rate(rate), Ring::default())))
         }
 
         /// The sample heard at `moment`, when the browser says that `heard` was at `said` and that it has made `made`.
@@ -63,6 +68,105 @@ mod script {
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         pub fn hand(&self, at: f64) -> Option<f64> {
             self.0.ring().hand(Sample(at as u64))
+        }
+    }
+    /// [`crate::kept::Copy`] for the page's script. What it answers is a thing with its name, for the device.
+    #[wasm_bindgen]
+    #[derive(Default)]
+    pub struct Copy(crate::kept::Copy);
+
+    #[wasm_bindgen]
+    impl Copy {
+        #[wasm_bindgen(constructor)]
+        pub fn new() -> Copy {
+            Copy::default()
+        }
+
+        pub fn next(&self) -> Copy {
+            Copy(self.0.next())
+        }
+
+        pub fn piece(&mut self, samples: Vec<u8>) -> Option<String> {
+            self.0.piece(samples)
+        }
+
+        pub fn head(&self, events: Vec<String>) -> Option<String> {
+            self.0.head(events)
+        }
+    }
+
+    /// [`crate::kept::Found`] for the page's script: the loop, or the sets to forget.
+    #[wasm_bindgen]
+    pub struct Found(crate::kept::Found);
+
+    /// What `sets` hold, each as the device tells what it held.
+    #[wasm_bindgen]
+    pub fn found(sets: &str) -> Result<Found, JsError> {
+        let sets: Vec<Device> = prodrome_json::from_slice(sets.as_bytes())
+            .map_err(|fault| JsError::new(&fault.to_string()))?;
+        Ok(Found(crate::kept::Found::of(&sets)))
+    }
+
+    #[wasm_bindgen]
+    impl Found {
+        #[wasm_bindgen(getter)]
+        pub fn cleared(&self) -> Vec<usize> {
+            match &self.0 {
+                crate::kept::Found::Cleared(sets) => sets.clone(),
+                crate::kept::Found::Loop(_) => Vec::new(),
+            }
+        }
+
+        pub fn held(self) -> Option<Held> {
+            match self.0 {
+                crate::kept::Found::Cleared(_) => None,
+                crate::kept::Found::Loop(held) => Some(Held(held)),
+            }
+        }
+    }
+
+    /// [`crate::kept::Held`] for the page's script.
+    #[wasm_bindgen]
+    pub struct Held(Box<crate::kept::Held>);
+
+    #[wasm_bindgen]
+    impl Held {
+        #[wasm_bindgen(getter)]
+        pub fn set(&self) -> usize {
+            self.0.set
+        }
+
+        #[wasm_bindgen(getter)]
+        pub fn rate(&self) -> u32 {
+            self.0.rate.hertz()
+        }
+
+        /// What the program opens with.
+        pub fn events(&self) -> Vec<String> {
+            self.0.log.prints()
+        }
+
+        pub fn copy(&self) -> Copy {
+            Copy(self.0.copy.clone())
+        }
+
+        pub fn watch(&self) -> Watch {
+            Watch(crate::watch::Watch::new(self.0.rate, self.0.ring()))
+        }
+
+        /// The loop as the audio thread reads it.
+        pub fn looped(&self) -> Vec<u8> {
+            let mut bytes = vec![0; flooper::log::Loop::LEN];
+            self.0.looped.depart(&mut bytes);
+            bytes
+        }
+
+        pub fn places(&self) -> Vec<u32> {
+            self.0.places()
+        }
+
+        pub fn samples(&self) -> Vec<u8> {
+            self.0.samples.clone()
         }
     }
 }

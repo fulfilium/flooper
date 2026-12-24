@@ -1,10 +1,12 @@
 //! What crosses between a page and its audio thread, as bytes: an order one way, a reading the other.
 
+use std::num::NonZeroUsize;
+
 use clocked::Crosses;
 
 use crate::clicks::Found;
 use crate::leak::Room;
-use crate::log::{Late, Press, Pressed, Sample};
+use crate::log::{Last, Late, Loop, Press, Pressed, Sample, TAPE};
 use crate::sound::{Clicked, Lost, Order, Reading};
 
 /// The sample, the press as its number or one more for the clicks, and the lateness.
@@ -36,6 +38,33 @@ impl Crosses for Order {
             press,
             late: Late::clamped(late),
         }))
+    }
+}
+
+impl Last {
+    const ALL: [Last; 3] = [Last::First, Last::Layer, Last::Undone];
+}
+
+/// The length, what the last recording is, and how late that is.
+type Lies = (u32, (u8, u32));
+
+impl Crosses for Loop {
+    const LEN: usize = Lies::LEN;
+
+    // A tape has far fewer samples than a `u32` counts.
+    #[allow(clippy::cast_possible_truncation)]
+    fn depart(&self, out: &mut [u8]) {
+        let Loop { len, last, late } = *self;
+        (len.get() as u32, (last as u8, late.samples())).depart(out);
+    }
+
+    fn arrive(bytes: &[u8]) -> Option<Self> {
+        let (len, (last, late)) = Lies::arrive(bytes)?;
+        Some(Loop {
+            len: NonZeroUsize::new(len as usize).filter(|len| len.get() <= TAPE)?,
+            last: *Last::ALL.get(usize::from(last))?,
+            late: Late::clamped(late),
+        })
     }
 }
 
