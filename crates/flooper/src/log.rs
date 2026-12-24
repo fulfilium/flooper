@@ -323,6 +323,7 @@ pub enum Decision {
 
 /// The decisions of a session in the order they were made, held as events in the Prodrome's in-memory store. A
 /// [`Session`] writes it, and [`Log::runs`] reads it.
+#[derive(Clone)]
 pub struct Log {
     store: MemoryStore<Stored>,
     genesis: Hash,
@@ -350,13 +351,6 @@ impl Default for Log {
             genesis: name,
             next: 0,
         }
-    }
-}
-
-/// The same decisions in a store of its own: a store of the Prodrome at this revision cannot be copied.
-impl Clone for Log {
-    fn clone(&self) -> Self {
-        Log::of(&self.runs())
     }
 }
 
