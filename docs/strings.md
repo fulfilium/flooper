@@ -234,10 +234,9 @@ The example that writes the files, `cargo run --release -p flooper --example wav
 
 ## What the person sees
 
-Nothing yet: this pull request changes no page and no window. A person hears four files, which one command makes. What a tap or a key does, and each state of the permission that a browser
-asks for, is designed in the note of the pull request that adds it.
+[`instrument.md`](instrument.md) says it, with a picture of each state.
 
-*Behaviour:* one instrument and no settings. *Code:* one new crate that nothing depends on yet.
+*Behaviour:* one instrument and no settings. *Code:* one crate that knows nothing of a looper, a page or a keyboard.
 
 ## Who would do what
 

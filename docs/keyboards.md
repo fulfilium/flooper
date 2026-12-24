@@ -1,7 +1,7 @@
 # The keyboards
 
 How a MIDI keyboard plays the strings of [`strings.md`](strings.md): what its bytes mean, where they are read, and at which sample they act.
-The page does not ask for a keyboard yet, and the Linux window does not play one. An example plays the strings from the keyboards of a Linux machine:
+The page asks for them when a person presses "Use a MIDI keyboard". The Linux window does not play one yet. An example plays the strings from the keyboards of a Linux machine:
 
 ```
 nix develop --command cargo run --release -p flooper-linux --example strings
@@ -19,7 +19,7 @@ A keyboard is a function from time to what sixteen hands do: each hand bends, pr
 - `flooper::keyboard::Played` is the machine on the audio clock: a queue of what the lines say, each with its sample, then `Hands`, then the strings.
 - `flooper::loud::Loud` stands between the strings and the loudspeaker (see `strings.md`).
 
-**What crosses to the audio thread is the message** with the number of its keyboard, or that the keyboard leaves, and not the events. One message to a manager changes sixteen hands. And it crosses the browser's port in four bytes, by the kit's `Crosses`.
+**What crosses to the audio thread is the message** with the number of its keyboard, that the keyboard leaves, or that all hands leave it, and not the events. One message to a manager changes sixteen hands. And it crosses the browser's port in four bytes, by the kit's `Crosses`.
 The state of the channels then lives on one clock. With a string held by each of sixteen hands, a sample at which one hand presses takes the audio thread 4 µs in the median, one at which all do 19 µs, and a configuration 29 µs, of the 2,667 µs of a block; I measured these once, with a program that is not kept.
 
 ## Decisions
@@ -62,14 +62,14 @@ On Linux `Beat` is that map. In the browser a message acts at the first sample t
 
 **ALSA's sequencer and not its raw ports:** several programs can listen to one keyboard, the sequencer tells of one that is plugged in, and another program can be joined to the looper with `aconnect`. Only devices are joined without being asked.
 
-**Without a keyboard**, the letters of the computer's keyboard and touches will play the strings. They need the page, and come with it.
+**Without a keyboard**, touches on the page's keys and the letters of the computer's keyboard play the strings. They are one MPE keyboard more (`web/page/hands.ts`): each finger has a channel of its own, and what it does is written in the bytes that a real one would send. So there is one way from a hand to a string, and it has one parser and one law.
+A finger strikes harder the nearer to the bottom of a key it lands. A slide of the width of a half tone bends by one, and a slide up of the height of a key bows as strongly as a string is bowed. The first 8 pixels mean nothing, since a finger that rests is never still. A letter has one strength. It is the longest free of the fifteen channels that a finger gets, so a string that still sounds keeps its bend.
 
 ## What the person sees
 
-Now: the example prints each keyboard that it finds, also one that is plugged in later, and at the end how many blocks were late. Without a sound card or a sequencer it says so and ends.
+On the page: [`instrument.md`](instrument.md) has each state of the question for the keyboards, and what each says.
 
-For the page, which comes next: `keyboards.open` answers with one of three things. *Nothing*: it listens, and a keyboard that is plugged in later plays without another press. *`refused`*: the person or the browser said no. *`missing`*: there is no
-way to a keyboard here, as in Safari, or in a browser whose system does not start its MIDI. The words for each are written with the part that shows them.
+The example prints each keyboard that it finds, also one that is plugged in later, and at the end how many blocks were late. Without a sound card or a sequencer it says so and ends.
 
 *Behaviour:* a keyboard plays when it is plugged in; there is nothing to set. *Code:* one crate without dependencies, one module in the looper, and a listener for each of the two systems.
 
@@ -77,7 +77,7 @@ way to a keyboard here, as in Safari, or in a browser whose system does not star
 
 - `cargo test -p mpe`: the specification's examples, and three laws over any bytes.
 - `cargo test -p flooper keyboard`: what is played through the queue is, bit for bit, the list of its events played by `strings::Player`, for blocks of 1, 128, 77 and 700 samples, and nothing is allocated. Four keyboards on the same channels do not touch each other's hands.
-- `scripts/scene.sh keyboards`: Chromium's own events, from ports that the scene makes. No real keyboard has been tried in a browser.
+- `scripts/scene.sh hands`: fingers, letters and a MIDI keyboard on the built page, in Chromium. The touches are the browser's own, the keyboard's messages come from a port that the scene makes. No real keyboard has been tried in a browser.
 - ALSA: this machine has no sound system, so I ran the example in an emulated one (QEMU, Linux 6.18) with a USB MIDI device that Linux makes itself, named "Osmose", and an emulated sound card that writes a file. The program was running when the device was
   plugged in, and joined it. A strike sounded at −17 dB and died away. `aconnect -d` in the middle of the note ended it: 20 dB softer after a quarter of a second, nearly 60 after half a second. Joined again by hand, it played again; controller 74 raised a string that died away from −28 to −25 dB; and when the device was taken out
   while the key was down, the sound was 45 dB softer after half a second. The emulation is too slow to say anything of late blocks: the card ran dry all the time. This was done once, by hand; CI does not do it.

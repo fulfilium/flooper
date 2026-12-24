@@ -3,10 +3,10 @@
 This is the list of places where writing this looper needed a guess, a look into a library's source, a piece written by hand that looks general, or a
 way around something. It was kept from the first hour, and is now in the order of cost: first what a person would have heard, then what had to be
 written, then what had to be looked up. A number is the name of an entry and not its place, because the libraries' own pull requests name them.
-The entries 31 to 39 came later, with the picture of the Linux window, and stand together near the end.
+The entries 31 to 39 came later, with the picture of the Linux window, and 40 and 41 with the strings on the page. They stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Ten of the 39 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Ten of the 41 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -434,13 +434,29 @@ A few lines each, once it was known.
 - **Did:** `light.rs` asks the settings portal over D-Bus and listens for changes. A desktop without a portal is taken as light, which is a guess.
 - **Would serve:** nothing in the two libraries. It is a hint for the next window.
 
+## The keys that play the strings
+
+### 40. A press at the release counts one finger
+
+- **Wanted:** "Undo" and the choice pressed by one hand while the other holds a note.
+- **Looked:** `Go::Press(When::Down, …)` counts every finger that lands. `When::Release` and `Go::Act` are the browser's click, which it makes for the first finger alone.
+- **Did:** nothing. The disc, "Stop", "Lower" and "Higher" act when the finger comes down, so they work beside a held note. "Undo", the choice and "Use a MIDI keyboard" do nothing until the hand that plays is lifted.
+- **Would serve:** a press at the release that is made of the pointer's events, for each finger, as the one at the landing is.
+
+### 41. A part that is played by many fingers at once
+
+- **Wanted:** keys on the page where each finger has a place of its own from landing to lifting, with where it is meanwhile.
+- **Looked:** `Go` and `Handler`: a press has no end and no place. The kit's own drags, `pull.ts` and `tiles.ts`, follow one pointer.
+- **Did:** `hands.ts`: the pointers' events beside the framework, by the attribute `data-note` that the program draws. The light of a key is an attribute that the script sets on an element of the program's, and the program must not name it.
+- **Would serve:** a region that gives its fingers, `Fingers(fn(Finger) -> Msg)` with an identity, a place in the region and a moment, and an end that always comes. An instrument, a drawing and a game need the same.
+
 ## What this adds to the list of lalia
 
 - **Its 12, a press has no time.** The looper needed two things of a press that its page was not told: when the finger came down, and to act then and not
   at the click, which comes when the finger leaves. A script of 52 lines did both beside the framework. Every instrument, game and drawing needs this.
   **Served** by Prosopon #117, as `Go::Press(When, fn(Moment) -> Msg)`, and the script is deleted. 26 to 28 say what is left.
 - **Its 20, the list of files for a scene.** `web/harness/` serves it. This repository copies one directory and names no file.
-- **Its 8, a button that is quiet.** The looper has one act that is large and two that are beside it. All three are
-  equally strong with `components::button`, so `flooper.css` takes the look of each away and gives another, by where it stands.
+- **Its 8, a button that is quiet.** The looper has one act that is large and two that are beside it.
+  **Served** by the quiet `components::button`: "Clear", "Play five clicks", "Lower" and "Higher" are drawn by it, and `flooper.css` has a look for the disc and the two places alone.
 - **Its 27, a program's state on the device.** Lalia keeps a thousand short texts. A looper keeps up to eleven megabytes
   for each layer, so the place has to take bytes as well as texts, and must not hold them in the page to do so.

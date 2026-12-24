@@ -18,6 +18,10 @@ Press the disc to record, and again when the loop should come round; again to ad
 when your finger comes down. The space bar and Enter press the disc too. "Undo" takes the last layer
 away. "Stop" stops the loop, and then "Clear" throws it away. "Put it back" brings back what either of them took, until you record again.
 
+Under the disc you choose what you play: "Microphone" or "Strings". The strings are an instrument that is computed, and need no permission. Touch the keys on the
+page, or play the letters A to L. "Use a MIDI keyboard" asks the browser for the keyboards that are plugged in. A finger that slides to a side bends its note, and one that
+slides up bows it. An MPE keyboard does the same with its own fingers. What you play goes into the loop as you hear it.
+
 If your layers come round late, open "Do layers sound late?". While a layer plays, "Earlier" and "Later" move it until it is in time. When the
 loop is stopped, the page can also play five clicks and hear when they come back in through the microphone. Either way every later layer is
 set the same. It is done once for a device.
@@ -34,7 +38,7 @@ Only the last layer can be undone. It is tried in Chromium 154 only.
 nix run .#linux
 ```
 
-opens a window with the page's picture, and a press in it does what the same press does on the page. It is dark when the desktop is.
+opens a window with the page's picture, and a press in it does what the same press does on the page. It has no strings yet. It is dark when the desktop is.
 The space bar and Enter press the disc, `S` presses "Stop", `U` the button at the left and `C` the one in the corner; escape quits. A loop
 is at most a minute long, and is gone when the window closes. The window does not know how late your sound card is, so a layer comes round late by as much. The program takes the default sound card, which must give 32-bit floats at 48 kHz in and out. When it closes, it prints how many decisions its log has and the blocks that missed their deadline.
 
@@ -96,9 +100,9 @@ No metronome, no effects, no several tracks, no tempo, no sharing, no export and
 | `crates/flooper` | The log of what the player decided, the audio thread's machines, the ring, and what the looper says and offers in each state. No driver is in it. |
 | `crates/flooper-page` | The page's program: what stands, what it does with the browser, and the looper's picture as HTML. |
 | `crates/flooper-worklet` | The looper as the module of the browser's audio thread. |
-| `crates/strings` | Struck strings, computed: events in, two channels of samples out. An example plays them from a keyboard. The looper's audio thread plays them and records them; the page does not ask for them yet. |
+| `crates/strings` | Struck strings, computed: events in, two channels of samples out. An example plays them from a keyboard. The looper's audio thread plays them and records them. |
 | `crates/mpe` | What the hands on a MIDI keyboard do, with MPE: bytes in, events out. |
-| `web/page` | The page's script: the microphone, the audio clock and the worklet, the MIDI keyboards, what the device keeps, and the picture of the ring. |
+| `web/page` | The page's script: the microphone, the audio clock and the worklet, the hands on its keys and on MIDI keyboards, what the device keeps, and the picture of the ring. |
 | `web/e2e` | The scenes that a browser plays; `scripts/scene.sh` runs them. |
 | `crates/flooper-linux` | The Linux program: the window, which shows the page's picture, and the sound card. |
 | `scripts/check.sh` | Runs what CI runs. |
