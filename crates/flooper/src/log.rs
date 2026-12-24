@@ -5,7 +5,7 @@
 
 use std::num::{NonZeroU32, NonZeroUsize};
 
-use prodrome::event::{Envelope, Hash, canonical_envelope, seal_hash};
+use prodrome::event::{Envelope, Hash, canonical, canonical_envelope, parse_event, seal_hash};
 use prodrome::genesis::mk_genesis;
 use prodrome::schema::headed::Constructors;
 use prodrome::store::{MemoryStore, Replica as _, Sender};
@@ -272,7 +272,8 @@ impl Phase {
     }
 
     /// What is left of this phase when its clock ends: a loop, stopped. A recording has no end on a clock that is gone.
-    fn reopened(self) -> Phase {
+    #[must_use]
+    pub fn reopened(self) -> Phase {
         self.looped().map_or(Phase::REST, Phase::Stopped)
     }
 
@@ -355,15 +356,17 @@ impl Default for Log {
 /// The same decisions in a store of its own: a store of the Prodrome at this revision cannot be copied.
 impl Clone for Log {
     fn clone(&self) -> Self {
-        let mut log = Log::default();
-        for Run { opened, presses } in self.runs() {
-            log.record(opened.began, Decision::Opened(opened));
-            for pressed in presses {
-                log.record(opened.began, Decision::Pressed(pressed));
-            }
-        }
-        log
+        Log::of(&self.runs())
     }
+}
+
+/// The decisions of `runs`, each with the wall time at which its run began.
+fn decisions(runs: &[Run]) -> impl Iterator<Item = (Wall, Decision)> {
+    runs.iter().flat_map(|Run { opened, presses }| {
+        let pressed = presses.iter().copied().map(Decision::Pressed);
+        let all = [Decision::Opened(*opened)].into_iter().chain(pressed);
+        all.map(|decision| (opened.began, decision))
+    })
 }
 
 /// Every session starts at the same genesis, so that the same decisions make the same objects.
@@ -375,6 +378,55 @@ impl Log {
             .append(stored(self.next, began, decision))
             .expect("an event of this schema always seals");
         self.next += 1;
+    }
+
+    fn of(runs: &[Run]) -> Log {
+        let mut log = Log::default();
+        decisions(runs).for_each(|(began, decision)| log.record(began, decision));
+        log
+    }
+
+    /// The print of each decision that the loop still rests on, which are those from the last "Record" on.
+    #[must_use]
+    pub fn prints(&self) -> Vec<String> {
+        let mut runs = self.runs();
+        let last = |run: &Run| {
+            run.presses
+                .iter()
+                .rposition(|pressed| pressed.press == Press::Record)
+        };
+        let Some((run, press)) = runs
+            .iter()
+            .enumerate()
+            .rev()
+            .find_map(|(n, run)| last(run).map(|press| (n, press)))
+        else {
+            return Vec::new();
+        };
+        runs.drain(..run);
+        runs[0].presses.drain(..press);
+        (0..)
+            .zip(decisions(&runs))
+            .map(|(number, (began, decision))| canonical(&stored(number, began, decision)))
+            .collect()
+    }
+
+    /// The log whose prints these are; nothing when one is no print, or when a press stands in no run.
+    #[must_use]
+    pub fn parse(prints: &[String]) -> Option<Log> {
+        let schema = Constructors::<Numbered>::default();
+        let mut runs: Vec<Run> = Vec::new();
+        for print in prints {
+            let event: Stored = parse_event(&schema, print).ok()?;
+            match event.body().decision {
+                Decision::Opened(opened) => runs.push(Run {
+                    opened,
+                    presses: Vec::new(),
+                }),
+                Decision::Pressed(pressed) => runs.last_mut()?.presses.push(pressed),
+            }
+        }
+        Some(Log::of(&runs))
     }
 
     /// The runs, each with its presses in the order they were made.
@@ -414,6 +466,7 @@ pub struct Session {
     /// The sample of the last decision.
     last: Sample,
     late: Late,
+    begun: u32,
 }
 
 impl Session {
@@ -427,10 +480,12 @@ impl Session {
             opened,
             last: Sample(0),
             late,
+            begun: 0,
         }
     }
 
-    /// Decides `press` at `at`, and answers what it recorded: nothing when the press means nothing where the loop is.
+    /// Decides `press` at `at`, and answers what it recorded: nothing when the press means nothing where the loop is. The first
+    /// press after a recording filled the tape always stands, for without it the log would not say that the loop was made.
     /// Two presses may be told of in another order than they were made in, and a decision stands no earlier than the
     /// one it follows.
     #[must_use = "the audio thread follows what this answers"]
@@ -439,10 +494,14 @@ impl Session {
         let late = self.late;
         let pressed = Pressed { at, press, late };
         let after = self.phase.press(pressed);
-        if after == self.phase.by(at) {
+        if after == self.phase {
             return None;
         }
         (self.phase, self.last) = (after, at);
+        self.begun += match after {
+            Phase::Recording { .. } | Phase::Overdubbing { .. } => 1,
+            Phase::Empty(_) | Phase::Stopped(_) | Phase::Playing { .. } => 0,
+        };
         self.log
             .record(self.opened.began, Decision::Pressed(pressed));
         Some(pressed)
@@ -467,6 +526,12 @@ impl Session {
     #[must_use]
     pub fn rate(&self) -> Rate {
         self.opened.rate
+    }
+
+    /// How many recordings began in this run.
+    #[must_use]
+    pub fn begun(&self) -> u32 {
+        self.begun
     }
 
     #[must_use]

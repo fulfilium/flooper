@@ -15,7 +15,7 @@ use crate::log::{
 };
 use crate::sound::{Clicked, Lost, Meter, Order, Reading, position};
 use crate::stepped::{Driver, Sent, Stepped, play};
-use crate::tape::{PAST, RAMP, float, part, whole};
+use crate::tape::{PAST, RAMP, float, part, pieces, whole};
 
 #[global_allocator]
 static COUNTING: Counting = Counting;
@@ -59,6 +59,11 @@ fn taps(delays: std::ops::Range<usize>) -> impl Strategy<Value = Vec<Tap>> {
 /// The decisions a session makes of `taps` on a device that is late by `late`, each arriving after its delay and in
 /// order.
 fn decided(taps: &[Tap], late: Late) -> Vec<Sent> {
+    session(taps, late).1
+}
+
+/// And the session.
+fn session(taps: &[Tap], late: Late) -> (Session, Vec<Sent>) {
     let mut session = Session::open(Log::default(), opened(RATE), late);
     let (mut at, mut arrives, mut sent) = (0, 0, Vec::new());
     for tap in taps {
@@ -68,7 +73,7 @@ fn decided(taps: &[Tap], late: Late) -> Vec<Sent> {
             sent.push(Sent { arrives, pressed });
         }
     }
-    sent
+    (session, sent)
 }
 
 /// The same decisions, all known before the first sample.
@@ -151,6 +156,52 @@ proptest! {
             prop_assert_eq!(session.phase(last), driver.sound.phase(last));
             at += 128;
         }
+    }
+
+    /// A session that is closed and opened has the loop and the samples that it had, and goes on from them. Its pieces are
+    /// taken as soon as the tapes lie still, and nothing that is played after that is in them.
+    #[test]
+    fn a_session_opens_again_on_the_loop_it_had(mut taps in taps(0..3_000), late in lates()) {
+        taps.push(Tap { gap: 5_000, press: Press::Stop, delay: 0 });
+        let (session, sent) = session(&taps, late);
+        let end = sent.last().map_or(0, |sent| sent.arrives + 1);
+        let (_, mut first) = play(&(0..end).map(mic).collect::<Vec<_>>(), &sent, &[128]);
+        prop_assert_eq!(first.sound.tape().begun(), session.begun());
+        let log = Log::parse(&session.log().prints()).expect("what was printed parses");
+        let left = first.sound.phase(Sample(end as u64)).reopened();
+        prop_assert_eq!(Phase::of(&log.runs()).reopened(), left);
+        let Phase::Stopped(looped) = left else { return Ok(()) };
+        let played = |driver: &mut Driver, until: u64| while driver.reading().at.0 < until || !driver.whole() {
+            driver.block(&[0.25; 128], &mut [0.0; 128]);
+        };
+        played(&mut first, 0);
+        let mut again = Driver::default();
+        for n in pieces(looped.len) {
+            again.sound.tape_mut().piece(n).copy_from_slice(first.sound.tape_mut().piece(n));
+        }
+        again.sound.reopen(looped);
+        let layered = Loop { last: Last::Layer, late, ..looped };
+        let both = [first, again].map(|mut driver| {
+            played(&mut driver, 400_000);
+            let was = bits(&driver.sound.samples(looped));
+            for (at, press) in [(400_200, Press::Overdub), (410_000, Press::Stop)] {
+                let at = Sample(at);
+                driver.send(Order::Decided(Pressed { at, press, late })).expect("room");
+            }
+            played(&mut driver, 420_000);
+            (was, bits(&driver.sound.samples(layered)))
+        });
+        prop_assert!(both[0] == both[1]);
+    }
+
+    /// Any press after a recording filled the tape, but one that records anew, says in the log that the loop was made.
+    #[test]
+    fn a_full_tape_is_a_loop_when_its_clock_is_gone(press in proptest::sample::select(Press::ALL[1..].to_vec()), after in 0_u64..100_000) {
+        let mut session = Session::open(Log::default(), opened(RATE), Late::NONE);
+        let _ = session.press(Sample(7), Press::Record);
+        let _ = session.press(Sample(7 + TAPE as u64 + after), press);
+        let looped = session.phase(Sample(u64::MAX / 2)).reopened();
+        prop_assert_eq!(Phase::of(&session.log().runs()).reopened(), looped);
     }
 
     /// Nothing allocates in an audio block, on time or late.

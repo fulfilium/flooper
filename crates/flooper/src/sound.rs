@@ -235,6 +235,20 @@ impl<C: Clock> Sound<C> {
             .collect()
     }
 
+    #[must_use]
+    pub fn tape(&self) -> &Tape {
+        &self.tape
+    }
+
+    pub fn tape_mut(&mut self) -> &mut Tape {
+        &mut self.tape
+    }
+
+    /// Stands on `looped`, stopped, whose pieces were laid on the tape of a looper that has recorded nothing.
+    pub fn reopen(&mut self, looped: Loop) {
+        self.phase = Phase::Stopped(looped);
+    }
+
     /// Takes every order whose sample is not after `now`.
     fn follow(&mut self, t: Tick<C>, now: Sample) {
         let due = |order: &Order| match order {
