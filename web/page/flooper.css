@@ -105,7 +105,7 @@ body { margin: 0; }
 }
 
 /* A finger that plays does not scroll, zoom or select. */
-.now, .disc { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.places, .disc { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 
 .trouble, .say, .disclosure { width: min(100%, 22rem); margin-top: var(--s-3); box-sizing: border-box; font-size: 17px; }
 .trouble:empty { display: none; }

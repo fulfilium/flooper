@@ -162,6 +162,7 @@ change and gave the same samples, so what follows is about what stands around a 
 - **Looked:** `web/harness/cdp.ts`. The flags are a list in it, and `PROSOPON_CHROMIUM` names a program.
 - **Did:** `scripts/scene.sh` writes a program that starts Chromium with three flags more, and names that.
 - **Would serve:** `suite(name, { flags })`, or `PROSOPON_CHROMIUM_FLAGS`.
+- **Served** by Prosopon #117: `suite` takes flags (`web/e2e/built.ts`). The program that the script wrote is gone.
 
 ### 15. A program that holds a store cannot be a program
 
@@ -170,6 +171,7 @@ change and gave the same samples, so what follows is about what stands around a 
   that a page will. `MemoryStore` cannot be cloned at the revision that Prosopon pins.
 - **Did:** `Clone for Log` writes every decision again into a new store.
 - **Would serve:** `MemoryStore: Clone`. A later revision of the Prodrome has it (`74031eb`), so what is missing is the pin.
+- **Served** by Prosopon #118, which pins such a revision. `Log` derives `Clone`.
 
 ## The page, in part 3
 
@@ -197,6 +199,7 @@ change and gave the same samples, so what follows is about what stands around a 
   looks before the next frame has drawn, so it finds the old words and calls it a miss.
 - **Did:** a `press` of my own in two scenes, with `page.pointer("Down", …)` and `("Up", …)`.
 - **Would serve:** a press that went down on the node counts when the page has clicked the node itself.
+- **Served** by Prosopon #117. Both of my own are gone.
 
 ### 19. A block can be left out, and a driver counts only the blocks it gets
 
@@ -262,6 +265,33 @@ change and gave the same samples, so what follows is about what stands around a 
 - **Did:** caught it in `keeping.ts`, and told a full device from the rest by the name of the exception, as `device.ts` does inside.
 - **Would serve:** `forget: () => Promise<Keeping>`, with the same three answers.
 
+## A press with its moment
+
+### 26. A press takes a function that can hold nothing
+
+- **Wanted:** one button for each of the eight presses, and two that say how late the device is from then on: `|at| Msg::Press(press, at)`.
+- **Looked:** `Go::Press(When, fn(Moment) -> A)` and `Handler::of`. A `fn` holds no value, so that two of them can be compared.
+- **Did:** one function for each press, in a `match` of eight arms (`pressed` in `view.rs`). "Earlier" and "Later" hold a number, for which there is no such
+  list, so they send no moment, and the script is asked for the sample that is heard now. For those two it does not matter.
+- **Would serve:** `Go::Press(When, A, fn(A, Moment) -> B)`, or a message that is given its moment by the host beside it: a value and a function that
+  holds nothing can both be compared.
+
+### 27. A moment is a whole millisecond of the clock on the wall
+
+- **Wanted:** the sample that was heard at a press.
+- **Looked:** `web/src/prosopon/press.ts`. It rounds the moment, on the clock of `Date.now()`, which says whole milliseconds. The browser says which sample is
+  heard on the clock of `performance.now()`, in parts of one, so the way back needs `Date.now()` again.
+- **Did:** that, in one line of `main.ts`. In six runs of the first scene a loop closed up to 32 samples from where it was pressed, 0.7 ms, and with
+  `presses.ts` up to 7. Nobody hears that. But the clock on the wall may also be set while the page is open, and a press on that day is anywhere.
+- **Would serve:** the moment as the event has it, in milliseconds from the page's start with their parts, and one function to the wall for who needs a date.
+
+### 28. A key has to find the button that has the focus
+
+- **Wanted:** the space bar presses the disc, wherever the focus is. A pedal for the foot is a keyboard with one key.
+- **Looked:** `press.ts` hears keys on the button. `prosopon::keys` hears them on the page, and has no moment.
+- **Did:** `web/page/keys.ts`: a click on the disc with the moment of the key.
+- **Would serve:** a button that names its key, as `aria-keyshortcuts` does, and is pressed by it with the same moment.
+
 ## What this adds to the list of lalia
 
 - **Its 12, a press has no time.** The looper needs two things of a press that its page is not told: when the finger came down,
@@ -269,6 +299,7 @@ change and gave the same samples, so what follows is about what stands around a 
   the moment over beside the framework. The second is `web/page/presses.ts`, 50 lines: it clicks the button for the framework
   when the finger comes down, and drops the browser's click, wherever it lands. Every instrument, game and drawing needs this. What would serve is
   a listener `Down` beside `Click`, whose message gets the moment, and `Go::Down` for the parts of the catalogue.
+  **Served** by Prosopon #117, as `Go::Press(When, fn(Moment) -> Msg)`. `presses.ts` is deleted. 26 to 28 say what is left.
 - **Its 20, the list of files for a scene.** `web/harness/` serves it. This repository copies one directory and names no file.
 - **Its 8, a button that is quiet.** The looper has one act that is large and two that are beside it. All three are
   equally strong with `components::button`, so `flooper.css` takes the look of each away and gives another, by where it stands.

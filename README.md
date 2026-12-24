@@ -75,7 +75,7 @@ No metronome, no effects, no several tracks, no tempo, no sharing, no export and
 | `crates/flooper` | The log of what the player decided, and the audio thread's machines. No driver is in it. |
 | `crates/flooper-page` | The page's program: what stands, what a press does, and what a person sees. |
 | `crates/flooper-worklet` | The looper as the module of the browser's audio thread. |
-| `web/page` | The page's script: the microphone, the audio clock and the worklet, the moment of a press, and the picture of the ring. |
+| `web/page` | The page's script: the microphone, the audio clock and the worklet, what the device keeps, and the picture of the ring. |
 | `web/e2e` | The scenes that a browser plays; `scripts/scene.sh` runs them. |
 | `crates/flooper-linux` | The Linux program: the window with its panel, and the sound card. |
 | `scripts/check.sh` | Runs what CI runs. |

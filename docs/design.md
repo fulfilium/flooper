@@ -157,7 +157,7 @@ bounce of the switch or a slip, and means nothing: what was begun goes on. One r
 for "Stop". A loop that short is a buzz and not a loop. It also bounds how many edges can be waiting.
 
 **A button acts when the finger comes down.** A person who plays in time presses in time, and the framework's click comes when the
-finger leaves. The page's script presses the button for the framework at the moment of the touch, and drops the click that
+finger leaves. The framework has a press for this since Prosopon #117, which acts at the touch, says its moment, and drops the click that
 follows, wherever it lands. So a press has one moment, and nothing that moved under the finger is pressed. This is so for the disc and for
 "Stop". The rest acts when the finger leaves, and so does the disc where the browser has to open the microphone or give back the
 sound: a browser takes only a whole press as the person's leave.
