@@ -95,17 +95,39 @@ mod script {
         }
     }
 
-    /// [`crate::kept::Held`] for the page's script.
+    /// [`crate::kept::Found`] for the page's script: the loop, or the sets to forget.
     #[wasm_bindgen]
-    pub struct Held(crate::kept::Held);
+    pub struct Found(crate::kept::Found);
 
-    /// The loop that `sets`, each as the device tells what it held, hold.
+    /// What `sets` hold, each as the device tells what it held.
     #[wasm_bindgen]
-    pub fn held(sets: &str) -> Result<Option<Held>, JsError> {
+    pub fn found(sets: &str) -> Result<Found, JsError> {
         let sets: Vec<Device> = prodrome_json::from_slice(sets.as_bytes())
             .map_err(|fault| JsError::new(&fault.to_string()))?;
-        Ok(crate::kept::Held::of(&sets).map(Held))
+        Ok(Found(crate::kept::Found::of(&sets)))
     }
+
+    #[wasm_bindgen]
+    impl Found {
+        #[wasm_bindgen(getter)]
+        pub fn cleared(&self) -> Vec<usize> {
+            match &self.0 {
+                crate::kept::Found::Cleared(sets) => sets.clone(),
+                crate::kept::Found::Loop(_) => Vec::new(),
+            }
+        }
+
+        pub fn held(self) -> Option<Held> {
+            match self.0 {
+                crate::kept::Found::Cleared(_) => None,
+                crate::kept::Found::Loop(held) => Some(Held(held)),
+            }
+        }
+    }
+
+    /// [`crate::kept::Held`] for the page's script.
+    #[wasm_bindgen]
+    pub struct Held(Box<crate::kept::Held>);
 
     #[wasm_bindgen]
     impl Held {

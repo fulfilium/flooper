@@ -67,6 +67,14 @@ impl Copy {
     }
 }
 
+/// What was kept last.
+pub enum Found {
+    /// No loop, or one that was cleared. These sets have a head and are to be forgotten in this order: an older loop goes first,
+    /// for it would be found if the head that cleared the last one went before it.
+    Cleared(Vec<usize>),
+    Loop(Box<Held>),
+}
+
 /// The loop that a device holds.
 pub struct Held {
     /// Which of the sets has it.
@@ -79,51 +87,61 @@ pub struct Held {
     pub samples: Vec<u8>,
 }
 
-impl Held {
-    /// The loop that was kept last. Nothing when there is none, or when it was cleared.
+impl Found {
+    /// A set without a head that finds its pieces is not told of: another tab may be writing to it.
     #[must_use]
-    pub fn of(sets: &[Device]) -> Option<Held> {
-        let heads = sets.iter().enumerate().flat_map(|(set, device)| {
-            let things: BTreeMap<String, &Thing> = device
-                .things()
-                .iter()
-                .filter_map(|thing| Some((name(thing)?, thing)))
-                .collect();
-            let heads: Vec<(usize, Head, Vec<u8>)> = device
-                .things()
-                .iter()
-                .filter_map(|thing| {
-                    let head: Head = prodrome_json::from_slice(thing.bytes()).ok()?;
-                    let pieces: Option<Vec<&[u8]>> = head
-                        .pieces
-                        .iter()
-                        .map(|name| things.get(name).map(|thing| thing.bytes()))
-                        .collect();
-                    Some((set, head, pieces?.concat()))
-                })
-                .collect();
-            heads
-        });
-        let (
-            set,
-            Head {
-                turn,
-                events,
-                pieces,
-            },
-            samples,
-        ) = heads.max_by_key(|(_, head, _)| (head.turn, head.events.len()))?;
+    pub fn of(sets: &[Device]) -> Found {
+        let mut heads: Vec<(usize, Head, Vec<u8>)> = sets
+            .iter()
+            .enumerate()
+            .flat_map(|(set, device)| {
+                let things: BTreeMap<String, &Thing> = device
+                    .things()
+                    .iter()
+                    .filter_map(|thing| Some((name(thing)?, thing)))
+                    .collect();
+                let heads: Vec<(usize, Head, Vec<u8>)> = device
+                    .things()
+                    .iter()
+                    .filter_map(|thing| {
+                        let head: Head = prodrome_json::from_slice(thing.bytes()).ok()?;
+                        let pieces: Option<Vec<&[u8]>> = head
+                            .pieces
+                            .iter()
+                            .map(|name| things.get(name).map(|thing| thing.bytes()))
+                            .collect();
+                        Some((set, head, pieces?.concat()))
+                    })
+                    .collect();
+                heads
+            })
+            .collect();
+        heads.sort_by_key(|(_, head, _)| (head.turn, head.events.len()));
+        let mut cleared: Vec<usize> = heads.iter().map(|(set, ..)| *set).collect();
+        cleared.dedup();
+        heads
+            .pop()
+            .and_then(Held::of)
+            .map_or(Found::Cleared(cleared), |held| Found::Loop(Box::new(held)))
+    }
+}
+
+impl Held {
+    /// The loop of this head, unless it was cleared.
+    fn of((set, head, samples): (usize, Head, Vec<u8>)) -> Option<Held> {
+        let Head {
+            turn,
+            events,
+            pieces,
+        } = head;
         let log = Log::parse(&events)?;
         let runs = log.runs();
-        let Phase::Stopped(looped) = Phase::of(&runs).reopened() else {
-            return None;
-        };
         Some(Held {
             set,
             copy: Copy { turn, pieces },
             rate: runs.last()?.opened.rate,
+            looped: Phase::of(&runs).reopened().looped()?,
             log,
-            looped,
             samples,
         })
     }
@@ -197,11 +215,39 @@ mod tests {
             let turned = turned.min(second.len());
             second.rotate_left(turned);
             let sets = [first, second].map(|things| Device::Clearable { things });
-            let held = Held::of(&sets).unwrap();
+            let Found::Loop(held) = Found::of(&sets) else { panic!("a loop is there") };
             prop_assert_eq!(held.set, usize::from(whole));
             prop_assert_eq!(held.looped.len.get(), if whole { 20_000 } else { 10_000 });
             let starts: Vec<u8> = held.samples.chunks(57_600).map(|piece| piece[0]).collect();
             prop_assert_eq!(starts, if whole { vec![5, 6, 7, 8] } else { vec![1, 2] });
         }
+    }
+
+    /// The page can end before it forgets the loop before. A clear is then the last word on both, and the older goes first.
+    #[test]
+    fn a_loop_that_was_cleared_brings_back_no_older_one() {
+        let kept = |copy: &mut Copy, session: &Session| -> Vec<Thing> {
+            let piece = copy.piece(vec![1; 57_600]).unwrap();
+            let head = copy.head(session.log().prints()).unwrap();
+            vec![thing(&piece), thing(&head)]
+        };
+        let mut one = Copy::default().next();
+        let first = kept(&mut one, &session(10_000));
+        let mut cleared = session(10_000);
+        let _ = cleared.press(Sample(20_000), Press::Stop);
+        let _ = cleared.press(Sample(30_000), Press::Clear);
+        let second = kept(&mut one.next(), &cleared);
+        let on_its_way = vec![second[0].clone()];
+        let forgets =
+            |sets: [&Vec<Thing>; 2]| match Found::of(&sets.map(|things| Device::Clearable {
+                things: things.clone(),
+            })) {
+                Found::Cleared(sets) => sets,
+                Found::Loop(_) => panic!("it was cleared"),
+            };
+        assert_eq!(forgets([&first, &second]), [0, 1]);
+        assert_eq!(forgets([&second, &first]), [1, 0]);
+        assert_eq!(forgets([&second, &on_its_way]), [0]);
+        assert_eq!(forgets([&on_its_way, &Vec::new()]), [0; 0]);
     }
 }

@@ -4,7 +4,7 @@
 
 import device from "../prosopon/device"
 import type { Named } from "../wire/generated/prosopon"
-import { Copy, type Held, held } from "./flooper.js"
+import { Copy, type Held, found } from "./flooper.js"
 
 export namespace keeping {
   /** The loop as the program knows it: how many recordings had begun, its pieces' places on the tapes, and its decisions. */
@@ -39,14 +39,31 @@ export namespace keeping {
       return mine
     }
     const both = async (): Promise<[Set, Set]> => [await opened(0), await opened(1)]
-    const found = (): Held | undefined => held(JSON.stringify(sets.map(set => set.device.held)))
+    // The loop that is held. One that was cleared is forgotten. A set without a head is left as it is, for another tab may be
+    // writing to it; whoever writes there next empties it before.
+    const look = async (): Promise<Held | undefined> => {
+      const last = found(JSON.stringify(sets.map(set => set.device.held)))
+      for (const which of last.cleared) if ((await forget(which as Which)) !== "Kept") break
+      return last.held()
+    }
+    // The device may refuse this too, as when it is full. The set then still has what it had.
+    const forget = async (which: Which): Promise<Came> => {
+      if (which === at) at = undefined
+      try {
+        await sets[which].device.forget()
+        return "Kept"
+      } catch (x) {
+        return x instanceof DOMException && x.name === "QuotaExceededError" ? "NoRoom" : "Barred"
+      } finally {
+        sets[which] = await opened(which)
+      }
+    }
 
-    let sets: [Set, Set] = await both()
-    const first = found()
     // The set that has the loop, and how many recordings of this visit are in it; none when the loop is another tab's.
-    let at = first?.set as Which | undefined
+    let at: Which | undefined
     let begun: number | undefined = 0
-    let copy = first?.copy() ?? new Copy()
+    let copy = new Copy()
+    let sets: [Set, Set] = await both()
     // What is being done, one after the other.
     let last: Promise<unknown> = Promise.resolve()
     const after = <V>(then: () => Promise<V>): Promise<V> => {
@@ -60,15 +77,14 @@ export namespace keeping {
       begun = undefined
       void after(async () => {
         sets = await both()
-        const theirs = found()
-        ;[at, copy] = [theirs?.set as Which | undefined, theirs?.copy() ?? copy]
+        await find()
       })
       elsewhere()
     }
-    const forget = async (which: Which): Promise<void> => {
-      if (which === at) at = undefined
-      await sets[which].device.forget()
-      sets[which] = await opened(which)
+    const find = async (): Promise<Held | undefined> => {
+      const held = await look()
+      ;[at, copy] = [held?.set as Which | undefined, held?.copy() ?? copy]
+      return held
     }
     const add = async (set: Set, thing: string | undefined): Promise<Came> => {
       if (thing === undefined) throw new Error("a thing has a name")
@@ -79,7 +95,10 @@ export namespace keeping {
     let wanted: Loop | undefined
     const move = async (loop: Loop, piece: Piece): Promise<Came> => {
       const to = at === 0 ? 1 : 0
-      if (sets[to].dirty) await forget(to)
+      if (sets[to].dirty) {
+        const came = await forget(to)
+        if (came !== "Kept") return came
+      }
       const set = sets[to]
       const next = copy.next()
       for (const place of loop.pieces) {
@@ -96,10 +115,8 @@ export namespace keeping {
       return "Kept"
     }
 
-    // What was cleared, and what was not written to its end.
-    if (first === undefined) for (const which of [0, 1] as const) if (sets[which].dirty) await forget(which)
     return {
-      held: first,
+      held: await find(),
       keep: (loop, piece) => {
         wanted = loop
         return after(async () => {

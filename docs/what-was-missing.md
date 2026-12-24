@@ -254,6 +254,14 @@ change and gave the same samples, so what follows is about what stands around a 
 - **Did:** the page presses "Play" when the tape is full.
 - **Would serve:** a sentence in section 14 of the machines note: what a log's fold takes from the time has to be written down before the clock ends.
 
+### 25. A set that cannot be forgotten throws
+
+- **Wanted:** to empty a set before a loop is written to it, and to tell the person when the device refuses that.
+- **Looked:** `device.ts`. `keep` answers "Kept", "NoRoom" or "Barred". `forget` promises nothing, and rejects with the browser's own exception. It also
+  calls `restart` when it failed, as when it did it. The page waited for an answer that never came, and said "not kept yet" from then on.
+- **Did:** caught it in `keeping.ts`, and told a full device from the rest by the name of the exception, as `device.ts` does inside.
+- **Would serve:** `forget: () => Promise<Keeping>`, with the same three answers.
+
 ## What this adds to the list of lalia
 
 - **Its 12, a press has no time.** The looper needs two things of a press that its page is not told: when the finger came down,

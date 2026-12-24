@@ -41,8 +41,17 @@ export class Held {
   samples(): Uint8Array
 }
 
-/** The loop that these sets hold, each as the device tells what it held. */
-export function held(sets: string): Held | undefined
+/** What was kept last. */
+export class Found {
+  private constructor()
+  /** The sets that have a loop that was cleared, in the order to forget them in. */
+  readonly cleared: Uint32Array
+  /** Gives the loop, once; nothing when there is none. */
+  held(): Held | undefined
+}
+
+/** What these sets hold, each as the device tells what it held. */
+export function found(sets: string): Found
 
 /** The program, as the host's `run.Module` reads it. */
 export class FlooperPage extends Program {}

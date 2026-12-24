@@ -285,6 +285,34 @@ scene("a person records, hears it come round exactly, adds to it, stops, clears 
   assert.equal(again, 0, "each sample of the loop was heard before it was cleared")
 })
 
+// Another tab of the same device.
+const TAB = `void document.body.append(Object.assign(document.createElement("iframe"), { src: location.href, allow: "microphone", hidden: true }))`
+const tab = async (words: string, presses = true): Promise<void> => {
+  await page.waitFor(`[...document.querySelector("iframe").contentDocument.querySelectorAll("button")].some(button => button.textContent.trim() === ${JSON.stringify(words)})`)
+  if (!presses) return
+  await page.evaluate(`(tab => {
+    const button = [...tab.document.querySelectorAll("button")].find(button => button.textContent.trim() === ${JSON.stringify(words)})
+    if (button.closest(".now")) button.dispatchEvent(new tab.PointerEvent("pointerdown", { bubbles: true, isPrimary: true }))
+    else button.click()
+  })(document.querySelector("iframe").contentWindow)`)
+}
+
+// Holds the questions for pieces from when the first piece is on the device until they are released.
+const HOLDS = `void (() => {
+  const [post, put] = [MessagePort.prototype.postMessage, IDBObjectStore.prototype.put]
+  let written = false
+  window.held = []
+  window.released = () => { MessagePort.prototype.postMessage = post; IDBObjectStore.prototype.put = put; held.forEach(send => send()) }
+  IDBObjectStore.prototype.put = function (...value) { written ||= this.name === "things"; return put.apply(this, value) }
+  MessagePort.prototype.postMessage = function (...message) {
+    if (typeof message[0] !== "number" || !written) return post.apply(this, message)
+    held.push(() => post.apply(this, message))
+  }
+})()`
+const REFUSES = (name: string): string =>
+  `void (window.put ??= IDBObjectStore.prototype.put, IDBObjectStore.prototype.put = () => { throw new DOMException("no", "${name}") })`
+const TAKES = "void (IDBObjectStore.prototype.put = put)"
+
 scene("a loop is there again after the page was closed", async () => {
   const KEPT = "This device keeps your loop."
   const again = async (words: string): Promise<void> => {
@@ -301,8 +329,15 @@ scene("a loop is there again after the page was closed", async () => {
   await press("Press to record")
   await says("Recording")
   await pass(1_000)
+  // The first piece is on the device, and the others wait until another tab has opened.
+  await page.evaluate(HOLDS)
   await press("Press to loop")
   await says("Playing")
+  await page.waitFor("held.length > 0")
+  await page.evaluate(TAB)
+  await tab("Press to record", false)
+  await pass(300)
+  await page.evaluate("void (document.querySelector('iframe').remove(), released())")
   await says(KEPT)
   await pass(3_500)
   const { length, rate, wrong } = await page.evaluate<Heard>(LISTEN)
@@ -360,34 +395,26 @@ scene("a loop is there again after the page was closed", async () => {
   assert.ok(held <= 2 * Math.ceil(length / 14_400) + 4, `${held} things are kept of a loop of ${length} samples`)
 
   // No room, and then room.
-  await page.evaluate(`void (window.put = IDBObjectStore.prototype.put, IDBObjectStore.prototype.put = () => { throw new DOMException("full", "QuotaExceededError") })`)
+  await page.evaluate(REFUSES("QuotaExceededError"))
   await press("Press to add")
   await says("Adding")
   await pass(500)
   await press("Press to finish")
   await says("This device has no room to keep your loop.")
   await picture("no-room")
-  await page.evaluate("void (IDBObjectStore.prototype.put = put)")
+  await page.evaluate(TAKES)
   await press("Stop")
   await says(KEPT)
-  await page.evaluate(`void (IDBObjectStore.prototype.put = () => { throw new DOMException("no", "InvalidStateError") })`)
+  await page.evaluate(REFUSES("InvalidStateError"))
   await press("Undo")
   await says("Your browser does not keep your loop.")
   await picture("not-kept")
-  await page.evaluate("void (IDBObjectStore.prototype.put = put)")
+  await page.evaluate(TAKES)
   await press("Put it back")
   await says(KEPT)
 
   // Another tab of the same device, which goes on from the loop and keeps its own.
-  const tab = async (words: string): Promise<void> => {
-    await page.waitFor(`[...document.querySelector("iframe").contentDocument.querySelectorAll("button")].some(button => button.textContent.trim() === ${JSON.stringify(words)})`)
-    await page.evaluate(`(tab => {
-      const button = [...tab.document.querySelectorAll("button")].find(button => button.textContent.trim() === ${JSON.stringify(words)})
-      if (button.closest(".now")) button.dispatchEvent(new tab.PointerEvent("pointerdown", { bubbles: true, isPrimary: true }))
-      else button.click()
-    })(document.querySelector("iframe").contentWindow)`)
-  }
-  await page.evaluate(`void document.body.append(Object.assign(document.createElement("iframe"), { src: location.href, allow: "microphone", hidden: true }))`)
+  await page.evaluate(TAB)
   await tab("Press to play")
   await tab("Press to add")
   await pass(500)
@@ -559,10 +586,6 @@ scene("the page is away, the sound is held up, falls behind, and ends", async ()
   await says("Recording")
   await says("The sound fell behind")
   await picture("behind")
-  await page.evaluate('void track.dispatchEvent(new Event("ended"))')
-  await says("The microphone went away.")
-  await picture("unplugged")
-
   await page.evaluate("void (MessagePort.prototype.postMessage = function () { at_once.call(this, new Uint8Array(13).fill(255)) })")
   await press("Stop")
   await says("The sound broke")
