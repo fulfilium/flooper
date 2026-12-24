@@ -269,7 +269,7 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
 /// Why the loop is not on the device, and one thing to do.
 fn lacks(place: Place) -> Option<[&'static str; 2]> {
     match place {
-        Place::Here | Place::Leaving | Place::Kept => None,
+        Place::Here | Place::Leaving(_) | Place::Kept => None,
         Place::NoRoom => Some([
             "This device has no room to keep your loop.",
             "Free some space and press again, or your last recording is gone when you close the page.",

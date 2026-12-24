@@ -68,6 +68,8 @@ pub struct Sounding {
     pub memory: Memory,
     pub clicks: Clicks,
     pub place: Place,
+    /// How often the device was asked to keep the loop.
+    asked: u32,
 }
 
 /// Where the loop is, as it stands now.
@@ -75,8 +77,8 @@ pub struct Sounding {
 pub enum Place {
     /// On the page alone.
     Here,
-    /// On its way to the device.
-    Leaving,
+    /// On its way to the device, which was asked this ask.
+    Leaving(u32),
     /// On the device too.
     Kept,
     /// The device has no room for it.
@@ -184,7 +186,7 @@ pub enum Msg {
     Broke,
     Late,
     Kept(Memory),
-    /// The device answered about the loop as it was after so many recordings.
+    /// The device answered this ask to keep the loop.
     Placed(u32, Place),
     /// Move the last layer by ear to where it lies on a device that is this late, and take this device for one.
     Move(Late),
@@ -206,7 +208,7 @@ pub enum Ask {
     Fills(Sample),
     Now(Sample),
     Kept,
-    /// Whether the loop is kept, as it is after so many recordings.
+    /// Whether the loop is kept, by the number of the ask.
     Placed(u32),
 }
 
@@ -277,6 +279,7 @@ impl Sounding {
             memory: Memory::Unknown,
             clicks: Clicks::NotPlayed,
             place: Place::Kept,
+            asked: 0,
         }
     }
 
@@ -325,26 +328,27 @@ impl Sounding {
         };
         let same = before.reopened() == after.reopened();
         match self.place {
-            Place::Leaving | Place::Kept if same => return None,
-            Place::Leaving
+            Place::Leaving(_) | Place::Kept if same => return None,
+            Place::Leaving(_)
             | Place::Kept
             | Place::Here
             | Place::NoRoom
             | Place::Barred
             | Place::Elsewhere => {}
         }
-        self.place = Place::Leaving;
-        let begun = self.session.begun();
+        self.asked += 1;
+        self.place = Place::Leaving(self.asked);
         let body = Parcel::Loop {
-            begun,
+            begun: self.session.begun(),
             pieces: pieces(looped.len),
             events: self.session.log().prints(),
         };
-        Some(post(Ask::Placed(begun), KEEP, body))
+        Some(post(Ask::Placed(self.asked), KEEP, body))
     }
 
-    fn placed(&mut self, begun: u32, place: Place) {
-        if begun == self.session.begun() && self.place == Place::Leaving {
+    /// The answer to an ask. The loop has changed since every ask but the last.
+    fn placed(&mut self, asked: u32, place: Place) {
+        if self.place == Place::Leaving(asked) {
             self.place = place;
         }
     }
@@ -492,8 +496,8 @@ impl Program for Flooper {
                 sounding.memory = memory;
                 Vec::new()
             }),
-            Msg::Placed(begun, place) => model.sounding(|sounding| {
-                sounding.placed(begun, place);
+            Msg::Placed(asked, place) => model.sounding(|sounding| {
+                sounding.placed(asked, place);
                 Vec::new()
             }),
             Msg::Move(late) => {
@@ -634,18 +638,18 @@ fn heard(input: Input<viewtree::Text>) -> Option<Msg> {
             Answer::Refused { .. } | Answer::Unreached => Memory::Forgets,
         })),
         Input::Answered {
-            ask: Ask::Placed(begun),
+            ask: Ask::Placed(asked),
             answer,
         } => match answer {
             Answer::Refused { status, .. } if status == GONE => None,
             Answer::Refused { status, .. } if status == FULL => {
-                Some(Msg::Placed(begun, Place::NoRoom))
+                Some(Msg::Placed(asked, Place::NoRoom))
             }
             Answer::Refused { status, .. } if status == TAKEN => {
-                Some(Msg::Placed(begun, Place::Elsewhere))
+                Some(Msg::Placed(asked, Place::Elsewhere))
             }
-            Answer::Refused { .. } | Answer::Unreached => Some(Msg::Placed(begun, Place::Barred)),
-            Answer::Done { .. } => Some(Msg::Placed(begun, Place::Kept)),
+            Answer::Refused { .. } | Answer::Unreached => Some(Msg::Placed(asked, Place::Barred)),
+            Answer::Done { .. } => Some(Msg::Placed(asked, Place::Kept)),
         },
         Input::Heard {
             ask: Stream::Sound,
@@ -683,7 +687,64 @@ impl Hosted for Flooper {
 
 #[cfg(test)]
 mod tests {
-    use super::Trouble;
+    use std::num::NonZeroU32;
+
+    use proptest::prelude::*;
+    use viewtree::Program;
+
+    use super::*;
+
+    fn placed(model: &Model) -> Place {
+        match &model.stage {
+            Stage::Sounding(sounding) => sounding.place,
+            Stage::Silent(..) | Stage::Broken => panic!("it sounds"),
+        }
+    }
+
+    /// The asks to keep the loop that are among `effects`.
+    fn asks(effects: &[Effect]) -> Vec<u32> {
+        let asked = |effect: &Effect| match effect {
+            Effect::Post {
+                ask: Ask::Placed(asked),
+                ..
+            } => Some(*asked),
+            _ => None,
+        };
+        effects.iter().filter_map(asked).collect()
+    }
+
+    proptest! {
+        /// A layer is undone while it is still on its way to the device. Whatever the two answers are, and in whichever order
+        /// they come, the place is what the device said of the loop without the layer.
+        #[test]
+        fn the_place_is_what_the_last_ask_was_answered(
+            answers in proptest::sample::subsequence(vec![Place::Kept, Place::NoRoom, Place::Barred, Place::Elsewhere], 2).prop_shuffle(),
+            swapped: bool,
+        ) {
+            let (mut model, _) = Flooper::init(Before(Log::default()));
+            let begun = Begun {
+                opened: Opened { rate: Rate(NonZeroU32::new(48_000).unwrap()), began: Wall(0) },
+                heard: Sample(0),
+                late: Late::NONE,
+            };
+            Flooper::update(&mut model, Msg::Begin(Press::Record));
+            Flooper::update(&mut model, Msg::Began(begun));
+            let mut asked = Vec::new();
+            for (at, press) in [(10_000, Press::Play), (20_000, Press::Overdub), (30_000, Press::Play), (40_000, Press::Undo)] {
+                asked.extend(asks(&Flooper::update(&mut model, Msg::Decide(press, Sample(at)))));
+            }
+            let [_, layer, undone] = asked[..] else { panic!("{asked:?}") };
+            let mut told = [(layer, answers[0]), (undone, answers[1])];
+            if swapped {
+                told.reverse();
+            }
+            for (asked, place) in told {
+                Flooper::update(&mut model, Msg::Placed(asked, place));
+                prop_assert!(asked == undone || placed(&model) != place);
+            }
+            prop_assert_eq!(placed(&model), answers[1]);
+        }
+    }
 
     /// Nothing takes the place of a microphone that went away, and it takes the place of all else.
     #[test]
