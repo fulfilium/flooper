@@ -211,7 +211,34 @@ device's, so the next layers take it and the device keeps it, as it keeps the nu
 had never been undone: for decisions that come up to a second late, while the layer's end still comes in, and with another layer after it. A
 layer that is moved lies as many samples further as the number is less, and the loop under it stays.
 
-**The loop kept on the device** is the next pull request. It waits for the place that Prosopon is making for what a program keeps.
+### What is kept on the device
+
+**What is kept is the loop as it stands, and not its history.** A set of Prosopon's `device` only grows, and all of it is read when the page
+opens. A looper makes up to 23 MB with each layer and throws most of it away, so one set for all would grow without limit. There are two
+sets, and one loop in one of them.
+
+**A set holds a loop when it holds its last thing.** The things of a set are the pieces of the two tapes, 16,384 samples each, and then the *loop*: the
+decisions of the log, the rate, and the names of the pieces. The loop is asked for last. A set without it is a
+write that did not end, and is nothing. So a page that is closed in the middle comes back with the loop before.
+
+**When.** A recording or a layer is kept when the last of it has come in. The audio thread gives its tapes out in pieces, one for each permission, as
+everything crosses. If another layer begins meanwhile, that copy is given up, and the next one has all of it. When the browser has the
+loop, the other set is forgotten. "Undo", "Put it back", "Clear", "Earlier" and "Later" change no sample, so they add one small thing to the set.
+
+**Coming back.** The first picture has the ring and "Stopped", for the flags hold what the device held. The first press asks for the microphone as
+always, opens the clock at the rate of the loop, gives the tapes to the audio thread, and plays. A recording at one rate cannot sound right at
+another, so the loop says the rate and not the browser. The log opens a new run, and the fold of it is the loop, stopped.
+
+**What can go wrong**, a line for each. *No room:* "This device has no room to keep the loop. It is gone when you close the page, unless you free some
+space." *The browser keeps nothing:* "Your browser does not keep the loop. It is gone when you close the page." *Another tab began a loop
+of its own:* "Another tab keeps its loop now, and not this one."
+
+**The laws.** The pieces of a tape, put together, are the tape. A session that is closed and opened gives the samples and the loop that it had. A set
+that lacks a piece is no loop.
+
+**The five questions.** *Meaning:* a value that outlives the page. *Already there:* `device`, for the bytes and the answer; the log, for
+the state. *Law:* open after close is the identity. *By construction:* only the last thing makes a set a loop. *What goes:* `localStorage` and
+the number in it, which becomes a thing of the set as well.
 
 ## In time
 
