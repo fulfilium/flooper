@@ -187,6 +187,17 @@ impl<P: PartialEq> Keyboards<P> {
         })
     }
 
+    /// All that is held is let go, and what the keyboards had set is forgotten. They are listened to as before.
+    pub fn let_go(&self) -> impl Iterator<Item = Told> {
+        let lines = (0..).map(Line).zip(&self.0);
+        lines.filter_map(|(line, slot)| {
+            slot.as_ref().map(|_| Told {
+                line,
+                what: What::Leaves,
+            })
+        })
+    }
+
     /// All are gone.
     pub fn clear(&mut self) -> impl Iterator<Item = Told> {
         let lines = (0..).map(Line).zip(&mut self.0);

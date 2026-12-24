@@ -295,6 +295,15 @@ impl Phase {
         after.unwrap_or(now)
     }
 
+    /// Whether something is recorded.
+    #[must_use]
+    pub fn records(self) -> bool {
+        match self {
+            Phase::Recording { .. } | Phase::Overdubbing { .. } => true,
+            Phase::Empty(_) | Phase::Stopped(_) | Phase::Playing { .. } => false,
+        }
+    }
+
     /// The loop this phase holds, if it holds one.
     #[must_use]
     pub fn looped(self) -> Option<Loop> {
@@ -564,6 +573,11 @@ impl Session {
     /// From the next decision on, the person plays this.
     pub fn choose(&mut self, plays: Instrument) {
         self.plays = plays;
+    }
+
+    #[must_use]
+    pub fn plays(&self) -> Instrument {
+        self.plays
     }
 
     /// From the next decision on, the microphone is late by `late`.
