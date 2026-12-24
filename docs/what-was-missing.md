@@ -1,48 +1,143 @@
 # What was missing
 
-This is the list of places where writing this looper needed a guess, a look into a library's source, a piece written by
-hand that looks general, or a way around something. It is kept from the first hour, and part 5 of the work puts it in
-the order of cost. The revisions are Prosopon `5f57988` and Prodrome `05eb80f`.
+This is the list of places where writing this looper needed a guess, a look into a library's source, a piece written by hand that looks general, or a
+way around something. It was kept from the first hour, and is now in the order of cost: first what a person would have heard, then what had to be
+written, then what had to be looked up. A number is the name of an entry and not its place, because the libraries' own pull requests name them.
 
-Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The chat
-[lalia](https://github.com/fulfilium/lalia) keeps [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md).
-What stands there is not repeated here: the last section names its numbers and says what a looper adds.
+Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
+and Prodrome `05eb80f`. Nine of the 28 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+[a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
+names its numbers and says what a looper adds.
 
-## Bringing the crate here
+## From the README to a first loop that sounded
 
-Nothing had to be made public. The crate used only public items of `clocked`, `scene` and the Prodrome, and two lines of
-its `Cargo.toml` changed. What was missing is around it.
+An hour and forty minutes lay between the first commit and the one with a loop that came round in a browser, and that flatters the libraries. The looper did not begin
+at a README: its audio machine, its laws and its log came from Prosopon, where they ran as a Linux program. They ran in a browser's audio thread without a
+change, which is the best that this list has to say. Prosopon's README led in one step to a counter, and then to nothing: it had one line on `clocked`, the
+note behind it said that the browser host was still to be built, and no document said that a page and a sound are two clocks. So the time went
+into finding that out from the source of `clocked`, into a crate that carried a queue over a message port, and into presses that were 40 ms
+late while every law was green. Of the Prodrome's README I can say less, because the log came with the crate, so nobody here walked that way. And "sounded"
+is a claim about samples: a scene read them from the browser's output, with a file for a microphone. No person has told me yet
+what they heard. **What would have halved the way** is two things that exist today because of it, section 14 of the machines note ("How a page and a sound
+meet") and the buffer across a port, and a third that does not: a page of the size of the counter that records and plays one sound, with its
+worklet, its build and its scene. A page has the counter to start from, and a page that sounds has only this looper, which is far too large for that.
 
-### 1. The flake builds a page for an outside application, and no program
+## What a library would do first
 
-- **Wanted:** `nix build` of a Linux program, built as Prosopon builds its own.
-- **Looked:** `docs/DESIGN.md`, "An application outside this repository", and `flake.nix`. `lib` holds `wasmOf` and
-  `pageOf`. The build of flooper stands beside them, and uses values that `lib` does not give.
-- **Did:** took `crane` as an input that follows Prosopon's, and wrote the build again in this flake.
-- **Would serve:** `lib.${system}.programOf { crate, src, buildInputs, libraries }`, where `libraries` are the ones that a
-  program opens when it starts.
+Of what is still open, in this order:
 
-### 2. The revision of the Prodrome has to be copied by eye
+1. **A kept thing that is replaced**, with names that can be read and a `forget` that answers: 21, 22 and 25 are one change.
+2. **A runner that is told the device's sample**: 19.
+3. **Effects and inputs of the program's own**: 13 and 17 are one parameter.
+4. **A time that says whose it is**: 7.
+5. **A module and a script for a worklet, and a Linux program, from the flake**: 9 and 1.
 
-- **Wanted:** the Prodrome that this Prosopon pins, as the rule for applications asks.
-- **Looked:** the README, `docs/DESIGN.md`, the flake's outputs. It stands only in Prosopon's `Cargo.toml`.
-- **Did:** opened that file and copied the revision. With another one, cargo takes both without a word, and the first sign is
-  a type that does not match itself.
-- **Would serve:** Prosopon exports the crate (`pub use prodrome` in `prosopon-store`, say), so that an application names one
-  revision.
+## What a person would have heard, or lost
 
-### 3. Each repository writes its own check
+Each of these made a loop that was late, wrong or gone, and no law of the libraries saw it.
 
-- **Wanted:** one command that runs what CI runs.
-- **Looked:** Prosopon's `scripts/check.sh` and lalia's.
-- **Did:** copied lalia's, which was itself made from Prosopon's, with the steps of the workflow around the matrix. This is
-  the third copy.
-- **Would serve:** `apps.check` in Prosopon's flake, which reads the matrix of the repository that it is run in.
+| | What it cost | |
+|---|---|---|
+| 5 | Every press some 40 ms late, while every law was green. | Served |
+| 19 | Presses up to 29 ms late on a busy machine, found by CI. | Open |
+| 6 | A slow message made a longer loop. `Tape::turn`, which takes back what came late, is still the looper's. | Served |
+| 21 | `keeping.ts`, 132 lines, and a good part of `kept.rs`. Three faults came from there being two sets, and each was found by reading. | Open |
+| 24 | A loop of a minute was gone after closing. | Open |
+| 7 | The hand of the Linux window stood still, and the log compared samples of two clocks. | Open |
+| 25 | A page that said "not kept yet" for good. | Open |
 
-## The audio thread of a browser
+### 5. No document says how a page meets a clock that is not its own
 
-These come from the trial that [`design.md`](design.md) tells of. The looper's audio machine ran in an `AudioWorklet` with no
-change and gave the same samples, so what follows is about what stands around a machine.
+- **Wanted:** to know who decides, who stamps and who is told when a page has a sound.
+- **Looked:** the machines note, §1, §8 and §13. It names the bridge between clocks and says that the browser host is not
+  built. `docs/DESIGN.md` has no word on it.
+- **Did:** wrote the answer in [`design.md`](design.md), "How a page and a sound meet".
+- **Would serve:** that section in Prosopon's documents. Part 2 built it, and found two things that it did not say. A clock that
+  is held up makes no samples while the page's clock goes on. And a machine's tick 0 is not the browser's sample 0: a worklet
+  begins some 40 ms after the clock that it is on. Without the second, every press was late by that much, and the loop still
+  came round exactly, so no law of the machine saw it.
+- **Served** by Prosopon #115: section 14 of the machines note. Two sentences of it are not what the looper shows; see 19 and 20.
+
+### 19. A block can be left out, and a driver counts only the blocks it gets
+
+- **Wanted:** the sample that a person hears at a press is the looper's own sample of that number.
+- **Looked:** `Runner::run`. It numbers the samples it is asked for. Nothing says what a driver owes when the device's clock goes on
+  without asking. Chromium does so just after an audio node's first block: up to ten blocks were left out on a busy machine, and each press of
+  that visit then stood up to 29 ms from where it was heard. A scene that compares the press with the samples found it, on CI.
+- **Did:** the worklet compares its count with the browser's `currentFrame`, and `Driver::miss` runs the blocks between, with no microphone and
+  for nobody's ears (`worklet.js`, `stepped.rs`).
+- **Would serve:** a `Runner` that is told the device's sample with each block, and runs the ticks between. With it, a sentence on what a machine's
+  inputs hold in ticks that no driver filled.
+
+### 6. A press has no sample
+
+- **Wanted:** the same presses to give the same samples on two drivers.
+- **Looked:** the machines note, §4, which proposes `At`, the tick at which a press takes effect, and says that it waits
+  for flooper.
+- **Did:** in the trial, gave each press at the same block on both sides. In the crate as it is, a press takes effect when it
+  is taken out of the queue, so a slow message makes a longer loop. Since part 2 a press carries its sample, and the looper
+  takes back what it did after that sample (`Tape::turn` in `sound.rs`).
+- **Would serve:** `At<C, T>`: a value with the time of `C` at which it holds, and a queue whose reader takes each value as of
+  its time. This is lalia's 12 on another clock: there a press has no instant, here it has no sample.
+- **Served** by Prosopon #115: `Read::pop_if`, with which a machine takes a value when it is due. What came late is still the application's to mend.
+
+### 21. What the device keeps only grows, and a loop is replaced
+
+- **Wanted:** to keep the loop as it stands: up to 23 MB, all of it other after a layer.
+- **Looked:** `prosopon::kept` and `web/src/prosopon/device.ts`. A set is a union, which is right for facts and needs no lock. The one way to make it
+  smaller is to forget all of it, and a page that dies between "forget" and "keep" has nothing. `device.open` reads all of a set, so what was
+  thrown away is paid for at each opening.
+- **Did:** two sets, and the loop in one of them (`web/page/keeping.ts`, 130 lines). The other gets the next loop, a head that names its pieces last,
+  and then the first set is forgotten. `forget` starts every tab again, so the script opens the set anew, and has to tell its own "forget" from
+  that of another tab. The handlers of `Effect::Keep` know one set, so it goes by a `Post`.
+- **Would serve:** `keep(things)` with a thing that names the others, and a sweep of what no such thing names: a root, as a store of objects has. "The
+  greatest root holds, and what it does not reach may go" is one more law on the same set, and it is atomic in the one transaction that writes it.
+
+### 24. A state that only the time changed is lost with its clock
+
+- **Wanted:** the fold of the log to be the loop, at any later visit.
+- **Looked:** my own `Phase::by`: a recording that filled the tape plays from there on, as a function of the time. The log had "Record" and nothing after it,
+  and the laws agreed, for they all asked at a time. When the page was opened again there was no time to ask at, and the loop of a minute was gone. The scene
+  that keeps such a loop found it.
+- **Did:** the page presses "Play" when the tape is full.
+- **Would serve:** a sentence in section 14 of the machines note: what a log's fold takes from the time has to be written down before the clock ends.
+
+### 7. A time does not say whose it is
+
+- **Wanted:** to sample a reading of the audio clock at a frame.
+- **Looked:** `scene::Time`. It is "a time in seconds from the start of the run", for every clock.
+- **Did:** met the same fault in the log. It kept samples of two sessions, whose clocks both began at 0, and they could be
+  compared. Now a log is a list of runs, and a sample is read only in its run (`Run` in `log.rs`). And `heard.rs` is the one way
+  from the page's clock to the looper's. The Linux window had the fault: it stamped a reading with the time since the first sample
+  and sampled it at the time since the window was made. The compiler had nothing to object, and the meter and the hand stood
+  still between two readings when the window began later.
+- **Would serve:** `Time<C>`, made from a tick of `C`, and one way from `Time<A>` to `Time<B>`: a pair of readings of both
+  clocks at one moment, which is what a browser's `getOutputTimestamp` gives.
+
+### 25. A set that cannot be forgotten throws
+
+- **Wanted:** to empty a set before a loop is written to it, and to tell the person when the device refuses that.
+- **Looked:** `device.ts`. `keep` answers "Kept", "NoRoom" or "Barred". `forget` promises nothing, and rejects with the browser's own exception. It also
+  calls `restart` when it failed, as when it did it. The page waited for an answer that never came, and said "not kept yet" from then on.
+- **Did:** caught it in `keeping.ts`, and told a full device from the rest by the name of the exception, as `device.ts` does inside.
+- **Would serve:** `forget: () => Promise<Keeping>`, with the same three answers.
+
+## What had to be written by hand
+
+Nothing was wrong here, but the piece is general, and it stands in this repository or stood in it.
+
+| | What it cost | |
+|---|---|---|
+| 4 | A crate of 215 lines, written in part 2 and deleted in part 4. | Served |
+| 11 | A part of that crate: a type beside each end, and a value that waited in two places. | Served |
+| 10 | `ring.ts`, 74 lines. | Open |
+| 9 | The build of the module, and a script of 67 lines that nothing checks. | Open |
+| 1 | The build of the Linux program, and `crane` as an input. | Open |
+| 13 | Paths and status numbers in place of types, on both sides. | Open |
+| 17 | The same for what comes in. | Open |
+| 28 | `keys.ts`, 16 lines. | Open |
+| 26 | One function for each of eight presses. | Open |
+| 16 | A canvas that is looked for at each frame. | Open |
 
 ### 4. A buffer ends where the memory ends
 
@@ -61,51 +156,22 @@ change and gave the same samples, so what follows is about what stands around a 
   machine has popped the value, and mine when the value was in the queue, so a decision that waits for its sample now holds its
   place.
 
-### 5. No document says how a page meets a clock that is not its own
+### 11. A new kind of buffer cannot be made outside `clocked`
 
-- **Wanted:** to know who decides, who stamps and who is told when a page has a sound.
-- **Looked:** the machines note, §1, §8 and §13. It names the bridge between clocks and says that the browser host is not
-  built. `docs/DESIGN.md` has no word on it.
-- **Did:** wrote the answer in [`design.md`](design.md), "How a page and a sound meet".
-- **Would serve:** that section in Prosopon's documents. Part 2 built it, and found two things that it did not say. A clock that
-  is held up makes no samples while the page's clock goes on. And a machine's tick 0 is not the browser's sample 0: a worklet
-  begins some 40 ms after the clock that it is on. Without the second, every press was late by that much, and the loop still
-  came round exactly, so no law of the machine saw it.
-- **Served** by Prosopon #115: section 14 of the machines note. Two sentences of it are not what the looper shows; see 19 and 20.
+- **Wanted:** a buffer whose writing end is a port, with the ends that the kit's own buffers have.
+- **Looked:** `clocked::buffer`. The kind of a buffer and the making of its ends are private.
+- **Did:** a type of my own beside each end. The worklet moves a value from the port into a `Queue` before each block, so a value
+  waits in two places.
+- **Would serve:** the trait of a buffer's kind in public, with its law, or the port among the kinds that exist.
+- **Served** by Prosopon #115: the port is one of the kit's own, and a value waits in the reader's queue alone.
 
-### 6. A press has no sample
+### 10. A scene has no line at an angle
 
-- **Wanted:** the same presses to give the same samples on two drivers.
-- **Looked:** the machines note, §4, which proposes `At`, the tick at which a press takes effect, and says that it waits
-  for flooper.
-- **Did:** in the trial, gave each press at the same block on both sides. In the crate as it is, a press takes effect when it
-  is taken out of the queue, so a slow message makes a longer loop. Since part 2 a press carries its sample, and the looper
-  takes back what it did after that sample (`Tape::turn` in `sound.rs`).
-- **Would serve:** `At<C, T>`: a value with the time of `C` at which it holds, and a queue whose reader takes each value as of
-  its time. This is lalia's 12 on another clock: there a press has no instant, here it has no sample.
-- **Served** by Prosopon #115: `Read::pop_if`, with which a machine takes a value when it is due. What came late is still the application's to mend.
-
-### 7. A time does not say whose it is
-
-- **Wanted:** to sample a reading of the audio clock at a frame.
-- **Looked:** `scene::Time`. It is "a time in seconds from the start of the run", for every clock.
-- **Did:** met the same fault in the log. It kept samples of two sessions, whose clocks both began at 0, and they could be
-  compared. Now a log is a list of runs, and a sample is read only in its run (`Run` in `log.rs`). And `heard.rs` is the one way
-  from the page's clock to the looper's. The Linux window had the fault: it stamped a reading with the time since the first sample
-  and sampled it at the time since the window was made. The compiler had nothing to object, and the meter and the hand stood
-  still between two readings when the window began later.
-- **Would serve:** `Time<C>`, made from a tick of `C`, and one way from `Time<A>` to `Time<B>`: a pair of readings of both
-  clocks at one moment, which is what a browser's `getOutputTimestamp` gives.
-
-### 8. No law says that a block may be cut anywhere
-
-- **Wanted:** to say in the kit's words why 128 samples at a time are the same as 256.
-- **Looked:** `clocked::laws`. Each law steps one tick at a time or runs a whole input. A machine may override `run`, and
-  nothing checks that its override ignores where the blocks end.
-- **Did:** compared the two outputs in the trial.
-- **Would serve:** `laws::blocks_join(make, input, cuts)`: running the parts one after another is running the whole.
-- **Served** by Prosopon #111, as `clocked::laws::blocks_join`. The looper's own law stays beside it: its decisions arrive between two blocks,
-  through a queue, and a law over one machine and its input has no place for that.
+- **Wanted:** a ring of 180 bars round a button.
+- **Looked:** `scene::Item`: a rectangle that stands upright, a layer, or a group. A group turns its rectangle, and is a box on
+  the heap with a scene of its own, for each bar in each frame. No `Canvas` of the kit draws on a browser's page.
+- **Did:** drew the ring by hand on a 2D canvas (`web/page/ring.ts`, 80 lines). Rust answers how loud each bar is.
+- **Would serve:** `Item::Fill` with a `Frame`, as a group has it, and a `Canvas` over a browser's 2D context.
 
 ### 9. A module for a worklet has another shape than a module for a page
 
@@ -117,34 +183,14 @@ change and gave the same samples, so what follows is about what stands around a 
   hands it to the worklet, which has no `fetch` and no `TextDecoder`.
 - **Would serve:** `wasmOf { bindgen = false; }`, `pageOf { scripts = [ "main.ts" "worklet.ts" ] }`, and the worklet's few types in the framework.
 
-### 10. A scene has no line at an angle
+### 1. The flake builds a page for an outside application, and no program
 
-- **Wanted:** a ring of 180 bars round a button.
-- **Looked:** `scene::Item`: a rectangle that stands upright, a layer, or a group. A group turns its rectangle, and is a box on
-  the heap with a scene of its own, for each bar in each frame. No `Canvas` of the kit draws on a browser's page.
-- **Did:** drew the ring by hand on a 2D canvas (`web/page/ring.ts`, 80 lines). Rust answers how loud each bar is.
-- **Would serve:** `Item::Fill` with a `Frame`, as a group has it, and a `Canvas` over a browser's 2D context.
-
-### 11. A new kind of buffer cannot be made outside `clocked`
-
-- **Wanted:** a buffer whose writing end is a port, with the ends that the kit's own buffers have.
-- **Looked:** `clocked::buffer`. The kind of a buffer and the making of its ends are private.
-- **Did:** a type of my own beside each end. The worklet moves a value from the port into a `Queue` before each block, so a value
-  waits in two places.
-- **Would serve:** the trait of a buffer's kind in public, with its law, or the port among the kinds that exist.
-- **Served** by Prosopon #115: the port is one of the kit's own, and a value waits in the reader's queue alone.
-
-### 12. A driver that is stepped by another has no tick to step by
-
-- **Wanted:** the browser calls for a block, and before that block a message comes in, on the same clock.
-- **Looked:** `Runner`. It gives the ticks of a block, and only while it runs one. `Periodic::RATE` is a constant, and a browser
-  says its rate when it runs: 44,100 here and 48,000 there.
-- **Did:** `for t in runner.block(1)` for the messages (`stepped.rs`). The samples are ticks of a clock without a rate, and the rate
-  stands in the log beside them.
-- **Would serve:** `Runner::now(&self) -> Tick<C>`, and a clock whose period is a value that its runner holds.
-- **Served** by Prosopon #115 in its first half: `Runner::tick`. The rate still stands beside the clock.
-
-## The page, in part 2
+- **Wanted:** `nix build` of a Linux program, built as Prosopon builds its own.
+- **Looked:** `docs/DESIGN.md`, "An application outside this repository", and `flake.nix`. `lib` holds `wasmOf` and
+  `pageOf`. The build of flooper stands beside them, and uses values that `lib` does not give.
+- **Did:** took `crane` as an input that follows Prosopon's, and wrote the build again in this flake.
+- **Would serve:** `lib.${system}.programOf { crate, src, buildInputs, libraries }`, where `libraries` are the ones that a
+  program opens when it starts.
 
 ### 13. A page with effects of its own has to dress them as posts
 
@@ -156,34 +202,6 @@ change and gave the same samples, so what follows is about what stands around a 
 - **Would serve:** one more parameter: `Effect<Ask, Parcel, Never, Own>`, performed by a `perform` that `plain.mount` takes and that
   is typed by the wire, as the readings are.
 
-### 14. The scene's browser takes no flags
-
-- **Wanted:** a browser whose microphone is a file.
-- **Looked:** `web/harness/cdp.ts`. The flags are a list in it, and `PROSOPON_CHROMIUM` names a program.
-- **Did:** `scripts/scene.sh` writes a program that starts Chromium with three flags more, and names that.
-- **Would serve:** `suite(name, { flags })`, or `PROSOPON_CHROMIUM_FLAGS`.
-- **Served** by Prosopon #117: `suite` takes flags (`web/e2e/built.ts`). The program that the script wrote is gone.
-
-### 15. A program that holds a store cannot be a program
-
-- **Wanted:** the session, with its log, in the page's model.
-- **Looked:** `viewtree::host::Hosted`, which asks that a model can be cloned. `Program` does not, and its documentation does not say
-  that a page will. `MemoryStore` cannot be cloned at the revision that Prosopon pins.
-- **Did:** `Clone for Log` writes every decision again into a new store.
-- **Would serve:** `MemoryStore: Clone`. A later revision of the Prodrome has it (`74031eb`), so what is missing is the pin.
-- **Served** by Prosopon #118, which pins such a revision. `Log` derives `Clone`.
-
-## The page, in part 3
-
-### 16. A plain page has no part that the program does not draw
-
-- **Wanted:** a canvas in the page, drawn at each frame.
-- **Looked:** `viewtree` has foreign parts, and `plain.mount` takes none: "Such a page has no foreign part". The next larger host
-  brings a server's stream and its store.
-- **Did:** the program draws an empty `Div "ring"`, and the page's script puts a canvas in it, looked for again at each frame in case
-  the part was made anew. It works because the framework leaves the children of an empty part alone, which nothing promises.
-- **Would serve:** `plain.mount({ parts: { ring: element => stop } })`, as the larger host takes them.
-
 ### 17. What a page's own source tells is a text
 
 - **Wanted:** the audio thread's news (a gap, a leak, the clicks' result) as a value of the program.
@@ -192,80 +210,12 @@ change and gave the same samples, so what follows is about what stands around a 
   Both ends are one module.
 - **Would serve:** the parameter of entry 13, for inputs: `Input<…, Own>`.
 
-### 18. The harness says that a press missed when the button acts at once
+### 28. A key has to find the button that has the focus
 
-- **Wanted:** `page.clickText("button", "Press to add")` on a button that acts when the finger comes down.
-- **Looked:** `pressAt` in `web/harness/cdp.ts`. A press counts when its click lands on the node, or when the node is gone after it. It
-  looks before the next frame has drawn, so it finds the old words and calls it a miss.
-- **Did:** a `press` of my own in two scenes, with `page.pointer("Down", …)` and `("Up", …)`.
-- **Would serve:** a press that went down on the node counts when the page has clicked the node itself.
-- **Served** by Prosopon #117. Both of my own are gone.
-
-### 19. A block can be left out, and a driver counts only the blocks it gets
-
-- **Wanted:** the sample that a person hears at a press is the looper's own sample of that number.
-- **Looked:** `Runner::run`. It numbers the samples it is asked for. Nothing says what a driver owes when the device's clock goes on
-  without asking. Chromium does so just after an audio node's first block: up to ten blocks were left out on a busy machine, and each press of
-  that visit then stood up to 29 ms from where it was heard. A scene that compares the press with the samples found it, on CI.
-- **Did:** the worklet compares its count with the browser's `currentFrame`, and `Driver::miss` runs the blocks between, with no microphone and
-  for nobody's ears (`worklet.js`, `stepped.rs`).
-- **Would serve:** a `Runner` that is told the device's sample with each block, and runs the ticks between. With it, a sentence on what a machine's
-  inputs hold in ticks that no driver filled.
-
-### 20. Section 14 of the machines note, corrected by the looper
-
-- **"The machine's sample at a context time is `time * sampleRate - began`"** holds only while the browser asks for every block. Chromium leaves some
-  out just after the first, and the machine is then behind for good. The sentence needs 19: compare the count with `currentFrame` at each block.
-- **"It needs what it replaced"** is one way of two. The looper did that with floats. Now it keeps the last second of its input alone, and its tape in
-  whole numbers, which take back what they added. That is smaller, and it let undo be exact as well.
-
-## The loop kept on the device
-
-### 21. What the device keeps only grows, and a loop is replaced
-
-- **Wanted:** to keep the loop as it stands: up to 23 MB, all of it other after a layer.
-- **Looked:** `prosopon::kept` and `web/src/prosopon/device.ts`. A set is a union, which is right for facts and needs no lock. The one way to make it
-  smaller is to forget all of it, and a page that dies between "forget" and "keep" has nothing. `device.open` reads all of a set, so what was
-  thrown away is paid for at each opening.
-- **Did:** two sets, and the loop in one of them (`web/page/keeping.ts`, 130 lines). The other gets the next loop, a head that names its pieces last,
-  and then the first set is forgotten. `forget` starts every tab again, so the script opens the set anew, and has to tell its own "forget" from
-  that of another tab. The handlers of `Effect::Keep` know one set, so it goes by a `Post`.
-- **Would serve:** `keep(things)` with a thing that names the others, and a sweep of what no such thing names: a root, as a store of objects has. "The
-  greatest root holds, and what it does not reach may go" is one more law on the same set, and it is atomic in the one transaction that writes it.
-
-### 22. A thing does not say its name
-
-- **Wanted:** a head that names the pieces, by the names under which the device has them.
-- **Looked:** `Named`. It makes the name, and its fields are private. `Device` gives the things back without names, in no order.
-- **Did:** wrote a `Named` as JSON and read the name out of that; at opening, once for each thing, which makes the hash and the text again.
-- **Would serve:** `Thing::name(&self) -> &Name`, and the names in `Device`.
-
-### 23. Bytes go through text to be kept
-
-- **Wanted:** to hand the browser's database the samples that the script has as bytes already.
-- **Looked:** `device.keep` takes base64 in a JSON of the program, and `held` gives base64 back.
-- **Did:** that. The loop goes from the script into the module, out as text, and back to bytes in `device.ts`. A minute's loop, 400 pieces, is kept in
-  2.8 s and is there 0.7 s after the page is opened, so nobody waits for it; the work is on the page's thread, not the sound's.
-- **Would serve:** a `keep` that takes a `Uint8Array` too.
-
-### 24. A state that only the time changed is lost with its clock
-
-- **Wanted:** the fold of the log to be the loop, at any later visit.
-- **Looked:** my own `Phase::by`: a recording that filled the tape plays from there on, as a function of the time. The log had "Record" and nothing after it,
-  and the laws agreed, for they all asked at a time. When the page was opened again there was no time to ask at, and the loop of a minute was gone. The scene
-  that keeps such a loop found it.
-- **Did:** the page presses "Play" when the tape is full.
-- **Would serve:** a sentence in section 14 of the machines note: what a log's fold takes from the time has to be written down before the clock ends.
-
-### 25. A set that cannot be forgotten throws
-
-- **Wanted:** to empty a set before a loop is written to it, and to tell the person when the device refuses that.
-- **Looked:** `device.ts`. `keep` answers "Kept", "NoRoom" or "Barred". `forget` promises nothing, and rejects with the browser's own exception. It also
-  calls `restart` when it failed, as when it did it. The page waited for an answer that never came, and said "not kept yet" from then on.
-- **Did:** caught it in `keeping.ts`, and told a full device from the rest by the name of the exception, as `device.ts` does inside.
-- **Would serve:** `forget: () => Promise<Keeping>`, with the same three answers.
-
-## A press with its moment
+- **Wanted:** the space bar presses the disc, wherever the focus is. A pedal for the foot is a keyboard with one key.
+- **Looked:** `press.ts` hears keys on the button. `prosopon::keys` hears them on the page, and has no moment.
+- **Did:** `web/page/keys.ts`: a click on the disc with the moment of the key.
+- **Would serve:** a button that names its key, as `aria-keyshortcuts` does, and is pressed by it with the same moment.
 
 ### 26. A press takes a function that can hold nothing
 
@@ -276,6 +226,89 @@ change and gave the same samples, so what follows is about what stands around a 
 - **Would serve:** `Go::Press(When, A, fn(A, Moment) -> B)`, or a message that is given its moment by the host beside it: a value and a function that
   holds nothing can both be compared.
 
+### 16. A plain page has no part that the program does not draw
+
+- **Wanted:** a canvas in the page, drawn at each frame.
+- **Looked:** `viewtree` has foreign parts, and `plain.mount` takes none: "Such a page has no foreign part". The next larger host
+  brings a server's stream and its store.
+- **Did:** the program draws an empty `Div "ring"`, and the page's script puts a canvas in it, looked for again at each frame in case
+  the part was made anew. It works because the framework leaves the children of an empty part alone, which nothing promises.
+- **Would serve:** `plain.mount({ parts: { ring: element => stop } })`, as the larger host takes them.
+
+## What cost a look into the source
+
+A few lines each, once it was known.
+
+### 12. A driver that is stepped by another has no tick to step by
+
+- **Wanted:** the browser calls for a block, and before that block a message comes in, on the same clock.
+- **Looked:** `Runner`. It gives the ticks of a block, and only while it runs one. `Periodic::RATE` is a constant, and a browser
+  says its rate when it runs: 44,100 here and 48,000 there.
+- **Did:** `for t in runner.block(1)` for the messages (`stepped.rs`). The samples are ticks of a clock without a rate, and the rate
+  stands in the log beside them.
+- **Would serve:** `Runner::now(&self) -> Tick<C>`, and a clock whose period is a value that its runner holds.
+- **Served** by Prosopon #115 in its first half: `Runner::tick`. The rate still stands beside the clock.
+
+### 22. A thing does not say its name
+
+- **Wanted:** a head that names the pieces, by the names under which the device has them.
+- **Looked:** `Named`. It makes the name, and its fields are private. `Device` gives the things back without names, in no order.
+- **Did:** wrote a `Named` as JSON and read the name out of that; at opening, once for each thing, which makes the hash and the text again.
+- **Would serve:** `Thing::name(&self) -> &Name`, and the names in `Device`.
+
+### 15. A program that holds a store cannot be a program
+
+- **Wanted:** the session, with its log, in the page's model.
+- **Looked:** `viewtree::host::Hosted`, which asks that a model can be cloned. `Program` does not, and its documentation does not say
+  that a page will. `MemoryStore` cannot be cloned at the revision that Prosopon pins.
+- **Did:** `Clone for Log` writes every decision again into a new store.
+- **Would serve:** `MemoryStore: Clone`. A later revision of the Prodrome has it (`74031eb`), so what is missing is the pin.
+- **Served** by Prosopon #118, which pins such a revision. `Log` derives `Clone`.
+
+### 18. The harness says that a press missed when the button acts at once
+
+- **Wanted:** `page.clickText("button", "Press to add")` on a button that acts when the finger comes down.
+- **Looked:** `pressAt` in `web/harness/cdp.ts`. A press counts when its click lands on the node, or when the node is gone after it. It
+  looks before the next frame has drawn, so it finds the old words and calls it a miss.
+- **Did:** a `press` of my own in two scenes, with `page.pointer("Down", …)` and `("Up", …)`.
+- **Would serve:** a press that went down on the node counts when the page has clicked the node itself.
+- **Served** by Prosopon #117. Both of my own are gone.
+
+### 14. The scene's browser takes no flags
+
+- **Wanted:** a browser whose microphone is a file.
+- **Looked:** `web/harness/cdp.ts`. The flags are a list in it, and `PROSOPON_CHROMIUM` names a program.
+- **Did:** `scripts/scene.sh` writes a program that starts Chromium with three flags more, and names that.
+- **Would serve:** `suite(name, { flags })`, or `PROSOPON_CHROMIUM_FLAGS`.
+- **Served** by Prosopon #117: `suite` takes flags (`web/e2e/built.ts`). The program that the script wrote is gone.
+
+### 3. Each repository writes its own check
+
+- **Wanted:** one command that runs what CI runs.
+- **Looked:** Prosopon's `scripts/check.sh` and lalia's.
+- **Did:** copied lalia's, which was itself made from Prosopon's, with the steps of the workflow around the matrix. This is
+  the third copy.
+- **Would serve:** `apps.check` in Prosopon's flake, which reads the matrix of the repository that it is run in.
+
+### 2. The revision of the Prodrome has to be copied by eye
+
+- **Wanted:** the Prodrome that this Prosopon pins, as the rule for applications asks.
+- **Looked:** the README, `docs/DESIGN.md`, the flake's outputs. It stands only in Prosopon's `Cargo.toml`.
+- **Did:** opened that file and copied the revision. With another one, cargo takes both without a word, and the first sign is
+  a type that does not match itself.
+- **Would serve:** Prosopon exports the crate (`pub use prodrome` in `prosopon-store`, say), so that an application names one
+  revision.
+
+### 8. No law says that a block may be cut anywhere
+
+- **Wanted:** to say in the kit's words why 128 samples at a time are the same as 256.
+- **Looked:** `clocked::laws`. Each law steps one tick at a time or runs a whole input. A machine may override `run`, and
+  nothing checks that its override ignores where the blocks end.
+- **Did:** compared the two outputs in the trial.
+- **Would serve:** `laws::blocks_join(make, input, cuts)`: running the parts one after another is running the whole.
+- **Served** by Prosopon #111, as `clocked::laws::blocks_join`. The looper's own law stays beside it: its decisions arrive between two blocks,
+  through a queue, and a law over one machine and its input has no place for that.
+
 ### 27. A moment is a whole millisecond of the clock on the wall
 
 - **Wanted:** the sample that was heard at a press.
@@ -285,21 +318,26 @@ change and gave the same samples, so what follows is about what stands around a 
   `presses.ts` up to 7. Nobody hears that. But the clock on the wall may also be set while the page is open, and a press on that day is anywhere.
 - **Would serve:** the moment as the event has it, in milliseconds from the page's start with their parts, and one function to the wall for who needs a date.
 
-### 28. A key has to find the button that has the focus
+### 23. Bytes go through text to be kept
 
-- **Wanted:** the space bar presses the disc, wherever the focus is. A pedal for the foot is a keyboard with one key.
-- **Looked:** `press.ts` hears keys on the button. `prosopon::keys` hears them on the page, and has no moment.
-- **Did:** `web/page/keys.ts`: a click on the disc with the moment of the key.
-- **Would serve:** a button that names its key, as `aria-keyshortcuts` does, and is pressed by it with the same moment.
+- **Wanted:** to hand the browser's database the samples that the script has as bytes already.
+- **Looked:** `device.keep` takes base64 in a JSON of the program, and `held` gives base64 back.
+- **Did:** that. The loop goes from the script into the module, out as text, and back to bytes in `device.ts`. A minute's loop, 400 pieces, is kept in
+  2.8 s and is there 0.7 s after the page is opened, so nobody waits for it; the work is on the page's thread, not the sound's.
+- **Would serve:** a `keep` that takes a `Uint8Array` too.
+
+### 20. Section 14 of the machines note, corrected by the looper
+
+- **"The machine's sample at a context time is `time * sampleRate - began`"** holds only while the browser asks for every block. Chromium leaves some
+  out just after the first, and the machine is then behind for good. The sentence needs 19: compare the count with `currentFrame` at each block.
+- **"It needs what it replaced"** is one way of two. The looper did that with floats. Now it keeps the last second of its input alone, and its tape in
+  whole numbers, which take back what they added. That is smaller, and it let undo be exact as well.
 
 ## What this adds to the list of lalia
 
-- **Its 12, a press has no time.** The looper needs two things of a press that its page is not told: when the finger came down,
-  and to act then and not at the click, which comes when the finger leaves. `main.ts` listens for the first by itself, and hands
-  the moment over beside the framework. The second is `web/page/presses.ts`, 50 lines: it clicks the button for the framework
-  when the finger comes down, and drops the browser's click, wherever it lands. Every instrument, game and drawing needs this. What would serve is
-  a listener `Down` beside `Click`, whose message gets the moment, and `Go::Down` for the parts of the catalogue.
-  **Served** by Prosopon #117, as `Go::Press(When, fn(Moment) -> Msg)`. `presses.ts` is deleted. 26 to 28 say what is left.
+- **Its 12, a press has no time.** The looper needed two things of a press that its page was not told: when the finger came down, and to act then and not
+  at the click, which comes when the finger leaves. A script of 52 lines did both beside the framework. Every instrument, game and drawing needs this.
+  **Served** by Prosopon #117, as `Go::Press(When, fn(Moment) -> Msg)`, and the script is deleted. 26 to 28 say what is left.
 - **Its 20, the list of files for a scene.** `web/harness/` serves it. This repository copies one directory and names no file.
 - **Its 8, a button that is quiet.** The looper has one act that is large and two that are beside it. All three are
   equally strong with `components::button`, so `flooper.css` takes the look of each away and gives another, by where it stands.
