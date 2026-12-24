@@ -46,6 +46,7 @@ fn command(key: &Key) -> Option<Command> {
         Key::Character("o" | "O") => Some(Command::Press(Press::Overdub)),
         Key::Character("p" | "P") => Some(Command::Press(Press::Play)),
         Key::Character("c" | "C") => Some(Command::Press(Press::Clear)),
+        Key::Character("u" | "U") => Some(Command::Press(Press::Undo)),
         Key::Character("b" | "B") => Some(Command::Press(Press::PutBack)),
         Key::Named(NamedKey::Escape) => Some(Command::Quit),
         _ => None,

@@ -82,18 +82,42 @@ pub enum Press {
     Play,
     /// Throws the loop away; "Put it back" brings it back until the next recording.
     Clear,
+    /// Takes the last layer away; "Put it back" brings it back until the next layer.
+    Undo,
     PutBack,
+    /// Moves the last layer to where it lies on a device that is as late as the press says.
+    Move,
 }
 
 impl Press {
-    pub const ALL: [Press; 6] = [
+    pub const ALL: [Press; 8] = [
         Press::Record,
         Press::Stop,
         Press::Overdub,
         Press::Play,
         Press::Clear,
+        Press::Undo,
         Press::PutBack,
+        Press::Move,
     ];
+}
+
+/// What the last recording of a loop is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Last {
+    /// The first turn: the loop has no layer.
+    First,
+    Layer,
+    /// A layer that was taken away, and can be put back.
+    Undone,
+}
+
+/// A loop: its length, and its last recording, which is read as it was played on a device that is `late`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Loop {
+    pub len: NonZeroUsize,
+    pub last: Last,
+    pub late: Late,
 }
 
 /// What can be put back where there is no loop.
@@ -101,9 +125,7 @@ impl Press {
 pub enum Back {
     Nothing,
     /// The loop that was cleared, whose samples are still on the tape.
-    Cleared {
-        len: NonZeroUsize,
-    },
+    Cleared(Loop),
 }
 
 /// Where the loop is. Each state holds what only it has: a recording has no length yet, a stopped loop has no position.
@@ -113,20 +135,20 @@ pub enum Phase {
     /// Recording since `from`, for as long as the tape is not full: see [`Phase::by`].
     Recording {
         from: Sample,
+        late: Late,
     },
-    Stopped {
-        len: NonZeroUsize,
-    },
+    Stopped(Loop),
     /// Sounding from `from`, which is the loop's start at its first pass.
     Playing {
         from: Sample,
-        len: NonZeroUsize,
+        looped: Loop,
     },
     /// Sounding, and adding what is heard since `since`.
     Overdubbing {
         from: Sample,
         len: NonZeroUsize,
         since: Sample,
+        late: Late,
     },
 }
 
@@ -141,82 +163,124 @@ impl Phase {
     #[must_use]
     pub fn by(self, now: Sample) -> Phase {
         match self {
-            Phase::Recording { from } if now.since(from) >= TAPE as u64 => Phase::Playing {
+            Phase::Recording { from, late } if now.since(from) >= TAPE as u64 => Phase::Playing {
                 from: Sample(from.0 + TAPE as u64),
-                len: Self::FULL,
+                looped: Loop {
+                    len: Self::FULL,
+                    last: Last::First,
+                    late,
+                },
             },
             Phase::Empty(_)
             | Phase::Recording { .. }
-            | Phase::Stopped { .. }
+            | Phase::Stopped(_)
             | Phase::Playing { .. }
             | Phase::Overdubbing { .. } => self,
         }
     }
 
-    /// The loop at `at`, when a recording or a layer that is going on ends there: where it plays from, and its length.
+    /// The loop at `at`, when a recording or a layer that is going on ends there: where it plays from, and the loop.
     /// Nothing when there is no loop, or when the end comes too soon to be meant.
-    fn ended(self, at: Sample) -> Option<(Sample, NonZeroUsize)> {
+    #[must_use]
+    pub fn ended(self, at: Sample) -> Option<(Sample, Loop)> {
         let long = |since: Sample| at.since(since) >= SHORTEST;
         match self {
             Phase::Empty(_) => None,
-            Phase::Recording { from } if !long(from) => None,
-            Phase::Recording { from } => usize::try_from(at.since(from))
+            Phase::Recording { from, .. } if !long(from) => None,
+            Phase::Recording { from, late } => usize::try_from(at.since(from))
                 .ok()
                 .and_then(NonZeroUsize::new)
-                .map(|len| (at, len)),
-            Phase::Stopped { len } => Some((at, len)),
+                .map(|len| {
+                    let last = Last::First;
+                    (at, Loop { len, last, late })
+                }),
+            Phase::Stopped(looped) => Some((at, looped)),
             Phase::Overdubbing { since, .. } if !long(since) => None,
-            Phase::Playing { from, len } | Phase::Overdubbing { from, len, .. } => {
-                Some((from, len))
-            }
+            Phase::Playing { from, looped } => Some((from, looped)),
+            Phase::Overdubbing { from, .. } => self.looped().map(|looped| (from, looped)),
         }
     }
 
-    /// What a press at `at` decides. A press that means nothing where the loop is leaves it there.
+    /// This phase with `looped` in the place of its loop, where that lies still for a change.
+    fn with(self, looped: Loop) -> Option<Phase> {
+        match self {
+            Phase::Stopped(_) => Some(Phase::Stopped(looped)),
+            Phase::Playing { from, .. } => Some(Phase::Playing { from, looped }),
+            Phase::Empty(_) | Phase::Recording { .. } | Phase::Overdubbing { .. } => None,
+        }
+    }
+
+    /// What `pressed` decides. A press that means nothing where the loop is leaves it there.
     #[must_use]
-    pub fn press(self, at: Sample, press: Press) -> Phase {
+    pub fn press(self, Pressed { at, press, late }: Pressed) -> Phase {
         let now = self.by(at);
+        // The last layer, when it is `was`, becomes `last` and is read as late by `late`.
+        let layer = |was: Last, last: Last, late: Option<Late>| {
+            let looped = now.looped().filter(|looped| looped.last == was)?;
+            now.with(Loop {
+                last,
+                late: late.unwrap_or(looped.late),
+                ..looped
+            })
+        };
         let after = match (press, now) {
-            (Press::Record, _) => Some(Phase::Recording { from: at }),
-            (Press::Stop, _) => now.ended(at).map(|(_, len)| Phase::Stopped { len }),
+            (Press::Record, _) => Some(Phase::Recording { from: at, late }),
+            (Press::Stop, _) => now.ended(at).map(|(_, looped)| Phase::Stopped(looped)),
             (Press::Play, _) => now
                 .ended(at)
-                .map(|(from, len)| Phase::Playing { from, len }),
+                .map(|(from, looped)| Phase::Playing { from, looped }),
             (Press::Overdub, Phase::Overdubbing { .. }) => None,
-            (Press::Overdub, _) => now.ended(at).map(|(from, len)| Phase::Overdubbing {
+            (Press::Overdub, _) => now.ended(at).map(|(from, looped)| Phase::Overdubbing {
                 from,
-                len,
+                len: looped.len,
                 since: at,
+                late,
             }),
-            (Press::Clear, Phase::Stopped { len }) => Some(Phase::Empty(Back::Cleared { len })),
-            (Press::PutBack, Phase::Empty(Back::Cleared { len })) => Some(Phase::Stopped { len }),
-            (Press::Clear | Press::PutBack, _) => None,
+            (Press::Clear, Phase::Stopped(looped)) => Some(Phase::Empty(Back::Cleared(looped))),
+            (Press::Clear, _) => None,
+            (Press::PutBack, Phase::Empty(Back::Cleared(looped))) => Some(Phase::Stopped(looped)),
+            (Press::PutBack, _) => layer(Last::Undone, Last::Layer, None),
+            (Press::Undo, _) => layer(Last::Layer, Last::Undone, None),
+            (Press::Move, _) => layer(Last::Layer, Last::Layer, Some(late)),
         };
         after.unwrap_or(now)
     }
 
-    /// The length of the loop this phase holds, if it holds one.
+    /// The loop this phase holds, if it holds one.
     #[must_use]
-    pub fn len(self) -> Option<NonZeroUsize> {
+    pub fn looped(self) -> Option<Loop> {
         match self {
             Phase::Empty(_) | Phase::Recording { .. } => None,
-            Phase::Stopped { len }
-            | Phase::Playing { len, .. }
-            | Phase::Overdubbing { len, .. } => Some(len),
+            Phase::Stopped(looped) | Phase::Playing { looped, .. } => Some(looped),
+            Phase::Overdubbing { len, late, .. } => Some(Loop {
+                len,
+                last: Last::Layer,
+                late,
+            }),
+        }
+    }
+
+    /// The loop that sounds, and the sample from which it plays.
+    #[must_use]
+    pub fn sounds(self) -> Option<(Sample, Loop)> {
+        match self {
+            Phase::Empty(_) | Phase::Recording { .. } | Phase::Stopped(_) => None,
+            Phase::Playing { from, .. } | Phase::Overdubbing { from, .. } => {
+                self.looped().map(|looped| (from, looped))
+            }
         }
     }
 
     /// What is left of this phase when its clock ends: a loop, stopped. A recording has no end on a clock that is gone.
     fn reopened(self) -> Phase {
-        self.len().map_or(Phase::REST, |len| Phase::Stopped { len })
+        self.looped().map_or(Phase::REST, Phase::Stopped)
     }
 
     /// The fold of a session's runs. Each opens on the loop that the one before it left, stopped.
     #[must_use]
     pub fn of(runs: &[Run]) -> Phase {
         runs.iter().fold(Phase::REST, |phase, run| {
-            let pressed =
-                |phase: Phase, &Pressed { at, press, .. }: &Pressed| phase.press(at, press);
+            let pressed = |phase: Phase, &pressed: &Pressed| phase.press(pressed);
             run.presses.iter().fold(phase.reopened(), pressed)
         })
     }
@@ -372,12 +436,12 @@ impl Session {
     #[must_use = "the audio thread follows what this answers"]
     pub fn press(&mut self, at: Sample, press: Press) -> Option<Pressed> {
         let at = at.max(self.last);
-        let after = self.phase.press(at, press);
+        let late = self.late;
+        let pressed = Pressed { at, press, late };
+        let after = self.phase.press(pressed);
         if after == self.phase.by(at) {
             return None;
         }
-        let late = self.late;
-        let pressed = Pressed { at, press, late };
         (self.phase, self.last) = (after, at);
         self.log
             .record(self.opened.began, Decision::Pressed(pressed));

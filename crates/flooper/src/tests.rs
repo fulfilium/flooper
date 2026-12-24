@@ -11,11 +11,12 @@ use crate::clicks::Found;
 use crate::heard::{Heard, Said};
 use crate::leak::Room;
 use crate::log::{
-    Back, Late, Log, Opened, Phase, Press, Pressed, Rate, SHORTEST, Sample, Session, TAPE, Wall,
+    Back, Last, Late, Log, Loop, Opened, Phase, Press, Pressed, Rate, SHORTEST, Sample, Session,
+    TAPE, Wall,
 };
-use crate::sound::{Clicked, Lost, Meter, Order, PAST, Reading, position};
+use crate::sound::{Clicked, Lost, Meter, Order, Reading, position};
 use crate::stepped::{Driver, Sent, Stepped, play};
-use crate::taking::RAMP;
+use crate::tape::{PAST, RAMP, float, part, whole};
 
 #[global_allocator]
 static COUNTING: Counting = Counting;
@@ -31,7 +32,7 @@ fn mic(n: usize) -> f32 {
         .rotate_left(15);
     let mixed = (mixed ^ (mixed >> 13)).wrapping_mul(0xc2b2_ae35);
     let mixed = mixed ^ (mixed >> 16);
-    (mixed.wrapping_mul(0x85eb_ca77) >> 8) as f32 / 16_777_216.0 - 0.5
+    (mixed.wrapping_mul(0x85eb_ca77) >> 9) as f32 / 8_388_608.0 - 0.5
 }
 
 fn opened(rate: Rate) -> Opened {
@@ -86,6 +87,16 @@ fn lates() -> impl Strategy<Value = Late> {
     prop_oneof![Just(Late::NONE), (0..=Late::MOST).prop_map(Late::clamped)]
 }
 
+/// The loop that is on the tape at the end, and its samples.
+fn kept<P>(driver: &Driver<P>) -> Option<(Loop, Vec<u32>)> {
+    let end = Sample(u64::MAX / 2);
+    let looped = match driver.sound.phase(end) {
+        Phase::Empty(Back::Cleared(looped)) => looped,
+        phase => phase.looped()?,
+    };
+    Some((looped, bits(&driver.sound.samples(looped))))
+}
+
 fn bits(samples: &[f32]) -> Vec<u32> {
     samples.iter().map(|x| x.to_bits()).collect()
 }
@@ -116,7 +127,7 @@ proptest! {
         let (late, after) = play(&mic, &sent, &[128]);
         let (ideal, told) = play(&mic, &at_once(&sent), &[128]);
         prop_assert_eq!(after.sound.phase(Sample(0)), told.sound.phase(Sample(0)));
-        prop_assert!(bits(after.sound.tape()) == bits(told.sound.tape()));
+        prop_assert!(kept(&after) == kept(&told));
         let waits = |n: usize| sent.iter().any(|d| d.pressed.at.0 <= n as u64 && n < d.arrives + usize::from(RAMP));
         for n in (0..mic.len()).filter(|&n| !waits(n)) {
             prop_assert_eq!(late[n].to_bits(), ideal[n].to_bits(), "sample {}", n);
@@ -225,8 +236,9 @@ fn the_length_of_a_loop_never_drifts() {
     let (out, _) = play(&mic, &sent, &[128]);
     let mut turn = mic[from..from + len].to_vec();
     for (place, heard) in turn.iter_mut().enumerate().take(ramp) {
-        let up = f32::from(u16::try_from(place).unwrap()) / f32::from(RAMP);
-        *heard = up * *heard + (1.0 - up) * mic[from + len + place];
+        let steps = u16::try_from(place).unwrap();
+        let after = whole(mic[from + len + place]);
+        *heard = float(part(whole(*heard), steps) + after - part(after, steps));
     }
     assert!(out[..from + len].iter().all(|&x| x == 0.0));
     assert!(out[from + len + ramp..from + 2 * len].eq(&turn[ramp..]));
@@ -263,11 +275,9 @@ fn a_steady_sound_has_no_seam() {
                 .map(on_a_device)
                 .collect();
             let (out, driver) = play(&steady, &sent, &[128]);
-            assert!(
-                driver.sound.tape()[..10_000]
-                    .iter()
-                    .all(|x| x.to_bits() == level.to_bits())
-            );
+            let (looped, samples) = kept(&driver).expect("a loop");
+            assert_eq!(looped.len.get(), 10_000);
+            assert!(samples.iter().all(|&x| x == level.to_bits()));
             assert!(
                 out[150_000..]
                     .iter()
@@ -301,26 +311,34 @@ fn a_layer_lies_where_it_was_heard() {
         ..sent
     });
     let (_, driver) = play(&mic, &sent, &[128]);
-    let sounds = |tape: &[f32]| (0..20_000).filter(|&n| tape[n] != 0.0).collect::<Vec<_>>();
-    assert_eq!(sounds(driver.sound.tape()), [1_000]);
-    assert_eq!(driver.sound.tape()[1_000].to_bits(), 2.0_f32.to_bits());
+    let (_, samples) = kept(&driver).expect("a loop");
+    let sounds: Vec<_> = (0..).zip(&samples).filter(|&(_, &x)| x != 0).collect();
+    assert_eq!(sounds, [(1_000, &2.0_f32.to_bits())]);
+}
+
+/// `phase` after `press` at `at`, on a device that is not late.
+fn pressed(phase: Phase, at: Sample, press: Press) -> Phase {
+    let late = Late::NONE;
+    phase.press(Pressed { at, press, late })
 }
 
 /// The end of a recording or a layer that comes too soon is a slip: what was begun goes on.
 #[test]
 fn what_was_begun_is_not_ended_by_a_bounce() {
     let (soon, later) = (Sample(100 + SHORTEST - 1), Sample(100 + SHORTEST));
-    let recording = Phase::REST.press(Sample(100), Press::Record);
-    let adding = recording.press(Sample(100), Press::Play);
-    assert_eq!(adding, recording);
+    let recording = pressed(Phase::REST, Sample(100), Press::Record);
     let playing = Phase::Playing {
         from: Sample(3),
-        len: Phase::FULL,
+        looped: Loop {
+            len: Phase::FULL,
+            last: Last::First,
+            late: Late::NONE,
+        },
     };
-    for begun in [recording, playing.press(Sample(100), Press::Overdub)] {
+    for begun in [recording, pressed(playing, Sample(100), Press::Overdub)] {
         for end in [Press::Play, Press::Stop] {
-            assert_eq!(begun.press(soon, end), begun);
-            assert_ne!(begun.press(later, end), begun);
+            assert_eq!(pressed(begun, soon, end), begun);
+            assert_ne!(pressed(begun, later, end), begun);
         }
     }
 }
@@ -339,11 +357,73 @@ fn a_cleared_loop_is_put_back() {
     let (_, after) = play(&mic, &sent, &[128]);
     let end = Sample(20_000);
     assert_eq!(before.sound.phase(end), after.sound.phase(end));
-    assert!(bits(before.sound.tape()).eq(&bits(after.sound.tape())));
-    let cleared = before.sound.phase(end).press(end, Press::Clear);
-    let again = cleared.press(end, Press::Record).press(end, Press::PutBack);
-    assert_eq!(again, Phase::Recording { from: end });
-    assert!(matches!(cleared, Phase::Empty(Back::Cleared { .. })));
+    assert_eq!(kept(&before), kept(&after));
+    let cleared = pressed(before.sound.phase(end), end, Press::Clear);
+    let recording = pressed(cleared, end, Press::Record);
+    assert_eq!(pressed(recording, end, Press::PutBack), recording);
+    assert!(matches!(cleared, Phase::Empty(Back::Cleared(_))));
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(64))]
+
+    /// A layer that is undone leaves the loop as if it had never been played, and put back it is as if it had never been
+    /// undone; also when it is told of late, while its end still comes in, and to the layer that comes next.
+    #[test]
+    fn a_layer_that_is_undone_was_never_played(
+        lates in [lates(), lates()],
+        gaps in [0_usize..9_000, 4_800..30_000, 0..30_000, 0..3_000],
+        delay in 0..PAST,
+        next: bool,
+    ) {
+        let [begins, ends, undone, back] = gaps;
+        let begins = 12_000 + begins;
+        let ends = begins + ends;
+        let undone = ends + undone;
+        let back = undone + back;
+        let first = |press| (press, lates[0]);
+        let recorded = [(0, first(Press::Record)), (12_000, first(Press::Play))];
+        let layer = [(begins, first(Press::Overdub)), (ends, first(Press::Play))];
+        let undo = [(undone, first(Press::Undo))];
+        let put_back = [(back, first(Press::PutBack))];
+        let more = [(back, (Press::Overdub, lates[1])), (back + 7_000, (Press::Play, lates[1]))];
+        let more = if next { &more[..] } else { &[] };
+        let mic: Vec<f32> = (0..200_000).map(mic).collect();
+        let plays = |presses: &[&[(usize, (Press, Late))]]| {
+            let sent: Vec<Sent> = presses.concat().into_iter().map(|(at, (press, late))| Sent {
+                arrives: at + delay,
+                pressed: Pressed { at: Sample(at as u64), press, late },
+            }).collect();
+            let (out, driver) = play(&mic, &sent, &[128]);
+            (bits(&out[150_000..]), kept(&driver).expect("a loop").1)
+        };
+        prop_assert!(plays(&[&recorded, &layer, &undo, more]) == plays(&[&recorded, more]));
+        prop_assert!(plays(&[&recorded, &layer, &undo, &put_back, more]) == plays(&[&recorded, &layer, more]));
+    }
+
+    /// A layer that is moved lies as many samples further as the lateness is less, and the loop under it stays.
+    #[test]
+    fn a_layer_moves_by_what_the_lateness_changes(was in lates(), is in lates(), more: bool) {
+        let len = 12_000;
+        let on = |late, at, press| Sent { arrives: at, pressed: Pressed { at: Sample(at as u64), press, late } };
+        let mut sent = vec![on(was, 0, Press::Record), on(was, len, Press::Play)];
+        let mic: Vec<f32> = (0..200_000).map(mic).collect();
+        let samples = |sent: &[Sent]| kept(&play(&mic, sent, &[128]).1).expect("a loop").1;
+        let difference = |all: Vec<u32>, under: &[u32]| all.iter().zip(under)
+            .map(|(&all, &under)| whole(f32::from_bits(all)) - whole(f32::from_bits(under))).collect::<Vec<_>>();
+        let under = samples(&sent);
+        sent.extend([on(was, 20_000, Press::Overdub), on(was, 29_000, Press::Play)]);
+        let mut stood = difference(samples(&sent), &under);
+        sent.push(on(is, 100_000, Press::Move));
+        if more {
+            // A layer that is undone again: the moved one is in the loop now.
+            sent.extend([(110_000, Press::Overdub), (117_000, Press::Play), (120_000, Press::Undo)]
+                .map(|(at, press)| on(was, at, press)));
+        }
+        let moved = difference(samples(&sent), &under);
+        stood.rotate_right((len * 2 + was.samples() as usize - is.samples() as usize) % len);
+        prop_assert!(moved == stood);
+    }
 }
 
 /// What the microphone of a device gives, when it is late, quiet and in a noisy room.
@@ -432,7 +512,12 @@ fn what_is_too_late_is_silent_and_counted() {
     ];
     let mic: Vec<f32> = (0..200_000).map(mic).collect();
     let (_, mut driver) = play(&mic, &decisions, &[128]);
-    let tape = driver.sound.tape();
+    let looped = driver
+        .sound
+        .phase(Sample(200_000))
+        .looped()
+        .expect("a loop");
+    let tape = driver.sound.samples(looped);
     // What comes after its end fades into its first samples.
     assert!(tape[usize::from(RAMP)..500].iter().all(|&x| x == 0.0));
     assert!(tape[500..60_000].eq(&mic[30_500..90_000]));
@@ -451,17 +536,17 @@ fn a_run_opens_on_the_loop_that_was_left() {
         .press(Sample(140_000), Press::Play)
         .expect("a decision");
     let slower = Rate(NonZeroU32::new(44_100).unwrap());
-    let Phase::Playing { len, .. } = first.phase(Sample(150_000)) else {
+    let Phase::Playing { looped, .. } = first.phase(Sample(150_000)) else {
         panic!("the loop plays");
     };
     let mut second = Session::open(first.into_log(), opened(slower), Late::NONE);
-    assert_eq!(second.phase(Sample(0)), Phase::Stopped { len });
+    assert_eq!(second.phase(Sample(0)), Phase::Stopped(looped));
     let played = second.press(Sample(7), Press::Play).expect("a decision");
     assert_eq!(
         second.phase(Sample(9)),
         Phase::Playing {
             from: Sample(7),
-            len
+            looped
         }
     );
     let runs = second.log().runs();
@@ -470,7 +555,7 @@ fn a_run_opens_on_the_loop_that_was_left() {
         [RATE, slower]
     );
     assert_eq!(runs[1].presses, [played]);
-    assert_eq!(position(Sample(7), len, Sample(7)), 0);
+    assert_eq!(position(Sample(7), looped.len, Sample(7)), 0);
 }
 
 /// The meter keeps the laws that the kit states for machines.

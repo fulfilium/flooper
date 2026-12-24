@@ -103,7 +103,7 @@ pub extern "C" fn block() -> usize {
 mod tests {
     use clocked::laws::{self, Counting};
     use flooper::log::{Late, Press, Pressed, Sample};
-    use flooper::sound::PAST;
+    use flooper::tape::PAST;
 
     use super::*;
 

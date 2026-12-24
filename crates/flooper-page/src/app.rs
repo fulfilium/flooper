@@ -55,6 +55,7 @@ pub struct Sounding {
     pub told: Report,
     pub trouble: Trouble,
     pub browser: Browser,
+    pub memory: Memory,
     pub clicks: Clicks,
 }
 
@@ -64,7 +65,7 @@ pub enum Clicks {
     NotPlayed,
     Playing,
     Unheard,
-    Heard(Late, Memory),
+    Heard(Late),
 }
 
 /// What went wrong last.
@@ -108,11 +109,11 @@ pub enum Browser {
     Holds,
 }
 
-/// Whether the browser keeps the number for the next visit.
+/// Whether the browser keeps for the next visit how late this device is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Memory {
-    /// It was asked, and has not answered.
-    Asked,
+    /// It has not answered, or was not asked.
+    Unknown,
     Keeps,
     /// It keeps nothing for this page, or has no room.
     Forgets,
@@ -153,6 +154,8 @@ pub enum Msg {
     Broke,
     Late,
     Kept(Memory),
+    /// Move the last layer by ear to where it lies on a device that is this late, and take this device for one.
+    Move(Late),
 }
 
 /// The audio clock as it began, and the sample heard when it did.
@@ -221,6 +224,7 @@ impl Sounding {
             },
             trouble: Trouble::Nothing,
             browser: Browser::Runs,
+            memory: Memory::Unknown,
             clicks: Clicks::NotPlayed,
         }
     }
@@ -247,9 +251,9 @@ impl Sounding {
             Parcel::Order(room.put(&Order::Decided(pressed))),
         );
         let full = match self.phase() {
-            Phase::Recording { from } => Some(self.fills(from)),
+            Phase::Recording { from, .. } => Some(self.fills(from)),
             Phase::Empty(_)
-            | Phase::Stopped { .. }
+            | Phase::Stopped(_)
             | Phase::Playing { .. }
             | Phase::Overdubbing { .. } => None,
         };
@@ -270,10 +274,13 @@ impl Sounding {
 
     fn heard(&mut self, now: Sample, from: Sample) -> Vec<Effect> {
         self.now = self.now.max(now);
-        if self.phase() == (Phase::Recording { from }) {
-            vec![self.fills(from)]
-        } else {
-            Vec::new()
+        match self.phase() {
+            Phase::Recording { from: began, .. } if began == from => vec![self.fills(from)],
+            Phase::Empty(_)
+            | Phase::Recording { .. }
+            | Phase::Stopped(_)
+            | Phase::Playing { .. }
+            | Phase::Overdubbing { .. } => Vec::new(),
         }
     }
 
@@ -290,13 +297,11 @@ impl Sounding {
         )]
     }
 
-    fn kept(&mut self, memory: Memory) -> Vec<Effect> {
-        match &mut self.clicks {
-            Clicks::Heard(_, asked) => *asked = memory,
-            // The clicks play again, and have a number of their own.
-            Clicks::NotPlayed | Clicks::Playing | Clicks::Unheard => {}
-        }
-        Vec::new()
+    /// From now on this device is late by `late`, also at the next visit.
+    fn set_late(&mut self, late: Late) -> Effect {
+        self.session.set_late(late);
+        self.memory = Memory::Unknown;
+        post(Ask::Kept, LATE, Parcel::Samples(late.samples()))
     }
 
     fn news(&mut self, news: News) -> Vec<Effect> {
@@ -307,14 +312,12 @@ impl Sounding {
             News::Unheard => self.clicks = Clicks::Unheard,
             News::Late { samples } => {
                 let late = Late::clamped(samples);
-                self.clicks = Clicks::Heard(late, Memory::Asked);
-                self.session.set_late(late);
-                let kept = Parcel::Samples(late.samples());
-                return vec![post(Ask::Kept, LATE, kept)];
+                self.clicks = Clicks::Heard(late);
+                return vec![self.set_late(late)];
             }
             News::Held { at } => {
                 let stopped = match self.session.phase(Sample(at)) {
-                    Phase::Empty(_) | Phase::Stopped { .. } => self.trouble,
+                    Phase::Empty(_) | Phase::Stopped(_) => self.trouble,
                     Phase::Recording { .. } | Phase::Playing { .. } | Phase::Overdubbing { .. } => {
                         Trouble::Held
                     }
@@ -393,7 +396,15 @@ impl Program for Flooper {
                 model.late = model.late.flip();
                 Vec::new()
             }
-            Msg::Kept(memory) => model.sounding(|sounding| sounding.kept(memory)),
+            Msg::Kept(memory) => model.sounding(|sounding| {
+                sounding.memory = memory;
+                Vec::new()
+            }),
+            Msg::Move(late) => {
+                let mut effects = model.sounding(|sounding| vec![sounding.set_late(late)]);
+                effects.extend(Self::update(model, Msg::Press(Press::Move)));
+                effects
+            }
         }
     }
 

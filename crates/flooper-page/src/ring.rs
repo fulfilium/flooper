@@ -4,9 +4,8 @@
 
 use std::num::NonZeroUsize;
 
-use flooper::log::{Late, Phase, Pressed, Sample, TAPE};
+use flooper::log::{Last, Late, Phase, Pressed, Sample, TAPE};
 use flooper::sound::{Reading, position, turned};
-use flooper::taking::since;
 
 /// The bars of the ring.
 pub const BARS: usize = 180;
@@ -80,21 +79,28 @@ impl Ring {
         }
     }
 
-    pub fn follow(&mut self, Pressed { at, press, late }: Pressed) {
+    pub fn follow(&mut self, pressed: Pressed) {
+        let at = pressed.at;
         let before = self.phase.by(at);
-        self.phase = self.phase.press(at, press);
-        if since(before) == since(self.phase) {
-            return;
+        self.phase = self.phase.press(pressed);
+        if let Phase::Recording { .. } | Phase::Overdubbing { .. } = before {
+            self.stretch.until = at.min(self.stretch.until);
         }
-        self.stretch.until = at.min(self.stretch.until);
         match self.phase {
-            Phase::Recording { from } => {
+            Phase::Recording { from, late } => {
                 *self = Ring::of(self.phase, late, from, Sample(from.0 + TAPE as u64));
             }
-            Phase::Overdubbing { from, len, since } => {
-                for (under, last) in self.under.iter_mut().zip(&mut self.last) {
-                    *under = under.max(std::mem::take(last));
+            Phase::Overdubbing {
+                from,
+                len,
+                since,
+                late,
+            } => {
+                let last = self.last(before);
+                for (under, last) in self.under.iter_mut().zip(last) {
+                    *under = under.max(last);
                 }
+                self.last = [0.0; BARS];
                 self.late = late;
                 self.stretch = Stretch {
                     onto: Onto::Layer { from, len },
@@ -103,8 +109,28 @@ impl Ring {
                 };
                 self.read = since;
             }
-            Phase::Empty(_) | Phase::Stopped { .. } | Phase::Playing { .. } => {}
+            Phase::Empty(_) | Phase::Stopped(_) | Phase::Playing { .. } => {}
         }
+    }
+
+    /// The bars of the last layer as `phase` has it: gone when it is undone, and moved as it is moved.
+    fn last(&self, phase: Phase) -> Bars {
+        let mut bars = self.last;
+        match phase.looped() {
+            None => {}
+            Some(looped) => match looped.last {
+                Last::Undone => bars = [0.0; BARS],
+                Last::First | Last::Layer => {
+                    let len = looped.len.get() as u64;
+                    let earlier = u64::from(looped.late.samples()) % len;
+                    let later = u64::from(self.late.samples()) % len;
+                    // The nearest bar, for a step by ear is less than one.
+                    let half = len / (2 * BARS as u64);
+                    bars.rotate_right(bar((later + len - earlier + half) % len, len));
+                }
+            },
+        }
+        bars
     }
 
     /// Takes how loud the microphone was when `reading` was made.
@@ -137,12 +163,12 @@ impl Ring {
     /// The bars at `now`: all the layers but the last, and the last.
     #[must_use]
     pub fn bars(&self, now: Sample) -> (Bars, Bars) {
-        let len = match self.phase.by(now) {
+        let phase = self.phase.by(now);
+        let len = match phase {
             Phase::Empty(_) => return ([0.0; BARS], [0.0; BARS]),
-            Phase::Recording { from } => now.since(from),
-            Phase::Stopped { len }
-            | Phase::Playing { len, .. }
-            | Phase::Overdubbing { len, .. } => len.get() as u64,
+            Phase::Recording { from, .. } => now.since(from),
+            Phase::Stopped(looped) | Phase::Playing { looped, .. } => looped.len.get() as u64,
+            Phase::Overdubbing { len, .. } => len.get() as u64,
         };
         let mut under = self.under;
         let mut after = 0;
@@ -150,19 +176,22 @@ impl Ring {
             raise(&mut under, after, place, len, level);
             after = place;
         }
-        (under, self.last)
+        (under, self.last(phase))
     }
 
     /// How far round the loop is what sounds at `now`; nothing where nothing sounds. A loop that is being recorded is
     /// always at its end, which is its start.
     #[must_use]
     pub fn hand(&self, now: Sample) -> Option<f64> {
-        match self.phase.by(now) {
-            Phase::Empty(_) | Phase::Stopped { .. } => None,
+        let phase = self.phase.by(now);
+        match phase {
             Phase::Recording { .. } => Some(0.0),
-            Phase::Playing { from, len } | Phase::Overdubbing { from, len, .. } => {
-                Some(turned(from, len, now))
-            }
+            Phase::Empty(_)
+            | Phase::Stopped(_)
+            | Phase::Playing { .. }
+            | Phase::Overdubbing { .. } => phase
+                .sounds()
+                .map(|(from, looped)| turned(from, looped.len, now)),
         }
     }
 }
@@ -207,5 +236,13 @@ mod tests {
         assert_eq!((stands(&under), stands(&last)), (first, vec![89, 90]));
         let close = |hand: Option<f64>, at: f64| hand.is_some_and(|hand| (hand - at).abs() < 1e-9);
         assert!(close(ring.hand(Sample(28_000)), 0.5));
+        ring.follow(press(32_000, Press::Play));
+        ring.follow(Pressed {
+            late: Late::clamped(1_000),
+            ..press(33_000, Press::Move)
+        });
+        assert_eq!(stands(&ring.bars(Sample(33_000)).1), [99, 100]);
+        ring.follow(press(34_000, Press::Undo));
+        assert!(stands(&ring.bars(Sample(34_000)).1).is_empty());
     }
 }
