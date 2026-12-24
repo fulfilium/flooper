@@ -5,6 +5,7 @@
 pub mod clicks;
 pub mod crossing;
 pub mod heard;
+pub mod keyboard;
 pub mod leak;
 pub mod log;
 pub mod sound;
