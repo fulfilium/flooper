@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use clocked::laws::{self, Counting};
 use clocked::{Periodic, Queue, Runner, Write};
 use flooper::face::{Face, Spot};
-use flooper::log::{Late, Phase, Sample};
+use flooper::log::{Late, Phase, Sample, Source};
 use flooper::sound::{MIC, Sound};
 use flooper_linux::canvas::Screen;
 use flooper_linux::clocks::{Capture, Card, Deadlines, Frame};
@@ -231,8 +231,8 @@ fn typeset(mut typst: Typst) {
         before.elapsed()
     };
     let first = took(Phase::REST);
-    let (from, late) = (Sample(0), Late::NONE);
-    let next = took(Phase::Recording { from, late });
+    let (from, source) = (Sample(0), Source::Microphone(Late::NONE));
+    let next = took(Phase::Recording { from, source });
     println!(
         "the disc is typeset in {first:.2?} when it is the first part, and in {next:.2?} after another"
     );

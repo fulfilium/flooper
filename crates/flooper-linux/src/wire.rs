@@ -7,7 +7,7 @@ use flooper::log::{Late, Log, Opened, Session, Wall};
 use flooper::sound::{Ends, MIC, Reading, Sound};
 use scene::typesetting;
 
-use crate::clocks::{Capture, RATE};
+use crate::clocks::{Capture, RATE, STRUNG};
 use crate::panel::Panel;
 use crate::still::{Typesetter, Typst};
 
@@ -25,6 +25,8 @@ pub struct Wired<C: Clock> {
 pub fn wired<C: Clock>(typst: Typst) -> Wired<C> {
     let (presses_in, presses) = queue();
     let (mic_in, mic) = queue();
+    // Nobody plays the strings in the window yet, so nothing is told and they rest.
+    let (_, told) = queue::<Capture, _, _, _>();
     let (shown, shown_out) = latest(Reading::REST);
     let (typesetter, stills) = typesetting(typst);
     // A clock that stands before 1970 is one that nobody set.
@@ -41,11 +43,15 @@ pub fn wired<C: Clock>(typst: Typst) -> Wired<C> {
         Late::NONE,
     );
     Wired {
-        sound: Sound::new(Ends {
-            presses,
-            mic,
-            shown,
-        }),
+        sound: Sound::new(
+            STRUNG,
+            Ends {
+                presses,
+                mic,
+                told,
+                shown,
+            },
+        ),
         panel: Panel::new(session, presses_in, shown_out, stills),
         typesetter,
         mic: mic_in,

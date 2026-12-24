@@ -32,14 +32,18 @@ use body::Body;
 use key::{Hand, Level, Unison, Whole};
 use places::Places;
 
-/// How many samples a second has: enough for the third partial of all but the highest keys, and no more than cards give.
+/// How many samples a second has: any number at which a card or a headset is played.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rate(u32);
 
 impl Rate {
     #[must_use]
-    pub fn new(hertz: u32) -> Option<Self> {
-        (32_000..=192_000).contains(&hertz).then_some(Self(hertz))
+    pub const fn new(hertz: u32) -> Option<Self> {
+        if 8_000 <= hertz && hertz <= 768_000 {
+            Some(Self(hertz))
+        } else {
+            None
+        }
     }
 
     #[must_use]

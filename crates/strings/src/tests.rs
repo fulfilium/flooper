@@ -204,18 +204,19 @@ proptest! {
 /// `s ← s − u (u·s)` makes nothing longer when `|u|²` is at most 2.
 #[test]
 fn the_bridge_is_a_contraction() {
-    let rate = f64::from(RATE.get());
-    let square: f64 = Key::all()
-        .map(strung)
-        .flat_map(|strung| {
-            let modes = strung.partials(rate) as f64;
-            strung
-                .wires
-                .into_iter()
-                .map(move |wire| modes * wire.bridged * wire.bridged * 2.0 * strung.bridge / rate)
-        })
-        .sum();
-    assert!(square < 0.2, "{square}");
+    let square = |rate: f64| -> f64 {
+        Key::all()
+            .map(strung)
+            .flat_map(|strung| {
+                let modes = strung.partials(rate) as f64;
+                strung.wires.into_iter().map(move |wire| {
+                    modes * wire.bridged * wire.bridged * 2.0 * strung.bridge / rate
+                })
+            })
+            .sum()
+    };
+    let squares = [8_000.0, 48_000.0, 768_000.0].map(square);
+    assert!(squares.iter().all(|&square| square < 0.3), "{squares:?}");
 }
 
 /// Also when it meets a string that moves.
@@ -537,7 +538,7 @@ fn each_rate_sounds_as_loud() {
     };
     for number in [36, 60, 84] {
         let here = loud(48_000, number);
-        for rate in [32_000, 44_100, 96_000, 192_000] {
+        for rate in [16_000, 32_000, 44_100, 96_000, 192_000, 768_000] {
             let there = loud(rate, number);
             assert!(
                 (0.85..1.18).contains(&(there / here)),

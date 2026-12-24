@@ -3,8 +3,7 @@
 use std::marker::PhantomData;
 
 use clocked::{Clock, Machine, Tick};
-
-use crate::log::Rate;
+use strings::Rate;
 
 /// The volume that the instrument starts with, 12 dB: a soft chord is heard, and only what is loud with many strings meets the limit.
 pub const VOLUME: f32 = 4.0;
@@ -29,7 +28,7 @@ impl<C: Clock> Loud<C> {
     pub fn new(rate: Rate, volume: f32) -> Self {
         // A rate has far fewer than 24 bits.
         #[allow(clippy::cast_precision_loss)]
-        let rate = rate.hertz() as f32;
+        let rate = rate.get() as f32;
         Self {
             volume,
             down: 1.0,
@@ -57,12 +56,10 @@ mod tests {
     use clocked::Runner;
     use proptest::prelude::*;
 
-    use std::num::NonZeroU32;
-
     use super::*;
     use crate::stepped::Stepped;
 
-    const RATE: Rate = Rate(NonZeroU32::new(48_000).unwrap());
+    const RATE: Rate = Rate::new(48_000).unwrap();
 
     fn made(sound: &[[f32; 2]]) -> Vec<[f32; 2]> {
         let mut loud = Loud::<Stepped>::new(RATE, VOLUME);

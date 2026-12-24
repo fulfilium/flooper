@@ -73,6 +73,50 @@ impl Late {
     }
 }
 
+/// What a person plays to the loop.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Instrument {
+    /// Whatever the microphone hears.
+    Microphone,
+    /// The strings, which are made on the loop's own clock.
+    Strings,
+}
+
+/// What a recording is made of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    Microphone(Late),
+    Strings,
+}
+
+impl Source {
+    /// How late it comes in. What the strings give is heard with the loop's sample of the same number.
+    #[must_use]
+    pub fn late(self) -> Late {
+        match self {
+            Source::Microphone(late) => late,
+            Source::Strings => Late::NONE,
+        }
+    }
+}
+
+/// One for each thing that can be recorded.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Both<T> {
+    pub microphone: T,
+    pub strings: T,
+}
+
+impl<T> Both<T> {
+    #[must_use]
+    pub fn of(self, source: Source) -> T {
+        match source {
+            Source::Microphone(_) => self.microphone,
+            Source::Strings => self.strings,
+        }
+    }
+}
+
 /// What the player decides.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Press {
@@ -85,7 +129,8 @@ pub enum Press {
     /// Takes the last layer away; "Put it back" brings it back until the next layer.
     Undo,
     PutBack,
-    /// Moves the last layer to where it lies on a device that is as late as the press says.
+    /// Moves the last layer to where it lies on a device whose microphone is as late as the press says. The strings are never late, so
+    /// a layer of them stays.
     Move,
 }
 
@@ -112,12 +157,12 @@ pub enum Last {
     Undone,
 }
 
-/// A loop: its length, and its last recording, which is read as it was played on a device that is `late`.
+/// A loop: its length, and its last recording, which is as late as its source.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Loop {
     pub len: NonZeroUsize,
     pub last: Last,
-    pub late: Late,
+    pub source: Source,
 }
 
 /// What can be put back where there is no loop.
@@ -135,7 +180,7 @@ pub enum Phase {
     /// Recording since `from`, for as long as the tape is not full: see [`Phase::by`].
     Recording {
         from: Sample,
-        late: Late,
+        source: Source,
     },
     Stopped(Loop),
     /// Sounding from `from`, which is the loop's start at its first pass.
@@ -148,7 +193,7 @@ pub enum Phase {
         from: Sample,
         len: NonZeroUsize,
         since: Sample,
-        late: Late,
+        source: Source,
     },
 }
 
@@ -163,12 +208,12 @@ impl Phase {
     #[must_use]
     pub fn by(self, now: Sample) -> Phase {
         match self {
-            Phase::Recording { from, late } if now.since(from) >= TAPE as u64 => Phase::Playing {
+            Phase::Recording { from, source } if now.since(from) >= TAPE as u64 => Phase::Playing {
                 from: Sample(from.0 + TAPE as u64),
                 looped: Loop {
                     len: Self::FULL,
                     last: Last::First,
-                    late,
+                    source,
                 },
             },
             Phase::Empty(_)
@@ -187,12 +232,12 @@ impl Phase {
         match self {
             Phase::Empty(_) => None,
             Phase::Recording { from, .. } if !long(from) => None,
-            Phase::Recording { from, late } => usize::try_from(at.since(from))
+            Phase::Recording { from, source } => usize::try_from(at.since(from))
                 .ok()
                 .and_then(NonZeroUsize::new)
                 .map(|len| {
                     let last = Last::First;
-                    (at, Loop { len, last, late })
+                    (at, Loop { len, last, source })
                 }),
             Phase::Stopped(looped) => Some((at, looped)),
             Phase::Overdubbing { since, .. } if !long(since) => None,
@@ -212,19 +257,23 @@ impl Phase {
 
     /// What `pressed` decides. A press that means nothing where the loop is leaves it there.
     #[must_use]
-    pub fn press(self, Pressed { at, press, late }: Pressed) -> Phase {
+    pub fn press(self, Pressed { at, press, source }: Pressed) -> Phase {
         let now = self.by(at);
-        // The last layer, when it is `was`, becomes `last` and is read as late by `late`.
-        let layer = |was: Last, last: Last, late: Option<Late>| {
+        // The last layer, when it is `was`, becomes `last`.
+        let layer = |was: Last, last: Last| {
             let looped = now.looped().filter(|looped| looped.last == was)?;
-            now.with(Loop {
-                last,
-                late: late.unwrap_or(looped.late),
-                ..looped
-            })
+            now.with(Loop { last, ..looped })
+        };
+        let moved = |looped: Loop| match (looped.last, looped.source, source) {
+            (Last::Layer, Source::Microphone(_), Source::Microphone(_)) => {
+                now.with(Loop { source, ..looped })
+            }
+            (Last::First | Last::Undone, _, _)
+            | (Last::Layer, Source::Strings, _)
+            | (Last::Layer, Source::Microphone(_), Source::Strings) => None,
         };
         let after = match (press, now) {
-            (Press::Record, _) => Some(Phase::Recording { from: at, late }),
+            (Press::Record, _) => Some(Phase::Recording { from: at, source }),
             (Press::Stop, _) => now.ended(at).map(|(_, looped)| Phase::Stopped(looped)),
             (Press::Play, _) => now
                 .ended(at)
@@ -234,14 +283,14 @@ impl Phase {
                 from,
                 len: looped.len,
                 since: at,
-                late,
+                source,
             }),
             (Press::Clear, Phase::Stopped(looped)) => Some(Phase::Empty(Back::Cleared(looped))),
             (Press::Clear, _) => None,
             (Press::PutBack, Phase::Empty(Back::Cleared(looped))) => Some(Phase::Stopped(looped)),
-            (Press::PutBack, _) => layer(Last::Undone, Last::Layer, None),
-            (Press::Undo, _) => layer(Last::Layer, Last::Undone, None),
-            (Press::Move, _) => layer(Last::Layer, Last::Layer, Some(late)),
+            (Press::PutBack, _) => layer(Last::Undone, Last::Layer),
+            (Press::Undo, _) => layer(Last::Layer, Last::Undone),
+            (Press::Move, _) => now.looped().and_then(moved),
         };
         after.unwrap_or(now)
     }
@@ -252,10 +301,10 @@ impl Phase {
         match self {
             Phase::Empty(_) | Phase::Recording { .. } => None,
             Phase::Stopped(looped) | Phase::Playing { looped, .. } => Some(looped),
-            Phase::Overdubbing { len, late, .. } => Some(Loop {
+            Phase::Overdubbing { len, source, .. } => Some(Loop {
                 len,
                 last: Last::Layer,
-                late,
+                source,
             }),
         }
     }
@@ -303,8 +352,8 @@ pub struct Opened {
 pub struct Pressed {
     pub at: Sample,
     pub press: Press,
-    /// What the person's playing was late by when they pressed.
-    pub late: Late,
+    /// What the person played when they pressed, or the microphone that [`Press::Move`] is about.
+    pub source: Source,
 }
 
 /// The life of one audio clock.
@@ -459,12 +508,13 @@ pub struct Session {
     phase: Phase,
     /// The sample of the last decision.
     last: Sample,
+    plays: Instrument,
     late: Late,
     begun: u32,
 }
 
 impl Session {
-    /// Opens a run at the end of `log`, on a device that is late by `late`.
+    /// Opens a run at the end of `log`, on a device whose microphone is late by `late`. The person plays to the microphone at first.
     #[must_use]
     pub fn open(mut log: Log, opened: Opened, late: Late) -> Session {
         log.record(opened.began, Decision::Opened(opened));
@@ -473,6 +523,7 @@ impl Session {
             log,
             opened,
             last: Sample(0),
+            plays: Instrument::Microphone,
             late,
             begun: 0,
         }
@@ -485,8 +536,11 @@ impl Session {
     #[must_use = "the audio thread follows what this answers"]
     pub fn press(&mut self, at: Sample, press: Press) -> Option<Pressed> {
         let at = at.max(self.last);
-        let late = self.late;
-        let pressed = Pressed { at, press, late };
+        let source = match self.plays {
+            Instrument::Strings if press != Press::Move => Source::Strings,
+            Instrument::Microphone | Instrument::Strings => Source::Microphone(self.late),
+        };
+        let pressed = Pressed { at, press, source };
         let after = self.phase.press(pressed);
         if after == self.phase {
             return None;
@@ -507,7 +561,12 @@ impl Session {
         self.phase.by(now)
     }
 
-    /// From the next decision on, what is played is late by `late`.
+    /// From the next decision on, the person plays this.
+    pub fn choose(&mut self, plays: Instrument) {
+        self.plays = plays;
+    }
+
+    /// From the next decision on, the microphone is late by `late`.
     pub fn set_late(&mut self, late: Late) {
         self.late = late;
     }

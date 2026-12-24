@@ -15,7 +15,7 @@ use prodrome::literal::codec::{Constructor, Fields, Literal, no_arm};
 use prodrome::literal::{Datetime, ProdromeError, Value};
 use prodrome::schema::headed::{Body, Event};
 
-use crate::log::{Decision, Late, Opened, Press, Pressed, Rate, Sample, Wall};
+use crate::log::{Decision, Late, Opened, Press, Pressed, Rate, Sample, Source, Wall};
 
 /// The one entity the store is about: the looper's session.
 pub const SESSION: &str = "session";
@@ -28,7 +28,7 @@ const OPEN: Constructor = (
     "Open",
     &["session", "at", "actor", "number", "rate", "began"],
 );
-/// A press, by its name.
+/// A press, by its name. `late` is how late the microphone was, and `None` where the person played the strings.
 const fn pressed(press: Press) -> Constructor {
     let name = match press {
         Press::Record => "Record",
@@ -119,10 +119,13 @@ impl Body for Numbered {
             Decision::Opened(Opened { rate, began }) => {
                 (OPEN, vec![rate.hertz().to_value(), began.0.to_value()])
             }
-            Decision::Pressed(Pressed { at, press, late }) => (
-                pressed(press),
-                vec![at.0.to_value(), late.samples().to_value()],
-            ),
+            Decision::Pressed(Pressed { at, press, source }) => {
+                let late = match source {
+                    Source::Microphone(late) => Some(late.samples()),
+                    Source::Strings => None,
+                };
+                (pressed(press), vec![at.0.to_value(), late.to_value()])
+            }
         };
         let leading = [self.number.to_value()];
         (constructor, leading.into_iter().chain(own).collect())
@@ -142,8 +145,12 @@ impl Body for Numbered {
                     .find(|&press| pressed(press).0 == name)
                     .ok_or_else(|| no_arm(Self::NAME, name))?;
                 let at = Sample(fields.get("sample")?);
-                let late = Late::clamped(fields.get("late")?);
-                Decision::Pressed(Pressed { at, press, late })
+                let source = fields
+                    .get::<Option<u32>>("late")?
+                    .map_or(Source::Strings, |late| {
+                        Source::Microphone(Late::clamped(late))
+                    });
+                Decision::Pressed(Pressed { at, press, source })
             }
         };
         Ok(Event::of(
@@ -176,13 +183,15 @@ mod tests {
         let taken = (
             any::<u64>(),
             proptest::sample::select(Press::ALL.to_vec()),
-            any::<u32>(),
+            any::<Option<u32>>(),
         )
             .prop_map(|(at, press, late)| {
                 Decision::Pressed(Pressed {
                     at: Sample(at),
                     press,
-                    late: Late::clamped(late),
+                    source: late.map_or(Source::Strings, |late| {
+                        Source::Microphone(Late::clamped(late))
+                    }),
                 })
             });
         prop_oneof![opened, taken]
