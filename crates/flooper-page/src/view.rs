@@ -5,7 +5,8 @@
 //! when the finger comes down (`main.ts`).
 
 use components::{Disclosure, Go, button};
-use flooper::log::{Back, Last, Late, Loop, Phase, Press, Rate};
+use flooper::face::{Act, Face, Look, PRIVATE, Sign};
+use flooper::log::{Last, Late, Loop, Phase, Rate};
 use flooper::watch::Fault;
 use viewtree::Attr::{Data, Role};
 use viewtree::kit::para;
@@ -15,7 +16,6 @@ use crate::app::{
     Browser, Clicks, Lack, Memory, Model, Msg, Place, Quiet, Sounding, Stage, Trouble,
 };
 
-const PRIVATE: &str = "No sound leaves this device.";
 const KEPT: &str = "This device keeps your loop. No sound leaves it.";
 
 type Page = Node<Msg>;
@@ -60,7 +60,7 @@ pub fn page(model: &Model) -> Page {
         press,
     };
     match &model.stage {
-        Stage::Silent(log, quiet) => silent(Phase::of(&log.runs()).reopened().looped(), *quiet),
+        Stage::Silent(log, quiet) => silent(Phase::of(&log.runs()).reopened(), *quiet),
         Stage::Sounding(sounding) => looping(model, sounding),
         Stage::Broken => {
             let around = Around {
@@ -75,26 +75,73 @@ pub fn page(model: &Model) -> Page {
     }
 }
 
+/// The names that the style has for the looks and the signs.
+fn look(look: Look) -> &'static str {
+    match look {
+        Look::Ready => "ready",
+        Look::Recording => "recording",
+        Look::Playing => "playing",
+        Look::Adding => "adding",
+        Look::Stopped => "stopped",
+    }
+}
+
+fn sign(sign: Sign) -> &'static str {
+    match sign {
+        Sign::Dot => "dot",
+        Sign::Round => "round",
+        Sign::Plus => "plus",
+        Sign::Tick => "tick",
+        Sign::Triangle => "triangle",
+    }
+}
+
 /// Before the sound. A loop that the device kept stands as it was, and any press asks for the microphone first.
-fn silent(looped: Option<Loop>, quiet: Quiet) -> Page {
-    let (look, sign, word, words, press) = match looped {
-        None => ("ready", "dot", "Ready", "Press to record", Press::Record),
-        Some(_) => STOPPED,
+fn silent(phase: Phase, quiet: Quiet) -> Page {
+    let face = Face::of(phase);
+    let looped = phase.looped();
+    let begin = |Act { words, press }| button(words, Go::Act(Msg::Begin(press)));
+    let disc = Disc {
+        look: look(face.look),
+        sign: sign(face.sign),
+        word: face.word,
+        press: Some((face.disc.words, Msg::Begin(face.disc.press))),
     };
-    let still = looped.map(|_| "Your loop is still here.");
-    let (sign, word, press, trouble, say) = match quiet {
+    let around = Around {
+        corner: face.corner.map(begin),
+        layer: face.layer.map(begin),
+        ..Around::default()
+    };
+    let (disc, around, foot) = match quiet {
         Quiet::Ready => {
-            let say =
-                still.unwrap_or("Press, play something, and press again to hear it come round.");
-            (sign, word, Some(press), None, Some(say))
+            let around = Around {
+                say: looped.map(|_| "Your loop is still here.").or(face.say),
+                ..around
+            };
+            (
+                disc,
+                around,
+                "The browser will ask for the microphone, because this page has to hear you. No sound leaves this device.",
+            )
         }
+        // While the browser asks, there is nothing to press.
         Quiet::Asked(_) => {
             let say = if looped.is_some() {
                 "The browser asks for the microphone. Your loop plays when you allow it."
             } else {
                 "The browser asks for the microphone. Recording starts when you allow it."
             };
-            ("microphone", "Waiting", None, None, Some(say))
+            let disc = Disc {
+                sign: "microphone",
+                word: "Waiting",
+                press: None,
+                ..disc
+            };
+            let around = Around {
+                say: Some(say),
+                ..Around::default()
+            };
+            (disc, around, PRIVATE)
         }
         Quiet::Without(lack) => {
             let trouble = match lack {
@@ -107,51 +154,15 @@ fn silent(looped: Option<Loop>, quiet: Quiet) -> Page {
                     "Plug one in, or close the program that uses it, then press again.",
                 ],
             };
-            (sign, word, Some(press), Some(trouble), None)
+            let around = Around {
+                trouble: Some(trouble),
+                ..around
+            };
+            (disc, around, PRIVATE)
         }
-    };
-    let foot = match quiet {
-        Quiet::Ready => {
-            "The browser will ask for the microphone, because this page has to hear you. No sound leaves this device."
-        }
-        Quiet::Asked(_) | Quiet::Without(_) => PRIVATE,
-    };
-    let begin = |words, press| button(words, Go::Act(Msg::Begin(press)));
-    // While the browser asks, there is nothing to press.
-    let looped = looped.filter(|_| press.is_some());
-    let around = Around {
-        corner: looped.map(|_| begin("Clear", Press::Clear)),
-        layer: looped.and_then(|looped| layer(looped).map(|(words, press)| begin(words, press))),
-        trouble,
-        say,
-        ..Around::default()
-    };
-    let disc = Disc {
-        look,
-        sign,
-        word,
-        press: press.map(|press| (words, Msg::Begin(press))),
     };
     drawn(Acts::Up, disc, around, foot)
 }
-
-/// What can be done with the last recording of a loop.
-fn layer(looped: Loop) -> Option<(&'static str, Press)> {
-    match looped.last {
-        Last::First => None,
-        Last::Layer => Some(("Undo", Press::Undo)),
-        Last::Undone => Some(("Put it back", Press::PutBack)),
-    }
-}
-
-/// How the disc looks where a loop is stopped: its look, its sign, its word, and what a press does.
-const STOPPED: (&str, &str, &str, &str, Press) = (
-    "stopped",
-    "triangle",
-    "Stopped",
-    "Press to play",
-    Press::Play,
-);
 
 fn drawn(acts: Acts, disc: Disc, around: Around, foot: &str) -> Page {
     let Disc {
@@ -187,50 +198,19 @@ fn drawn(acts: Acts, disc: Disc, around: Around, foot: &str) -> Page {
     ] }
 }
 
-fn act(words: &str, press: Press) -> Page {
+fn act(Act { words, press }: Act) -> Page {
     button(words, Go::Act(Msg::Press(press)))
 }
 
 fn looping(model: &Model, sounding: &Sounding) -> Page {
     let phase = sounding.phase();
-    let (look, sign, word, words, press) = match phase {
-        Phase::Empty(_) => ("ready", "dot", "Ready", "Press to record", Press::Record),
-        Phase::Recording { .. } => (
-            "recording",
-            "round",
-            "Recording",
-            "Press to loop",
-            Press::Play,
-        ),
-        Phase::Playing { .. } => ("playing", "plus", "Playing", "Press to add", Press::Overdub),
-        Phase::Overdubbing { .. } => ("adding", "tick", "Adding", "Press to finish", Press::Play),
-        Phase::Stopped(_) => STOPPED,
-    };
+    let face = Face::of(phase);
     let disc = Disc {
-        look,
-        sign,
-        word,
-        press: Some((words, Msg::Press(press))),
+        look: look(face.look),
+        sign: sign(face.sign),
+        word: face.word,
+        press: Some((face.disc.words, Msg::Press(face.disc.press))),
     };
-    let (corner, stop, say) = match phase {
-        Phase::Empty(Back::Nothing) => (None, None, None),
-        Phase::Empty(Back::Cleared(_)) => (
-            Some(act("Put it back", Press::PutBack)),
-            None,
-            Some("The loop is cleared."),
-        ),
-        Phase::Stopped(_) => (Some(act("Clear", Press::Clear)), None, None),
-        Phase::Recording { .. } | Phase::Playing { .. } | Phase::Overdubbing { .. } => {
-            (None, Some(act("Stop", Press::Stop)), None)
-        }
-    };
-    let looped = match phase {
-        Phase::Stopped(looped) | Phase::Playing { looped, .. } => Some(looped),
-        Phase::Empty(_) | Phase::Recording { .. } | Phase::Overdubbing { .. } => None,
-    };
-    let layer = looped
-        .and_then(layer)
-        .map(|(words, press)| act(words, press));
     let fold = |looped, clicks| {
         Disclosure::new("Do layers sound late?", model.late, "late")
             .drawn("", Msg::Late, || late(sounding, looped, clicks))
@@ -252,17 +232,20 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
         Browser::Runs => Acts::Down,
     };
     let around = Around {
-        corner,
-        layer,
-        stop,
+        corner: face.corner.map(act),
+        layer: face.layer.map(act),
+        stop: face.stop.map(act),
         trouble: said(sounding.trouble, phase, sounding.place).or_else(|| lacks(sounding.place)),
-        say,
+        say: face.say,
         fold,
     };
-    let foot = if looped.is_some() && sounding.place == Place::Kept {
-        KEPT
-    } else {
-        PRIVATE
+    let foot = match phase {
+        Phase::Stopped(_) | Phase::Playing { .. } if sounding.place == Place::Kept => KEPT,
+        Phase::Empty(_)
+        | Phase::Recording { .. }
+        | Phase::Stopped(_)
+        | Phase::Playing { .. }
+        | Phase::Overdubbing { .. } => PRIVATE,
     };
     drawn(acts, disc, around, foot)
 }

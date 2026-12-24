@@ -4,6 +4,7 @@
 
 pub mod clicks;
 pub mod crossing;
+pub mod face;
 pub mod heard;
 pub mod leak;
 pub mod log;
