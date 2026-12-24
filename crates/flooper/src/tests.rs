@@ -2,9 +2,8 @@
 
 use std::num::NonZeroU32;
 
-use clocked::Readout;
 use clocked::laws::{self, Counting};
-use port::Crosses;
+use clocked::{Crosses, Readout};
 use proptest::prelude::*;
 
 use crate::clicks::Found;
@@ -88,7 +87,7 @@ fn lates() -> impl Strategy<Value = Late> {
 }
 
 /// The loop that is on the tape at the end, and its samples.
-fn kept<P>(driver: &Driver<P>) -> Option<(Loop, Vec<u32>)> {
+fn kept(driver: &Driver) -> Option<(Loop, Vec<u32>)> {
     let end = Sample(u64::MAX / 2);
     let looped = match driver.sound.phase(end) {
         Phase::Empty(Back::Cleared(looped)) => looped,
@@ -138,13 +137,13 @@ proptest! {
     #[test]
     fn the_fold_of_the_log_is_the_state_of_the_audio_thread(taps in taps(0..1)) {
         let mut session = Session::open(Log::default(), opened(RATE), Late::NONE);
-        let mut driver = Driver::new(|presses| presses);
+        let mut driver = Driver::default();
         let (mut at, mut due) = (0, 0);
         let mut taps = taps.iter().peekable();
         while taps.peek().is_some() {
             while let Some(tap) = taps.next_if(|tap| due + tap.gap <= at) {
                 due += tap.gap;
-                session.press(Sample(due as u64), tap.press).into_iter().for_each(|pressed| driver.send(Order::Decided(pressed)));
+                session.press(Sample(due as u64), tap.press).into_iter().for_each(|pressed| driver.send(Order::Decided(pressed)).expect("room"));
             }
             driver.block(&[0.25; 128], &mut [0.0; 128]);
             let last = Sample(at as u64 + 127);
@@ -158,12 +157,12 @@ proptest! {
     #[test]
     fn the_audio_thread_allocates_nothing(taps in taps(0..PAST), late in lates()) {
         let sent = decided(&taps, late);
-        let mut driver = Driver::new(|presses| presses);
+        let mut driver = Driver::default();
         let mut sent = sent.iter().peekable();
         let mut taken = 0;
         for block in 0..1_000 {
             while let Some(due) = sent.next_if(|sent| sent.arrives <= block * 128) {
-                driver.send(Order::Decided(due.pressed));
+                driver.send(Order::Decided(due.pressed)).expect("room");
             }
             taken += laws::allocations(|| driver.block(&[0.25; 128], &mut [0.0; 128])).1;
         }
@@ -428,12 +427,12 @@ proptest! {
 
 /// What the microphone of a device gives, when it is late, quiet and in a noisy room.
 fn room(late: usize, loud: f32, noise: f32, orders: &[(usize, Order)], len: usize) -> Reading {
-    let mut driver = Driver::new(|presses| presses);
+    let mut driver = Driver::default();
     let mut out = vec![0.0; len];
     let mut orders = orders.iter().peekable();
     for at in (0..len).step_by(128) {
         while let Some((_, order)) = orders.next_if(|(due, _)| *due <= at) {
-            driver.send(*order);
+            driver.send(*order).expect("room");
         }
         let heard = |n: usize| {
             let own = n.checked_sub(late).map_or(0.0, |n| out[n]);

@@ -52,12 +52,14 @@ change and gave the same samples, so what follows is about what stands around a 
   with shared memory, and the linker refused the standard library of the stable toolchain. `serve.mjs` also does not send the
   two headers that shared memory needs.
 - **Did:** in the trial, kept both ends in the worklet's module and wrote messages by hand from the page to one of them. Then
-  wrote [`crates/port`](../crates/port/src/lib.rs). A port has no capacity and does not say that it is full, so a message is
+  wrote a crate for it. A port has no capacity and does not say that it is full, so a message is
   sent on a permission, and the permission comes back when the reader's queue has the value.
 - **Would serve:** a buffer across a port. The page holds a `Write`, the worklet a `Read`, and the host carries what is between
   them. The law is that a queue, a port and a queue read as one queue, later, and the same for a latest. With it, §8 of the note
-  ("a part on another clock becomes a buffer end") is true in a browser. `crates/port` names nothing of a looper and can move
-  as it is, once 11 is served.
+  ("a part on another clock becomes a buffer end") is true in a browser.
+- **Served** by Prosopon #115: `clocked::Sends`, `Permission` and `Crosses`. The crate is deleted. The library's permission comes back when the
+  machine has popped the value, and mine when the value was in the queue, so a decision that waits for its sample now holds its
+  place.
 
 ### 5. No document says how a page meets a clock that is not its own
 
@@ -69,6 +71,7 @@ change and gave the same samples, so what follows is about what stands around a 
   is held up makes no samples while the page's clock goes on. And a machine's tick 0 is not the browser's sample 0: a worklet
   begins some 40 ms after the clock that it is on. Without the second, every press was late by that much, and the loop still
   came round exactly, so no law of the machine saw it.
+- **Served** by Prosopon #115: section 14 of the machines note. Two sentences of it are not what the looper shows; see 19 and 20.
 
 ### 6. A press has no sample
 
@@ -80,6 +83,7 @@ change and gave the same samples, so what follows is about what stands around a 
   takes back what it did after that sample (`Tape::turn` in `sound.rs`).
 - **Would serve:** `At<C, T>`: a value with the time of `C` at which it holds, and a queue whose reader takes each value as of
   its time. This is lalia's 12 on another clock: there a press has no instant, here it has no sample.
+- **Served** by Prosopon #115: `Read::pop_if`, with which a machine takes a value when it is due. What came late is still the application's to mend.
 
 ### 7. A time does not say whose it is
 
@@ -100,6 +104,8 @@ change and gave the same samples, so what follows is about what stands around a 
   nothing checks that its override ignores where the blocks end.
 - **Did:** compared the two outputs in the trial.
 - **Would serve:** `laws::blocks_join(make, input, cuts)`: running the parts one after another is running the whole.
+- **Served** by Prosopon #111, as `clocked::laws::blocks_join`. The looper's own law stays beside it: its decisions arrive between two blocks,
+  through a queue, and a law over one machine and its input has no place for that.
 
 ### 9. A module for a worklet has another shape than a module for a page
 
@@ -126,6 +132,7 @@ change and gave the same samples, so what follows is about what stands around a 
 - **Did:** a type of my own beside each end. The worklet moves a value from the port into a `Queue` before each block, so a value
   waits in two places.
 - **Would serve:** the trait of a buffer's kind in public, with its law, or the port among the kinds that exist.
+- **Served** by Prosopon #115: the port is one of the kit's own, and a value waits in the reader's queue alone.
 
 ### 12. A driver that is stepped by another has no tick to step by
 
@@ -137,6 +144,7 @@ change and gave the same samples, so what follows is about what stands around a 
 - **Would serve:** `Runner::now(&self) -> Tick<C>`, and a clock whose period is a value that its runner holds.
 
 ## The page, in part 2
+- **Served** by Prosopon #115 in its first half: `Runner::tick`. The rate still stands beside the clock.
 
 ### 13. A page with effects of its own has to dress them as posts
 
@@ -200,6 +208,13 @@ change and gave the same samples, so what follows is about what stands around a 
   for nobody's ears (`worklet.js`, `stepped.rs`).
 - **Would serve:** a `Runner` that is told the device's sample with each block, and runs the ticks between. With it, a sentence on what a machine's
   inputs hold in ticks that no driver filled.
+
+### 20. Section 14 of the machines note, corrected by the looper
+
+- **"The machine's sample at a context time is `time * sampleRate - began`"** holds only while the browser asks for every block. Chromium leaves some
+  out just after the first, and the machine is then behind for good. The sentence needs 19: compare the count with `currentFrame` at each block.
+- **"It needs what it replaced"** is one way of two. The looper did that with floats. Now it keeps the last second of its input alone, and its tape in
+  whole numbers, which take back what they added. That is smaller, and it let undo be exact as well.
 
 ## What this adds to the list of lalia
 

@@ -2,14 +2,14 @@
 //! imports nothing, so the scope of an audio worklet, which has few of a page's functions, can hold it.
 //!
 //! The script writes a message into [`message`] and calls [`arrive`]. For a block it writes the microphone into
-//! [`samples`], calls [`block`], which answers how many permissions go back, and reads the output from the same place.
+//! [`samples`], calls [`block`], which answers how many orders were taken, and reads the output from the same place.
 //! [`reading`] leaves a reading in `message`.
 
 use std::cell::RefCell;
 
-use flooper::sound::{Order, PRESSES, Reading};
-use flooper::stepped::{Beside, Driver};
-use port::{Arrives, Astray, Crosses};
+use clocked::Crosses;
+use flooper::sound::{Order, Reading};
+use flooper::stepped::Driver;
 
 /// The samples that a browser asks for at a time.
 pub const BLOCK: usize = 128;
@@ -23,7 +23,7 @@ const MESSAGE: usize = if Reading::LEN > Order::LEN {
 
 /// The looper, and the memory that it shares with the script.
 pub struct Looper {
-    driver: Driver<Arrives<Beside, Order, PRESSES>>,
+    driver: Driver,
     samples: [f32; BLOCK],
     message: [u8; MESSAGE],
 }
@@ -31,7 +31,7 @@ pub struct Looper {
 impl Default for Looper {
     fn default() -> Self {
         Self {
-            driver: Driver::new(Arrives::new),
+            driver: Driver::default(),
             samples: [0.0; BLOCK],
             message: [0; MESSAGE],
         }
@@ -39,11 +39,9 @@ impl Default for Looper {
 }
 
 impl Looper {
-    pub fn arrive(&mut self) -> Result<(), Astray> {
-        let (driver, message) = (&mut self.driver, &self.message);
-        let mut arrived = Ok(());
-        driver.press(|arrives, _| arrived = arrives.arrive(message));
-        arrived
+    /// Whether the message was an order, and one that there was a permission for.
+    pub fn arrive(&mut self) -> bool {
+        Order::arrive(&self.message).is_some_and(|order| self.driver.send(order).is_ok())
     }
 
     /// A block that the browser's clock counted and nobody asked for.
@@ -51,12 +49,11 @@ impl Looper {
         self.driver.miss(BLOCK);
     }
 
-    pub fn block(&mut self) -> usize {
-        let mut back = 0;
-        self.driver.press(|arrives, t| back = arrives.carry(t));
+    /// Makes a block, and answers how many orders were taken since the start.
+    pub fn block(&mut self) -> u32 {
         let mic = self.samples;
         self.driver.block(&mic, &mut self.samples);
-        back
+        self.driver.popped()
     }
 
     pub fn read(&mut self) {
@@ -95,12 +92,12 @@ pub extern "C" fn reading() {
 /// Takes the order in [`message`], and says whether it was one that there was a permission for.
 #[unsafe(no_mangle)]
 pub extern "C" fn arrive() -> bool {
-    LOOPER.with_borrow_mut(|looper| looper.arrive().is_ok())
+    LOOPER.with_borrow_mut(Looper::arrive)
 }
 
-/// Makes a block of [`samples`], and answers how many permissions go back.
+/// Makes a block of [`samples`], and answers how many orders were taken since the start.
 #[unsafe(no_mangle)]
-pub extern "C" fn block() -> usize {
+pub extern "C" fn block() -> u32 {
     LOOPER.with_borrow_mut(Looper::block)
 }
 
@@ -135,14 +132,14 @@ mod tests {
                     late: Late::NONE,
                 };
                 Order::Decided(pressed).depart(&mut looper.message);
-                assert_eq!(laws::allocations(|| looper.arrive()), (Ok(()), 0));
+                assert_eq!(laws::allocations(|| looper.arrive()), (true, 0));
             }
             looper.samples = [0.25; BLOCK];
-            let (back, made) = laws::allocations(|| {
+            let (popped, made) = laws::allocations(|| {
                 looper.read();
                 looper.block()
             });
-            assert_eq!(back, usize::from(block % 700 == 500));
+            assert_eq!(popped as usize, (block + 200) / 700);
             taken += made;
         }
         assert_eq!(taken, 0);

@@ -184,8 +184,6 @@ pub struct Sound<C: Clock> {
     phase: Phase,
     tape: Tape,
     gate: Gate,
-    /// The decision taken from the queue before its sample.
-    next: Option<Pressed>,
     meter: Meter<C>,
     clicks: Clicks<C>,
     clicked: Clicked,
@@ -211,7 +209,6 @@ impl<C: Clock> Sound<C> {
             phase: Phase::REST,
             tape: Tape::default(),
             gate: Gate::SHUT,
-            next: None,
             meter: Meter::new(),
             clicks: Clicks::new(),
             clicked: Reading::REST.clicked,
@@ -240,18 +237,13 @@ impl<C: Clock> Sound<C> {
 
     /// Takes every order whose sample is not after `now`.
     fn follow(&mut self, t: Tick<C>, now: Sample) {
-        while let Some(order) = self
-            .next
-            .take()
-            .map(Order::Decided)
-            .or_else(|| self.presses.pop(t))
-        {
+        let due = |order: &Order| match order {
+            Order::Click => true,
+            Order::Decided(pressed) => pressed.at <= now,
+        };
+        while let Some(order) = self.presses.pop_if(t, due) {
             match order {
                 Order::Click => self.clicks.start(),
-                Order::Decided(pressed) if pressed.at > now => {
-                    self.next = Some(pressed);
-                    return;
-                }
                 Order::Decided(pressed) => self.turn(pressed, now),
             }
         }

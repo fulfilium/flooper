@@ -1,11 +1,11 @@
 //! The program of the page: what stands, and what it does with a press and with what it is told.
 
+use clocked::{Crosses, Permission, Sends};
 use components::disclosure::Fold;
 use flooper::log::{Late, Log, Opened, Phase, Press, Rate, Sample, Session, TAPE, Wall};
 use flooper::sound::{Order, PRESSES, Reading};
-use port::{Crosses, Sends};
 use prodrome_json::{At, FromJson, Refused};
-use prosopon::{Never, Nothing, Reply, answered};
+use prosopon::{Never, Reply, answered};
 use serde::Serialize;
 use viewtree::host::Hosted;
 use viewtree::{Answer, Beside, Handle, Node, Program, Subs};
@@ -122,6 +122,8 @@ pub enum Memory {
 /// What the audio thread answers a decision with.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Report {
+    /// How many orders the audio thread has taken.
+    pub popped: u32,
     pub reading: Reading,
     /// How often the browser had no sound ready in time; nothing where it does not count.
     pub missed: Option<u32>,
@@ -196,7 +198,7 @@ pub enum Parcel {
 
 pub type Effect = prosopon::Effect<Ask, Parcel, Never>;
 type Slot = prosopon::Slot<Never, Ask, Stream>;
-type Input<B> = prosopon::Input<Nothing, Never, Ask, Stream, B>;
+type Input<B> = prosopon::Input<Never, Never, Ask, Stream, B>;
 
 fn post(ask: Ask, path: &str, body: Parcel) -> Effect {
     Effect::Post {
@@ -204,6 +206,13 @@ fn post(ask: Ask, path: &str, body: Parcel) -> Effect {
         path: path.to_owned(),
         body,
     }
+}
+
+/// `order` as the bytes that the port carries.
+fn sent(room: Permission<Order, PRESSES>, order: &Order) -> Parcel {
+    let mut bytes = vec![0; Order::LEN];
+    room.send(order, &mut bytes);
+    Parcel::Order(bytes)
 }
 
 impl Sounding {
@@ -219,6 +228,7 @@ impl Sounding {
             sends: Sends::default(),
             now: heard,
             told: Report {
+                popped: 0,
                 reading: Reading::REST,
                 missed: None,
             },
@@ -245,11 +255,7 @@ impl Sounding {
         let Some(pressed) = self.session.press(at, press) else {
             return Vec::new();
         };
-        let sent = post(
-            Ask::Told,
-            SOUND,
-            Parcel::Order(room.put(&Order::Decided(pressed))),
-        );
+        let sent = post(Ask::Told, SOUND, sent(room, &Order::Decided(pressed)));
         let full = match self.phase() {
             Phase::Recording { from, .. } => Some(self.fills(from)),
             Phase::Empty(_)
@@ -290,11 +296,7 @@ impl Sounding {
             return Vec::new();
         };
         self.clicks = Clicks::Playing;
-        vec![post(
-            Ask::Told,
-            SOUND,
-            Parcel::Order(room.put(&Order::Click)),
-        )]
+        vec![post(Ask::Told, SOUND, sent(room, &Order::Click))]
     }
 
     /// From now on this device is late by `late`, also at the next visit.
@@ -332,7 +334,7 @@ impl Sounding {
     }
 
     fn hear(&mut self, told: Report) {
-        self.sends.back();
+        self.sends.popped(told.popped);
         if told.reading.lost.forgotten > self.told.reading.lost.forgotten {
             self.trouble = self.trouble.then(Trouble::Behind);
         }
@@ -456,6 +458,7 @@ impl FromJson for Begun {
 
 #[derive(FromJson)]
 struct ReportWire {
+    popped: u32,
     reading: Vec<u8>,
     missed: Option<u32>,
 }
@@ -464,6 +467,7 @@ impl FromJson for Report {
     fn read(at: At<'_>) -> Result<Self, Refused> {
         let wire = ReportWire::read(at)?;
         Ok(Report {
+            popped: wire.popped,
             reading: Reading::arrive(&wire.reading)
                 .ok_or_else(|| Refused::message(&"the reading is cut short"))?,
             missed: wire.missed,
@@ -517,7 +521,9 @@ fn heard(input: Input<viewtree::Text>) -> Option<Msg> {
             ..
         } => Some(prodrome_json::from_slice(frame.as_bytes()).map_or(Msg::Broke, Msg::News)),
         Input::Lost { ask: Stream::Sound } => Some(Msg::Broke),
-        Input::Opened { ask: Stream::Sound } | Input::Context(Nothing {}) => None,
+        // The program does not ask the device to keep anything.
+        Input::Opened { ask: Stream::Sound } | Input::Kept { .. } | Input::Added { .. } => None,
+        Input::Context(never) => match never {},
         Input::Held { ask, .. } => match ask {},
     }
 }
@@ -528,7 +534,7 @@ impl Hosted for Flooper {
         prosopon::told(effect, ask)
     }
 
-    type Input = prosopon::Input<Nothing, Handle, Handle, Handle, Beside>;
+    type Input = prosopon::Input<Never, Handle, Handle, Handle, Beside>;
     fn input(input: Self::Input, ask: impl FnOnce(Handle) -> Option<Slot>) -> Option<Msg> {
         input.resolve(ask).and_then(|input| heard(input.bare()))
     }
