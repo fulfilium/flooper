@@ -311,11 +311,24 @@ scene("a loop is there again after the page was closed", async () => {
     await pass((1_000 * length) / rate + 500)
     return turnOf(length)
   }
+  // The first turn that is heard after an opening, from where its fade is over.
+  const firstTurn = async (): Promise<number[]> => {
+    await pass((1_000 * length) / rate + 500)
+    return page.evaluate(`(() => {${TAPPED}
+      const first = out.findIndex(x => x !== 0) + RAMP
+      return [...out.slice(first, first + ${length})]
+    })()`)
+  }
+  const things = (): Promise<number> => page.evaluate(`(async () => {
+    const got = request => new Promise((done, failed) => { request.onsuccess = () => done(request.result); request.onerror = failed })
+    const count = async name => got((await got(indexedDB.open(name))).transaction("things").objectStore("things").count())
+    return await count("kept flooper 0") + await count("kept flooper 1")
+  })()`)
   const bare = await turn()
   assert.ok(new Set(bare).size > length / 2, "the loop is noise")
   await again("Press to play")
   await says("Playing")
-  assert.ok(same(bare, await turn()), "the loop that comes back is the one that was kept")
+  assert.ok(same(bare, await firstTurn()), "the loop that comes back is the one that was kept")
 
   await press("Press to add")
   await says("Adding")
@@ -331,7 +344,7 @@ scene("a loop is there again after the page was closed", async () => {
   await picture("back-after-closing")
   await press("Press to play")
   await says("Playing")
-  assert.ok(same(layered, await turn()), "and with its layer")
+  assert.ok(same(layered, await firstTurn()), "and with its layer")
   await press("Undo")
   await says("Put it back")
   await says(KEPT)
@@ -340,14 +353,10 @@ scene("a loop is there again after the page was closed", async () => {
   await says(KEPT)
   await press("Press to play")
   await says("Playing")
-  assert.ok(same(layered, await turn()), "a layer that was taken away can be put back after closing")
+  assert.ok(same(layered, await firstTurn()), "a layer that was taken away can be put back after closing")
 
   // The device throws away what it had before: one loop, its few heads, and no other.
-  const held = await page.evaluate<number>(`(async () => {
-    const got = request => new Promise((done, failed) => { request.onsuccess = () => done(request.result); request.onerror = failed })
-    const count = async name => got((await got(indexedDB.open(name))).transaction("things").objectStore("things").count())
-    return await count("kept flooper 0") + await count("kept flooper 1")
-  })()`)
+  const held = await things()
   assert.ok(held <= 2 * Math.ceil(length / 14_400) + 4, `${held} things are kept of a loop of ${length} samples`)
 
   // No room, and then room.
@@ -394,6 +403,8 @@ scene("a loop is there again after the page was closed", async () => {
   await pass(300)
   await page.navigate(address)
   await says("press again to hear it come round")
+  await picture("forgotten")
+  assert.equal(await things(), 0, "nothing is kept of a loop that was cleared")
 })
 
 scene("a button acts when the finger comes down, and what stands under the finger then is not pressed", async () => {

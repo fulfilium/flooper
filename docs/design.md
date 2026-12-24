@@ -361,6 +361,7 @@ you pressed now: it closes up as you play, and at the press nothing jumps.
 | **Kept.** The line at the foot says it, and nothing else changes. Until then it says only that no sound leaves this device. |  | <img src="page/kept.png" width="220"> |
 | **No room on the device.** The loop plays on. | <img src="drawings/not-kept.png" width="220"> | <img src="page/no-room.png" width="220"> |
 | **The browser keeps nothing**, as in some private windows. |  | <img src="page/not-kept.png" width="220"> |
+| **Forgotten.** Opened again after "Clear": the first page, and nothing is on the device. |  | <img src="page/forgotten.png" width="220"> |
 | **Another tab took the place.** |  | <img src="page/another-tab.png" width="220"> |
 | **At night.** | <img src="drawings/dark-adding.png" width="220"> | <img src="page/dark.png" width="220"> |
 | **Wide.** | <img src="drawings/wide-playing.png" width="360"> | <img src="page/wide.png" width="360"> |

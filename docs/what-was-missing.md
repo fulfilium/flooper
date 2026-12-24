@@ -142,9 +142,9 @@ change and gave the same samples, so what follows is about what stands around a 
 - **Did:** `for t in runner.block(1)` for the messages (`stepped.rs`). The samples are ticks of a clock without a rate, and the rate
   stands in the log beside them.
 - **Would serve:** `Runner::now(&self) -> Tick<C>`, and a clock whose period is a value that its runner holds.
+- **Served** by Prosopon #115 in its first half: `Runner::tick`. The rate still stands beside the clock.
 
 ## The page, in part 2
-- **Served** by Prosopon #115 in its first half: `Runner::tick`. The rate still stands beside the clock.
 
 ### 13. A page with effects of its own has to dress them as posts
 
