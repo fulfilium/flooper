@@ -556,6 +556,34 @@ proptest! {
     }
 }
 
+/// A layer of the microphone moves also when the person plays the strings by now, and a layer of the strings stays.
+#[test]
+fn a_move_is_about_the_microphone() {
+    let late = Late::clamped(500);
+    for (plays, moves) in [(Instrument::Microphone, true), (Instrument::Strings, false)] {
+        let mut session = Session::open(Log::default(), opened(RATE), Late::NONE);
+        let presses = [
+            (0, Press::Record),
+            (9_000, Press::Overdub),
+            (18_000, Press::Play),
+        ];
+        session.choose(plays);
+        for (at, press) in presses {
+            session.press(Sample(at), press).expect("a decision");
+        }
+        session.choose(Instrument::Strings);
+        session.set_late(late);
+        assert_eq!(session.press(Sample(20_000), Press::Move).is_some(), moves);
+        let looped = session.phase(Sample(20_000)).looped().expect("a loop");
+        let source = if moves {
+            Source::Microphone(late)
+        } else {
+            Source::Strings
+        };
+        assert_eq!(looped.source, source);
+    }
+}
+
 /// What the microphone of a device gives, when it is late, quiet and in a noisy room.
 fn room(late: usize, loud: f32, noise: f32, orders: &[(usize, Order)], len: usize) -> Reading {
     let mut driver = Driver::new(STRUNG);

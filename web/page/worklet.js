@@ -49,11 +49,6 @@ registerProcessor(
 
     // What is thrown here ends the sound, and the page is told.
     process([[microphone]], [[out]]) {
-      while (this.told.length > 0 && this.looper.room() !== 0) {
-        this.message.set(this.told.shift())
-        this.taken &&= this.looper.hear() !== 0
-      }
-      if (!this.taken) throw new Error("a message was no order, or one too many")
       if (this.next === undefined) {
         this.next = currentFrame
         this.port.postMessage(currentFrame)
@@ -62,6 +57,12 @@ registerProcessor(
       // again, and be right at the next one.
       for (; this.next < currentFrame; this.next += 128) this.looper.miss()
       this.next += 128
+      // After the blocks that nobody hears, so that nobody misses how a note begins.
+      while (this.told.length > 0 && this.looper.room() !== 0) {
+        this.message.set(this.told.shift())
+        this.taken &&= this.looper.hear() !== 0
+      }
+      if (!this.taken) throw new Error("a message was not one that fits here, or one too many")
       if (microphone === undefined) this.samples.fill(0)
       else this.samples.set(microphone)
       const popped = this.looper.block()

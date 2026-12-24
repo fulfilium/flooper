@@ -45,6 +45,7 @@ impl Crosses for Order {
 
     fn depart(&self, out: &mut [u8]) {
         let told: Ordered = match *self {
+            // It has no sample and no source, and these are not read.
             Order::Click => ((0, CLICK), Source::Strings),
             Order::Decided(Pressed { at, press, source }) => ((at.0, press as u8), source),
         };

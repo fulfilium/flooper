@@ -157,7 +157,7 @@ pub enum Last {
     Undone,
 }
 
-/// A loop: its length, and its last recording, which is read as `source` is late.
+/// A loop: its length, and its last recording, which is as late as its source.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Loop {
     pub len: NonZeroUsize,
@@ -352,7 +352,7 @@ pub struct Opened {
 pub struct Pressed {
     pub at: Sample,
     pub press: Press,
-    /// What the person played when they pressed.
+    /// What the person played when they pressed, or the microphone that [`Press::Move`] is about.
     pub source: Source,
 }
 
@@ -537,8 +537,8 @@ impl Session {
     pub fn press(&mut self, at: Sample, press: Press) -> Option<Pressed> {
         let at = at.max(self.last);
         let source = match self.plays {
-            Instrument::Microphone => Source::Microphone(self.late),
-            Instrument::Strings => Source::Strings,
+            Instrument::Strings if press != Press::Move => Source::Strings,
+            Instrument::Microphone | Instrument::Strings => Source::Microphone(self.late),
         };
         let pressed = Pressed { at, press, source };
         let after = self.phase.press(pressed);

@@ -69,7 +69,8 @@ impl Layer {
     /// the first is the ramp that begins the second. The seam of a loop needs no other rule.
     // A ramp has far fewer steps than a `u16` counts.
     #[allow(clippy::cast_possible_truncation)]
-    fn keeps(&self, n: Sample, x: i32) -> i32 {
+    fn keeps(&self, n: Sample, x: Both<i32>) -> i32 {
+        let x = x.of(self.source);
         let ramp = |edge: Sample| {
             let steps =
                 n.0.saturating_sub(edge.0 + u64::from(self.source.late().samples()));
@@ -195,9 +196,8 @@ impl Tape {
         self.work.next = end;
     }
 
-    /// Adds what `layer` keeps of `x`, which came in at `n`, `times` times.
-    fn keep(&mut self, layer: &Layer, n: Sample, x: Both<i32>, times: i32) {
-        let kept = layer.keeps(n, x.of(layer.source).wrapping_mul(times));
+    /// Adds `kept`, which `layer` keeps of what came in at `n`.
+    fn keep(&mut self, layer: &Layer, n: Sample, kept: i32) {
         if kept != 0 {
             let place = layer.place(n);
             self.settle(self.work.page(place));
@@ -220,11 +220,11 @@ impl Tape {
         *self.past(now) = x;
         self.sweep(PAGES);
         if let Some(layer) = self.layer {
-            self.keep(&layer, now, x, 1);
+            self.keep(&layer, now, layer.keeps(now, x));
         }
         for (layer, onto) in self.ending.iter().flatten() {
             let place = heard(*onto, layer.place(now));
-            self.base[place] = self.base[place].wrapping_add(layer.keeps(now, x.of(layer.source)));
+            self.base[place] = self.base[place].wrapping_add(layer.keeps(now, x));
         }
     }
 
@@ -235,9 +235,9 @@ impl Tape {
         for n in (first..now.0).map(Sample) {
             let x = *self.past(n);
             if let Some(before) = before {
-                self.keep(&before, n, x, -1);
+                self.keep(&before, n, before.keeps(n, x).wrapping_neg());
             }
-            self.keep(&after, n, x, 1);
+            self.keep(&after, n, after.keeps(n, x));
         }
         self.layer = Some(after);
         first - from.0

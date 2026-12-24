@@ -538,7 +538,7 @@ fn each_rate_sounds_as_loud() {
     };
     for number in [36, 60, 84] {
         let here = loud(48_000, number);
-        for rate in [32_000, 44_100, 96_000, 192_000] {
+        for rate in [16_000, 32_000, 44_100, 96_000, 192_000, 768_000] {
             let there = loud(rate, number);
             assert!(
                 (0.85..1.18).contains(&(there / here)),

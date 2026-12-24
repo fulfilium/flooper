@@ -66,8 +66,8 @@ clock that is faster than 48,000 a second.
 `wasm32-unknown-unknown` and stepped them in an `AudioWorklet`, 128 samples at a time. Chromium 159 rendered 20 seconds of
 a synthetic microphone with 13 presses, and the same Rust did so as a Linux program. All 960,000 samples had the same bits.
 The module had 28 KB, imported nothing, and allocated nothing in its blocks. That was a trial outside this repository.
-Inside it, `web/e2e/stepped.test.ts` compares the page's own worklet with `Stepped`, sample by sample, with 11 decisions
-that arrive up to a second late.
+Inside it, `web/e2e/stepped.test.ts` compares the page's own worklet with `Stepped`, sample by sample, with 13 decisions
+that arrive up to a second late, and with what a keyboard says.
 
 A driver is a way of cutting the stream of samples into blocks, and nothing else. Two drivers are one when
 `run (xs ++ ys) = run xs, then run ys`: the cut does not reach the output. `Sound` has this law for its samples. It fails
@@ -82,7 +82,7 @@ in one place, below.
 | `Deadlines::timed` calls `Instant::now` | It is the driver's own code, and that call panics in a browser. The worklet has no `performance` either, so a block cannot time itself there. The browser counts for us, in `AudioContext.playbackStats`, where it exists. |
 | `scene::Time` names no clock | A frame's time and the audio clock's time are one type. The Linux window mixed them: it sampled a reading stamped from the start of the sound with a time counted from the start of the window. |
 | `Item` is a rectangle, a layer or a group | The canvas fits as one more `Canvas`. A ring did not: a bar at an angle was a `Group`, which is a box on the heap for each bar and each frame. "The window", below, gives a fill a place of its own. |
-| `hear` adds the microphone to the output | On a phone's speaker this howls. In the browser the output is the loop alone. This is the one change of meaning in `sound.rs`, and a person hears their own guitar without us. |
+| `hear` adds the microphone to the output | On a phone's speaker this howls. In the browser the output is the loop, and the strings that the looper makes itself. This is the one change of meaning in `sound.rs`, and a person hears their own guitar without us. |
 
 ## How a page and a sound meet
 
@@ -90,7 +90,7 @@ This is the part that anyone who writes a page with sound, a game or a moving dr
 
 ```text
 event clock                                            audio clock
-the page's Program: a fold of decisions                Sound: a function of (decisions, microphone)
+the page's Program: a fold of decisions                Sound: a function of (decisions, microphone, keyboards)
      │  an effect: a decision, at a sample  ── Queue ──▶  applied when it arrives, as of its sample
      ◀── Queue ── samples of a recording, in pieces
 frame clock
@@ -105,7 +105,7 @@ the ring: a behaviour, sampled at each frame  ◀── Latest ── a reading,
    moment (`getOutputTimestamp`), and an event carries its own moment on the same clock. In the trial the thread that makes
    the sound was 31 to 42 ms ahead of that sample, and the difference changed from press to press. A stamp by arrival
    puts this change into the length of the loop.
-3. **When a message arrives does not matter.** The audio thread keeps the last second: of the microphone. When a decision comes 40 ms late,
+3. **When a message arrives does not matter.** The audio thread keeps the last second of the microphone and of the strings. When a decision comes 40 ms late,
    what was written since its sample is taken back, bit for bit, and written again as the decision says. The law: for any delay below that second, the tapes are the same.
    A decision that comes before its sample waits for it. The second is 48,000 samples.
    **Above that second** the start of what was played is lost, and no rule can bring it back. The tape goes back as far as it
@@ -123,17 +123,17 @@ the ring: a behaviour, sampled at each frame  ◀── Latest ── a reading,
    holds the sound, the page's clock goes on, and a map without this bound puts the next press that much in the future. The
    samples are the looper's own: its sample 0 is the first that it made, and the browser's clock runs for some 40 ms before
    that. The worklet says at which of the browser's samples it began, and the map takes that off. Chromium may leave out
-   some blocks just after, and its clock goes on. The looper lets those blocks pass as silence, so its samples stay the browser's. Where a browser gives no
+   some blocks just after, and its clock goes on. The looper makes those blocks for nobody, with a silent microphone, so its samples stay the browser's. Where a browser gives no
    `getOutputTimestamp`, the sample is the context's `currentTime` less its `outputLatency`, asked at the moment of the press.
 
 **The one general piece is a buffer across a port.** `clocked` has the buffers and a browser has message ports. A port keeps
 the order and loses nothing, but it has no capacity and tells nobody that it is full. While a phone holds the audio context
-still, messages pile up on it. So one rule holds for every value that crosses: **a message is sent on a permission, and the
+still, messages pile up on it. So one rule holds for every decision and reading that crosses: **a message is sent on a permission, and the
 permission comes back when the reader has taken the message out.** A writer starts with as many permissions as the queue has
 places. With none left, the queue is full, and the writer learns it at its own end, as it does with the direct one. Then a
 queue, a port and a queue make a queue, with no exception, and only the moment of reading moves, which is what a buffer leaves
 open. A latest has one permission: the audio thread sends its reading once for each time that the page asks. It names
-nothing of a looper. It was built here in part 2, and is `clocked::Sends` now.
+nothing of a looper. It was built here in part 2, and is `clocked::Sends` now. What the keyboards say crosses without a permission; [`instrument.md`](instrument.md) says why.
 
 **On the page, the program is the writing end.** `update` answers with a list of effects, which is a queue already, and the host
 posts them in that order. What the program has to hold is the count of its permissions. The answer to the effect is
@@ -141,7 +141,7 @@ the permission. When there is none, the press is not decided: nothing on the pag
 
 **What allocates in the worklet.** The Rust side: nothing, and a test counts it. The script side: the browser makes an
 object for each message. There are only as many messages as permissions: a few for a press, and from part 3 one for each
-frame. When a recording goes to the page to be kept, in part 4, it goes in pieces by the same rule.
+frame. A keyboard adds one for each thing that a hand does. When a recording goes to the page to be kept, in part 4, it goes in pieces by the same rule.
 
 ### What part 3 settles
 
@@ -305,7 +305,7 @@ counted from 1970. *Law:* the fold of a list of runs is the fold of the last one
 stopped. *By construction:* the log gives a `Pressed` only inside its `Run`. *What goes:* instants of 1970 in the store, and
 `RATE` in the core. This is entry 7 of the list, "a time does not say whose it is", found again in a log.
 
-**The past.** *Meaning:* the last second of the microphone. *Already there:* no.
+**The past.** *Meaning:* the last second of the microphone, and of the strings. *Already there:* no.
 *Law:* a decision that comes late leaves the tape that it would have left on time. *By construction:* one function
 writes the tape, and one takes it back; a decision that is on time is the case where there is nothing to take back.
 *What goes:* a special case for each kind of press that is late.

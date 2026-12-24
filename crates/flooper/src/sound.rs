@@ -57,7 +57,7 @@ impl<C: Clock> Machine for Meter<C> {
     type In<'t> = f32;
     type Out = f32;
     fn step(&mut self, _: Tick<C>, x: f32) -> f32 {
-        // What is taken off beside that is nothing to a sound, and brings silence to a true zero: smaller numbers are slow.
+        // It ends at a true zero. Without the least number taken off, it would stay at one that is far smaller, and slow to compute with.
         self.peak = x.abs().max(self.peak * DECAY - f32::MIN_POSITIVE);
         x
     }

@@ -39,7 +39,7 @@ out (n)                = loop ((n − from) mod len)  +  strings n
 
 A layer has a **source**. That is the whole change: `late` was a number that every layer had, and it is now what a microphone has. The strings are made on the clock that plays the loop, so what is heard with the sample `n` of the loop *is* the sample `n` of the strings, and nothing has to be measured.
 
-- **What was heard is in the loop.** While strings are recorded, the tape holds at each place the sample that went to the loudspeaker beside that place, rounded to the tape's steps of 2⁻²³. *Law*, for any decisions that come up to a second late.
+- **What was heard is in the loop.** While strings are recorded, the tape holds at each place the sample that the strings gave to the loudspeaker with that place, rounded to the tape's steps of 2⁻²³. The 256 samples at each end are faded, as every layer's are. Where the browser leaves out a block, the strings ring on through it, in the loop too. *Law*, for any decisions that come up to a second late.
 - **Undo takes it out bit for bit**, by the law that was there: a layer of strings is whole numbers on the same tape.
 - **A layer of strings is never moved.** "Earlier" and "Later" are about a microphone, so `Move` means nothing on it, by the fold of the log.
 
@@ -56,29 +56,31 @@ A tape with two ears is 23 MB more and doubles what a device keeps. That is a ch
 - `Sound` has the instrument in it: `Played`, then `Loud`, as they were built. It adds the strings to its output and hands both samples to the tape.
 - `Session::choose(Instrument)` says what the next recording is made of, beside `set_late`.
 
-**Rates.** A browser counts at the rate of its loudspeaker: 16,000 samples a second in some headsets, and 384,000 in some cards. The strings refused all below 32,000 and above 192,000. The law that needs a bound is that the bridge gives no energy, `|u|² ≤ 2`; at 8,000 it is 0.23. So the strings take 8,000 to 768,000, and the page needs no state "no strings on this device".
+**Rates.** A browser counts at the rate of its loudspeaker: 16,000 samples a second in some headsets, and 384,000 in some cards. The strings refused all below 32,000 and above 192,000. The law that needs a bound is that the bridge gives no energy, `|u|² ≤ 2`; at 8,000 it is 0.23. So the strings take 8,000 to 768,000, and the page needs no state "no strings on this device". Two limits stay: at 8,000 the highest keys are silent, since none of their partials fits, and at 384,000 a block of the hard performance takes longer than it lasts.
 
-**When a note acts.** At the first sample that is made after it has arrived. The loop holds what was heard, so nothing is late against it; what a hand feels is the time from the key to the sound, and every wait would add to that. *The price:* notes are up to a block uneven, 2.7 ms.
-On Linux a block is longer, and `Beat` spends one to make them even.
+**When a note acts.** At the first sample that is made after it has arrived. The loop holds what was heard, so nothing is late against it; what a hand feels is the time from the key to the sound, and every wait would add to that. *The price:* notes are uneven by as much as the browser makes at once: a block, 2.7 ms at 48,000 samples a second, or more where a device asks for several.
+On Linux `Beat` spends one block to make them even.
 
-**What the audio thread cannot take at once.** A page that was held up sends all that waited. The script of the audio thread keeps what is over the 256 that fit, in order, and gives it before the next block: a lost release would be a note that never ends.
+**What the audio thread cannot take at once.** A page that was held up sends all that waited. The script of the audio thread keeps what is over the 256 that fit, in order, and gives it before the next block: a lost release would be a note that never ends. A decision waits for a permission (`clocked::Sends`), and a note does not: with none left the page would have to hold it, and the wait would only move.
+
+**For the page, from the sound's side.** While the browser holds the sound, the page tells nothing of the keyboards, and all fingers let go when that begins; else all that was pressed meanwhile would strike at once. And the warning that the microphone hears the loop is about layers of the microphone, so it does not stand while the strings are chosen.
 
 **What goes:** the field `late` in four types.
 
 ## What was measured
 
-`scripts/scene.sh strings` prints it, on the machine of `strings.md`, which others share. The hard performance goes through the module of the audio thread as an MPE keyboard says it, while a loop of two seconds is recorded and a layer goes over it to the end. The strings run 9,505 modes, and a block has 2,667 µs.
+`scripts/scene.sh strings` prints it, on the machine of `strings.md`, which others share. The hard performance goes through the module of the audio thread as an MPE keyboard says it, while a loop of two seconds is recorded and a layer goes over it to the end. The table is from the page's thread, for a page cannot time the other. The strings run 9,505 modes, and a block has 2,667 µs.
 
 | µs for a block, in Chromium | median | 99.9th | worst |
 |---|---|---|---|
-| The strings alone, four runs | 900 to 1200 | 2300 to 3700 | 3800 to 4500 |
-| The looper and the strings, four runs | 1000 to 1400 | 1900 to 4000 | 2700 to 6500 |
-| The same, each block at its best of three runs, in six measurements | 700 to 1000 | 1200 to 1700 | 1600 to 3300 |
+| The first run, while it still compiles | 1000 | 3600 | 19100 |
+| Three runs after it | 900, 900, 1400 | 2400, 2400, 2900 | 3700, 3400, 4600 |
+| Each block at its best of those three | 800 | 1700 | 2200 |
 
-- The looper adds less than the machine varies. The slowest blocks are those in which all dampers fall, as in the strings alone.
-- **On the audio thread, in time**, Chromium counted no sound that was not ready in one run of sixteen seconds, and 19 in another. So the hard performance is at the edge of this machine, and a phone was not tried.
-- With silence, a meter fell to the smallest number that a float has and stayed there, and a block cost 7 µs more for ever, natively. It now falls to zero.
+- The strings alone take as much, within what the machine varies. In six other measurements of the last row, the worst was between 1600 and 3300 µs. The slowest blocks are those in which all dampers fall.
+- **On the audio thread, in time**, with the same loop and layer, Chromium counted no sound that was not ready in the fourteen seconds. Without a loop it counted none in one run, and 19 in another. So the hard performance is at the edge of this machine. A phone was not tried.
+- With silence, a meter fell to the smallest number that a float has and stayed there, and each block cost 7 µs more for ever (natively, with a program that is not kept). It now falls to zero.
 
 ## Files
 
-The first pull request changes the looper's core, the browser's audio thread, their laws and the scene that compares them, about twenty files. The second has the page: the choice, the keys, the letters, the keyboards' permission, and the pictures of the states above.
+The first pull request changes the looper's core, the browser's audio thread, their laws and the scenes that compare and time them. The second has the page: the choice, the keys, the letters, the keyboards' permission, and the pictures of the states above.
