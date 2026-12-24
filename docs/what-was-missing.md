@@ -5,7 +5,7 @@ way around something. It was kept from the first hour, and is now in the order o
 written, then what had to be looked up. A number is the name of an entry and not its place, because the libraries' own pull requests name them.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Nine of the 28 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Nine of the 30 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -32,6 +32,7 @@ Of what is still open, in this order:
 4. **A time that says whose it is**: 7.
 5. **A module and a script for a worklet, and a Linux program, from the flake**: 9 and 1.
 6. **A press that carries a value, and a button that names its key**: 26 and 28.
+7. **Columns for a product of many equal parts, and a run over a list of timed events**: 29 and 30, from the strings.
 
 ## What a person would have heard, or lost
 
@@ -334,6 +335,29 @@ A few lines each, once it was known.
   out just after the first, and the machine is then behind for good. The sentence needs 19: compare the count with `currentFrame` at each block.
 - **"It needs what it replaced"** is one way of two. The looper did that with floats. Now it keeps the last second of its input alone, and its tape in
   whole numbers, which take back what they added. That is smaller, and it let undo be exact as well.
+
+## Thousands of small states
+
+### 29. A product of many equal parts has one representation
+
+- **Wanted:** ten thousand modes, each a `Machine` of four numbers, stepped 48,000 times a second. They take the same input, and only the sum of what they
+  put out is used.
+- **Looked:** `[M; N]` and `Pool<M, N>`, which is the same with slots. They have the right meaning. The input is `[In; N]` and the output `[Out; N]` or `[Option<Out>; N]`, by value at each tick:
+  4 and 8 kB for a thousand modes, and a stack that has to be made larger for them. Each machine lies whole, so eight equal fields never lie together.
+- **Numbers** (`cargo run --release -p strings --example measure`, for a mode and a sample): 1,024 modes take 2.1 ns through `Pool` and 1.7 to 2.0 ns through the array. In columns, 9,505 modes take 0.37 to 0.65 ns, and
+  that is with the strings, the bridge and the body around them. In Chromium (`scripts/scene.sh strings`) `Pool` takes 2.8 ns. For 9,505 modes that is 2.6 ms of a block of 2.67 ms natively and 3.4 ms in Chromium, before anything else is done.
+- **Did:** `crates/strings/src/bank.rs`: groups of eight, and one loop over them.
+- **Would serve:** `Columns<M>`, where `M` says what its fields are in lanes (`trait Lanes { type Group; }`, which the derive can write, since `M` is a product of scalars), and a step that lends one input to all and folds what
+  they put out: `step_all(tick, input, fold)`. It is an instance of what the array is one of: a function `i ↦ Mᵢ` over a finite set, where only the memory differs (a representable functor, tabulated two ways).
+- **Its law:** `to_modes(step_all(columns, x)) = to_modes(columns).map(|m| m.step(x))`, bit for bit, at each tick, for the states and for the outputs. `laws::agree` states it already, and `the_bank_is_the_product_of_its_modes` is written with it.
+  The fold needs one more word than "sum": the order. Lanes first and then the eight is what a machine can do at once, and the order must be part of the meaning, or two targets disagree.
+
+### 30. Input that is rare has to be there at each tick
+
+- **Wanted:** to give a block its events, each at its own sample: a list of `(sample, event)`, with nothing for most samples.
+- **Looked:** `Machine::run`. It takes one input for each tick, `&[In]`. An input that is a slice of events is legal, but somebody has to lay out 128 slices for each block, of which 126 are empty.
+- **Did:** `Player::block` in `crates/strings/src/lib.rs`: it walks the list and calls `Runner::step` for each sample. It works, and `run` with its law of blocks is not used by it.
+- **Would serve:** `Runner::run_timed(&mut machine, events: &[(u32, Ev)], out)` for a machine whose input is `&[Ev]`. *Law:* it is `run` on the input that has at each tick the events of that tick, and so `blocks_join` holds for it, with the list cut where the block is.
 
 ## What this adds to the list of lalia
 
