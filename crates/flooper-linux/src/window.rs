@@ -18,6 +18,7 @@ use winit::window::{Window, WindowId};
 
 use crate::canvas::Screen;
 use crate::clocks::{Deadlines, Frame};
+use crate::light;
 use crate::panel::{Given, Panel, Touch};
 use crate::paper::{Light, Paper, SIZE};
 use crate::still::{Typesetter, beside};
@@ -118,7 +119,11 @@ impl App {
     }
 }
 
-impl ApplicationHandler for App {
+impl ApplicationHandler<Light> for App {
+    fn user_event(&mut self, _: &ActiveEventLoop, light: Light) {
+        self.light = light;
+    }
+
     fn resumed(&mut self, event: &ActiveEventLoop) {
         if self.open.is_some() {
             return;
@@ -204,7 +209,12 @@ pub fn run(
     typesetter: Typesetter,
     deadlines: Arc<Deadlines>,
 ) -> Result<Vec<Run>, winit::error::EventLoopError> {
-    let events = EventLoop::new()?;
+    let events = EventLoop::with_user_event().build()?;
+    let desktop = events.create_proxy();
+    light::follow(move |light| {
+        // A window that is closed has no use for it.
+        let _ = desktop.send_event(light);
+    });
     let mut app = App {
         panel,
         typeset: beside(typesetter),

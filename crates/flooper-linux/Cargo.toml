@@ -21,6 +21,7 @@ fontconfig = "0.10"
 winit = "0.30.13"
 softbuffer = "0.4.8"
 thiserror = "2"
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
 
 [dev-dependencies]
 png = "0.18"
