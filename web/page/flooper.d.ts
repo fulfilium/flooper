@@ -27,7 +27,7 @@ export class Keyboards {
   read(port: string, bytes: Uint8Array): Uint8Array
   /** The port is gone, and its notes end. */
   unplug(port: string): Uint8Array
-  /** All notes end, and what the keyboards had set is forgotten. */
+  /** All notes end, and the keyboards stay as they were set. */
   let_go(): Uint8Array
 }
 
