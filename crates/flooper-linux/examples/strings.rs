@@ -15,20 +15,18 @@ use strings::{Rate, Strings};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let (sent, taken) = queue();
-    let start = Beat {
-        next: Sample(0),
-        moment: Instant::now(),
-    };
-    let (mut told, beat) = latest(start);
+    let (mut told, beat) = latest(Beat::start());
     let rate = Rate::new(RATE.hertz()).ok_or("the strings do not play at the card's rate")?;
-    let (mut strings, mut audio) = (Played::new(Strings::new(rate), taken), Runner::new(Card));
+    let mut strings = Played::new(Strings::new(rate), taken);
+    let mut audio = Runner::new(Card);
     let mut made = 0;
     listen(Ends { sent, beat })?;
     let speaker = speaker(move |out| {
         made += out.len() as u64;
         let beat = Beat {
-            next: Sample(made),
             moment: Instant::now(),
+            next: Sample(made),
+            long: u32::try_from(out.len()).expect("a block of the card"),
         };
         told.put(audio.tick(), beat);
         audio.run(&mut strings, &[(); MOST][..out.len()], out);

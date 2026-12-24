@@ -11,7 +11,7 @@ use crate::math::{LANES, exp, lanes, ln, sin_cos};
 use crate::scale::strung;
 use crate::{
     Bend, Event, Finger, Hammer, Key, Offline, Performance, Place, Player, Rate, Share, Speed,
-    Strings, Touch, hard,
+    Strings, hard,
 };
 
 #[global_allocator]
@@ -172,9 +172,9 @@ fn hands() -> impl Strategy<Value = Event> {
         1 => by.clone().prop_map(|by| Event::LetGo(finger(by))),
         2 => (by.clone(), -12.0_f32..12.0).prop_map(|(by, bend)| Event::Bend { finger: finger(by), by: semitones(bend) }),
         1 => (by.clone(), prop_oneof![Just(Share::NONE), (0.0_f32..=1.0).prop_map(share)]).prop_map(|(by, depth)| press(by, depth)),
-        1 => (by, 0.02_f32..=0.5).prop_map(|(by, place)| Event::Slide {
+        1 => (by, -1.0_f32..=1.0).prop_map(|(by, place)| Event::Slide {
             finger: finger(by),
-            to: Touch::At(Place::new(place).expect("on the string")),
+            to: Place::new(place).expect("on the string"),
         }),
         1 => (-2.0_f32..2.0).prop_map(|bend| Event::BendAll(semitones(bend))),
         2 => (0.0_f32..=1.0).prop_map(|pedal| Event::Pedal(share(pedal))),
@@ -406,6 +406,38 @@ fn a_finger_that_left_changes_nothing() {
     let taken = [pedal, (0, strike(60, 1, 3.0)), (2000, strike(60, 2, 3.0))];
     let more = [&taken[..], &[(3000, bend(1, 5.0)), (3000, leave(60, 1))]].concat();
     assert_eq!(sound(&taken), sound(&more));
+}
+
+/// The later of two fingers leaves the key first. The strings stay open, and follow the one that is left.
+#[test]
+fn a_key_is_held_while_any_finger_holds_it() {
+    let bend = |by, at: f32| Event::Bend {
+        finger: finger(by),
+        by: semitones(at),
+    };
+    let one = [(0, strike(60, 1, 3.0)), (3000, bend(1, 1.0))];
+    let both = [
+        one[0],
+        (
+            1000,
+            Event::Down {
+                key: Key::midi(60).expect("a key"),
+                finger: finger(2),
+                hammer: Hammer::Stays,
+            },
+        ),
+        (2000, leave(60, 2)),
+        one[1],
+    ];
+    assert_eq!(sound(&one), sound(&both));
+    let early = [
+        one[0],
+        (1000, strike(60, 2, 3.0)),
+        (2000, leave(60, 1)),
+        (3000, leave(60, 2)),
+    ];
+    let late = [early[0], early[1], early[3], (3000, leave(60, 1))];
+    assert_eq!(sound(&early), sound(&late));
 }
 
 /// A controller that sends without end, for a finger that holds nothing. The strings go to rest as they do without it.

@@ -104,7 +104,10 @@ fn an_invalid_configuration_changes_nothing() {
 #[test]
 fn section_2_2_3_notes_stop_on_each_channel_that_enters_or_leaves() {
     let mut mpe = configured(&[(LOWER, 7)]);
-    hear(&mut mpe, &[0xE1, 0, 127, 0xE8, 0, 127, 0xB8, 64, 127]);
+    hear(
+        &mut mpe,
+        &[0xE1, 0, 127, 0xE8, 0, 127, 0xB8, 64, 127, 0xB0, 64, 127],
+    );
     let events = hear(&mut mpe, &[&LOWER[..], &[9]].concat());
     let let_go: Vec<_> = events
         .iter()
@@ -129,6 +132,11 @@ fn section_2_2_3_notes_stop_on_each_channel_that_enters_or_leaves() {
     assert!(
         events.contains(&pedal),
         "the pedal of a channel that was alone comes up"
+    );
+    assert_eq!(
+        mpe.wide(channel(1)).pedal,
+        U7::ZERO,
+        "no pedal holds the notes"
     );
 }
 
@@ -217,26 +225,41 @@ fn a_pedal_is_the_managers() {
     );
 }
 
-/// Whoever hears that the keyboard is gone leaves nothing that sounds on.
 #[test]
-fn a_keyboard_at_rest_holds_nothing() {
-    let mut mpe = configured(&[(LOWER, 5), (UPPER, 5)]);
-    hear(&mut mpe, &[0xB0, 64, 127, 0xE1, 0, 9, 0xDE, 9, 0x91, 60, 9]);
-    let mut let_go = Vec::new();
-    for message in Message::rest() {
-        mpe.hear(message, &mut |event| {
-            if let Event::LetGo(channel) = event {
-                let_go.push(channel);
-            }
-        });
-    }
-    for channel in Channel::all() {
-        assert!(let_go.contains(&channel));
-        assert_eq!(
-            (mpe.hand(channel), mpe.wide(channel)),
-            (Hand::REST, Wide::REST)
-        );
-    }
+fn a_keyboard_that_is_gone_leaves_nothing_behind() {
+    let mut mpe = configured(&[(UPPER, 15)]);
+    hear(
+        &mut mpe,
+        &[
+            0xBF, 64, 127, 74, 100, 0xE1, 0, 9, 0xB1, 101, 0, 100, 0, 6, 12, 0x91, 60, 9,
+        ],
+    );
+    let (mut let_go, mut hands, mut zones) = (0, 0, 0);
+    mpe.leave(&mut |event| match event {
+        Event::LetGo(_) => let_go += 1,
+        Event::Hand { hand, .. } => hands += usize::from(hand == Hand::REST),
+        Event::Zone { wide, .. } => zones += usize::from(wide == Wide::REST),
+        Event::Strike { .. } | Event::Release { .. } => {}
+    });
+    assert_eq!((let_go, hands, zones), (16, 16, 16));
+    assert_eq!(zone(&mpe, 1), members(2, 16));
+    hear(&mut mpe, &[0xE1, 127, 127]);
+    close(mpe.hand(channel(2)).bend, 48.0);
+}
+
+/// Appendix F, table 6: what the manager resets is reset for the zone.
+#[test]
+fn the_manager_resets_its_members() {
+    let mut mpe = configured(&[(LOWER, 3)]);
+    hear(
+        &mut mpe,
+        &[0xE1, 127, 127, 0xD1, 90, 0xE8, 127, 127, 0xB0, 121, 0],
+    );
+    assert_eq!(mpe.hand(channel(2)), Hand::REST);
+    assert!(
+        mpe.wide(channel(9)).bend > 1.9,
+        "another zone's is as it was"
+    );
 }
 
 #[test]
@@ -287,7 +310,8 @@ proptest! {
         }
         for message in read(&bytes) {
             let last = message.bytes().into_iter().filter_map(|byte| parser.read(byte)).collect::<Vec<_>>();
-            prop_assert_eq!(last, vec![message]);
+            prop_assert_eq!(last.first(), Some(&message));
+            prop_assert!(last.iter().all(|&again| again == message));
         }
     }
 

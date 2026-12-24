@@ -16,6 +16,7 @@ mod script {
 
     use clocked::Crosses;
     use flooper::heard::Said;
+    use flooper::keyboard::Told;
     use flooper::log::{Rate, Sample};
     use prosopon::Device;
     use wasm_bindgen::JsError;
@@ -71,26 +72,38 @@ mod script {
         }
     }
 
-    /// [`flooper::keyboard::Keyboard`] for the page's script.
+    /// [`flooper::keyboard::Keyboards`] for the page's script, by the names that the browser gives the ports. What it answers is a
+    /// list of [`Told`], as they cross to the audio thread.
     #[wasm_bindgen]
-    pub struct Keyboard(flooper::keyboard::Keyboard);
+    #[derive(Default)]
+    pub struct Keyboards(flooper::keyboard::Keyboards<String>);
+
+    fn crossing(told: impl Iterator<Item = Told>) -> Vec<u8> {
+        let bytes = told.flat_map(|told| {
+            let mut bytes = [0; Told::LEN];
+            told.depart(&mut bytes);
+            bytes
+        });
+        bytes.collect()
+    }
 
     #[wasm_bindgen]
-    impl Keyboard {
+    impl Keyboards {
         #[wasm_bindgen(constructor)]
-        pub fn new(name: &str) -> Keyboard {
-            Keyboard(flooper::keyboard::Keyboard::named(name))
+        pub fn new() -> Keyboards {
+            Keyboards::default()
         }
 
-        /// The messages that end in `bytes`, as bytes that say the same whatever the keyboard is.
-        pub fn read(&mut self, bytes: &[u8]) -> Vec<u8> {
-            let messages = bytes.iter().filter_map(|&byte| self.0.read(byte));
-            messages.flat_map(mpe::Message::bytes).collect()
+        pub fn plug(&mut self, port: String, name: &str) {
+            self.0.plug(port, name);
         }
 
-        /// What it says when nobody plays it.
-        pub fn rest() -> Vec<u8> {
-            mpe::Message::rest().flat_map(mpe::Message::bytes).collect()
+        pub fn read(&mut self, port: &str, bytes: &[u8]) -> Vec<u8> {
+            crossing(self.0.read(&port.to_owned(), bytes))
+        }
+
+        pub fn unplug(&mut self, port: &str) -> Vec<u8> {
+            crossing(self.0.unplug(&port.to_owned()).into_iter())
         }
     }
 

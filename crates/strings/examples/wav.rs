@@ -6,9 +6,18 @@
 use std::fs;
 use std::path::Path;
 
-use strings::{Bend, Event, Finger, Page, Performance, Place, Player, Rate, Share, Touch, hard};
+use strings::{
+    Bend, Event, Finger, Hammer, Key, Page, Performance, Place, Player, Rate, Share, Speed, hard,
+};
 
 const RATE: u32 = 48_000;
+
+/// At a speed of 0 no hammer flies.
+fn note(page: &mut Page, second: f64, number: u8, finger: usize, speed: f32, long: f64) {
+    let key = Key::midi(number).expect("a key");
+    let hammer = Speed::new(speed).map_or(Hammer::Stays, Hammer::Flies);
+    page.note(second, key, Finger::ALL[finger], hammer, long);
+}
 
 fn share(part: f32) -> Share {
     Share::new(part.clamp(0.0, 1.0)).expect("a share")
@@ -20,7 +29,7 @@ fn notes(rate: Rate) -> (Performance, usize) {
     let mut at = 0.0;
     for number in (24..=108).step_by(6) {
         for speed in [0.4, 1.5, 5.0] {
-            page.note(at, number, 0, speed, 1.6);
+            note(&mut page, at, number, 0, speed, 1.6);
             at += 2.0;
         }
     }
@@ -32,10 +41,11 @@ fn chord(rate: Rate) -> (Performance, usize) {
     let mut page = Page::new(rate);
     page.at(0.0, Event::Pedal(share(1.0)));
     for (n, number) in (0_u8..).zip([26, 38, 45, 54, 57, 62, 66, 73, 81]) {
-        page.note(
+        note(
+            &mut page,
             0.2 + 0.7 * f64::from(n),
             number,
-            n,
+            usize::from(n),
             0.9 + 0.1 * f32::from(n),
             0.5,
         );
@@ -51,7 +61,7 @@ fn fingers(rate: Rate) -> (Performance, usize) {
     let steps = |from: f64, long: f64| {
         (0_u8..200).map(move |n| (from + long * f64::from(n) / 200.0, f32::from(n) / 200.0))
     };
-    page.note(0.0, 57, 1, 2.0, 3.5);
+    note(&mut page, 0.0, 57, 1, 2.0, 3.5);
     for (at, part) in steps(0.5, 2.0) {
         let up = 2.0 * (1.0 - (2.0 * part - 1.0).abs());
         page.at(
@@ -62,7 +72,7 @@ fn fingers(rate: Rate) -> (Performance, usize) {
             },
         );
     }
-    page.note(4.0, 64, 2, 2.0, 3.5);
+    note(&mut page, 4.0, 64, 2, 2.0, 3.5);
     for (at, part) in steps(4.5, 2.5) {
         let shaken = 0.4 * part * (part * 80.0).sin();
         page.at(
@@ -73,7 +83,7 @@ fn fingers(rate: Rate) -> (Performance, usize) {
             },
         );
     }
-    page.note(8.0, 50, 3, 1.0, 5.0);
+    note(&mut page, 8.0, 50, 3, 1.0, 5.0);
     for (at, part) in steps(8.8, 4.0) {
         let deep = 1.0 - (2.0 * part - 1.0).abs();
         page.at(
@@ -84,7 +94,7 @@ fn fingers(rate: Rate) -> (Performance, usize) {
             },
         );
     }
-    page.note(14.0, 45, 4, 0.0, 6.0);
+    note(&mut page, 14.0, 45, 4, 0.0, 6.0);
     for (at, part) in steps(14.1, 5.5) {
         page.at(
             at,
@@ -93,7 +103,7 @@ fn fingers(rate: Rate) -> (Performance, usize) {
                 depth: share(6.0 * part.min(1.0 - part)),
             },
         );
-        let to = Touch::At(Place::new(0.06 + 0.4 * part).expect("a place"));
+        let to = Place::new(1.5 * part - 0.6).expect("a place");
         page.at(
             at,
             Event::Slide {
@@ -102,8 +112,8 @@ fn fingers(rate: Rate) -> (Performance, usize) {
             },
         );
     }
-    page.note(21.0, 48, 5, 0.0, 5.0);
-    page.note(22.0, 60, 6, 5.0, 0.3);
+    note(&mut page, 21.0, 48, 5, 0.0, 5.0);
+    note(&mut page, 22.0, 60, 6, 5.0, 0.3);
     (page.performance(), 27)
 }
 

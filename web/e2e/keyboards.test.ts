@@ -6,7 +6,7 @@ import { built } from "./built"
 
 const { address, page, scene } = await built("keyboards")
 
-type Told = readonly [moment: number, messages: readonly number[]]
+type Told = readonly [moment: number, bytes: readonly number[]]
 
 const opened = <T>(access: string, then: string): Promise<T> =>
   page.evaluate<T>(`(async () => {
@@ -18,7 +18,7 @@ const opened = <T>(access: string, then: string): Promise<T> =>
       onmidimessage: { value: null, writable: true } }))
     const access = { inputs: new Map([["1", input("1", "Osmose Port 1")]]), onstatechange: null }
     Object.defineProperty(navigator, "requestMIDIAccess", { configurable: true, value: ${access} })
-    const answer = await keyboards.open((moment, messages) => told.push([moment, [...messages]]))
+    const answer = await keyboards.open((moment, bytes) => told.push([moment, [...bytes]]))
     ${then}
   })()`)
 
@@ -51,14 +51,14 @@ scene("what a keyboard says reaches the page with its moment, also from one that
   )
   assert.equal(answer, null)
   const [strike, , deeper, , pressed] = stamps
-  // The Osmose's channel pressure is left out, and its controller 74 is a key pressed deeper.
+  // Each begins with the number of its keyboard. The Osmose's channel pressure is left out, and its controller 74 is a key pressed
+  // deeper. A clock is nothing, and a keyboard that goes is told once.
   assert.deepEqual(told.slice(0, 3), [
-    [strike, [0x91, 60, 90]],
-    [deeper, [0xd1, 30]],
-    [pressed, [0xd2, 80]],
+    [strike, [0, 0x91, 60, 90]],
+    [deeper, [0, 0xd1, 30, 30]],
+    [pressed, [1, 0xd2, 80, 80]],
   ])
-  assert.equal(told.length, 4, "a clock is nothing, and a keyboard that goes is told once")
-  assert.equal(told[3]?.[1].length, 16 * 2 * 3)
+  assert.deepEqual(told.slice(3).map(([, bytes]) => bytes), [[1, 0, 0, 0]])
 })
 
 scene("the page says why there are no keyboards", async () => {

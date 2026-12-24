@@ -98,27 +98,17 @@ pub enum Says {
 }
 
 impl Message {
-    /// The bytes that [`Parser`] reads as this message.
+    /// The bytes that [`Parser`] reads as this message, which is all that they say: a pressure needs two, and stands twice.
     #[must_use]
-    pub fn bytes(self) -> Vec<u8> {
+    pub fn bytes(self) -> [u8; 3] {
         let status = |kind: u8| kind | self.channel.0;
         match self.says {
-            Says::Up { note, velocity } => vec![status(0x80), note.0, velocity.0],
-            Says::Down { note, velocity } => vec![status(0x90), note.0, velocity.get()],
-            Says::Control { controller, value } => vec![status(0xB0), controller.0, value.0],
-            Says::Pressure(pressure) => vec![status(0xD0), pressure.0],
-            Says::Bend(least, most) => vec![status(0xE0), least.0, most.0],
+            Says::Up { note, velocity } => [status(0x80), note.0, velocity.0],
+            Says::Down { note, velocity } => [status(0x90), note.0, velocity.get()],
+            Says::Control { controller, value } => [status(0xB0), controller.0, value.0],
+            Says::Pressure(pressure) => [status(0xD0), pressure.0, pressure.0],
+            Says::Bend(least, most) => [status(0xE0), least.0, most.0],
         }
-    }
-
-    /// What a keyboard says when nobody plays it. Whoever hears that a keyboard is gone says this for it.
-    pub fn rest() -> impl Iterator<Item = Self> {
-        let says = |controller| Says::Control {
-            controller: U7(controller),
-            value: U7::ZERO,
-        };
-        Channel::all()
-            .flat_map(move |channel| [says(121), says(123)].map(|says| Self { channel, says }))
     }
 }
 

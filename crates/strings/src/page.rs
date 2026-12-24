@@ -1,6 +1,6 @@
 //! A performance, written down by the second.
 
-use crate::{Event, Finger, Hammer, Key, Performance, Rate, Share, Speed};
+use crate::{Event, Finger, Hammer, Key, Performance, Rate, Share};
 
 pub struct Page {
     rate: f64,
@@ -21,11 +21,8 @@ impl Page {
         self.events.push(((second * self.rate) as usize, event));
     }
 
-    /// A key of the 88 goes down for `long` seconds. At a speed of 0 no hammer flies.
-    pub fn note(&mut self, second: f64, number: u8, finger: u8, speed: f32, long: f64) {
-        let key = Key::midi(number).expect("a key");
-        let finger = Finger::new(finger).expect("sixteen fingers");
-        let hammer = Speed::new(speed).map_or(Hammer::Stays, Hammer::Flies);
+    /// A key goes down for `long` seconds.
+    pub fn note(&mut self, second: f64, key: Key, finger: Finger, hammer: Hammer, long: f64) {
         self.at(
             second,
             Event::Down {

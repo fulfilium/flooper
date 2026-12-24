@@ -159,7 +159,7 @@ impl Said {
     }
 }
 
-/// Reads the messages of a keyboard, or of several that a box merges into one line.
+/// Reads the messages of one keyboard.
 #[derive(Clone, Copy, Debug)]
 pub struct Mpe {
     zones: Zones,
@@ -189,10 +189,10 @@ impl Mpe {
     /// Whether what `manager` says reaches the notes of `channel`: its own, and those of its members.
     fn manages(&self, manager: Channel, channel: Channel) -> bool {
         manager == channel
-            || match (self.zones.role(manager), self.zones.role(channel)) {
-                (Role::Manager(of), Role::Member(member)) => of == member,
-                _ => false,
-            }
+            || self.zones.role(manager) == Role::Manager(Side::Lower)
+                && self.zones.role(channel) == Role::Member(Side::Lower)
+            || self.zones.role(manager) == Role::Manager(Side::Upper)
+                && self.zones.role(channel) == Role::Member(Side::Upper)
     }
 
     fn is_member(&self, channel: Channel) -> bool {
@@ -233,6 +233,13 @@ impl Mpe {
                 pedal: said.pedal,
             },
         }
+    }
+
+    /// The keyboard is gone. The next one begins as every keyboard does.
+    pub fn leave(&mut self, to: &mut impl FnMut(Event)) {
+        *self = Self::default();
+        Channel::all().for_each(|channel| to(Event::LetGo(channel)));
+        self.tell_all(to);
     }
 
     /// Takes `message`, and gives `to` what it does, in order.
@@ -283,21 +290,21 @@ impl Mpe {
             98 | 99 => said.asked = NONE,
             100 => said.asked.1 = value,
             101 => said.asked.0 = value,
-            // All sound off: the pedal does not hold it either.
-            120 => {
-                said.pedal = U7::ZERO;
-                self.tell_zone(channel, to);
-                self.let_go(channel, to);
-            }
-            // All controllers but the slide, as MIDI recommends (RP-015).
+            // All controllers but the slide, as MIDI recommends (RP-015), for the zone when the manager says it.
             121 => {
-                (said.wheel, said.pressure, said.pedal) = (0.0, U7::ZERO, U7::ZERO);
-                said.asked = NONE;
+                for other in Channel::all() {
+                    if !self.manages(channel, other) {
+                        continue;
+                    }
+                    let said = &mut self.said[other.index()];
+                    (said.wheel, said.pressure, said.pedal) = (0.0, U7::ZERO, U7::ZERO);
+                    said.asked = NONE;
+                }
                 self.tell_zone(channel, to);
                 self.tell_hands(channel, to);
             }
-            // All notes off, which each change of the mode says too.
-            123..=127 => self.let_go(channel, to),
+            // All sound off, and all notes off, which each change of the mode says too.
+            120 | 123..=127 => self.let_go(channel, to),
             _ => {}
         }
     }
@@ -331,7 +338,7 @@ impl Mpe {
         }
     }
 
-    /// Notes stop and controls rest on each channel that enters or leaves a zone (2.2.3). The zone's wheels reach as far as
+    /// Notes stop and controls rest on each channel that enters or leaves a zone (2.2.3). No pedal holds a note over that. The zone's wheels reach as far as
     /// they do at first (2.2.5).
     fn configure(&mut self, side: Side, members: u8, to: &mut impl FnMut(Event)) {
         let before = self.zones;
@@ -346,6 +353,13 @@ impl Mpe {
                 said.reach = Said::rest(role).reach;
             }
         }
+        if Channel::all().any(|channel| self.zones.role(channel) != before.role(channel)) {
+            self.said.iter_mut().for_each(|said| said.pedal = U7::ZERO);
+        }
+        self.tell_all(to);
+    }
+
+    fn tell_all(&self, to: &mut impl FnMut(Event)) {
         for channel in Channel::all() {
             to(Event::Hand {
                 channel,

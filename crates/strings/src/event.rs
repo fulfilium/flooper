@@ -31,12 +31,12 @@ impl Key {
     }
 }
 
-/// One of the sixteen hands that a string can hear: a channel of MIDI has one.
+/// One of the hands that a string can hear: each channel of four MIDI keyboards has one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Finger(u8);
 
 impl Finger {
-    pub const COUNT: usize = 16;
+    pub const COUNT: usize = 64;
     pub const ALL: [Self; Self::COUNT] = {
         let mut all = [Self(0); Self::COUNT];
         let mut n = 0;
@@ -150,23 +150,23 @@ impl Bend {
     }
 }
 
-/// A place on a string, as a part of its length from the end that is near the keys.
+/// Where on its string a finger lies: from the end that is near the keys, at -1, over the place that the hammer strikes, at 0,
+/// to the middle of the string, at 1.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Place(f32);
 
 impl Place {
-    /// Nearer to the end no finger fits, and the half is the middle.
-    pub const RANGE: std::ops::RangeInclusive<f32> = 0.02..=0.5;
+    pub const HAMMER: Self = Self(0.0);
 
     #[must_use]
-    pub fn new(part: f32) -> Option<Self> {
-        Self::RANGE.contains(&part).then_some(Self(part))
+    pub fn new(place: f32) -> Option<Self> {
+        (-1.0..=1.0).contains(&place).then_some(Self(place))
     }
 
-    /// The place that comes nearest to `part`.
+    /// The place that comes nearest to `place`.
     #[must_use]
-    pub fn nearest(part: f32) -> Self {
-        Self(within(part, *Self::RANGE.start(), *Self::RANGE.end()))
+    pub fn nearest(place: f32) -> Self {
+        Self(within(place, -1.0, 1.0))
     }
 
     #[must_use]
@@ -175,24 +175,16 @@ impl Place {
     }
 }
 
-/// Where a finger lies on the string that it holds.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Touch {
-    /// Where the maker of the instrument put the hammer.
-    Hammer,
-    At(Place),
-}
-
 /// What happens at one sample. `Bend`, `Press` and `Slide` are remembered for the finger, also while it holds nothing.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Event {
-    /// The damper leaves the strings of `key`, and `finger` holds them from now on, also when another one did.
+    /// The damper leaves the strings of `key`, and they hear `finger` from now on, also when others hold the key too.
     Down {
         key: Key,
         finger: Finger,
         hammer: Hammer,
     },
-    /// The finger leaves the key. `slowness` is how much longer than at once the damper takes to fall, up to a tenth of a second.
+    /// The finger leaves the key. When another one holds it still, the strings hear that one. When none does, `slowness` is how much longer than at once the damper takes to fall, up to a tenth of a second.
     Up {
         key: Key,
         finger: Finger,
@@ -205,7 +197,7 @@ pub enum Event {
     /// How deep the finger presses after the strike: the weight and the speed of a bow.
     Press { finger: Finger, depth: Share },
     /// The place where the finger's bow rubs and its next hammer strikes.
-    Slide { finger: Finger, to: Touch },
+    Slide { finger: Finger, to: Place },
     /// The tension of all strings.
     BendAll(Bend),
     /// How far the pedal lifts the dampers.
