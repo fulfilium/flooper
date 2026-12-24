@@ -29,11 +29,9 @@ export class Copy {
 /** The loop that the device holds. */
 export class Held {
   private constructor()
-  readonly set: number
   readonly rate: number
   /** The decisions that it rests on. */
   events(): string[]
-  copy(): Copy
   watch(): Watch
   /** The loop as the audio thread reads it, its pieces' places on the tapes, and the pieces one after the other. */
   looped(): Uint8Array
@@ -44,9 +42,11 @@ export class Held {
 /** What was kept last. */
 export class Found {
   private constructor()
-  /** The sets that have a loop that was cleared, in the order to forget them in. */
-  readonly cleared: Uint32Array
-  /** Gives the loop, once; nothing when there is none. */
+  /** The sets that have a loop or had one that was cleared, the last one last. */
+  readonly sets: Uint32Array
+  /** What the next loop to keep comes after. */
+  copy(): Copy
+  /** Gives the loop, once; nothing when there is none, or when it was cleared. */
   held(): Held | undefined
 }
 

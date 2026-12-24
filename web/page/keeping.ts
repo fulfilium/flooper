@@ -4,7 +4,7 @@
 
 import device from "../prosopon/device"
 import type { Named } from "../wire/generated/prosopon"
-import { Copy, type Held, found } from "./flooper.js"
+import { Copy, type Found, type Held, found } from "./flooper.js"
 
 export namespace keeping {
   /** The loop as the program knows it: how many recordings had begun, its pieces' places on the tapes, and its decisions. */
@@ -25,7 +25,7 @@ export namespace keeping {
   type Set = { readonly device: device.T; readonly lost: Promise<"Elsewhere">; dirty: boolean }
   type Which = 0 | 1
 
-  /** `elsewhere` is told when another tab has forgotten the loop that was here, for one of its own. */
+  /** `elsewhere` is told when another tab has forgotten the loop that was here: for one of its own, or because it was cleared. */
   export const open = async (elsewhere: () => void): Promise<T> => {
     const opened = async (which: Which): Promise<Set> => {
       let lose = (_: "Elsewhere"): void => {}
@@ -39,13 +39,6 @@ export namespace keeping {
       return mine
     }
     const both = async (): Promise<[Set, Set]> => [await opened(0), await opened(1)]
-    // The loop that is held. One that was cleared is forgotten. A set without a head is left as it is, for another tab may be
-    // writing to it; whoever writes there next empties it before.
-    const look = async (): Promise<Held | undefined> => {
-      const last = found(JSON.stringify(sets.map(set => set.device.held)))
-      for (const which of last.cleared) if ((await forget(which as Which)) !== "Kept") break
-      return last.held()
-    }
     // The device may refuse this too, as when it is full. The set then still has what it had.
     const forget = async (which: Which): Promise<Came> => {
       if (which === at) at = undefined
@@ -59,7 +52,7 @@ export namespace keeping {
       }
     }
 
-    // The set that has the loop, and how many recordings of this visit are in it; none when the loop is another tab's.
+    // The set that was written last, and how many recordings of this visit are in it; none when another tab wrote it.
     let at: Which | undefined
     let begun: number | undefined = 0
     let copy = new Copy()
@@ -77,13 +70,22 @@ export namespace keeping {
       begun = undefined
       void after(async () => {
         sets = await both()
-        await find()
+        find()
       })
       elsewhere()
     }
-    const find = async (): Promise<Held | undefined> => {
-      const held = await look()
-      ;[at, copy] = [held?.set as Which | undefined, held?.copy() ?? copy]
+    const find = (): Found => {
+      const last = found(JSON.stringify(sets.map(set => set.device.held)))
+      ;[at, copy] = [last.sets.at(-1) as Which | undefined, last.sets.length > 0 ? last.copy() : copy]
+      return last
+    }
+    // What was cleared is forgotten here and at no other time, for a page that is open can still put it back. A set without a
+    // head is left as it is, for another tab may be writing to it; whoever writes there next empties it before.
+    const opening = async (): Promise<Held | undefined> => {
+      const last = find()
+      const which = [...last.sets] as Which[]
+      const held = last.held()
+      if (held === undefined) for (const set of which) if ((await forget(set)) !== "Kept") break
       return held
     }
     const add = async (set: Set, thing: string | undefined): Promise<Came> => {
@@ -116,7 +118,7 @@ export namespace keeping {
     }
 
     return {
-      held: await find(),
+      held: await opening(),
       keep: (loop, piece) => {
         wanted = loop
         return after(async () => {

@@ -323,6 +323,8 @@ impl Sounding {
                 return None;
             }
             Phase::Empty(Back::Nothing) => return None,
+            // Who clears the loop in front of them does not mean the one of another tab.
+            Phase::Empty(Back::Cleared(_)) if self.place == Place::Elsewhere => return None,
             Phase::Empty(Back::Cleared(looped))
             | Phase::Stopped(looped)
             | Phase::Playing { looped, .. } => looped,

@@ -256,7 +256,8 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
         corner,
         layer,
         stop,
-        trouble: said(sounding.trouble, phase, sounding.place).or_else(|| lacks(sounding.place)),
+        trouble: said(sounding.trouble, phase, sounding.place)
+            .or_else(|| lacks(phase, sounding.place)),
         say,
         fold,
     };
@@ -269,7 +270,7 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
 }
 
 /// Why the loop is not on the device, and one thing to do.
-fn lacks(place: Place) -> Option<[&'static str; 2]> {
+fn lacks(phase: Phase, place: Place) -> Option<[&'static str; 2]> {
     match place {
         Place::Here | Place::Leaving(_) | Place::Kept => None,
         Place::NoRoom => Some([
@@ -280,10 +281,16 @@ fn lacks(place: Place) -> Option<[&'static str; 2]> {
             "Your browser does not keep your loop.",
             "It is gone when you close the page. A window that is not private may keep it.",
         ]),
-        Place::Elsewhere => Some([
-            "This device keeps one loop, and that is another tab’s now.",
-            "Press again to keep this one instead.",
-        ]),
+        Place::Elsewhere => match phase {
+            Phase::Empty(_) => None,
+            Phase::Recording { .. }
+            | Phase::Stopped(_)
+            | Phase::Playing { .. }
+            | Phase::Overdubbing { .. } => Some([
+                "Another tab changed what this device keeps, and your loop is not kept now.",
+                "Press again to keep this one instead.",
+            ]),
+        },
     }
 }
 
@@ -341,7 +348,7 @@ fn unplugged(phase: Phase, place: Place) -> [&'static str; 2] {
                 "Play it for as long as this page is open. To record again you have to open the page anew, and that loses the loop.",
             ],
             Place::Elsewhere => [
-                "The microphone went away, and this device keeps the loop of another tab.",
+                "The microphone went away, and another tab changed what this device keeps.",
                 "Press again to keep this one instead. Leave this page open until then.",
             ],
         },
