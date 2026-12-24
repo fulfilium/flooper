@@ -25,8 +25,8 @@ const OWN: f64 = 0.1;
 const ASIDE: f64 = 0.35;
 /// How much of what an ear hears depends on where along the bridge a string pulls.
 const ALONG: f64 = 0.2;
-/// So that one note struck hard stays under a quarter of full scale.
-const LEVEL: f64 = 20.0;
+/// So that the hard performance stays under full scale. One note struck hard has an eighth of it.
+const LEVEL: f64 = 50.0;
 
 #[derive(Clone, Copy)]
 struct Heard {
@@ -121,6 +121,7 @@ impl Body {
     }
 
     /// One sample under the bridge's force, and what of it leans to the treble side.
+    #[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
     #[inline]
     pub fn step(&mut self, force: f32, lean: f32) -> [f32; 2] {
         let (mut left, mut right) = ([0.0; LANES], [0.0; LANES]);

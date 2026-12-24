@@ -193,6 +193,7 @@ impl Bank {
     }
 
     /// One sample of one string: the bridge's kick, a turn, and the sum of the displacements after it.
+    #[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
     #[inline]
     pub fn turn(&mut self, groups: Range<usize>, kick: f32, factors: Factors) -> f32 {
         let turned = match factors {
@@ -215,6 +216,7 @@ impl Bank {
 
     /// Sends the factors towards what `pose` makes them, to arrive in [`PIECE`] samples. A straight line between two rotations
     /// that shrink stays in the unit disc, so nothing grows on the way.
+    #[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
     pub fn aim(&mut self, groups: Range<usize>, pose: Pose) {
         let pulled = power(2.0, f64::from(pose.bend) / 6.0) as f32;
         let slopes = self.slopes[groups.clone()].iter_mut();
@@ -281,6 +283,7 @@ impl Bank {
     }
 
     /// The speed of the string at the finger, in metres a second.
+    #[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
     pub fn speed(&self, groups: Range<usize>) -> f64 {
         let mut total = [0.0; LANES];
         for (group, touch) in self.groups[groups.clone()]
@@ -295,6 +298,7 @@ impl Bank {
     }
 
     /// Gives the string an impulse at the finger, in newton seconds.
+    #[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
     pub fn push(&mut self, groups: Range<usize>, impulse: f64) {
         let impulse = impulse as f32;
         for (group, touch) in self.groups[groups.clone()]
@@ -330,6 +334,7 @@ impl Bank {
 /// The product of the modes of `groups`: each takes the same kick. Answers the sum of what they put out, by lanes.
 ///
 /// This is the loop that all the time goes into. `docs/strings.md` shows its machine code.
+#[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
 #[inline]
 pub fn turn(groups: &mut [Group], kick: f32) -> Lane {
     let mut total = [0.0; LANES];
@@ -349,6 +354,7 @@ pub fn turn(groups: &mut [Group], kick: f32) -> Lane {
 }
 
 /// Makes what is smaller than [`FLOOR`] zero, and answers the greatest `|v|` or `|s|`.
+#[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
 pub fn trim<'a>(groups: impl IntoIterator<Item = &'a mut Group>) -> f32 {
     let mut most = [0.0_f32; LANES];
     for group in groups {

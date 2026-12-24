@@ -10,8 +10,14 @@ publish = false
 [dependencies]
 clocked.workspace = true
 
-[dev-dependencies]
+# The tests run here, and the example `browser` in a browser, where the randomness of proptest has no source.
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 proptest.workspace = true
+
+# The module of the scene `web/e2e/strings.test.ts`.
+[[example]]
+name = "browser"
+crate-type = ["cdylib"]
 
 [lints]
 workspace = true

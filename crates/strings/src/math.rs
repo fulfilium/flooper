@@ -2,7 +2,7 @@
 
 use std::f64::consts::{LN_2, PI, SQRT_2};
 
-/// How many modes turn at once.
+/// How many modes turn at once. On wasm32 each hot loop over them asks for `simd128`: without it they take four times as long.
 pub const LANES: usize = 8;
 pub type Lane = [f32; LANES];
 
@@ -58,6 +58,7 @@ pub fn sin_cos(x: f64) -> (f64, f64) {
 }
 
 /// One step of eight decaying rotations: `(d cos ω, d sin ω)`, for angles in `[0, π]` and `d` near `e⁻ˣ` and at most 1.
+#[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
 pub fn rotation(angle: &Lane, loss: &Lane) -> [Lane; 2] {
     // The series of the sine and of the cosine, each step against the one before.
     const SIN: [f32; 6] = [

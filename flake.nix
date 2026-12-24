@@ -83,7 +83,7 @@
         };
 
         devShells.default = pkgs.mkShell {
-          packages = with pkgs; [ cargo rustc rustfmt clippy pkg-config esbuild typescript nodejs_24 chromium ];
+          packages = with pkgs; [ cargo rustc rustfmt clippy lld pkg-config esbuild typescript nodejs_24 chromium ];
           buildInputs = [ pkgs.alsa-lib ];
           # The browser scene's harness, of the same revision as the page.
           PROSOPON = prosopon;
