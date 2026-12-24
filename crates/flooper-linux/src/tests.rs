@@ -7,6 +7,7 @@ use std::{env, fs};
 
 use clocked::laws::{Counting, allocations};
 use clocked::{Queue, Runner, Write};
+use components::look::{PLAIN, tokens_css};
 use flooper::face::Spot;
 use flooper::log::Sample;
 use flooper::sound::{MIC, Sound};
@@ -15,7 +16,7 @@ use scene::{Item, Point, Scene, Time, Typeset};
 use crate::canvas::Screen;
 use crate::clocks::{Capture, Card, Frame, Typing};
 use crate::panel::{Given, PLACES, Panel, SLOTS, Sent, Touch};
-use crate::paper::{Light, Paper, SIZE};
+use crate::paper::{Colours, Light, Paper, SIZE};
 use crate::still::{ASKS, Part, Still, Typesetter, Typst};
 use crate::wire::{Wired, wired};
 
@@ -114,7 +115,7 @@ impl Played {
     /// Presses what stands at `spot` with the pointer, and goes on for a number of blocks.
     fn press(&mut self, spot: Spot, blocks: usize) {
         let (x, y) = match spot {
-            Spot::Disc => (195.0, 239.0),
+            Spot::Disc => (195.0, 235.0),
             Spot::Corner => (50.0, 30.0),
             Spot::Layer => (100.0, 460.0),
             Spot::Stop => (290.0, 460.0),
@@ -232,6 +233,44 @@ fn each_state_has_its_picture() {
             threads.spawn(move || states(Paper { light, wide }, dir.as_deref()));
         }
     });
+}
+
+/// The colours of the window are those that the page's style sheets have, by day and by night.
+#[test]
+fn the_colours_are_the_page_s() {
+    let look = tokens_css(&PLAIN);
+    let own = include_str!("../../../web/page/flooper.css");
+    for (light, night) in [(Light::Day, 0), (Light::Night, 1)] {
+        // The rules by day stand first in both sheets.
+        let of = |sheet: &str, name: &str| {
+            let rule = format!("--{name}: #");
+            let written = sheet.split(&rule).nth(1 + night).expect("a rule");
+            let hex: String = written
+                .chars()
+                .take_while(char::is_ascii_hexdigit)
+                .collect();
+            let hex = match hex.len() {
+                3 => hex.chars().flat_map(|digit| [digit, digit]).collect(),
+                _ => hex,
+            };
+            u32::from_str_radix(&hex, 16).expect("a colour") << 8 | 0xff
+        };
+        let Colours {
+            ground,
+            ink,
+            note,
+            edge,
+            keep,
+            on_keep,
+            add,
+            on_add,
+        } = light.colours();
+        let ours = [ground, ink, note, edge, keep, on_keep, add, on_add];
+        let looks = ["ground", "ink", "note", "edge"].map(|name| of(&look, name));
+        let owns = ["keep", "on-keep", "add", "on-add"].map(|name| of(own, name));
+        assert_eq!(ours[..4], looks, "{light:?}");
+        assert_eq!(ours[4..], owns, "{light:?}");
+    }
 }
 
 fn states(paper: Paper, dir: Option<&Path>) {

@@ -7,13 +7,14 @@ pub enum Light {
     Night,
 }
 
-/// The colours of the page, `0xrrggbbaa`: those of its style (`web/page/flooper.css`), and those that it takes from
-/// Prosopon's `tokens.css`.
+/// The colours of the page, `0xrrggbbaa`, by their names there: the first four are of Prosopon's look, and the others of
+/// the page's own style. The library tells its look as a style sheet alone, so they are written again here, and
+/// `the_colours_are_the_page_s` compares them.
 pub struct Colours {
-    pub surface: u32,
+    pub ground: u32,
     pub ink: u32,
-    pub muted: u32,
-    pub rule: u32,
+    pub note: u32,
+    pub edge: u32,
     /// What is being kept.
     pub keep: u32,
     pub on_keep: u32,
@@ -27,20 +28,20 @@ impl Light {
     pub fn colours(self) -> Colours {
         match self {
             Light::Day => Colours {
-                surface: 0xffff_ffff,
-                ink: 0x1b1d_21ff,
-                muted: 0x5d63_6dff,
-                rule: 0x8a8f_98ff,
+                ground: 0xf2f3_f5ff,
+                ink: 0x1f22_27ff,
+                note: 0x4d50_55ff,
+                edge: 0x7477_7dff,
                 keep: 0xb326_1eff,
                 on_keep: 0xffff_ffff,
                 add: 0x1f4f_d8ff,
                 on_add: 0xffff_ffff,
             },
             Light::Night => Colours {
-                surface: 0x1517_1aff,
-                ink: 0xe8ea_edff,
-                muted: 0xa0a6_b0ff,
-                rule: 0x5d63_6dff,
+                ground: 0x0c0d_0fff,
+                ink: 0xe4e8_efff,
+                note: 0xced1_d8ff,
+                edge: 0xa5a8_aeff,
                 keep: 0xff8a_80ff,
                 on_keep: 0x2b0b_08ff,
                 add: 0x8fb0_ffff,

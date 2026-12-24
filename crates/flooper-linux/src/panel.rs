@@ -15,7 +15,7 @@ use typeset::Pixels;
 
 use crate::clocks::Frame;
 use crate::paper::{Paper, SIZE, mixed};
-use crate::still::{ASKS, BUTTON, DISC, DOTS, FOOT, LINE, LINES, Part, Still, Typst, U};
+use crate::still::{ASKS, BUTTON, DISC, DOTS, FOOT, LINES, Part, Still, Typst, U};
 
 /// The parts that are typeset. Each is drawn in every frame, with nothing in it where nothing stands.
 pub const PLACES: usize = 7;
@@ -33,25 +33,25 @@ pub const SLOTS: usize = 32;
 pub type Stills = Memo<Frame, Typst, ASKS, SLOTS, PLACES>;
 
 /// How many points the disc is high.
-const ROWS: u16 = 227;
+const ROWS: u16 = 222;
 
 /// The middle of the disc and the ring.
-const MIDDLE: Point = Point { x: 195.0, y: 239.0 };
+const MIDDLE: Point = Point { x: 195.0, y: 235.0 };
 
 /// Where the buttons and the lines have their top left.
-const CORNER_AT: Point = Point { x: 12.0, y: 8.0 };
-const LAYER_AT: Point = Point { x: 19.0, y: 430.0 };
+const CORNER_AT: Point = Point { x: 16.0, y: 8.0 };
+const LAYER_AT: Point = Point { x: 19.0, y: 422.0 };
 const STOP_AT: Point = Point {
     x: SIZE.0 - LAYER_AT.x - BUTTON.0,
     ..LAYER_AT
 };
 const SAYS_AT: Point = Point {
     x: LAYER_AT.x,
-    y: LAYER_AT.y + BUTTON.1 + 12.0,
+    y: LAYER_AT.y + BUTTON.1 + 16.0,
 };
 const FOOT_AT: Point = Point {
     x: (SIZE.0 - LINES) / 2.0,
-    y: SIZE.1 - 12.0 - FOOT * LINE,
+    y: SIZE.1 - 16.0 - FOOT,
 };
 
 /// How far from the middle a bar begins, and how far the hand reaches, in the measure of `web/page/ring.ts`.
@@ -94,8 +94,8 @@ fn ring(scene: &mut Scene<Spot, Still>, ring: &Ring, look: Look, paper: Paper, n
         // There is no loop, and the dotted line stands where it will be.
         Look::Ready => return,
         Look::Stopped => (
-            mixed(colours.ink, 40, colours.surface),
-            mixed(colours.add, 50, colours.surface),
+            mixed(colours.ink, 40, colours.ground),
+            mixed(colours.add, 50, colours.ground),
         ),
         Look::Recording | Look::Playing | Look::Adding => (colours.ink, colours.add),
     };
@@ -120,7 +120,7 @@ fn ring(scene: &mut Scene<Spot, Still>, ring: &Ring, look: Look, paper: Paper, n
     };
     scene.items.extend([
         // A gap around the hand, so that it is seen among the bars.
-        line(12.0, colours.surface),
+        line(12.0, colours.ground),
         line(5.0, colours.ink),
         spoke(turns as f32, HAND - 8.0, HAND + 8.0, 16.0, 8.0, colours.ink),
     ]);

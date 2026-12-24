@@ -652,10 +652,11 @@ fn heard(input: Input<viewtree::Text>) -> Option<Msg> {
             ..
         } => Some(prodrome_json::from_slice(frame.as_bytes()).map_or(Msg::Broke, Msg::News)),
         Input::Lost { ask: Stream::Sound } => Some(Msg::Broke),
-        // The program does not ask the device to keep anything.
-        Input::Opened { ask: Stream::Sound } | Input::Kept { .. } | Input::Added { .. } => None,
-        // The page has one place, so a move of its address goes nowhere.
-        Input::Moved { .. } => None,
+        // The program does not ask the device to keep anything, and it has one place, so a move of the address goes nowhere.
+        Input::Opened { ask: Stream::Sound }
+        | Input::Kept { .. }
+        | Input::Added { .. }
+        | Input::Moved { .. } => None,
         Input::Context(never) => match never {},
         Input::Held { ask, .. } => match ask {},
     }

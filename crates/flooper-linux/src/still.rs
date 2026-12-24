@@ -16,22 +16,25 @@ use crate::clocks::Typing;
 use crate::paper::{Colours, Paper};
 
 /// A four-hundredth of the disc and its ring, in points.
-pub const U: f32 = 366.0 / 400.0;
+pub const U: f32 = 358.0 / 400.0;
 
 /// The diameter of the disc, and that of the dotted line around it before there is a loop.
 pub const DISC: f32 = 248.0 * U;
 pub const DOTS: f32 = 276.0 * U;
 
 /// The size of a button under the disc, and the height of the one in the corner.
-pub const BUTTON: (f32, f32) = (170.0, 60.0);
+pub const BUTTON: (f32, f32) = (168.0, 60.0);
 pub const CORNER: f32 = 48.0;
 
 /// How wide the lines are.
 pub const LINES: f32 = 352.0;
 
-/// The size of the foot's words, and the height of a line, as a multiple of its size.
-pub const FOOT: f32 = 14.0;
-pub const LINE: f32 = 1.4;
+/// The height of a line, as a multiple of its size.
+const LINE: f32 = 1.5;
+
+/// The size of the foot's words, and the height of its line.
+const NOTE: f32 = 13.333;
+pub const FOOT: f32 = NOTE * 1.6;
 
 /// One part of the picture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -97,12 +100,12 @@ fn begin(family: &str, ink: u32) -> String {
 
 /// The document of `part`, but for one in which nothing stands.
 fn document(part: Part, colours: &Colours, family: &str) -> Option<String> {
-    let rule = hex(colours.rule);
+    let edge = hex(colours.edge);
     // A browser's border is inside the box, and a stroke here is on its edge.
     let pill = |wide: &str, high: f32, words: &str| {
         format!(
             r#"#set page(width: auto)
-#pad(1pt, rect(width: {wide}, height: {high}pt - 2pt, inset: (x: 25pt), radius: {high}pt / 2, stroke: 2pt + rgb("{rule}"), align(center + horizon, line(17pt, 1, weight: 600, {words:?}))))"#
+#pad(1pt, rect(width: {wide}, height: {high}pt - 2pt, inset: (x: 17pt), radius: {high}pt / 2, stroke: 2pt + rgb("{edge}"), align(center + horizon, line(16pt, 1, weight: 600, {words:?}))))"#
         )
     };
     let say = |words: &str| format!("#align(center, line(18pt, {LINE}, {words:?}))\n");
@@ -110,7 +113,7 @@ fn document(part: Part, colours: &Colours, family: &str) -> Option<String> {
         Part::Nothing => return None,
         Part::Dots => format!(
             r#"#set page(width: {DOTS}pt)
-#circle(radius: {DOTS}pt / 2 - 1pt, stroke: (paint: rgb("{rule}"), thickness: 2pt, dash: (2pt, 2pt)))"#
+#circle(radius: {DOTS}pt / 2 - 1pt, stroke: (paint: rgb("{edge}"), thickness: 2pt, dash: (2pt, 2pt)))"#
         ),
         Part::Disc {
             look,
@@ -120,7 +123,7 @@ fn document(part: Part, colours: &Colours, family: &str) -> Option<String> {
         } => {
             let (fill, edge, on) = match look {
                 Look::Ready | Look::Playing | Look::Stopped => {
-                    (colours.surface, colours.ink, colours.ink)
+                    (colours.ground, colours.ink, colours.ink)
                 }
                 Look::Recording => (colours.keep, colours.keep, colours.on_keep),
                 Look::Adding => (colours.add, colours.add, colours.on_add),
@@ -156,17 +159,17 @@ fn document(part: Part, colours: &Colours, family: &str) -> Option<String> {
             let [what, then] = fault.says();
             format!(
                 r#"#set page(width: {LINES}pt)
-#pad(1pt, block(width: 100%, inset: (x: 13pt, y: 9pt), radius: 7pt, stroke: 2pt + rgb("{}"))[#line(17pt, {LINE}, weight: "bold", {what:?}) \ #line(17pt, {LINE}, {then:?})])
+#pad(1pt, block(width: 100%, inset: (x: 17pt, y: 9pt), radius: 11pt, stroke: 2pt + rgb("{}"))[#line(17pt, {LINE}, weight: "bold", {what:?}) \ #line(17pt, {LINE}, {then:?})])
 {}"#,
                 hex(colours.ink),
-                words.map_or(String::new(), |words| format!("#v(12pt)\n{}", say(words)))
+                words.map_or(String::new(), |words| format!("#v(16pt)\n{}", say(words)))
             )
         }
         Part::Foot(words) => format!(
             r#"#set page(width: {LINES}pt)
 #set text(fill: rgb("{}"))
-#align(center, line({FOOT}pt, {LINE}, {words:?}))"#,
-            hex(colours.muted)
+#align(center, line({NOTE}pt, 1.6, {words:?}))"#,
+            hex(colours.note)
         ),
     };
     Some(begin(family, colours.ink) + &body)

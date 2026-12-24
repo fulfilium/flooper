@@ -6,7 +6,7 @@ written, then what had to be looked up. A number is the name of an entry and not
 The entries 31 to 39 came later, with the picture of the Linux window, and stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Nine of the 39 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Ten of the 39 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -133,7 +133,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 |---|---|---|
 | 4 | A crate of 215 lines, written in part 2 and deleted in part 4. | Served |
 | 11 | A part of that crate: a type beside each end, and a value that waited in two places. | Served |
-| 10 | `ring.ts`, 74 lines. | Open |
+| 10 | `ring.ts`, 74 lines. | Half served |
 | 9 | The build of the module, and a script of 67 lines that nothing checks. | Open |
 | 1 | The build of the Linux program, and `crane` as an input. | Open |
 | 13 | Paths and status numbers in place of types, on both sides. | Open |
@@ -175,8 +175,8 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
   the heap with a scene of its own, for each bar in each frame. No `Canvas` of the kit draws on a browser's page.
 - **Did:** drew the ring by hand on a 2D canvas (`web/page/ring.ts`, 80 lines). Rust answers how loud each bar is.
 - **Would serve:** `Item::Fill` with a `Frame`, as a group has it, and a `Canvas` over a browser's 2D context.
-- **The first half is written**, for the Linux window: `Item::Fill { to, rect, round, rgba }`, with the law that it is a group that holds the plain
-  fill. The diff is in a comment of [pull request 7](https://github.com/fulfilium/flooper/pull/7). It takes an `Affine`, because a fill holds no point, and it has round corners, because the hand has a round end.
+- **Served** by Prosopon #131 in its first half, for the Linux window: `Item::Fill { to, rect, round, rgba }`, with the law that it is a group that holds the plain
+  fill. It takes an `Affine`, because a fill holds no point, and it has round corners, because the hand has a round end.
   "The same scene on a canvas" in [`design.md`](design.md) says what the second half would take.
 
 ### 9. A module for a worklet has another shape than a module for a page
@@ -370,8 +370,8 @@ A few lines each, once it was known.
 - **Wanted:** a `scene::Typeset` over Typst for a window. Section 7 of the machines note says "Typst in a host".
 - **Looked:** `crates/typeset`. It gives a page as SVG. Its fonts and files are private, so with `typst-render` beside it an application writes the
   whole of its `world.rs` again, as the measurement in `docs/design-machines/measure` did.
-- **Did:** a feature `pixels` in a patched copy, `Typesetter::draw`. The diff is in the same comment as that of 10.
-- **Would serve:** that diff. The `Typeset` over it is twenty lines of the application's.
+- **Did:** a feature `pixels` in a patched copy, with `Typesetter::draw`.
+- **Served** by Prosopon #131. The `Typeset` over it is twenty lines of the application's.
 
 ### 32. A typesetter cannot say that it has nothing to do
 
@@ -398,10 +398,11 @@ A few lines each, once it was known.
 
 ### 35. The colours are only in a style sheet
 
-- **Wanted:** `--ink`, `--surface` and the rest, by day and by night, in a window.
-- **Looked:** `web/src/prosopon/tokens.css`. `components::motion` is values of Rust, from which a test writes that part of the file. The colours are not.
-- **Did:** copied them by eye into `paper.rs`, with the looper's own four from `flooper.css`.
-- **Would serve:** the colours as values beside `motion`, and the style sheet written from them.
+- **Wanted:** `--ink`, `--ground` and the rest, by day and by night, in a window.
+- **Looked:** `components::look`. Since Prosopon #130 the look is a function of Rust, but its one answer is `tokens_css`, a style sheet. The values that the sheet is
+  written from, `Palette`, are private.
+- **Did:** wrote the four that the window needs again in `paper.rs`, with the looper's own four from `flooper.css`. A test reads both sheets and compares.
+- **Would serve:** `pub fn palette(look: &Look, theme: Theme) -> Palette`, with its fields public.
 
 ### 36. A window has no canvas
 

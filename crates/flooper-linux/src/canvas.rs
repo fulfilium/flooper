@@ -40,7 +40,7 @@ pub struct Screen<'a> {
 impl<'a> Screen<'a> {
     /// `pixels` row by row, each row of `wide`, and nothing drawn on them yet.
     pub fn new(pixels: &'a mut [Pixel], wide: usize, paper: Paper) -> Self {
-        pixels.fill(paper.light.colours().surface >> 8);
+        pixels.fill(paper.light.colours().ground >> 8);
         Self {
             pixels,
             wide,

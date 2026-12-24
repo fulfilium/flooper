@@ -1292,6 +1292,7 @@ name = "flooper-linux"
 version = "0.0.0"
 dependencies = [
  "clocked",
+ "components",
  "cpal",
  "flooper",
  "fontconfig",
