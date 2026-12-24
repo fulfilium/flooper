@@ -6,18 +6,15 @@
 use std::fs;
 use std::path::Path;
 
-use clocked::{Clock, Runner};
+use clocked::Runner;
 use flooper::log;
 use flooper::loud::{Loud, VOLUME};
 use strings::{
-    Bend, Event, Finger, Hammer, Key, Page, Performance, Place, Player, Rate, Share, Speed, hard,
+    Bend, Event, Finger, Hammer, Key, Offline, Page, Performance, Place, Player, Rate, Share,
+    Speed, hard,
 };
 
 const RATE: u32 = 48_000;
-
-/// The clock of a file.
-struct File;
-impl Clock for File {}
 
 /// At a speed of 0 no hammer flies.
 fn note(page: &mut Page, second: f64, number: u8, finger: usize, speed: f32, long: f64) {
@@ -130,7 +127,7 @@ fn write(path: &Path, (performance, seconds): &(Performance, usize)) {
     Player::new(rate, performance).block(&mut strings);
     let mut sound = strings.clone();
     let hertz = log::Rate(RATE.try_into().expect("a rate"));
-    Runner::new(File).run(&mut Loud::new(hertz, VOLUME), &strings, &mut sound);
+    Runner::new(Offline).run(&mut Loud::new(hertz, VOLUME), &strings, &mut sound);
     let data: Vec<u8> = sound
         .iter()
         .flatten()
