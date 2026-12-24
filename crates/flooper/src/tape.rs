@@ -3,7 +3,7 @@
 
 use std::num::NonZeroUsize;
 
-use crate::log::{Last, Late, Loop, SHORTEST, Sample, TAPE};
+use crate::log::{Both, Last, Late, Loop, SHORTEST, Sample, Source, TAPE};
 
 /// The samples in which a ramp goes from nothing to all.
 pub const RAMP: u16 = 256;
@@ -42,14 +42,14 @@ pub fn silence<T: Copy>(zero: T, len: usize) -> Box<[T]> {
 
 /// The place on `last` of what lies at `heard` in the loop. A recording lies on `last` where the loop was when it came in;
 /// how late that was is taken off when it is read.
-fn came(Loop { len, late, .. }: Loop, heard: usize) -> usize {
-    (heard + late.samples() as usize) % len
+fn came(Loop { len, source, .. }: Loop, heard: usize) -> usize {
+    (heard + source.late().samples() as usize) % len
 }
 
 /// The place in the loop of what lies at `came` on `last`.
 #[must_use]
-pub fn heard(Loop { len, late, .. }: Loop, came: usize) -> usize {
-    (came + len.get() - late.samples() as usize % len) % len
+pub fn heard(Loop { len, source, .. }: Loop, came: usize) -> usize {
+    (came + len.get() - source.late().samples() as usize % len) % len
 }
 
 /// What is recorded: the first turn of a loop, or a layer.
@@ -61,7 +61,7 @@ pub struct Layer {
     /// What the person played since here is kept, and until there.
     pub since: Sample,
     pub until: Option<Sample>,
-    pub late: Late,
+    pub source: Source,
 }
 
 impl Layer {
@@ -71,7 +71,8 @@ impl Layer {
     #[allow(clippy::cast_possible_truncation)]
     fn keeps(&self, n: Sample, x: i32) -> i32 {
         let ramp = |edge: Sample| {
-            let steps = n.0.saturating_sub(edge.0 + u64::from(self.late.samples()));
+            let steps =
+                n.0.saturating_sub(edge.0 + u64::from(self.source.late().samples()));
             part(x, steps.min(u64::from(RAMP)) as u16)
         };
         ramp(self.since) - self.until.map_or(0, ramp)
@@ -138,8 +139,8 @@ pub struct Tape {
     layer: Option<Layer>,
     /// The layers before it, each with the loop as it lay when the next one began. What still comes in of them goes into `base`.
     ending: [Option<(Layer, Loop)>; ENDING],
-    /// The last [`PAST`] samples of the microphone.
-    past: Box<[i32]>,
+    /// The last [`PAST`] samples of what could be recorded.
+    past: Box<[Both<i32>]>,
     /// The recordings that began.
     begun: u32,
 }
@@ -157,7 +158,7 @@ impl Default for Tape {
             },
             layer: None,
             ending: [None; ENDING],
-            past: silence(0, PAST),
+            past: silence(Both::default(), PAST),
             begun: 0,
         }
     }
@@ -194,9 +195,9 @@ impl Tape {
         self.work.next = end;
     }
 
-    /// Adds what `layer` keeps of `x`, which came in at `n`.
-    fn keep(&mut self, layer: &Layer, n: Sample, x: i32) {
-        let kept = layer.keeps(n, x);
+    /// Adds what `layer` keeps of `x`, which came in at `n`, `times` times.
+    fn keep(&mut self, layer: &Layer, n: Sample, x: Both<i32>, times: i32) {
+        let kept = layer.keeps(n, x.of(layer.source).wrapping_mul(times));
         if kept != 0 {
             let place = layer.place(n);
             self.settle(self.work.page(place));
@@ -206,21 +207,24 @@ impl Tape {
 
     // The remainder is below `PAST`.
     #[allow(clippy::cast_possible_truncation)]
-    fn past(&mut self, n: Sample) -> &mut i32 {
+    fn past(&mut self, n: Sample) -> &mut Both<i32> {
         &mut self.past[(n.0 % PAST as u64) as usize]
     }
 
-    /// Takes what the microphone gives at `now`.
-    pub fn write(&mut self, now: Sample, mic: f32) {
-        let x = whole(mic);
+    /// Takes what can be recorded at `now`.
+    pub fn write(&mut self, now: Sample, x: Both<f32>) {
+        let x = Both {
+            microphone: whole(x.microphone),
+            strings: whole(x.strings),
+        };
         *self.past(now) = x;
         self.sweep(PAGES);
         if let Some(layer) = self.layer {
-            self.keep(&layer, now, x);
+            self.keep(&layer, now, x, 1);
         }
         for (layer, onto) in self.ending.iter().flatten() {
             let place = heard(*onto, layer.place(now));
-            self.base[place] = self.base[place].wrapping_add(layer.keeps(now, x));
+            self.base[place] = self.base[place].wrapping_add(layer.keeps(now, x.of(layer.source)));
         }
     }
 
@@ -231,9 +235,9 @@ impl Tape {
         for n in (first..now.0).map(Sample) {
             let x = *self.past(n);
             if let Some(before) = before {
-                self.keep(&before, n, x.wrapping_neg());
+                self.keep(&before, n, x, -1);
             }
-            self.keep(&after, n, x);
+            self.keep(&after, n, x, 1);
         }
         self.layer = Some(after);
         first - from.0
@@ -289,7 +293,7 @@ impl Tape {
     pub fn whole(&self, now: Sample) -> bool {
         let ending = self.ending.iter().flatten().map(|(layer, _)| layer);
         let came = |layer: &Layer| {
-            let tail = u64::from(layer.late.samples()) + u64::from(RAMP);
+            let tail = u64::from(layer.source.late().samples()) + u64::from(RAMP);
             layer.until.is_some_and(|until| until.0 + tail <= now.0)
         };
         self.work.next == self.work.pages && self.layer.iter().chain(ending).all(came)

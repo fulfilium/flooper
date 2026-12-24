@@ -4,7 +4,7 @@
 
 use std::num::NonZeroUsize;
 
-use crate::log::{Last, Late, Loop, Phase, Pressed, Sample, TAPE};
+use crate::log::{Last, Late, Loop, Phase, Pressed, Sample, Source, TAPE};
 use crate::sound::{Reading, position, turned};
 use crate::tape::{float, heard};
 
@@ -38,7 +38,8 @@ struct Stretch {
 
 pub struct Ring {
     phase: Phase,
-    late: Late,
+    /// What the last recording is made of, as it was recorded.
+    source: Source,
     stretch: Stretch,
     /// How loud the first turn was at each sample that was read, counted from its start. It has room for [`READINGS`], so a
     /// frame allocates nothing.
@@ -69,16 +70,16 @@ fn raise(bars: &mut Bars, after: u64, place: u64, len: u64, level: f32) {
 
 impl Default for Ring {
     fn default() -> Self {
-        Ring::of(Phase::REST, Late::NONE)
+        Ring::of(Phase::REST, Source::Microphone(Late::NONE))
     }
 }
 
 impl Ring {
     /// A ring with no bar yet, on which nothing is recorded.
-    fn of(phase: Phase, late: Late) -> Ring {
+    fn of(phase: Phase, source: Source) -> Ring {
         Ring {
             phase,
-            late,
+            source,
             stretch: Stretch {
                 onto: Onto::First,
                 since: Sample(0),
@@ -95,8 +96,8 @@ impl Ring {
     /// came in.
     #[must_use]
     pub fn kept(looped: Loop, under: &[i32], came: &[i32]) -> Ring {
-        let Loop { len, last, late } = looped;
-        let mut ring = Ring::of(Phase::Stopped(looped), late);
+        let Loop { len, last, source } = looped;
+        let mut ring = Ring::of(Phase::Stopped(looped), source);
         let loud = |bars: &mut Bars, place: usize, x: i32| {
             let bar = &mut bars[bar(place as u64, len.get() as u64)];
             *bar = bar.max(float(x).abs());
@@ -122,9 +123,9 @@ impl Ring {
             self.stretch.until = at.min(self.stretch.until);
         }
         match self.phase {
-            Phase::Recording { from, late } => {
+            Phase::Recording { from, source } => {
                 self.first.clear();
-                self.late = late;
+                self.source = source;
                 self.stretch = Stretch {
                     onto: Onto::First,
                     since: from,
@@ -137,14 +138,14 @@ impl Ring {
                 from,
                 len,
                 since,
-                late,
+                source,
             } => {
                 let last = self.last(before);
                 for (under, last) in self.under.iter_mut().zip(last) {
                     *under = under.max(last);
                 }
                 self.last = [0.0; BARS];
-                self.late = late;
+                self.source = source;
                 self.stretch = Stretch {
                     onto: Onto::Layer { from, len },
                     since,
@@ -165,8 +166,8 @@ impl Ring {
                 Last::Undone => bars = [0.0; BARS],
                 Last::First | Last::Layer => {
                     let len = looped.len.get() as u64;
-                    let earlier = u64::from(looped.late.samples()) % len;
-                    let later = u64::from(self.late.samples()) % len;
+                    let earlier = u64::from(looped.source.late().samples()) % len;
+                    let later = u64::from(self.source.late().samples()) % len;
                     // The nearest bar, for a step by ear is less than one.
                     let half = len / (2 * BARS as u64);
                     bars.rotate_right(bar((later + len - earlier + half) % len, len));
@@ -176,9 +177,9 @@ impl Ring {
         bars
     }
 
-    /// Takes how loud the microphone was when `reading` was made.
+    /// Takes how loud what is recorded was when `reading` was made.
     pub fn hear(&mut self, reading: Reading) {
-        let late = u64::from(self.late.samples());
+        let late = u64::from(self.source.late().samples());
         let Some(heard) = reading.at.0.checked_sub(late).map(Sample) else {
             return;
         };
@@ -187,26 +188,21 @@ impl Ring {
             return;
         }
         let after = std::mem::replace(&mut self.read, heard);
+        let level = reading.level.of(self.source);
         match onto {
             Onto::First => {
                 let place = heard.since(since);
                 match self.first.last_mut() {
-                    Some((before, level)) if place - *before < APART as u64 => {
-                        *level = level.max(reading.level);
+                    Some((at, before)) if place - *at < APART as u64 => {
+                        *before = before.max(level);
                     }
-                    Some(_) | None => self.first.push((place, reading.level)),
+                    Some(_) | None => self.first.push((place, level)),
                 }
             }
             Onto::Layer { from, len } => {
                 let place = |at| position(from, len, at) as u64;
                 let len = len.get() as u64;
-                raise(
-                    &mut self.last,
-                    place(after),
-                    place(heard),
-                    len,
-                    reading.level,
-                );
+                raise(&mut self.last, place(after), place(heard), len, level);
             }
         }
     }
@@ -249,7 +245,7 @@ impl Ring {
 
 #[cfg(test)]
 mod tests {
-    use crate::log::Press;
+    use crate::log::{Both, Press};
 
     use super::*;
 
@@ -262,11 +258,14 @@ mod tests {
         let press = |at, press| Pressed {
             at: Sample(at),
             press,
-            late,
+            source: Source::Microphone(late),
         };
         let read = |at, level| Reading {
             at: Sample(at),
-            level,
+            level: Both {
+                microphone: level,
+                strings: 0.0,
+            },
             ..Reading::REST
         };
         let (loud, quiet) = (|at| read(at, 0.5), |at| read(at, 0.0));
@@ -289,7 +288,7 @@ mod tests {
         assert!(close(ring.hand(Sample(28_000)), 0.5));
         ring.follow(press(32_000, Press::Play));
         ring.follow(Pressed {
-            late: Late::clamped(1_000),
+            source: Source::Microphone(Late::clamped(1_000)),
             ..press(33_000, Press::Move)
         });
         assert_eq!(stands(&ring.bars(Sample(33_000)).1), [99, 100]);

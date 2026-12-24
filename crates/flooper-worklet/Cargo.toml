@@ -13,6 +13,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 clocked.workspace = true
 flooper.workspace = true
+strings.workspace = true
 
 [lints]
 workspace = true

@@ -8,11 +8,33 @@ use mpe::{Message, Parser};
 use crate::clicks::Found;
 use crate::keyboard::{Line, Told, What};
 use crate::leak::Room;
-use crate::log::{Last, Late, Loop, Press, Pressed, Sample, TAPE};
+use crate::log::{Both, Last, Late, Loop, Press, Pressed, Sample, Source, TAPE};
 use crate::sound::{Clicked, Lost, Order, Reading};
 
-/// An order: the sample, the press as its number or one more for the clicks, and the lateness.
-type Ordered = ((u64, u8), u32);
+/// In the place of the lateness that a microphone has.
+const NONE: u32 = u32::MAX;
+
+impl Crosses for Source {
+    const LEN: usize = u32::LEN;
+
+    fn depart(&self, out: &mut [u8]) {
+        match *self {
+            Source::Microphone(late) => late.samples(),
+            Source::Strings => NONE,
+        }
+        .depart(out);
+    }
+
+    fn arrive(bytes: &[u8]) -> Option<Self> {
+        u32::arrive(bytes).map(|late| match late {
+            NONE => Source::Strings,
+            late => Source::Microphone(Late::clamped(late)),
+        })
+    }
+}
+
+/// An order: the sample, the press as its number or one more for the clicks, and what the person played.
+type Ordered = ((u64, u8), Source);
 
 /// The number of [`Order::Click`].
 #[allow(clippy::cast_possible_truncation)]
@@ -23,14 +45,14 @@ impl Crosses for Order {
 
     fn depart(&self, out: &mut [u8]) {
         let told: Ordered = match *self {
-            Order::Click => ((0, CLICK), 0),
-            Order::Decided(Pressed { at, press, late }) => ((at.0, press as u8), late.samples()),
+            Order::Click => ((0, CLICK), Source::Strings),
+            Order::Decided(Pressed { at, press, source }) => ((at.0, press as u8), source),
         };
         told.depart(out);
     }
 
     fn arrive(bytes: &[u8]) -> Option<Self> {
-        let ((at, number), late) = Ordered::arrive(bytes)?;
+        let ((at, number), source) = Ordered::arrive(bytes)?;
         if number == CLICK {
             return Some(Order::Click);
         }
@@ -38,7 +60,7 @@ impl Crosses for Order {
         Some(Order::Decided(Pressed {
             at: Sample(at),
             press,
-            late: Late::clamped(late),
+            source,
         }))
     }
 }
@@ -47,8 +69,8 @@ impl Last {
     const ALL: [Last; 3] = [Last::First, Last::Layer, Last::Undone];
 }
 
-/// The length, what the last recording is, and how late that is.
-type Lies = (u32, (u8, u32));
+/// The length, what the last recording is, and what it is made of.
+type Lies = (u32, (u8, Source));
 
 impl Crosses for Loop {
     const LEN: usize = Lies::LEN;
@@ -56,23 +78,23 @@ impl Crosses for Loop {
     // A tape has far fewer samples than a `u32` counts.
     #[allow(clippy::cast_possible_truncation)]
     fn depart(&self, out: &mut [u8]) {
-        let Loop { len, last, late } = *self;
-        (len.get() as u32, (last as u8, late.samples())).depart(out);
+        let Loop { len, last, source } = *self;
+        (len.get() as u32, (last as u8, source)).depart(out);
     }
 
     fn arrive(bytes: &[u8]) -> Option<Self> {
-        let (len, (last, late)) = Lies::arrive(bytes)?;
+        let (len, (last, source)) = Lies::arrive(bytes)?;
         Some(Loop {
             len: NonZeroUsize::new(len as usize).filter(|len| len.get() <= TAPE)?,
             last: *Last::ALL.get(usize::from(last))?,
-            late: Late::clamped(late),
+            source,
         })
     }
 }
 
-/// The sample and the level; how late the last decision was, and what was lost: silent, then forgotten; whether the
+/// The sample and the levels, the microphone's first; how late the last decision was, and what was lost: silent, then forgotten; whether the
 /// microphone hears the loop, how often the clicks were played, and what they found.
-type Read = (((u64, f32), (u64, (u64, u64))), (u8, (u32, u32)));
+type Read = (((u64, (f32, f32)), (u64, (u64, u64))), (u8, (u32, u32)));
 
 /// The clicks' number where they were not heard.
 const UNHEARD: u32 = u32::MAX;
@@ -94,11 +116,15 @@ impl Crosses for Reading {
             Found::Heard(late) => late.samples(),
         };
         let lost = (silent, forgotten);
-        (((at.0, level), (late, lost)), (room as u8, (times, found))).depart(out);
+        (
+            ((at.0, (level.microphone, level.strings)), (late, lost)),
+            (room as u8, (times, found)),
+        )
+            .depart(out);
     }
 
     fn arrive(bytes: &[u8]) -> Option<Self> {
-        let (((at, level), (late, (silent, forgotten))), (room, (times, found))) =
+        let (((at, (microphone, strings)), (late, (silent, forgotten))), (room, (times, found))) =
             Read::arrive(bytes)?;
         let found = if found == UNHEARD {
             Found::Unheard
@@ -107,7 +133,10 @@ impl Crosses for Reading {
         };
         Some(Reading {
             at: Sample(at),
-            level,
+            level: Both {
+                microphone,
+                strings,
+            },
             late,
             lost: Lost { silent, forgotten },
             room: if room == 0 { Room::Apart } else { Room::Leaks },

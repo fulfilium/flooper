@@ -6,7 +6,7 @@
 
 use components::{Disclosure, Go, button};
 use flooper::face::{Act, Face, Look, PRIVATE, Sign};
-use flooper::log::{Last, Late, Loop, Phase, Press, Rate};
+use flooper::log::{Last, Late, Loop, Phase, Press, Rate, Source};
 use viewtree::Attr::{Data, Role};
 use viewtree::kit::para;
 use viewtree::{Moment, Node, When, view};
@@ -374,9 +374,9 @@ fn moves(rate: Rate, late: Late) -> Vec<Page> {
 /// How the device is set, and what the audio thread said at the last press.
 fn late(sounding: &Sounding, looped: Loop, clicks: Vec<Page>) -> Vec<Page> {
     let rate = sounding.session.rate();
-    let moves = match looped.last {
-        Last::Layer => moves(rate, looped.late),
-        Last::First | Last::Undone => Vec::new(),
+    let moves = match (looped.last, looped.source) {
+        (Last::Layer, Source::Microphone(late)) => moves(rate, late),
+        (Last::Layer, Source::Strings) | (Last::First | Last::Undone, _) => Vec::new(),
     };
     let memory = match sounding.memory {
         Memory::Unknown => None,

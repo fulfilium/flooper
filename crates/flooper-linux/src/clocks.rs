@@ -34,6 +34,9 @@ impl Periodic for Card {
 /// The card's rate, as a run of the log has it.
 pub const RATE: Rate = Rate(NonZeroU32::new(Card::RATE).unwrap());
 
+/// And as the strings have it.
+pub const STRUNG: strings::Rate = strings::Rate::new(Card::RATE).unwrap();
+
 /// How the blocks of one run met their deadlines. A block misses when it took longer to make than it lasts, or when
 /// the device says it ran dry.
 #[derive(Default)]

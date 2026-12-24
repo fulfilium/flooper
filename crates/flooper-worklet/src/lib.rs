@@ -1,7 +1,8 @@
 //! The looper as the module of a browser's audio thread, which `web/page/worklet.js` calls. The module has one looper. It
 //! imports nothing, so the scope of an audio worklet, which has few of a page's functions, can hold it.
 //!
-//! The script writes a message into [`message`] and calls [`arrive`]. For a block it writes the microphone into
+//! The script calls [`open`] first, with the rate of the browser's clock. It writes an order into [`message`] and calls [`arrive`], or what a
+//! keyboard says, for which there is [`room`], and calls [`hear`]. For a block it writes the microphone into
 //! [`samples`], calls [`block`], which answers how many orders were taken, and reads the output from the same place.
 //! [`reading`] leaves a reading in `message`. A loop that the device kept is laid on the tapes, a [`piece`] at a time, before the
 //! first block, and [`reopen`] stands on it; the pieces are read from the same places when the tapes are [`whole`].
@@ -9,20 +10,19 @@
 use std::cell::RefCell;
 
 use clocked::Crosses;
+use flooper::keyboard::Told;
 use flooper::log::Loop;
 use flooper::sound::{Order, Reading};
 use flooper::stepped::Driver;
 use flooper::tape::PIECE;
+use strings::Rate;
 
 /// The samples that a browser asks for at a time.
 pub const BLOCK: usize = 128;
 
-/// Room for either message.
-const MESSAGE: usize = if Reading::LEN > Order::LEN {
-    Reading::LEN
-} else {
-    Order::LEN
-};
+/// Room for each message.
+const MESSAGE: usize = Reading::LEN;
+const _: () = assert!(Order::LEN <= MESSAGE && Loop::LEN <= MESSAGE && Told::LEN <= MESSAGE);
 
 /// The looper, and the memory that it shares with the script.
 pub struct Looper {
@@ -31,20 +31,24 @@ pub struct Looper {
     message: [u8; MESSAGE],
 }
 
-impl Default for Looper {
-    fn default() -> Self {
+impl Looper {
+    #[must_use]
+    pub fn new(rate: Rate) -> Self {
         Self {
-            driver: Driver::default(),
+            driver: Driver::new(rate),
             samples: [0.0; BLOCK],
             message: [0; MESSAGE],
         }
     }
-}
 
-impl Looper {
     /// Whether the message was an order, and one that there was a permission for.
     pub fn arrive(&mut self) -> bool {
         Order::arrive(&self.message).is_some_and(|order| self.driver.send(order).is_ok())
+    }
+
+    /// Whether the message was what a keyboard says, and there was room for it.
+    pub fn hear(&mut self) -> bool {
+        Told::arrive(&self.message[..Told::LEN]).is_some_and(|told| self.driver.hear(told).is_ok())
     }
 
     /// A block that the browser's clock counted and nobody asked for.
@@ -73,19 +77,34 @@ impl Looper {
 }
 
 thread_local! {
-    static LOOPER: RefCell<Looper> = RefCell::default();
+    static LOOPER: RefCell<Option<Looper>> = const { RefCell::new(None) };
+}
+
+/// The looper, which the script opened before anything else.
+fn looper<T>(then: impl FnOnce(&mut Looper) -> T) -> T {
+    LOOPER.with_borrow_mut(|looper| then(looper.as_mut().expect("the script opened the looper")))
+}
+
+/// Makes the looper of a clock with `rate` samples a second, and says whether it is one that a card or a headset has.
+#[unsafe(no_mangle)]
+pub extern "C" fn open(rate: u32) -> bool {
+    let made = Rate::new(rate).map(Looper::new);
+    LOOPER.with_borrow_mut(|looper| {
+        *looper = made;
+        looper.is_some()
+    })
 }
 
 /// Where the samples of a block are.
 #[unsafe(no_mangle)]
 pub extern "C" fn samples() -> *const f32 {
-    LOOPER.with_borrow(|looper| looper.samples.as_ptr())
+    looper(|looper| looper.samples.as_ptr())
 }
 
 /// Where a message is.
 #[unsafe(no_mangle)]
 pub extern "C" fn message() -> *const u8 {
-    LOOPER.with_borrow(|looper| looper.message.as_ptr())
+    looper(|looper| looper.message.as_ptr())
 }
 
 /// How long a reading is.
@@ -97,37 +116,55 @@ pub extern "C" fn reading_length() -> usize {
 /// Leaves in [`message`] how it went, as of the last block.
 #[unsafe(no_mangle)]
 pub extern "C" fn reading() {
-    LOOPER.with_borrow_mut(Looper::read);
+    looper(Looper::read);
 }
 
 /// Takes the order in [`message`], and says whether it was one that there was a permission for.
 #[unsafe(no_mangle)]
 pub extern "C" fn arrive() -> bool {
-    LOOPER.with_borrow_mut(Looper::arrive)
+    looper(Looper::arrive)
+}
+
+/// How long what a keyboard says is.
+#[unsafe(no_mangle)]
+pub extern "C" fn told_length() -> usize {
+    Told::LEN
+}
+
+/// Whether there is room for one thing more that a keyboard says.
+#[unsafe(no_mangle)]
+pub extern "C" fn room() -> bool {
+    looper(|looper| looper.driver.room())
+}
+
+/// Takes what a keyboard says from [`message`], and says whether it was that and there was room.
+#[unsafe(no_mangle)]
+pub extern "C" fn hear() -> bool {
+    looper(Looper::hear)
 }
 
 /// Makes a block of [`samples`], and answers how many orders were taken since the start.
 #[unsafe(no_mangle)]
 pub extern "C" fn block() -> u32 {
-    LOOPER.with_borrow_mut(Looper::block)
+    looper(Looper::block)
 }
 
 /// How many recordings began.
 #[unsafe(no_mangle)]
 pub extern "C" fn begun() -> u32 {
-    LOOPER.with_borrow(|looper| looper.driver.sound.tape().begun())
+    looper(|looper| looper.driver.sound.tape().begun())
 }
 
 /// Whether the tapes lie still until another recording begins.
 #[unsafe(no_mangle)]
 pub extern "C" fn whole() -> bool {
-    LOOPER.with_borrow_mut(|looper| looper.driver.whole())
+    looper(|looper| looper.driver.whole())
 }
 
 /// Where a piece of the tapes is.
 #[unsafe(no_mangle)]
 pub extern "C" fn piece(n: u32) -> *mut i32 {
-    LOOPER.with_borrow_mut(|looper| looper.driver.sound.tape_mut().piece(n).as_mut_ptr())
+    looper(|looper| looper.driver.sound.tape_mut().piece(n).as_mut_ptr())
 }
 
 /// How many bytes a piece is.
@@ -139,19 +176,19 @@ pub extern "C" fn piece_length() -> usize {
 /// Stands on the loop in [`message`], whose pieces the script laid on the tapes, and says whether it was one.
 #[unsafe(no_mangle)]
 pub extern "C" fn reopen() -> bool {
-    LOOPER.with_borrow_mut(Looper::reopen)
+    looper(Looper::reopen)
 }
 
 /// Lets a block pass that the browser did not ask for.
 #[unsafe(no_mangle)]
 pub extern "C" fn miss() {
-    LOOPER.with_borrow_mut(Looper::miss);
+    looper(Looper::miss);
 }
 
 #[cfg(test)]
 mod tests {
     use clocked::laws::{self, Counting};
-    use flooper::log::{Late, Press, Pressed, Sample};
+    use flooper::log::{Late, Press, Pressed, Sample, Source};
     use flooper::tape::PAST;
 
     use super::*;
@@ -162,7 +199,7 @@ mod tests {
     /// No block allocates, also when it takes decisions that are a second late, and no reading does.
     #[test]
     fn a_block_allocates_nothing() {
-        let mut looper = Looper::default();
+        let mut looper = Looper::new(Rate::new(48_000).expect("a rate"));
         let order = [Press::Record, Press::Overdub, Press::Play, Press::Stop];
         let mut taken = 0;
         for block in 0..3_000 {
@@ -170,7 +207,7 @@ mod tests {
                 let pressed = Pressed {
                     at: Sample((block * BLOCK - PAST) as u64),
                     press: order[block / 700 % order.len()],
-                    late: Late::NONE,
+                    source: Source::Microphone(Late::NONE),
                 };
                 Order::Decided(pressed).depart(&mut looper.message);
                 assert_eq!(laws::allocations(|| looper.arrive()), (true, 0));

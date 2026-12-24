@@ -32,7 +32,7 @@ missing_panics_doc = "allow"
 
 # The laws run the audio thread over some minutes of sound.
 [profile.dev]
-opt-level = 1
+opt-level = 3
 
 # What `wasmOf` of Prosopon builds with.
 [profile.wasm-release]

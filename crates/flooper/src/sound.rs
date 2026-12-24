@@ -5,11 +5,14 @@
 use std::marker::PhantomData;
 use std::num::NonZeroUsize;
 
-use clocked::{Clock, Latest, Machine, Queue, Read, Readout, Reset, Tick, Ticks, Write};
+use clocked::{Clock, Latest, Machine, Pipe, Queue, Read, Readout, Reset, Tick, Ticks, Write};
+use strings::{Rate, Strings};
 
 use crate::clicks::{Clicks, Found};
+use crate::keyboard::{Played, Sent, WAITING};
 use crate::leak::{Leak, Room};
-use crate::log::{Loop, Phase, Pressed, Sample, TAPE};
+use crate::log::{Both, Loop, Phase, Pressed, Sample, TAPE};
+use crate::loud::{Loud, VOLUME};
 use crate::tape::{Layer, RAMP, Tape, float, part};
 
 /// The meter's level falls by this factor each sample.
@@ -76,8 +79,8 @@ impl<C> Reset for Meter<C> {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Reading {
     pub at: Sample,
-    /// How loud the microphone is.
-    pub level: f32,
+    /// How loud the microphone is, and how loud the strings are.
+    pub level: Both<f32>,
     /// How many samples after its own the last decision took effect.
     pub late: u64,
     pub lost: Lost,
@@ -104,7 +107,10 @@ pub struct Lost {
 impl Reading {
     pub const REST: Reading = Reading {
         at: Sample(0),
-        level: 0.0,
+        level: Both {
+            microphone: 0.0,
+            strings: 0.0,
+        },
         late: 0,
         lost: Lost {
             silent: 0,
@@ -141,7 +147,7 @@ pub fn turned(from: Sample, len: NonZeroUsize, at: Sample) -> f64 {
 }
 
 /// What a person hears: the loop while it sounds. Each change of it is a fade over [`RAMP`] samples from what would have
-/// sounded, since a loop that starts, stops or loses a layer in its middle clicks. A person hears what they play without us.
+/// sounded, since a loop that starts, stops or loses a layer in its middle clicks.
 struct Gate {
     /// The loop that sounds, and the sample from which it plays.
     sounds: Option<(Sample, Loop)>,
@@ -185,12 +191,13 @@ impl Gate {
     }
 }
 
-/// The audio clock's root: the loop, the microphone's meter, and the ends of the buffers it crosses by.
+/// The audio clock's root: the loop, the strings, the meters, and the ends of the buffers it crosses by.
 pub struct Sound<C: Clock> {
     phase: Phase,
     tape: Tape,
     gate: Gate,
-    meter: Meter<C>,
+    strings: Pipe<Played<C>, Loud<C>>,
+    meters: Both<Meter<C>>,
     clicks: Clicks<C>,
     clicked: Clicked,
     leak: Leak<C>,
@@ -205,17 +212,23 @@ pub struct Sound<C: Clock> {
 pub struct Ends<C: Clock> {
     pub presses: Read<C, Queue<Order, PRESSES>>,
     pub mic: Read<C, Queue<f32, MIC>>,
+    /// What the keyboards say.
+    pub told: Read<C, Queue<Sent, WAITING>>,
     pub shown: Write<C, Latest<Reading>>,
 }
 
 impl<C: Clock> Sound<C> {
     #[must_use]
-    pub fn new(ends: Ends<C>) -> Self {
+    pub fn new(rate: Rate, ends: Ends<C>) -> Self {
         Self {
             phase: Phase::REST,
             tape: Tape::default(),
             gate: Gate::SHUT,
-            meter: Meter::new(),
+            strings: Pipe(
+                Played::new(Strings::new(rate), ends.told),
+                Loud::new(rate, VOLUME),
+            ),
+            meters: Both::default(),
             clicks: Clicks::new(),
             clicked: Reading::REST.clicked,
             leak: Leak::new(),
@@ -279,13 +292,13 @@ impl<C: Clock> Sound<C> {
             self.lost.forgotten += self.tape.end(at, looped.len, now);
         }
         self.lost.forgotten += match after {
-            Phase::Recording { from, late } => {
+            Phase::Recording { from, source } => {
                 let layer = Layer {
                     from,
                     len: Phase::FULL,
                     since: from,
                     until: Some(Sample(from.0 + TAPE as u64)),
-                    late,
+                    source,
                 };
                 self.tape.begin(layer, None, now)
             }
@@ -293,14 +306,14 @@ impl<C: Clock> Sound<C> {
                 from,
                 len,
                 since,
-                late,
+                source,
             } => {
                 let layer = Layer {
                     from,
                     len,
                     since,
                     until: None,
-                    late,
+                    source,
                 };
                 let onto = before.ended(at).map(|(_, looped)| looped);
                 self.tape.begin(layer, onto, now)
@@ -315,7 +328,10 @@ impl<C: Clock> Sound<C> {
     fn reading(&self, t: Tick<C>) -> Reading {
         Reading {
             at: Sample(t.n()),
-            level: self.meter.reading(),
+            level: Both {
+                microphone: self.meters.microphone.reading(),
+                strings: self.meters.strings.reading(),
+            },
             late: self.late,
             lost: self.lost,
             room: self.leak.room(),
@@ -336,21 +352,29 @@ impl<C: Clock> Machine for Sound<C> {
             self.lost.silent += 1;
             0.0
         });
-        self.meter.step(t, mic);
+        // The tape has one ear.
+        let [left, right] = self.strings.step(t, ());
+        let strings = f32::midpoint(left, right);
+        self.meters.microphone.step(t, mic);
+        self.meters.strings.step(t, strings);
         let sounds = self.phase.by(at).sounds();
         if self.gate.sounds != sounds {
             self.gate.fade(&self.tape, at);
             self.gate.sounds = sounds;
         }
         let loop_ = self.gate.hear(&self.tape, at);
-        self.tape.write(at, mic);
+        let heard = Both {
+            microphone: mic,
+            strings,
+        };
+        self.tape.write(at, heard);
         self.leak.step(t, (loop_, mic));
         let (click, found) = self.clicks.step(t, mic);
         if let Some(found) = found {
             let times = self.clicked.times + 1;
             self.clicked = Clicked { times, found };
         }
-        loop_ + click
+        loop_ + strings + click
     }
 
     /// The block's ticks, then the reading out once, at its last tick.

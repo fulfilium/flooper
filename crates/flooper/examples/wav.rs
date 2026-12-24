@@ -7,7 +7,6 @@ use std::fs;
 use std::path::Path;
 
 use clocked::Runner;
-use flooper::log;
 use flooper::loud::{Loud, VOLUME};
 use strings::{
     Bend, Event, Finger, Hammer, Key, Offline, Page, Performance, Place, Player, Rate, Share,
@@ -126,8 +125,7 @@ fn write(path: &Path, (performance, seconds): &(Performance, usize)) {
     let mut strings = vec![[0.0; 2]; seconds * RATE as usize];
     Player::new(rate, performance).block(&mut strings);
     let mut sound = strings.clone();
-    let hertz = log::Rate(RATE.try_into().expect("a rate"));
-    Runner::new(Offline).run(&mut Loud::new(hertz, VOLUME), &strings, &mut sound);
+    Runner::new(Offline).run(&mut Loud::new(rate, VOLUME), &strings, &mut sound);
     let data: Vec<u8> = sound
         .iter()
         .flatten()
