@@ -11,6 +11,13 @@ use crate::tape::{float, heard};
 /// The bars of the ring.
 pub const BARS: usize = 180;
 
+/// Readings that are closer than this many samples are one, as loud as the louder. It is the shortest block that a driver
+/// makes, and there is one reading in a block.
+const APART: usize = 128;
+
+/// The most readings that a first turn has.
+const READINGS: usize = TAPE / APART + 1;
+
 /// How loud each part of a loop is.
 pub type Bars = [f32; BARS];
 
@@ -33,7 +40,8 @@ pub struct Ring {
     phase: Phase,
     late: Late,
     stretch: Stretch,
-    /// How loud the first turn was at each sample that was read, counted from its start.
+    /// How loud the first turn was at each sample that was read, counted from its start. It has room for [`READINGS`], so a
+    /// frame allocates nothing.
     first: Vec<(u64, f32)>,
     /// All the layers but the last, and the last.
     under: Bars,
@@ -61,22 +69,25 @@ fn raise(bars: &mut Bars, after: u64, place: u64, len: u64, level: f32) {
 
 impl Default for Ring {
     fn default() -> Self {
-        Ring::of(Phase::REST, Late::NONE, Sample(0), Sample(0))
+        Ring::of(Phase::REST, Late::NONE)
     }
 }
 
 impl Ring {
-    /// A ring with no bar yet, whose first turn is recorded from `since` up to `until`.
-    fn of(phase: Phase, late: Late, since: Sample, until: Sample) -> Ring {
-        let onto = Onto::First;
+    /// A ring with no bar yet, on which nothing is recorded.
+    fn of(phase: Phase, late: Late) -> Ring {
         Ring {
             phase,
             late,
-            stretch: Stretch { onto, since, until },
-            first: Vec::new(),
+            stretch: Stretch {
+                onto: Onto::First,
+                since: Sample(0),
+                until: Sample(0),
+            },
+            first: Vec::with_capacity(READINGS),
             under: [0.0; BARS],
             last: [0.0; BARS],
-            read: since,
+            read: Sample(0),
         }
     }
 
@@ -85,7 +96,7 @@ impl Ring {
     #[must_use]
     pub fn kept(looped: Loop, under: &[i32], came: &[i32]) -> Ring {
         let Loop { len, last, late } = looped;
-        let mut ring = Ring::of(Phase::Stopped(looped), late, Sample(0), Sample(0));
+        let mut ring = Ring::of(Phase::Stopped(looped), late);
         let loud = |bars: &mut Bars, place: usize, x: i32| {
             let bar = &mut bars[bar(place as u64, len.get() as u64)];
             *bar = bar.max(float(x).abs());
@@ -112,7 +123,15 @@ impl Ring {
         }
         match self.phase {
             Phase::Recording { from, late } => {
-                *self = Ring::of(self.phase, late, from, Sample(from.0 + TAPE as u64));
+                self.first.clear();
+                self.late = late;
+                self.stretch = Stretch {
+                    onto: Onto::First,
+                    since: from,
+                    until: Sample(from.0 + TAPE as u64),
+                };
+                (self.under, self.last) = ([0.0; BARS], [0.0; BARS]);
+                self.read = from;
             }
             Phase::Overdubbing {
                 from,
@@ -169,7 +188,15 @@ impl Ring {
         }
         let after = std::mem::replace(&mut self.read, heard);
         match onto {
-            Onto::First => self.first.push((heard.since(since), reading.level)),
+            Onto::First => {
+                let place = heard.since(since);
+                match self.first.last_mut() {
+                    Some((before, level)) if place - *before < APART as u64 => {
+                        *level = level.max(reading.level);
+                    }
+                    Some(_) | None => self.first.push((place, reading.level)),
+                }
+            }
             Onto::Layer { from, len } => {
                 let place = |at| position(from, len, at) as u64;
                 let len = len.get() as u64;
