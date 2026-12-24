@@ -1,0 +1,17 @@
+[package]
+name = "strings"
+description = "Struck strings, computed: events in, two channels of samples out"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+clocked.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true
