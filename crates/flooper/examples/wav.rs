@@ -1,16 +1,23 @@
 //! Writes four files to listen to: single notes over the range, a slow chord with the pedal, what fingers do, and the hard
-//! performance.
+//! performance, as loud as the looper plays them.
 //!
-//! `cargo run --release -p strings --example wav target/strings`
+//! `cargo run --release -p flooper --example wav target/strings`
 
 use std::fs;
 use std::path::Path;
 
+use clocked::{Clock, Runner};
+use flooper::log;
+use flooper::loud::{Loud, VOLUME};
 use strings::{
     Bend, Event, Finger, Hammer, Key, Page, Performance, Place, Player, Rate, Share, Speed, hard,
 };
 
 const RATE: u32 = 48_000;
+
+/// The clock of a file.
+struct File;
+impl Clock for File {}
 
 /// At a speed of 0 no hammer flies.
 fn note(page: &mut Page, second: f64, number: u8, finger: usize, speed: f32, long: f64) {
@@ -119,8 +126,11 @@ fn fingers(rate: Rate) -> (Performance, usize) {
 
 fn write(path: &Path, (performance, seconds): &(Performance, usize)) {
     let rate = Rate::new(RATE).expect("a rate");
-    let mut sound = vec![[0.0; 2]; seconds * RATE as usize];
-    Player::new(rate, performance).block(&mut sound);
+    let mut strings = vec![[0.0; 2]; seconds * RATE as usize];
+    Player::new(rate, performance).block(&mut strings);
+    let mut sound = strings.clone();
+    let hertz = log::Rate(RATE.try_into().expect("a rate"));
+    Runner::new(File).run(&mut Loud::new(hertz, VOLUME), &strings, &mut sound);
     let data: Vec<u8> = sound
         .iter()
         .flatten()
@@ -141,13 +151,17 @@ fn write(path: &Path, (performance, seconds): &(Performance, usize)) {
     file.extend(size.to_le_bytes());
     file.extend(data);
     fs::write(path, file).expect("the file is written");
-    let peak = sound
-        .iter()
-        .flatten()
-        .fold(0.0_f32, |most, x| most.max(x.abs()));
+    let peak = |sound: &[[f32; 2]]| {
+        sound
+            .iter()
+            .flatten()
+            .fold(0.0_f32, |most, x| most.max(x.abs()))
+    };
     println!(
-        "{}: {seconds} s, the greatest sample is {peak:.3}",
-        path.display()
+        "{}: {seconds} s, the greatest sample is {:.3}, and {:.3} at the strings",
+        path.display(),
+        peak(&sound),
+        peak(&strings)
     );
 }
 

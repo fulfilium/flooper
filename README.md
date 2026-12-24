@@ -56,10 +56,10 @@ runs a minute of play on the Linux program's driver, with no sound card, and pri
 press to its sound, and what the audio blocks allocated. `-p flooper --example log_cost` prints what the log costs.
 
 ```
-nix develop --command cargo run --release -p strings --example wav target/strings
+nix develop --command cargo run --release -p flooper --example wav target/strings
 ```
 
-writes four files to listen to: single notes, a slow chord, what fingers do to a string, and the performance that the strings are measured with. `--example measure`
+writes four files to listen to: single notes, a slow chord, what fingers do to a string, and the performance that the strings are measured with. `-p strings --example measure`
 prints what it costs, `--example sound docs/strings` measures how it sounds, and `scripts/scene.sh strings` plays it in Chromium.
 
 ```

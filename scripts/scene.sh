@@ -22,7 +22,8 @@ cp -r --no-preserve=mode "$site/." "$tree/site/"
 mkdir "$tree/site/stepped"
 cargo run --locked --quiet -p flooper --example stepped "$tree/site/stepped"
 # The strings as a module, and what they make on this machine.
-cargo run --locked --quiet --release -p strings --example wav "$tree/site/strings"
+mkdir "$tree/site/strings"
+cargo run --locked --quiet --release -p strings --example bits "$tree/site/strings/hard.bits"
 cargo build --locked --quiet --profile wasm-release --target wasm32-unknown-unknown -p strings --example browser
 cp target/wasm32-unknown-unknown/wasm-release/examples/browser.wasm "$tree/site/strings/"
 # The keyboards' part of the page's script. The page does not ask for them yet.

@@ -8,6 +8,7 @@ pub mod heard;
 pub mod keyboard;
 pub mod leak;
 pub mod log;
+pub mod loud;
 pub mod sound;
 pub mod stepped;
 pub mod stored;
