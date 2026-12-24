@@ -424,6 +424,82 @@ what an undo or a clear took. The person has to learn one more thing than on a p
 *Code.* One writer in place of two threads that agree. More code in one place: the map from a microphone's sample to a
 place in the loop has a window and a shift, where it was one addition.
 
+## The window
+
+The Linux window shows the page's picture. This part was written before its code; the end of it says what came out otherwise.
+
+**What it means.** A looper is seen as two functions, and neither knows its host.
+
+```text
+face  : Phase → Face                  the word, the sign, the look, and what stands in each of the four places to press
+ring  : (decisions, readings) → bars and a hand, at a sample
+page   = HTML   ∘ (face, ring)        window = Scene ∘ (face, ring)
+press  = face(phase) at a place       so one place gives one press in both
+```
+
+**The types**, all in `crates/flooper`, which knows no browser and no window:
+
+- `Face { look: Look, sign: Sign, word, say: Option<…>, disc: Act, corner, layer, stop: Option<Act> }` and `Act { words, press }`. `Face::of(phase)` is the one match
+  on the phase that has words. The places are fields, so a place cannot be given twice; `None` is a place with nothing in it, which the page draws too.
+- `Spot::{Disc, Corner, Layer, Stop}` names a place, and `Face::at(spot)` is what stands there. A finger, the mouse and a key all name a spot.
+- `Fault::{HeldUp, Behind, Gap, Leaks}`: what can go wrong with the sound on any host, with its words. What only a browser can say stays in the page.
+- `Ring` moves as it is, and with it `Watch`: the map to what is heard, the ring and the last reading, from which it follows what went wrong. The page's `Watch` keeps
+  what is the port's: bytes in, news out.
+
+**The hypothesis, tested on paper.** Before the sound begins, the page has a stage of its own (`Stage::Silent`), with words for a loop that the device kept. Those words are
+`Face::of(phase.reopened())`, so that is no second list. Three things stop a complete union, and each is a type:
+
+| What | What stops it |
+|---|---|
+| "Waiting" and its microphone, "Silent" | They are no function of the phase: the browser is asked, or the sound broke. They stay in the page. |
+| The fold "Do layers sound late?" | It is a function of the phase and of measurements that the window does not make. It stays in the page. |
+| Where a thing stands, and its shape | The page says it in CSS and `ring.ts`, the window in points and Typst. The words are one, and the colours, the signs' outlines and the measures of the ring are written twice. "The same scene on a canvas", below, would remove the ring's. |
+
+**How the window draws.** What stands still is typeset: the dotted line, the disc with its sign and words, the three buttons, the lines under them and the foot, seven places. A layer
+is named by what it says, the theme and the width of the window in pixels, so a night or another screen is a new name and nothing is marked dirty. Typst runs on a thread of its own, which
+a frame wakes and never waits for. The bars and the hand are fills at an angle. The canvas writes the pixels of the window itself and has no path, no mask and no
+second buffer, so a frame allocates nothing.
+
+**What belongs in Prosopon**, and what does not:
+
+- *A fill with a frame of its own belongs in `scene`.* The law says why: a fill placed by `f` is a group placed by `f` that holds the plain fill. It is the case of a group that needs no heap, and every canvas and
+  every painter has it. It takes an `Affine` and not a `Frame`: a `Frame` keeps its inverse for the hit test, and a fill holds no point. It also has round corners, because the hand has a round end
+  and a knob, and nothing that is a union of rectangles has.
+- *Pages as pixels belong in `typeset`*, as a feature, beside pages as SVG. The compiler, its fonts and its files are there and private, so an application would have to write the whole world again.
+- *The `scene::Typeset` over it stays here.* What a content's document is, and what to do with one that does not compile, are the application's. That is ten lines, and `typeset` does not have to know `scene`.
+
+**The five questions.** *`Face`.* Meaning: a function of the phase. Already there: yes, inside `looping`, mixed with HTML. Law: `page = HTML ∘ face`; the page's pictures do not change. By construction: the window has no word of its own to get wrong.
+Goes: `STOPPED` and the match in `silent`, `label`, `name` and `BUTTONS` in `panel.rs`. *`Spot`.* Meaning: a place where one can press. Already there: as the page's `corner`, `layer` and `stop`.
+Law: a key and a pointer on one spot are one press. By construction: a press comes only out of `Face::at`, so what does not stand there cannot be pressed. Goes: seven letters that each named a decision, whether or not it was offered.
+*`Fault`.* Already there: as four of the page's `Trouble`. Goes: a line on the standard error that nobody read.
+
+### What the person sees in the window
+
+The window is the page at 390 by 680 points, without what is the browser's.
+
+| State | What the person sees |
+|---|---|
+| First open | "Ready", "Press to record", and "Press, play something, and press again to hear it come round." No sentence on a permission. The foot says "No sound leaves this device." |
+| Before | The word of the state, and what a press does. |
+| Just tapped | The ring and the hand in the frame of the press; the disc and its word as soon as they are typeset, which is measured below. The old disc stands until then. |
+| On its way | Nothing more. |
+| Kept on the device, no network | There is no such state: the window keeps no loop, and has no network. It says nothing of it. |
+| Refused | "The sound is held up, and this press was not taken. Wait until it plays, then press again." Nothing else changes. |
+| Something went wrong with the sound | The page's words, until the next press: the gap, the loop in the microphone, the piece that is missing. |
+| Done | The state itself. |
+| Undone | "Undo" and "Put it back", where the page has them. |
+| At night | The dark colours, when the desktop says so, also while the window is open. |
+
+Keys: the space bar and Enter press the disc, as on the page. `S` presses "Stop", `U` the place at the left and `C` the corner. A key presses what stands in its place, and nothing where nothing stands. Escape quits.
+
+**Two simplicities.** *Behaviour:* one large button in the place of four, and one meaning for a press, wherever it is made. "Record" can no longer throw away a loop that plays. *Code:* one match with words
+where there were three. More code in one place: the canvas draws a round corner at an angle by itself, where it called a library that allocates.
+
+**Who asks what.** Conal Elliott: say both hosts as a composition, and test the equation on the page's pictures. Edward Kmett: a fill with a frame is a group's image; give the law, not the feature. Alexis King: a press is taken out of what
+stands, never out of a key. Justin Le: `Face` is a record of places, so both hosts are maps over it. The Rust maintainers: the core gets no dependency. The person with the guitar: the button is as large as on the phone.
+
+**The order.** 1. This note. 2. `ring` and `watch` to the core. 3. `Face`, and the page draws it. 4. The library's diff, posted. 5. The canvas, the panel, the typeset parts; `font.rs` goes. 6. The night. 7. The pictures, the measurements, the documents.
+
 ## Who works on this, and what each asks
 
 **Conal Elliott**: `out` is a function of the session and the microphone, so say that, and derive the tapes. **Edward
