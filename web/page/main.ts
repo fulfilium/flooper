@@ -30,15 +30,15 @@ const player = hands.listen(
 // What a device or another answered; the program reads why there is none.
 const answered = (came: unknown): Answer => (came === "refused" || came === "missing" ? { type: "Refused", status: came === "refused" ? 403 : 404, words: came } : effects.done(came))
 
-const open = async (microphone: boolean): Promise<Answer> => {
-  const opened = await sound.open(microphone, before)
+const open = async (plays: hands.Plays): Promise<Answer> => {
+  const opened = await sound.open(plays, before)
   if (typeof opened === "string") return answered(opened)
   playing = opened
   return effects.done(playing.begun)
 }
 
 // A browser gives back a sound that it held only in a press, of a finger or a letter.
-for (const press of ["click", "keydown"] as const) addEventListener(press, () => playing?.wake(), { capture: true })
+for (const press of ["pointerup", "click", "keydown"] as const) addEventListener(press, () => playing?.wake(), { capture: true })
 
 // The program reads these numbers.
 const NOT_KEPT = { Elsewhere: 409, Gone: 410, Barred: 403, NoRoom: 507 } as const
@@ -46,13 +46,13 @@ const NOT_KEPT = { Elsewhere: 409, Gone: 410, Barred: 403, NoRoom: 507 } as cons
 const broke = (fault: unknown): Answer => ({ type: "Refused", status: 500, words: String(fault) })
 
 const post = (path: string, body: unknown): Promise<Answer> => {
-  if (path === "/microphone" || path === "/strings") return open(path === "/microphone").catch(broke)
+  if (path === "/microphone" || path === "/strings") return open(path === "/microphone" ? "Microphone" : "Strings").catch(broke)
   if (playing === null) return Promise.resolve(plain.refused(path))
   switch (path) {
     case "/join":
       return playing.join().then(answered, broke)
     case "/plays":
-      player.choose(body as string)
+      player.choose(body as hands.Plays)
       return Promise.resolve(effects.done(null))
     case "/keyboards":
       return player.ask().then(answered)

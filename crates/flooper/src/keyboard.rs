@@ -112,6 +112,8 @@ pub enum What {
     Says(Message),
     /// It is gone, or it may be that some of its messages were lost. It holds nothing any more.
     Leaves,
+    /// All hands leave it, and it stays as it was set.
+    Rests,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -187,13 +189,13 @@ impl<P: PartialEq> Keyboards<P> {
         })
     }
 
-    /// All that is held is let go, and what the keyboards had set is forgotten. They are listened to as before.
+    /// All that is held is let go. The keyboards are listened to as before.
     pub fn let_go(&self) -> impl Iterator<Item = Told> {
         let lines = (0..).map(Line).zip(&self.0);
         lines.filter_map(|(line, slot)| {
             slot.as_ref().map(|_| Told {
                 line,
-                what: What::Leaves,
+                what: What::Rests,
             })
         })
     }
@@ -320,6 +322,7 @@ impl Hands {
         match what {
             What::Says(message) => mpe.hear(message, &mut to),
             What::Leaves => mpe.leave(&mut to),
+            What::Rests => mpe.rest(&mut to),
         }
     }
 }

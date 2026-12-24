@@ -313,15 +313,12 @@ fn keys(octave: Octave) -> Page {
         .into_iter()
         .map(|black| view! { Div "between" [black.map(key)] })
         .collect();
-    // They act as the finger comes down, as every finger does then: another one may hold a key.
-    let lower = octave
-        .lower()
-        .map(|_| button("Lower", Go::Press(When::Down, |_| Msg::Lower)));
-    let higher = octave
-        .higher()
-        .map(|_| button("Higher", Go::Press(When::Down, |_| Msg::Higher)));
+    // They act as the finger comes down, as every finger does then: another one may hold a key. At the end of the octaves they
+    // stay, or the key that pressed one would press the disc next.
+    let lower = button("Lower", Go::Press(When::Down, |_| Msg::Lower));
+    let higher = button("Higher", Go::Press(When::Down, |_| Msg::Higher));
     view! { Div "hands" [
-        view! { Div "octaves" [view! { Div [lower] }, view! { Div [higher] }] },
+        view! { Div "octaves" [lower, higher] },
         view! { Div "keys" {Role => "group", AriaLabel => "Keys"} [
             view! { Div "white" [white] },
             view! { Div "black" [black] },
@@ -494,7 +491,7 @@ fn said(sounding: &Sounding, phase: Phase) -> Option<[&'static str; 2]> {
     }
 }
 
-/// This stands for as long as the page is open, so it says where the loop is too. Only a page that is opened anew asks for the
+/// This stands for as long as the microphone is chosen, so it says where the loop is too. Only a page that is opened anew asks for the
 /// microphone again, and that costs a loop that is not kept.
 fn unplugged(phase: Phase, place: Place) -> [&'static str; 2] {
     const AWAY: &str = "The microphone went away.";

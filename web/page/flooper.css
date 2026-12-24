@@ -107,7 +107,7 @@ body { margin: 0; }
 /* The strings. The page is as high as the window, and its keys and buttons stand at the foot of it. The words that come and go
    stand under the ring and take their room from it, so that nothing that is pressed moves under a finger. The framework keeps a line of one pixel after the page, and a page
    that is higher than its window moves under a finger too. */
-[data-plays="strings"] { --foot: calc(var(--s-with) + env(safe-area-inset-bottom)); height: calc(100dvh - 1px); min-height: 34rem; padding-bottom: var(--foot); }
+[data-plays="strings"] { --foot: calc(var(--s-with) + env(safe-area-inset-bottom)); height: calc(100dvh - 1px); min-height: 30rem; padding-bottom: var(--foot); }
 [data-plays="strings"] .corner { position: absolute; top: var(--s-with); left: var(--s-apart); min-height: 0; }
 [data-plays="strings"] .face { order: -2; flex: 1 1 0; min-height: 7.5rem; width: 100%; container-type: size; place-items: center; }
 [data-plays="strings"] :is(.ring, .disc) { --u: calc(min(100cqw, 100cqh, 480px) / 400); }
@@ -127,13 +127,16 @@ body { margin: 0; }
   [data-plays="strings"] .sign { display: none; }
   [data-plays="strings"] .word { margin: 0; }
 }
-/* In a low window a warning stands in the place of the line. */
+/* In a low window a warning stands in the place of the words beside it. */
 @media (max-height: 780px) {
-  [data-plays="strings"] .trouble:not(:empty) ~ .line { display: none; }
+  [data-plays="strings"] .trouble:not(:empty) ~ .line > [role="status"] { display: none; }
   [data-plays="strings"] .trouble { font-size: 15px; }
 }
 @media (max-height: 600px) {
   [data-plays="strings"] .foot { display: none; }
+}
+@media (orientation: portrait) and (max-height: 600px) {
+  [data-plays="strings"] .trouble:not(:empty) ~ .line { display: none; }
 }
 
 .line { display: flex; flex-flow: row wrap; align-items: center; justify-content: center; margin-top: var(--s-with); width: min(100%, 22rem); min-height: 48px; text-align: center; }
@@ -141,8 +144,8 @@ body { margin: 0; }
 .octaves { display: flex; justify-content: space-between; min-height: 44px; }
 
 /* The keys. A black one lies over the edge of two white ones, and the room beside it belongs to them. */
-.hands { width: min(100%, 40rem); }
-.keys { position: relative; height: clamp(7rem, 20dvh, 11rem); touch-action: none; cursor: pointer; }
+.hands { width: min(100%, 40rem); touch-action: none; }
+.keys { position: relative; height: clamp(7rem, 20dvh, 11rem); cursor: pointer; }
 .white, .black { display: flex; height: 100%; }
 .white { gap: 2px; }
 .black { position: absolute; inset: 0 calc(100% / 18); height: 58%; pointer-events: none; }
@@ -190,9 +193,11 @@ body { margin: 0; }
   .face { grid-area: 1 / 1 / span 7; }
   .looper > :not(.face) { grid-column: 2; }
   /* The keys have the whole width, and all else stands over them. */
-  [data-plays="strings"] { grid-template: 1fr auto auto auto / 52dvh 1fr; height: calc(100dvh - 1px); min-height: 0; }
+  [data-plays="strings"] { grid-template: 1fr auto auto auto / 52dvh 1fr 1fr; height: calc(100dvh - 1px); min-height: 0; }
   [data-plays="strings"] .face { grid-area: 1 / 1 / span 3; width: 100%; height: 100%; }
-  [data-plays="strings"] .hands { grid-column: 1 / span 2; }
-  [data-plays="strings"] :is(.trouble, .line) { grid-row: 1; align-self: center; }
+  [data-plays="strings"] .hands { grid-column: 1 / span 3; }
+  [data-plays="strings"] :is(.trouble, .line) { grid-column: 2 / span 2; align-self: center; }
+  [data-plays="strings"] .places { grid-area: 3 / 2; }
+  [data-plays="strings"] .plays { grid-area: 3 / 3; }
   [data-plays="strings"] .trouble { width: 100%; }
 }

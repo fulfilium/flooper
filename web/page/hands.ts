@@ -5,9 +5,11 @@ import { Keyboards } from "./flooper.js"
 import { type Lack, lack } from "./lack"
 
 export namespace hands {
+  export type Plays = "Microphone" | "Strings"
+
   export type Hands = {
     /** Says whose hands are heard from now on: with the strings all, and with the microphone none. */
-    readonly choose: (plays: string) => void
+    readonly choose: (plays: Plays) => void
     /** All fingers let go. What they do after that is nothing until they strike again. */
     readonly rest: () => void
     /** Asks for the MIDI keyboards, and gives the names of those that are heard. Call it in a press: a browser may ask the person. */
@@ -37,7 +39,7 @@ export namespace hands {
   export const listen = (tell: (told: Uint8Array) => void, runs: () => boolean, heard: (names: readonly string[]) => void): Hands => {
     const ports = new Keyboards()
     ports.plug(PAGE, "")
-    let plays = "Microphone"
+    let plays: Plays = "Microphone"
     const open = (): boolean => plays === "Strings" && runs()
     const say = (port: string, bytes: Uint8Array): void => {
       const told = open() ? ports.read(port, bytes) : new Uint8Array()
@@ -46,14 +48,12 @@ export namespace hands {
 
     // The fingers on the page's keys, by the pointer or the letter that each is.
     const fingers = new Map<number | string, Finger>()
-    let last = 0
+    // The first is the one that is longest free, so that a string that still sounds keeps its bend.
+    const free = [...CHANNELS]
     const strike = (id: number | string, key: Element, hard: number, x = 0, y = 0): void => {
       if (!open() || fingers.has(id)) return
-      const taken = new Set([...fingers.values()].map(({ channel }) => channel))
-      // The one that is longest free, so that a string that still sounds keeps its bend.
-      const channel = [...CHANNELS.slice(last), ...CHANNELS.slice(0, last)].find(channel => !taken.has(channel))
+      const channel = free.shift()
       if (channel === undefined) return
-      last = channel
       const note = Number(key.getAttribute("data-note"))
       const { width, height } = key.getBoundingClientRect()
       const white = key.closest(".white") === null ? width / BLACK : width
@@ -73,6 +73,7 @@ export namespace hands {
       const finger = fingers.get(id)
       if (finger === undefined) return
       fingers.delete(id)
+      free.push(finger.channel)
       if (![...fingers.values()].some(({ key }) => key === finger.key)) finger.key.removeAttribute("data-down")
       say(PAGE, Uint8Array.of(0x80 | finger.channel, finger.note, 64))
     }
@@ -96,12 +97,19 @@ export namespace hands {
       const key = document.querySelector(`.key[data-letter="${e.code.slice(3)}"]`)
       if (key !== null) strike(e.code, key, LETTER)
     })
-    addEventListener("keyup", e => lift(e.code))
+    addEventListener("keyup", e => {
+      // While the command key of a Mac is down, no letter is told that comes up.
+      if (e.key === "Meta") [...fingers.keys()].filter(id => typeof id === "string").forEach(lift)
+      else lift(e.code)
+    })
     // Another window hears the letters come up.
     addEventListener("blur", () => [...fingers.keys()].forEach(lift))
 
     const rest = (): void => {
-      fingers.forEach(({ key }) => key.removeAttribute("data-down"))
+      fingers.forEach(({ key, channel }) => {
+        key.removeAttribute("data-down")
+        free.push(channel)
+      })
       fingers.clear()
       tell(ports.let_go())
     }
@@ -128,6 +136,8 @@ export namespace hands {
             // It may have gone in the middle of a note.
             tell(ports.unplug(port.id))
             names.delete(port.id)
+            // One for which there was no room.
+            access.inputs.forEach(plug)
           }
           heard([...names.values()])
         }

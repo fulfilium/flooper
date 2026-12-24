@@ -112,13 +112,13 @@ impl Octave {
     }
 
     #[must_use]
-    pub fn lower(self) -> Option<Octave> {
-        (self.0 > 1).then(|| Octave(self.0 - 1))
+    pub fn lower(self) -> Octave {
+        Octave((self.0 - 1).max(1))
     }
 
     #[must_use]
-    pub fn higher(self) -> Option<Octave> {
-        (self.0 < Self::LAST).then(|| Octave(self.0 + 1))
+    pub fn higher(self) -> Octave {
+        Octave((self.0 + 1).min(Self::LAST))
     }
 }
 
@@ -627,11 +627,11 @@ impl Program for Flooper {
                 Vec::new()
             }),
             Msg::Lower => model.sounding(|sounding| {
-                sounding.octave = sounding.octave.lower().unwrap_or(sounding.octave);
+                sounding.octave = sounding.octave.lower();
                 Vec::new()
             }),
             Msg::Higher => model.sounding(|sounding| {
-                sounding.octave = sounding.octave.higher().unwrap_or(sounding.octave);
+                sounding.octave = sounding.octave.higher();
                 Vec::new()
             }),
             Msg::Midi => model.sounding(|sounding| {

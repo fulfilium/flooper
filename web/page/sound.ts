@@ -1,6 +1,7 @@
 // The browser's side of the sound: the audio clock, the port to the worklet, and the microphone where one is asked for.
 
 import { type Held, Watch } from "./flooper.js"
+import type hands from "./hands"
 import type keeping from "./keeping"
 import { type Lack, lack } from "./lack"
 import type ring from "./ring"
@@ -68,8 +69,8 @@ export namespace sound {
   const microphone = (): Promise<MediaStream | Lack> =>
     navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).catch(lack)
 
-  /** Starts the audio thread, on the loop that was kept, whose ring is in `watch`. It asks for the microphone first where one is `wanted`. Call it in a press: a browser lets no page sound before. */
-  export const open = async (wanted: boolean, kept?: { readonly held: Held; readonly watch: Watch }): Promise<Sound | Lack> => {
+  /** Starts the audio thread, on the loop that was kept, whose ring is in `watch`. It asks for the microphone first where that is what the person `plays`. Call it in a press: a browser lets no page sound before. */
+  export const open = async (plays: hands.Plays, kept?: { readonly held: Held; readonly watch: Watch }): Promise<Sound | Lack> => {
     // The rate is that of the loop, which would sound higher or lower at another. For a new one it is the browser's own: not
     // every browser joins a microphone to a clock of another rate.
     const rated = kept === undefined ? {} : { sampleRate: kept.held.rate }
@@ -77,7 +78,7 @@ export namespace sound {
     const { sampleRate: rate } = context
     const file = (name: string): URL => new URL(`./${name}`, import.meta.url)
     // What is refused here is about the microphone, and nothing else is.
-    const first: Promise<MediaStream | Lack | null> = wanted ? microphone() : Promise.resolve(null)
+    const first: Promise<MediaStream | Lack | null> = plays === "Microphone" ? microphone() : Promise.resolve(null)
     const streams = [first]
     // Nothing listens on after the sound has ended.
     const close = (): void => {
@@ -187,7 +188,13 @@ export namespace sound {
           streams.push(later)
           const stream = await later
           if (typeof stream === "string") return stream
-          context.createMediaStreamSource(stream).connect(looper)
+          try {
+            context.createMediaStreamSource(stream).connect(looper)
+          } catch (fault) {
+            // This browser does not join a microphone of another rate. Nobody listens to it.
+            stream.getTracks().forEach(track => track.stop())
+            throw fault
+          }
           return late(stream)
         },
         play: told => looper.port.postMessage({ told }),

@@ -19,6 +19,11 @@ await page.beforeEveryDocument(`
     input,
     access: { inputs: new Map(), onstatechange: null },
     say: (from, ...data) => from.onmidimessage?.(new MIDIMessageEvent("midimessage", { data: Uint8Array.from(data) })),
+    unplug: port => {
+      midi.access.inputs.delete(port.id)
+      Object.defineProperty(port, "state", { value: "disconnected" })
+      midi.change(port)
+    },
     change: port => midi.access.onstatechange(Object.assign(new Event("statechange"), { port })),
   }
   // What the hands say to the audio thread.
@@ -150,6 +155,9 @@ scene("a person plays the strings into the loop with a finger, and undo takes a 
   await page.viewport(390, 844)
 })
 
+// All hands leave a keyboard.
+const RESTS = (line: number): readonly number[] => [line, 1, 1, 1]
+
 // The keyboard of the page is line 0, and its first finger has channel 1.
 scene("each finger holds its own key, and presses nothing else wherever it goes", async () => {
   await strings()
@@ -194,6 +202,11 @@ scene("the letters play by their places, and nothing is heard of them with the m
   await page.press("a")
   const notes = (await said()).map(([, status = 0, note]) => [status >> 4, note]).filter(([what]) => what === 8 || what === 9)
   assert.deepEqual(notes, [[9, 48], [9, 49], [8, 48], [8, 49], [9, 60], [8, 60]])
+  // A Mac does not tell of a letter that comes up while the command key is down.
+  await page.key("Down", "a")
+  await page.evaluate('void dispatchEvent(new KeyboardEvent("keyup", { key: "Meta", code: "MetaLeft" }))')
+  assert.deepEqual(await lit(), [])
+  await page.key("Up", "a")
   // Space presses the disc, and not the button that was clicked last.
   await page.press(" ")
   await says("Recording")
@@ -218,7 +231,7 @@ scene("a MIDI keyboard is heard with the strings alone, and lets go when the bro
   // A key is held when the person goes back to the microphone, and struck after that.
   await choose("Microphone")
   await page.waitFor("document.querySelector('.keys') === null")
-  assert.deepEqual(await said(), [[0, 0, 0, 0], [1, 0, 0, 0]])
+  assert.deepEqual(await said(), [RESTS(0), RESTS(1)])
   await page.evaluate("midi.say(osmose, 0x81, 60, 0, 0x91, 62, 90)")
   assert.deepEqual(await said(), [])
   await pass(SILENT)
@@ -234,14 +247,14 @@ scene("a MIDI keyboard is heard with the strings alone, and lets go when the bro
   await picture("held")
   await page.evaluate("midi.say(osmose, 0x91, 64, 90)")
   const held = await said()
-  assert.ok(held.length > 0 && held.every(([, status]) => status === 0), JSON.stringify(held))
+  assert.ok(held.length > 0 && held.every(([, status]) => status === 1), JSON.stringify(held))
   // The touch that wakes it is not heard, and the next one is.
   await strike(48, 50)
   await page.waitFor("sounding.state === 'running'")
-  assert.ok((await said()).every(([, status]) => status === 0))
+  assert.ok((await said()).every(([, status]) => status === 1))
   await strike(48, 50)
   assert.ok((await said()).some(([line, status = 0]) => line === 0 && status >> 4 === 9))
-  await page.evaluate(`void (Object.defineProperty(osmose, "state", { value: "disconnected" }), midi.change(osmose))`)
+  await page.evaluate("midi.unplug(osmose)")
   await says("Plug a MIDI keyboard in, and it plays.")
   assert.deepEqual(await said(), [[1, 0, 0, 0]])
 })
@@ -258,6 +271,15 @@ scene("the browser is asked for MIDI keyboards", async () => {
   await page.evaluate(`void (window.osmose = midi.input("1", "Osmose"), midi.change(osmose))`)
   await says("Osmose plays.")
   await picture("midi-plays")
+  // The page's keys and three keyboards play at once, and a fourth when one of them goes.
+  await page.evaluate(`void ["2", "3", "4"].forEach(id => {
+    const port = midi.input(id, "Any " + id)
+    midi.access.inputs.set(id, port)
+    midi.change(port)
+  })`)
+  await says("Osmose, Any 2 and Any 3 play.")
+  await page.evaluate("midi.unplug(osmose)")
+  await says("Any 2, Any 3 and Any 4 play.")
 })
 
 scene("there is no way to a MIDI keyboard", async () => {
@@ -294,7 +316,7 @@ scene("the microphone is chosen, refused and allowed", async () => {
   await page.pointer("Down", at, "Finger")
   await choose("Microphone")
   await page.waitFor("document.querySelector('.keys') === null")
-  assert.deepEqual((await said()).at(-1), [0, 0, 0, 0])
+  assert.deepEqual((await said()).at(-1), RESTS(0))
   await page.pointer("Up", at, "Finger")
   await picture("microphone-again")
 })
