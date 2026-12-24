@@ -114,7 +114,7 @@ pub fn scatter(key: usize, which: usize) -> f64 {
         - 1.0
 }
 
-/// The tension of one string, in newtons, and the strings. A tuner leaves the strings of a key less than a cent apart, and no
+/// The tension of one string, in newtons, and the strings. A tuner leaves the strings of a key about a cent apart, and no
 /// hammer meets them quite alike.
 fn wires(key: Key) -> (f64, Vec<Wire>) {
     let wire = |cents, struck, bridged| Wire {
@@ -132,16 +132,16 @@ fn wires(key: Key) -> (f64, Vec<Wire>) {
         31..=48 => (
             870.0,
             vec![
-                wire(-0.25 - 0.1 * a, 0.52 + 0.02 * b, 1.0),
-                wire(0.25 + 0.1 * a, 0.48 - 0.02 * b, 1.0),
+                wire(-0.5 - 0.1 * a, 0.54 + 0.02 * b, 1.0),
+                wire(0.5 + 0.1 * a, 0.46 - 0.02 * b, 1.0),
             ],
         ),
         _ => (
             680.0,
             vec![
-                wire(-0.35 - 0.1 * a, 0.35 + 0.01 * b, 1.0),
+                wire(-0.7 - 0.1 * a, 0.37 + 0.02 * b, 1.0),
                 wire(0.0, 0.34, 1.0),
-                wire(0.3 + 0.1 * b, 0.31 - 0.01 * b, 1.0),
+                wire(0.6 + 0.1 * b, 0.29 - 0.02 * b, 1.0),
             ],
         ),
     }

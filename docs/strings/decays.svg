@@ -1,0 +1,66 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 430' font-family='system-ui, sans-serif' font-size='13'>
+<rect width='800' height='430' fill='#ffffff'/>
+<text x='20' y='26' font-size='16' font-weight='600' fill='#191919'>A note falls fast and then slowly</text>
+<path d='M70 380.0H760' stroke='#e7e7e7'/>
+<text x='62' y='384.0' text-anchor='end' fill='#666666'>0.3</text>
+<path d='M70 309.4H760' stroke='#e7e7e7'/>
+<text x='62' y='313.4' text-anchor='end' fill='#666666'>1</text>
+<path d='M70 245.0H760' stroke='#e7e7e7'/>
+<text x='62' y='249.0' text-anchor='end' fill='#666666'>3</text>
+<path d='M70 174.4H760' stroke='#e7e7e7'/>
+<text x='62' y='178.4' text-anchor='end' fill='#666666'>10</text>
+<path d='M70 110.0H760' stroke='#e7e7e7'/>
+<text x='62' y='114.0' text-anchor='end' fill='#666666'>30</text>
+<path d='M70 80.0H760' stroke='#e7e7e7'/>
+<text x='62' y='84.0' text-anchor='end' fill='#666666'>50</text>
+<path d='M70.0 380v5' stroke='#c2c2c2'/>
+<text x='70.0' y='400' text-anchor='middle' fill='#666666'>40</text>
+<path d='M207.3 380v5' stroke='#c2c2c2'/>
+<text x='207.3' y='400' text-anchor='middle' fill='#666666'>100</text>
+<path d='M311.1 380v5' stroke='#c2c2c2'/>
+<text x='311.1' y='400' text-anchor='middle' fill='#666666'>200</text>
+<path d='M415.0 380v5' stroke='#c2c2c2'/>
+<text x='415.0' y='400' text-anchor='middle' fill='#666666'>400</text>
+<path d='M552.3 380v5' stroke='#c2c2c2'/>
+<text x='552.3' y='400' text-anchor='middle' fill='#666666'>1000</text>
+<path d='M656.1 380v5' stroke='#c2c2c2'/>
+<text x='656.1' y='400' text-anchor='middle' fill='#666666'>2000</text>
+<path d='M760.0 380v5' stroke='#c2c2c2'/>
+<text x='760.0' y='400' text-anchor='middle' fill='#666666'>4000</text>
+<text x='760' y='420' text-anchor='end' fill='#666666'>first partial, in hertz</text>
+<text x='20' y='66' fill='#666666'>seconds for 60 dB</text>
+<circle cx='91.3' cy='152.4' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='143.3' cy='172.0' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='195.3' cy='179.8' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='247.3' cy='190.2' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='299.3' cy='211.8' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='351.3' cy='219.5' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='403.3' cy='237.8' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='455.3' cy='253.5' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='507.3' cy='274.2' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='559.3' cy='294.5' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='611.5' cy='318.7' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='663.8' cy='343.7' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='28.0' cy='45.0' r='4' fill='#257de0' stroke='#ffffff'/>
+<text x='42' y='49' fill='#191919'>at first, here</text>
+<path d='M103.4 154.6L199.6 191.2L303.5 215.0L403.3 239.4L509.2 212.7L613.0 258.1L711.8 315.6' fill='none' stroke='#257de0' stroke-width='2' stroke-linejoin='round' stroke-dasharray='6 4'/>
+<path d='M158 45h16' fill='none' stroke='#257de0' stroke-width='2' stroke-linejoin='round' stroke-dasharray='6 4'/>
+<text x='180' y='49' fill='#191919'>at first, Martin 1947</text>
+<circle cx='91.3' cy='149.3' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='143.3' cy='97.4' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='195.3' cy='109.3' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='247.3' cy='126.2' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='299.3' cy='125.1' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='351.3' cy='141.3' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='403.3' cy='152.8' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='455.3' cy='174.0' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='507.3' cy='193.4' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='559.3' cy='212.2' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='611.5' cy='239.0' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='663.8' cy='267.1' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='353.0' cy='45.0' r='4' fill='#f47230' stroke='#ffffff'/>
+<text x='367' y='49' fill='#191919'>later, here</text>
+<path d='M103.4 114.0L199.6 128.1L303.5 146.8L403.3 168.8L509.2 215.0' fill='none' stroke='#f47230' stroke-width='2' stroke-linejoin='round' stroke-dasharray='6 4'/>
+<path d='M462 45h16' fill='none' stroke='#f47230' stroke-width='2' stroke-linejoin='round' stroke-dasharray='6 4'/>
+<text x='484' y='49' fill='#191919'>later, Martin 1947</text>
+</svg>

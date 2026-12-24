@@ -4,8 +4,8 @@ use clocked::laws::{self, Counting, Shape};
 use clocked::{Machine, Readout, Runner, Tick};
 use proptest::prelude::*;
 
-use crate::bank::{Group, Mode, sum};
-use crate::contact::Bow;
+use crate::bank::{Bank, Factors, Group, Mode, Pose, sum};
+use crate::contact::{Bow, Flight, Head};
 use crate::math::{LANES, exp, lanes, ln, sin_cos};
 use crate::scale::strung;
 use crate::{
@@ -239,6 +239,57 @@ fn a_strike_gives_no_more_than_the_hammer_had() {
                 most = energy;
             }
         }
+    }
+}
+
+/// The milliseconds that Askenfelt and Jansson measured on a grand piano, C2 to C7, for a loud note. The felt is soft for a soft
+/// strike and stays longer.
+#[test]
+fn a_hammer_stays_on_the_string_as_long_as_was_measured() {
+    for (number, measured) in [
+        (36, 2.8),
+        (48, 2.5),
+        (60, 2.0),
+        (72, 1.2),
+        (84, 0.8),
+        (96, 0.5),
+    ] {
+        let strung = strung(key(number));
+        let contact = |speed| {
+            let mut bank = Bank::default();
+            let courses = bank.add(&strung, 48_000.0);
+            let groups = courses[0].groups.start..courses[courses.len() - 1].groups.end;
+            let pose = Pose {
+                bend: 0.0,
+                damper: 0.0,
+                place: strung.struck as f32,
+            };
+            bank.aim(groups.clone(), pose);
+            bank.arrive(groups.clone());
+            let (give, head) = (bank.touch(&courses, pose.place), Head::new(&strung));
+            let mut flies = Some(Flight::new(Speed::new(speed).expect("a speed")));
+            let (mut last, mut at) = (0, 0);
+            while let Some(flight) = flies {
+                let impulse;
+                (impulse, flies) =
+                    flight.step(&head, bank.speed(groups.clone()), give, 1.0 / 48_000.0);
+                bank.push(groups.clone(), impulse);
+                for course in &courses {
+                    bank.turn(course.groups.clone(), 0.0, Factors::Still);
+                }
+                at += 1;
+                if impulse > 0.0 {
+                    last = at;
+                }
+            }
+            f64::from(last) / 48.0
+        };
+        let (loud, soft) = (contact(5.0), contact(0.5));
+        println!("key {number}: {loud:.2} ms loud, {measured} measured, {soft:.2} soft");
+        assert!(
+            (loud / measured - 1.0).abs() < 0.2 && soft > 1.1 * loud,
+            "key {number}: {loud} ms and {soft} ms"
+        );
     }
 }
 

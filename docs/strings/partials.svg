@@ -1,0 +1,114 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 430' font-family='system-ui, sans-serif' font-size='13'>
+<rect width='800' height='430' fill='#ffffff'/>
+<text x='20' y='26' font-size='16' font-weight='600' fill='#191919'>How far the partials are stretched</text>
+<path d='M70 380.0H760' stroke='#e7e7e7'/>
+<text x='62' y='384.0' text-anchor='end' fill='#666666'>0</text>
+<path d='M70 280.0H760' stroke='#e7e7e7'/>
+<text x='62' y='284.0' text-anchor='end' fill='#666666'>100</text>
+<path d='M70 180.0H760' stroke='#e7e7e7'/>
+<text x='62' y='184.0' text-anchor='end' fill='#666666'>200</text>
+<path d='M70 80.0H760' stroke='#e7e7e7'/>
+<text x='62' y='84.0' text-anchor='end' fill='#666666'>300</text>
+<path d='M70.0 380v5' stroke='#c2c2c2'/>
+<text x='70.0' y='400' text-anchor='middle' fill='#666666'>0</text>
+<path d='M242.5 380v5' stroke='#c2c2c2'/>
+<text x='242.5' y='400' text-anchor='middle' fill='#666666'>10</text>
+<path d='M415.0 380v5' stroke='#c2c2c2'/>
+<text x='415.0' y='400' text-anchor='middle' fill='#666666'>20</text>
+<path d='M587.5 380v5' stroke='#c2c2c2'/>
+<text x='587.5' y='400' text-anchor='middle' fill='#666666'>30</text>
+<path d='M760.0 380v5' stroke='#c2c2c2'/>
+<text x='760.0' y='400' text-anchor='middle' fill='#666666'>40</text>
+<text x='760' y='420' text-anchor='end' fill='#666666'>partial</text>
+<text x='20' y='66' fill='#666666'>above a whole multiple, in cents</text>
+<circle cx='87.2' cy='380.0' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='104.5' cy='379.7' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='121.8' cy='379.3' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='139.0' cy='378.8' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='156.2' cy='378.2' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='173.5' cy='377.4' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='190.8' cy='376.4' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='208.0' cy='375.4' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='225.2' cy='374.2' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='242.5' cy='372.9' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='259.8' cy='371.9' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='277.0' cy='370.6' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='294.2' cy='368.8' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='311.5' cy='366.9' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='328.8' cy='364.7' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='346.0' cy='362.4' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='363.2' cy='360.0' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='380.5' cy='357.4' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='397.8' cy='354.7' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='415.0' cy='351.8' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='432.2' cy='348.8' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='449.5' cy='345.7' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='466.7' cy='342.4' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='484.0' cy='339.1' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='501.2' cy='335.6' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='518.5' cy='332.0' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='535.8' cy='328.3' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='553.0' cy='324.5' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='570.2' cy='320.6' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='587.5' cy='316.6' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='604.8' cy='312.5' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='622.0' cy='308.3' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='639.2' cy='303.9' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='656.5' cy='299.5' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='673.8' cy='294.9' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='691.0' cy='290.2' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='708.2' cy='285.4' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='725.5' cy='280.4' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='742.8' cy='275.4' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='760.0' cy='270.3' r='4' fill='#257de0' stroke='#ffffff'/>
+<circle cx='28.0' cy='45.0' r='4' fill='#257de0' stroke='#ffffff'/>
+<text x='42' y='49' fill='#191919'>C2, here</text>
+<path d='M87.2 380.0L104.5 379.8L121.8 379.4L139.0 378.9L156.2 378.2L173.5 377.4L190.8 376.5L208.0 375.4L225.2 374.2L242.5 372.8L259.8 371.2L277.0 369.6L294.2 367.8L311.5 365.8L328.8 363.7L346.0 361.5L363.2 359.1L380.5 356.6L397.8 354.0L415.0 351.2L432.2 348.3L449.5 345.3L466.7 342.1L484.0 338.8L501.2 335.4L518.5 331.8L535.8 328.2L553.0 324.4L570.2 320.5L587.5 316.4L604.8 312.3L622.0 308.0L639.2 303.6L656.5 299.2L673.8 294.6L691.0 289.8L708.2 285.0L725.5 280.1L742.8 275.1L760.0 270.0' fill='none' stroke='#257de0' stroke-width='2' stroke-linejoin='round' stroke-dasharray='6 4'/>
+<path d='M116 45h16' fill='none' stroke='#257de0' stroke-width='2' stroke-linejoin='round' stroke-dasharray='6 4'/>
+<text x='138' y='49' fill='#191919'>Bensa 2003</text>
+<circle cx='87.2' cy='380.0' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='104.5' cy='379.2' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='121.8' cy='378.6' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='139.0' cy='376.5' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='156.2' cy='373.6' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='173.5' cy='370.1' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='190.8' cy='366.0' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='208.0' cy='361.3' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='225.2' cy='356.1' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='242.5' cy='350.4' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='259.8' cy='344.1' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='277.0' cy='337.4' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='294.2' cy='330.1' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='311.5' cy='322.3' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='328.8' cy='313.9' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='346.0' cy='304.3' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='363.2' cy='295.8' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='380.5' cy='285.3' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='397.8' cy='275.9' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='415.0' cy='265.3' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='432.2' cy='254.2' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='449.5' cy='242.8' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='466.7' cy='231.0' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='484.0' cy='218.9' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='501.2' cy='206.4' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='518.5' cy='193.6' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='535.8' cy='179.1' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='553.0' cy='166.3' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='570.2' cy='153.4' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='587.5' cy='139.5' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='604.8' cy='124.6' r='4' fill='#f47230' stroke='#ffffff'/>
+<circle cx='234.0' cy='45.0' r='4' fill='#f47230' stroke='#ffffff'/>
+<text x='248' y='49' fill='#191919'>C4, here</text>
+<path d='M87.2 380.0L104.5 379.1L121.8 377.5L139.0 375.4L156.2 372.6L173.5 369.2L190.8 365.3L208.0 360.7L225.2 355.6L242.5 349.9L259.8 343.6L277.0 336.8L294.2 329.5L311.5 321.7L328.8 313.3L346.0 304.5L363.2 295.2L380.5 285.4L397.8 275.2L415.0 264.6L432.2 253.5L449.5 242.1L466.7 230.3L484.0 218.2L501.2 205.7L518.5 192.9L535.8 179.8L553.0 166.4L570.2 152.7L587.5 138.7L604.8 124.6' fill='none' stroke='#f47230' stroke-width='2' stroke-linejoin='round' stroke-dasharray='6 4'/>
+<path d='M322 45h16' fill='none' stroke='#f47230' stroke-width='2' stroke-linejoin='round' stroke-dasharray='6 4'/>
+<text x='344' y='49' fill='#191919'>Bensa 2003</text>
+<circle cx='87.2' cy='380.0' r='4' fill='#00b894' stroke='#ffffff'/>
+<circle cx='104.5' cy='358.3' r='4' fill='#00b894' stroke='#ffffff'/>
+<circle cx='121.8' cy='323.6' r='4' fill='#00b894' stroke='#ffffff'/>
+<circle cx='139.0' cy='277.2' r='4' fill='#00b894' stroke='#ffffff'/>
+<circle cx='440.0' cy='45.0' r='4' fill='#00b894' stroke='#ffffff'/>
+<text x='454' y='49' fill='#191919'>C7, here</text>
+<path d='M87.2 380.0L104.5 358.0L121.8 322.5L139.0 275.1' fill='none' stroke='#00b894' stroke-width='2' stroke-linejoin='round' stroke-dasharray='6 4'/>
+<path d='M528 45h16' fill='none' stroke='#00b894' stroke-width='2' stroke-linejoin='round' stroke-dasharray='6 4'/>
+<text x='550' y='49' fill='#191919'>Bensa 2003</text>
+</svg>
