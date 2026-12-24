@@ -188,7 +188,31 @@ loop matches too, but not at one shift. Sixteen samples are averaged into one be
 **Going away.** When the browser holds the sound (its context is suspended), the page presses "Stop" at the sample at which it stood,
 and says so. A tab in the background that still sounds is left alone.
 
-**Left for part 4:** "Undo" of a layer, and "Earlier" and "Later". They move the last layer, which needs a tape of its own.
+### What part 4 settles
+
+**The samples of a tape are whole numbers.** The note above keeps every layer in the order of a left fold, because floats do not add in any order.
+That order has a price: a layer cannot be added into the base before the last sample of it has been heard, and a decision may come a
+second late, so two layers in quick succession would have to be one. Whole numbers add in any order and take back what they added, bit for bit.
+A sample is an `i32` in steps of 2⁻²³, which is what a 24-bit microphone gives, and leaves room for 256 layers at full loudness.
+What goes: the third tape, the rule that a quick layer continues the one before it, and "subtracting a layer would not be exact".
+
+**Two tapes: `base` and `last`.** What sounds is their sum, or `base` alone when the last layer is undone. An undo changes one word
+and no sample. When a new layer begins, `last` has to become part of `base`, or to be forgotten if it was undone, and it has to be empty. That
+is done by pages of 256 samples: each page is settled before the first write on it, and the rest three to a sample of the clock, so the longest loop is
+settled within 3,750 samples. No layer is shorter than 4,800. When decisions come in a heap, after the thread stood still, the rest is settled at
+once: the tapes are the same, and the sound had its gap already.
+
+**A layer keeps its own lateness, and is read by it.** `last` holds a sample at the place where the thread was, and `late` is taken off when it
+is read. "Earlier" and "Later" change that one number while the layer plays, and the log keeps the press with the lateness that it chose.
+What sounds right is then the lateness of the device, and is kept as the clicks' number is.
+
+**Undo is a press like any other.** `Loop { len, last }`, with `Last::{None, Sounds, Undone}`. "Undo" is there while a loop plays or stands and
+the last layer sounds. While a layer is being added it means nothing. "Put it back" is there until the next layer or recording.
+
+**The laws.** Undo and put back give the first samples again. Undo gives the samples of the log without that layer. A layer that is moved to a lateness is
+the layer that was played on a device of that lateness.
+
+**Kept on the device:** waits for the place that Prosopon is making for a program's state, and is settled when its shape is known.
 
 ## In time
 
