@@ -37,6 +37,15 @@ pub struct Finger(u8);
 
 impl Finger {
     pub const COUNT: usize = 16;
+    pub const ALL: [Self; Self::COUNT] = {
+        let mut all = [Self(0); Self::COUNT];
+        let mut n = 0;
+        while n < all.len() {
+            all[n].0 = n as u8;
+            n += 1;
+        }
+        all
+    };
 
     #[must_use]
     pub fn new(finger: u8) -> Option<Self> {
@@ -47,6 +56,11 @@ impl Finger {
     pub fn index(self) -> usize {
         usize::from(self.0)
     }
+}
+
+/// The number in `[least, most]` that is nearest to `x`, which is `least` for what is no number.
+fn within(x: f32, least: f32, most: f32) -> f32 {
+    if x > least { x.min(most) } else { least }
 }
 
 /// A part of a whole, in `[0, 1]`.
@@ -60,6 +74,12 @@ impl Share {
     #[must_use]
     pub fn new(share: f32) -> Option<Self> {
         (0.0..=1.0).contains(&share).then_some(Self(share))
+    }
+
+    /// The share that comes nearest to `share`.
+    #[must_use]
+    pub fn nearest(share: f32) -> Self {
+        Self(within(share, 0.0, 1.0))
     }
 
     #[must_use]
@@ -79,6 +99,15 @@ impl Speed {
     pub fn new(metres_a_second: f32) -> Option<Self> {
         (metres_a_second > 0.0 && metres_a_second <= Self::GREATEST)
             .then_some(Self(metres_a_second))
+    }
+
+    /// The speed that a player piano gives the hammer for a MIDI velocity: `velocity = 52 + 25 log2(speed)`, from 0.24 to 8
+    /// metres a second (Goebl and Bresin, J. Acoust. Soc. Am. 114, 2003, note on the Disklavier's map).
+    #[must_use]
+    pub fn midi(velocity: u8) -> Self {
+        // The same on every machine, which a logarithm of the system's library is not.
+        let speed = crate::math::power(2.0, (f64::from(velocity.min(127)) - 52.0) / 25.0);
+        Self((speed as f32).min(Self::GREATEST))
     }
 
     #[must_use]
@@ -109,6 +138,12 @@ impl Bend {
         (by.abs() <= Self::GREATEST).then_some(Self(by))
     }
 
+    /// The bend that comes nearest to `by` semitones.
+    #[must_use]
+    pub fn nearest(by: f32) -> Self {
+        Self(within(by, -Self::GREATEST, Self::GREATEST))
+    }
+
     #[must_use]
     pub fn get(self) -> f32 {
         self.0
@@ -126,6 +161,12 @@ impl Place {
     #[must_use]
     pub fn new(part: f32) -> Option<Self> {
         Self::RANGE.contains(&part).then_some(Self(part))
+    }
+
+    /// The place that comes nearest to `part`.
+    #[must_use]
+    pub fn nearest(part: f32) -> Self {
+        Self(within(part, *Self::RANGE.start(), *Self::RANGE.end()))
     }
 
     #[must_use]
@@ -157,6 +198,8 @@ pub enum Event {
         finger: Finger,
         slowness: Share,
     },
+    /// The finger leaves all keys that it holds, at once.
+    LetGo(Finger),
     /// The tension of the strings that the finger holds.
     Bend { finger: Finger, by: Bend },
     /// How deep the finger presses after the strike: the weight and the speed of a bow.

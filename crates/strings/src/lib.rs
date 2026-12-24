@@ -157,6 +157,13 @@ impl<C> Strings<C> {
                     strings.up(slowness, whole);
                 }
             }
+            Event::LetGo(finger) => {
+                for strings in &mut self.keys {
+                    if strings.held() == Held::By(finger) {
+                        strings.up(Share::NONE, whole);
+                    }
+                }
+            }
             Event::Bend { finger, by } => self.hand(finger, |hand| hand.bend = by),
             Event::Press { finger, depth } => self.hand(finger, |hand| hand.depth = depth),
             Event::Slide { finger, to } => self.hand(finger, |hand| hand.touch = to),

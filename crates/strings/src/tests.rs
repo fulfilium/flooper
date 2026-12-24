@@ -169,6 +169,7 @@ fn hands() -> impl Strategy<Value = Event> {
     prop_oneof![
         3 => (number.clone(), by.clone(), 0.0_f32..8.0).prop_map(|(number, by, speed)| strike(number, by, speed)),
         3 => (number, by.clone()).prop_map(|(number, by)| leave(number, by)),
+        1 => by.clone().prop_map(|by| Event::LetGo(finger(by))),
         2 => (by.clone(), -12.0_f32..12.0).prop_map(|(by, bend)| Event::Bend { finger: finger(by), by: semitones(bend) }),
         1 => (by.clone(), prop_oneof![Just(Share::NONE), (0.0_f32..=1.0).prop_map(share)]).prop_map(|(by, depth)| press(by, depth)),
         1 => (by, 0.02_f32..=0.5).prop_map(|(by, place)| Event::Slide {
