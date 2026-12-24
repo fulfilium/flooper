@@ -5,7 +5,7 @@ way around something. It was kept from the first hour, and is now in the order o
 written, then what had to be looked up. A number is the name of an entry and not its place, because the libraries' own pull requests name them.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Nine of the 28 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Nine of the 30 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -32,6 +32,7 @@ Of what is still open, in this order:
 4. **A time that says whose it is**: 7.
 5. **A module and a script for a worklet, and a Linux program, from the flake**: 9 and 1.
 6. **A press that carries a value, and a button that names its key**: 26 and 28.
+7. **Columns for a product of many equal parts, and a run over a list of timed events**: 29 and 30, from the strings.
 
 ## What a person would have heard, or lost
 
