@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Plays the browser scenes of web/e2e/ on the built page, in the dev shell.
 #
-#   nix develop --command scripts/scene.sh            what CI plays: the two laws of the same samples, and a loop the whole way
+#   nix develop --command scripts/scene.sh            what CI plays: the laws of the same samples, the keyboards, and a loop the whole way
 #   nix develop --command scripts/scene.sh minute     a minute of play, and what the page measured
 #
 # The harness is Prosopon's ($PROSOPON), of the revision that the page is built with. The scenes are checked and bundled

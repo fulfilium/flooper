@@ -115,12 +115,13 @@ in the log would name such a list beside its samples. Nothing here stands in the
 
 ## What the fingers do
 
-The crate knows no MIDI. Its events say what happens to a string:
+The crate reads no MIDI; [`keyboards.md`](keyboards.md) says how a keyboard reaches it. Its events say what happens to a string:
 
 | Event | For the string |
 |---|---|
 | `Down { key, finger, hammer }` | The damper leaves it. The hammer flies with a speed in metres a second, or stays, when the key went down too slowly |
 | `Up { key, finger, slowness }` | The damper falls back in 10 ms, or in up to 110 ms when the finger leaves slowly |
+| `LetGo(finger)` | The finger leaves all keys that it holds, at once |
 | `Bend { finger, by }`, `BendAll` | The tension changes. The partials keep their stiffness, so they are less stretched when it rises |
 | `Press { finger, depth }` | A bow of felt lies on the string and pulls. Deeper is heavier and faster |
 | `Slide { finger, to }` | The place on the string where the bow rubs and the next hammer strikes |
@@ -132,7 +133,7 @@ channels 2 to 16 have a note each. The range of the bend is 48 semitones unless 
 It says nothing of release velocity, so an `Up` from it must work with the value that MIDI gives when there is none (64).
 
 So "pressed deeper after the strike" is controller 74 there and channel pressure on most others, and channel pressure of an Osmose is at its greatest in each note that is held. A bow on channel pressure would never leave its strings.
-That is for the MPE edge to decide, in the second pull request: the two assignments are one value there, and `Press` and `Slide` name the string's side of it.
+So the edge reads which of the two a keyboard means: see [`keyboards.md`](keyboards.md).
 
 From the [specification](https://midi.org/midi-polyphonic-expression-mpe) (M1-100-UM 1.1): the configuration message sets 48 semitones for a note's channel and 2 for the zone's (2.2.5). A note takes the last bend, pressure and
 controller 74 that its channel had before it (2.2.6 to 2.2.8), so the instrument keeps them for each finger, also when it holds nothing. After the note's end only the zone's channel reaches it.
