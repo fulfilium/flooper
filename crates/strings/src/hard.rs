@@ -1,6 +1,6 @@
 //! One performance that is as hard as two hands, a foot and fifteen bending fingers can make it. The measurements run it.
 
-use crate::{Bend, Event, Finger, Hammer, Key, Performance, Place, Rate, Share, Speed, Touch};
+use crate::{Bend, Event, Finger, Page, Performance, Place, Rate, Share, Touch};
 
 /// How long it takes, in seconds.
 pub const SECONDS: usize = 16;
@@ -9,10 +9,7 @@ pub const SECONDS: usize = 16;
 /// a hundred times a second, and not at the same samples. Then the pedal comes up, and all dampers fall at once.
 #[must_use]
 pub fn performance(rate: Rate) -> Performance {
-    let mut played = Played {
-        rate: f64::from(rate.get()),
-        events: Vec::new(),
-    };
+    let mut played = Page::new(rate);
     played.at(0.0, Event::Pedal(Share::ALL));
     for step in 0..24_u8 {
         played.note(f64::from(step) * 0.05, 21 + step, step % 15, 6.0, 0.1);
@@ -43,7 +40,7 @@ pub fn performance(rate: Rate) -> Performance {
                 crate::math::sin_cos(f64::from(step * faster + u16::from(finger) * 9) * 0.05).0
                     as f32
             };
-            let finger = by(finger);
+            let finger = Finger::ALL[usize::from(finger)];
             played.at(
                 time,
                 Event::Bend {
@@ -63,42 +60,5 @@ pub fn performance(rate: Rate) -> Performance {
         }
     }
     played.at(14.5, Event::Pedal(Share::NONE));
-    Performance::new(played.events)
-}
-
-fn by(finger: u8) -> Finger {
-    Finger::new(finger).expect("sixteen fingers")
-}
-
-struct Played {
-    rate: f64,
-    events: Vec<(usize, Event)>,
-}
-
-impl Played {
-    #[allow(clippy::cast_sign_loss)]
-    fn at(&mut self, second: f64, event: Event) {
-        self.events.push(((second * self.rate) as usize, event));
-    }
-
-    fn note(&mut self, second: f64, number: u8, finger: u8, speed: f32, long: f64) {
-        let (key, finger) = (Key::midi(number).expect("a key"), by(finger));
-        let hammer = Hammer::Flies(Speed::new(speed).expect("a speed"));
-        self.at(
-            second,
-            Event::Down {
-                key,
-                finger,
-                hammer,
-            },
-        );
-        self.at(
-            second + long,
-            Event::Up {
-                key,
-                finger,
-                slowness: Share::NONE,
-            },
-        );
-    }
+    played.performance()
 }

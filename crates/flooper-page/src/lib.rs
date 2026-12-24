@@ -90,9 +90,7 @@ mod script {
 
         /// What it says when nobody plays it.
         pub fn rest() -> Vec<u8> {
-            mpe::Message::rest()
-                .flat_map(mpe::Message::bytes)
-                .collect()
+            mpe::Message::rest().flat_map(mpe::Message::bytes).collect()
         }
     }
 

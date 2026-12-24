@@ -13,6 +13,7 @@ mod event;
 pub mod hard;
 mod key;
 mod math;
+mod page;
 mod scale;
 #[cfg(test)]
 mod tests;
@@ -23,6 +24,7 @@ use clocked::{Clock, Machine, Prev, Readout, Reset, Runner, Tick};
 
 pub use bank::Mode;
 pub use event::{Bend, Event, Finger, Hammer, Key, Place, Share, Speed, Touch};
+pub use page::Page;
 
 use bank::{Bank, LOOK};
 use body::Body;
