@@ -46,8 +46,32 @@ impl Rate {
 /// The longest loop: a minute at 48,000 samples a second.
 pub const TAPE: usize = 60 * 48_000;
 
-/// The loop that fills the tape.
-const FULL: NonZeroUsize = NonZeroUsize::new(TAPE).unwrap();
+/// The shortest recording and the shortest layer: a tenth of a second at 48,000 samples a second. A press that would end
+/// one sooner is a bounce of the switch, and means nothing.
+pub const SHORTEST: u64 = 4_800;
+
+/// How many samples after its making a sound comes back in through the microphone. The driver, the loudspeaker, the air and
+/// the microphone each take some; it is one number of a device.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Late(u32);
+
+impl Late {
+    pub const NONE: Late = Late(0);
+
+    /// The most that is allowed for: half a second at 48,000 samples a second.
+    pub const MOST: u32 = 24_000;
+
+    /// The nearest to `samples`.
+    #[must_use]
+    pub fn clamped(samples: u32) -> Late {
+        Late(samples.min(Self::MOST))
+    }
+
+    #[must_use]
+    pub fn samples(self) -> u32 {
+        self.0
+    }
+}
 
 /// What the player decides.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -56,12 +80,36 @@ pub enum Press {
     Stop,
     Overdub,
     Play,
+    /// Throws the loop away; "Put it back" brings it back until the next recording.
+    Clear,
+    PutBack,
+}
+
+impl Press {
+    pub const ALL: [Press; 6] = [
+        Press::Record,
+        Press::Stop,
+        Press::Overdub,
+        Press::Play,
+        Press::Clear,
+        Press::PutBack,
+    ];
+}
+
+/// What can be put back where there is no loop.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Back {
+    Nothing,
+    /// The loop that was cleared, whose samples are still on the tape.
+    Cleared {
+        len: NonZeroUsize,
+    },
 }
 
 /// Where the loop is. Each state holds what only it has: a recording has no length yet, a stopped loop has no position.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
-    Empty,
+    Empty(Back),
     /// Recording since `from`, for as long as the tape is not full: see [`Phase::by`].
     Recording {
         from: Sample,
@@ -74,22 +122,30 @@ pub enum Phase {
         from: Sample,
         len: NonZeroUsize,
     },
+    /// Sounding, and adding what is heard since `since`.
     Overdubbing {
         from: Sample,
         len: NonZeroUsize,
+        since: Sample,
     },
 }
 
 impl Phase {
+    /// No loop, and nothing to put back.
+    pub const REST: Phase = Phase::Empty(Back::Nothing);
+
+    /// The length of the loop that fills the tape.
+    pub const FULL: NonZeroUsize = NonZeroUsize::new(TAPE).unwrap();
+
     /// This phase at `now`, when nothing was pressed since: a recording that filled the tape plays from there on.
     #[must_use]
     pub fn by(self, now: Sample) -> Phase {
         match self {
             Phase::Recording { from } if now.since(from) >= TAPE as u64 => Phase::Playing {
                 from: Sample(from.0 + TAPE as u64),
-                len: FULL,
+                len: Self::FULL,
             },
-            Phase::Empty
+            Phase::Empty(_)
             | Phase::Recording { .. }
             | Phase::Stopped { .. }
             | Phase::Playing { .. }
@@ -97,53 +153,53 @@ impl Phase {
         }
     }
 
-    /// The loop a recording that ends at `at` leaves, or nothing if it recorded no sample.
-    fn closed(from: Sample, at: Sample) -> Option<NonZeroUsize> {
-        usize::try_from(at.since(from))
-            .ok()
-            .and_then(NonZeroUsize::new)
+    /// The loop at `at`, when a recording or a layer that is going on ends there: where it plays from, and its length.
+    /// Nothing when there is no loop, or when the end comes too soon to be meant.
+    fn ended(self, at: Sample) -> Option<(Sample, NonZeroUsize)> {
+        let long = |since: Sample| at.since(since) >= SHORTEST;
+        match self {
+            Phase::Empty(_) => None,
+            Phase::Recording { from } if !long(from) => None,
+            Phase::Recording { from } => usize::try_from(at.since(from))
+                .ok()
+                .and_then(NonZeroUsize::new)
+                .map(|len| (at, len)),
+            Phase::Stopped { len } => Some((at, len)),
+            Phase::Overdubbing { since, .. } if !long(since) => None,
+            Phase::Playing { from, len } | Phase::Overdubbing { from, len, .. } => {
+                Some((from, len))
+            }
+        }
     }
 
     /// What a press at `at` decides. A press that means nothing where the loop is leaves it there.
     #[must_use]
     pub fn press(self, at: Sample, press: Press) -> Phase {
         let now = self.by(at);
-        match press {
-            Press::Record => Phase::Recording { from: at },
-            Press::Stop => match now {
-                Phase::Empty => Phase::Empty,
-                Phase::Recording { from } => {
-                    Self::closed(from, at).map_or(Phase::Empty, |len| Phase::Stopped { len })
-                }
-                Phase::Stopped { len }
-                | Phase::Playing { len, .. }
-                | Phase::Overdubbing { len, .. } => Phase::Stopped { len },
-            },
-            Press::Play => match now {
-                Phase::Empty => Phase::Empty,
-                Phase::Recording { from } => Self::closed(from, at)
-                    .map_or(Phase::Empty, |len| Phase::Playing { from: at, len }),
-                Phase::Stopped { len } => Phase::Playing { from: at, len },
-                Phase::Playing { .. } => now,
-                Phase::Overdubbing { from, len } => Phase::Playing { from, len },
-            },
-            Press::Overdub => match now {
-                Phase::Empty => Phase::Empty,
-                Phase::Recording { from } => Self::closed(from, at)
-                    .map_or(Phase::Empty, |len| Phase::Overdubbing { from: at, len }),
-                Phase::Stopped { len } => Phase::Overdubbing { from: at, len },
-                Phase::Playing { from, len } | Phase::Overdubbing { from, len } => {
-                    Phase::Overdubbing { from, len }
-                }
-            },
-        }
+        let after = match (press, now) {
+            (Press::Record, _) => Some(Phase::Recording { from: at }),
+            (Press::Stop, _) => now.ended(at).map(|(_, len)| Phase::Stopped { len }),
+            (Press::Play, _) => now
+                .ended(at)
+                .map(|(from, len)| Phase::Playing { from, len }),
+            (Press::Overdub, Phase::Overdubbing { .. }) => None,
+            (Press::Overdub, _) => now.ended(at).map(|(from, len)| Phase::Overdubbing {
+                from,
+                len,
+                since: at,
+            }),
+            (Press::Clear, Phase::Stopped { len }) => Some(Phase::Empty(Back::Cleared { len })),
+            (Press::PutBack, Phase::Empty(Back::Cleared { len })) => Some(Phase::Stopped { len }),
+            (Press::Clear | Press::PutBack, _) => None,
+        };
+        after.unwrap_or(now)
     }
 
     /// The length of the loop this phase holds, if it holds one.
     #[must_use]
     pub fn len(self) -> Option<NonZeroUsize> {
         match self {
-            Phase::Empty | Phase::Recording { .. } => None,
+            Phase::Empty(_) | Phase::Recording { .. } => None,
             Phase::Stopped { len }
             | Phase::Playing { len, .. }
             | Phase::Overdubbing { len, .. } => Some(len),
@@ -152,15 +208,15 @@ impl Phase {
 
     /// What is left of this phase when its clock ends: a loop, stopped. A recording has no end on a clock that is gone.
     fn reopened(self) -> Phase {
-        self.len()
-            .map_or(Phase::Empty, |len| Phase::Stopped { len })
+        self.len().map_or(Phase::REST, |len| Phase::Stopped { len })
     }
 
     /// The fold of a session's runs. Each opens on the loop that the one before it left, stopped.
     #[must_use]
     pub fn of(runs: &[Run]) -> Phase {
-        runs.iter().fold(Phase::Empty, |phase, run| {
-            let pressed = |phase: Phase, &Pressed { at, press }: &Pressed| phase.press(at, press);
+        runs.iter().fold(Phase::REST, |phase, run| {
+            let pressed =
+                |phase: Phase, &Pressed { at, press, .. }: &Pressed| phase.press(at, press);
             run.presses.iter().fold(phase.reopened(), pressed)
         })
     }
@@ -182,6 +238,8 @@ pub struct Opened {
 pub struct Pressed {
     pub at: Sample,
     pub press: Press,
+    /// What the person's playing was late by when they pressed.
+    pub late: Late,
 }
 
 /// The life of one audio clock.
@@ -291,18 +349,20 @@ pub struct Session {
     phase: Phase,
     /// The sample of the last decision.
     last: Sample,
+    late: Late,
 }
 
 impl Session {
-    /// Opens a run at the end of `log`.
+    /// Opens a run at the end of `log`, on a device that is late by `late`.
     #[must_use]
-    pub fn open(mut log: Log, opened: Opened) -> Session {
+    pub fn open(mut log: Log, opened: Opened, late: Late) -> Session {
         log.record(opened.began, Decision::Opened(opened));
         Session {
             phase: Phase::of(&log.runs()),
             log,
             opened,
             last: Sample(0),
+            late,
         }
     }
 
@@ -316,7 +376,8 @@ impl Session {
         if after == self.phase.by(at) {
             return None;
         }
-        let pressed = Pressed { at, press };
+        let late = self.late;
+        let pressed = Pressed { at, press, late };
         (self.phase, self.last) = (after, at);
         self.log
             .record(self.opened.began, Decision::Pressed(pressed));
@@ -327,6 +388,16 @@ impl Session {
     #[must_use]
     pub fn phase(&self, now: Sample) -> Phase {
         self.phase.by(now)
+    }
+
+    /// From the next decision on, what is played is late by `late`.
+    pub fn set_late(&mut self, late: Late) {
+        self.late = late;
+    }
+
+    #[must_use]
+    pub fn late(&self) -> Late {
+        self.late
     }
 
     #[must_use]

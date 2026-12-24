@@ -15,7 +15,7 @@ use prodrome::literal::codec::{Constructor, Fields, Literal, no_arm};
 use prodrome::literal::{Datetime, ProdromeError, Value};
 use prodrome::schema::headed::{Body, Event};
 
-use crate::log::{Decision, Opened, Press, Pressed, Rate, Sample, Wall};
+use crate::log::{Decision, Late, Opened, Press, Pressed, Rate, Sample, Wall};
 
 /// The one entity the store is about: the looper's session.
 pub const SESSION: &str = "session";
@@ -28,10 +28,31 @@ const OPEN: Constructor = (
     "Open",
     &["session", "at", "actor", "number", "rate", "began"],
 );
-const RECORD: Constructor = ("Record", &["session", "at", "actor", "number", "sample"]);
-const STOP: Constructor = ("Stop", &["session", "at", "actor", "number", "sample"]);
-const OVERDUB: Constructor = ("Overdub", &["session", "at", "actor", "number", "sample"]);
-const PLAY: Constructor = ("Play", &["session", "at", "actor", "number", "sample"]);
+const RECORD: Constructor = (
+    "Record",
+    &["session", "at", "actor", "number", "sample", "late"],
+);
+const STOP: Constructor = (
+    "Stop",
+    &["session", "at", "actor", "number", "sample", "late"],
+);
+const OVERDUB: Constructor = (
+    "Overdub",
+    &["session", "at", "actor", "number", "sample", "late"],
+);
+const PLAY: Constructor = (
+    "Play",
+    &["session", "at", "actor", "number", "sample", "late"],
+);
+
+const CLEAR: Constructor = (
+    "Clear",
+    &["session", "at", "actor", "number", "sample", "late"],
+);
+const PUT_BACK: Constructor = (
+    "PutBack",
+    &["session", "at", "actor", "number", "sample", "late"],
+);
 
 /// What the store holds for one decision, and how many decisions came before it. Two decisions at one sample can print
 /// alike, and the store keeps one event for a print, so the number keeps each its own.
@@ -84,7 +105,7 @@ impl Body for Numbered {
 
     const NAME: &'static str = "Decision";
 
-    const EVENTS: &'static [Constructor] = &[OPEN, RECORD, STOP, OVERDUB, PLAY];
+    const EVENTS: &'static [Constructor] = &[OPEN, RECORD, STOP, OVERDUB, PLAY, CLEAR, PUT_BACK];
 
     fn writes(&self) -> impl Iterator<Item = Only> {
         [Only].into_iter()
@@ -95,14 +116,19 @@ impl Body for Numbered {
             Decision::Opened(Opened { rate, began }) => {
                 (OPEN, vec![rate.hertz().to_value(), began.0.to_value()])
             }
-            Decision::Pressed(Pressed { at, press }) => {
+            Decision::Pressed(Pressed { at, press, late }) => {
                 let constructor = match press {
                     Press::Record => RECORD,
                     Press::Stop => STOP,
                     Press::Overdub => OVERDUB,
                     Press::Play => PLAY,
+                    Press::Clear => CLEAR,
+                    Press::PutBack => PUT_BACK,
                 };
-                (constructor, vec![at.0.to_value()])
+                (
+                    constructor,
+                    vec![at.0.to_value(), late.samples().to_value()],
+                )
             }
         };
         let leading = [self.number.to_value()];
@@ -112,7 +138,8 @@ impl Body for Numbered {
     fn parse(fields: &mut Fields) -> Result<Stored, ProdromeError> {
         let pressed = |fields: &mut Fields, press| {
             let at = Sample(fields.get("sample")?);
-            Ok::<_, ProdromeError>(Decision::Pressed(Pressed { at, press }))
+            let late = Late::clamped(fields.get("late")?);
+            Ok::<_, ProdromeError>(Decision::Pressed(Pressed { at, press, late }))
         };
         let decision = match fields.name() {
             "Open" => Decision::Opened(Opened {
@@ -125,6 +152,8 @@ impl Body for Numbered {
             "Stop" => pressed(fields, Press::Stop)?,
             "Overdub" => pressed(fields, Press::Overdub)?,
             "Play" => pressed(fields, Press::Play)?,
+            "Clear" => pressed(fields, Press::Clear)?,
+            "PutBack" => pressed(fields, Press::PutBack)?,
             other => return Err(no_arm(Self::NAME, other)),
         };
         Ok(Event::of(
@@ -154,12 +183,16 @@ mod tests {
                 began: Wall(began),
             })
         });
-        let presses = [Press::Record, Press::Stop, Press::Overdub, Press::Play];
-        let taken =
-            (any::<u64>(), proptest::sample::select(presses.to_vec())).prop_map(|(at, press)| {
+        let taken = (
+            any::<u64>(),
+            proptest::sample::select(Press::ALL.to_vec()),
+            any::<u32>(),
+        )
+            .prop_map(|(at, press, late)| {
                 Decision::Pressed(Pressed {
                     at: Sample(at),
                     press,
+                    late: Late::clamped(late),
                 })
             });
         prop_oneof![opened, taken]

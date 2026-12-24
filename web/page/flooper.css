@@ -3,20 +3,122 @@
   font: var(--t-body) / var(--line) var(--f-sans);
   background: var(--surface);
   color: var(--ink);
+  --keep: #b3261e;
+  --on-keep: #fff;
+  --add: #1f4fd8;
+  --on-add: #fff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root { --keep: #ff8a80; --on-keep: #2b0b08; --add: #8fb0ff; --on-add: #101820; }
 }
 
 body { margin: 0; }
-.shell { display: flex; flex-direction: column; box-sizing: border-box; min-height: 100dvh; margin: 0 auto; max-width: 30rem; padding: var(--s-3); }
-.parts { flex: 1; }
 
-/* The word of the state is read from where the instrument is. */
-.shell .title { font-size: 3rem; }
+/* Every part has its place in every state. `--u` is a four-hundredth of the face, the measure of `ring.ts`. */
+.looper {
+  --face: min(100vw - 2 * var(--s-3), 56dvh, 480px);
+  --u: calc(var(--face) / 400);
+  --bar: var(--ink);
+  --layer: var(--add);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 100dvh;
+  padding: var(--s-2) var(--s-3) var(--s-3);
+}
+.looper p { margin: 0; }
 
-.parts, .fold-body { display: grid; align-content: start; gap: var(--s-3); }
-.parts p { margin: 0; }
-.private, .measure { color: var(--ink-muted); }
-.stop:empty, .trouble:empty { display: none; }
-.trouble { padding: var(--s-3); border: 1px solid var(--rule); border-radius: var(--r-card); background: var(--tint); }
+.corner { align-self: stretch; display: flex; justify-content: start; min-height: 48px; }
 
-/* The one button is under the thumb, and as wide as the page. */
-.shell-act > * { flex: 1; min-height: calc(2 * var(--tap)); font-size: 1.5rem; }
+.face { display: grid; width: var(--face); height: var(--face); }
+.ring, .disc { grid-area: 1 / 1; }
+.ring canvas { display: block; width: 100%; height: 100%; }
+
+/* A filled disc means that what you play is being kept. */
+.disc {
+  --fill: var(--surface);
+  --on: var(--ink);
+  --edge: var(--ink);
+  place-self: center;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  width: calc(248 * var(--u));
+  height: calc(248 * var(--u));
+  padding-top: calc(48 * var(--u));
+  border: calc(5 * var(--u)) solid var(--edge);
+  border-radius: 50%;
+  background: var(--fill);
+  color: var(--on);
+}
+[data-look="recording"] .disc { --fill: var(--keep); --edge: var(--keep); --on: var(--on-keep); }
+[data-look="adding"] .disc { --fill: var(--add); --edge: var(--add); --on: var(--on-add); }
+
+/* Before there is a loop, the ring is a line where it will be. */
+[data-look="ready"] .ring { box-sizing: border-box; margin: calc(62 * var(--u)); border: 2px dotted var(--rule); border-radius: 50%; }
+[data-look="ready"] canvas { display: none; }
+[data-look="stopped"] { --bar: color-mix(in srgb, var(--ink) 40%, var(--surface)); --layer: color-mix(in srgb, var(--add) 50%, var(--surface)); }
+
+.word { margin: calc(10 * var(--u)) 0 0; font-size: calc(38 * var(--u)); line-height: 1.15; }
+
+/* The button is the whole disc, and its words are a line in it. */
+.disc .button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 400 calc(20 * var(--u)) / 1.6 var(--f-sans);
+}
+.disc .button::after { content: ""; position: absolute; inset: calc(-5 * var(--u)); border-radius: 50%; }
+.disc .button:focus-visible { outline: none; }
+.disc .button:focus-visible::after { outline: 3px solid var(--primary); outline-offset: 2px; }
+
+/* What a press does, as a shape. */
+.sign { width: calc(48 * var(--u)); height: calc(48 * var(--u)); background: currentColor; }
+[data-sign="dot"] { clip-path: circle(50%); background: var(--keep); }
+[data-sign="triangle"] { clip-path: polygon(16% 0, 100% 50%, 16% 100%); }
+[data-sign="plus"] { clip-path: polygon(39% 0, 61% 0, 61% 39%, 100% 39%, 100% 61%, 61% 61%, 61% 100%, 39% 100%, 39% 61%, 0 61%, 0 39%, 39% 39%); }
+[data-sign="tick"] { clip-path: polygon(0 55%, 14% 41%, 36% 63%, 86% 13%, 100% 27%, 36% 91%); }
+[data-sign="round"] { mask: var(--round) center / contain no-repeat; }
+[data-sign="microphone"] { mask: var(--microphone) center / contain no-repeat; }
+[data-sign="none"] { visibility: hidden; }
+.looper {
+  --round: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path d="M39 17a17 17 0 1 0 2 11" fill="none" stroke="black" stroke-width="7"/><path d="M46 4v19H27z"/></svg>');
+  --microphone: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect x="16" y="1" width="16" height="28" rx="8"/><path d="M8 21a16 16 0 0 0 32 0M24 37v10" fill="none" stroke="black" stroke-width="5"/></svg>');
+}
+
+.places { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); width: min(100%, 22rem); height: 60px; margin-top: var(--s-2); }
+.place { display: grid; }
+.place .button, .corner .button, .fold-body .button {
+  border: 2px solid var(--rule);
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--ink);
+  font: 600 17px / 1 var(--f-sans);
+  padding: 0 var(--s-4);
+}
+
+/* A finger that plays does not scroll, zoom or select. */
+.now, .disc { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+
+.trouble, .say, .disclosure { width: min(100%, 22rem); margin-top: var(--s-3); box-sizing: border-box; font-size: 17px; }
+.trouble:empty { display: none; }
+.trouble { padding: var(--s-2) var(--s-3); border: 2px solid var(--ink); border-radius: var(--r-card); }
+.trouble strong { display: block; }
+.looper .say { margin-top: var(--s-3); text-align: center; font-size: 18px; }
+.fold-body { display: grid; justify-items: start; gap: var(--s-3); }
+.measure { color: var(--ink-muted); font-size: var(--t-small); }
+
+.looper .foot { margin-top: auto; padding-top: var(--s-4); max-width: 24rem; color: var(--ink-muted); font-size: var(--t-small); text-align: center; }
+
+/* A phone on its side: the disc at the left, all else at its right. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .looper { --face: min(48vw, 100dvh - 2 * var(--s-2)); display: grid; grid-template-columns: var(--face) 1fr; justify-items: center; align-content: start; column-gap: var(--s-4); }
+  .face { grid-area: 1 / 1 / span 7; }
+  .looper > :not(.face) { grid-column: 2; }
+}

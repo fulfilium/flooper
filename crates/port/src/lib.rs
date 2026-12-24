@@ -34,7 +34,7 @@ macro_rules! numbers {
         }
     )*};
 }
-numbers!(u8, u64, f32);
+numbers!(u8, u32, u64, f32);
 
 /// The one after the other.
 impl<A: Crosses, B: Crosses> Crosses for (A, B) {

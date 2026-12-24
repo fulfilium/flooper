@@ -3,7 +3,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use clocked::{Clock, Queue, Write, latest, queue};
-use flooper::log::{Log, Opened, Session, Wall};
+use flooper::log::{Late, Log, Opened, Session, Wall};
 use flooper::sound::{Ends, MIC, Reading, Sound};
 use scene::{Typesetter, typesetting};
 
@@ -37,6 +37,8 @@ pub fn wired<C: Clock>() -> Wired<C> {
             rate: RATE,
             began: Wall(since.as_secs() * 1_000 + u64::from(since.subsec_millis())),
         },
+        // The card does not say, and this program does not measure.
+        Late::NONE,
     );
     Wired {
         sound: Sound::new(Ends {

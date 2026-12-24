@@ -5,13 +5,13 @@
 use clocked::{Latest, Machine, Queue, Read, Tick, Write};
 use flooper::heard::{Heard, Said};
 use flooper::log::{Log, Phase, Press, Pressed, Sample, Session, TAPE};
-use flooper::sound::{DECAY, PRESSES, Reading, position};
+use flooper::sound::{DECAY, Order, PRESSES, Reading, turned};
 use scene::{Canvas, Item, Memo, Place, Point, Rect, Scene, Time};
 
 use crate::clocks::Frame;
 use crate::font::Pixels;
 
-/// The panel's buttons, one a press.
+/// The panel's buttons. "Clear" and "Put back" have a key alone.
 pub const BUTTONS: [Press; 4] = [Press::Record, Press::Stop, Press::Overdub, Press::Play];
 
 /// The places a frame draws a layer at: one for each button's label and one for the phase.
@@ -49,15 +49,15 @@ pub fn meter(reading: Reading, now: Sample) -> f32 {
 
 /// The play head at `now`, as a fraction: of the loop while it sounds, of the tape while recording, and at the start
 /// when there is nothing to play.
-#[allow(clippy::cast_precision_loss)]
+#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
 #[must_use]
 pub fn head(phase: Phase, now: Sample) -> f32 {
     match phase.by(now) {
-        Phase::Playing { from, len } | Phase::Overdubbing { from, len } => {
-            position(from, len, now) as f32 / len.get() as f32
+        Phase::Playing { from, len } | Phase::Overdubbing { from, len, .. } => {
+            turned(from, len, now) as f32
         }
         Phase::Recording { from } => now.since(from) as f32 / TAPE as f32,
-        Phase::Empty | Phase::Stopped { .. } => 0.0,
+        Phase::Empty(_) | Phase::Stopped { .. } => 0.0,
     }
 }
 
@@ -67,12 +67,14 @@ fn label(press: Press) -> &'static str {
         Press::Stop => "STOP",
         Press::Overdub => "OVERDUB",
         Press::Play => "PLAY",
+        Press::Clear => "CLEAR",
+        Press::PutBack => "PUT BACK",
     }
 }
 
 fn name(phase: Phase) -> &'static str {
     match phase {
-        Phase::Empty => "EMPTY",
+        Phase::Empty(_) => "EMPTY",
         Phase::Recording { .. } => "RECORDING",
         Phase::Stopped { .. } => "STOPPED",
         Phase::Playing { .. } => "PLAYING",
@@ -148,7 +150,7 @@ pub struct Look {
 pub struct Panel {
     session: Session,
     heard: Heard,
-    presses: Write<Frame, Queue<Pressed, PRESSES>>,
+    presses: Write<Frame, Queue<Order, PRESSES>>,
     shown: Read<Frame, Latest<Reading>>,
     scene: Scene<Press, &'static str>,
     labels: Labels,
@@ -158,7 +160,7 @@ impl Panel {
     #[must_use]
     pub fn new(
         session: Session,
-        presses: Write<Frame, Queue<Pressed, PRESSES>>,
+        presses: Write<Frame, Queue<Order, PRESSES>>,
         shown: Read<Frame, Latest<Reading>>,
         labels: Labels,
     ) -> Self {
@@ -225,7 +227,7 @@ impl Machine for Panel {
                 Some(room) => match self.session.press(now, press) {
                     None => Sent::Nothing,
                     Some(pressed) => {
-                        room.put(pressed);
+                        room.put(Order::Decided(pressed));
                         Sent::Queued(pressed)
                     }
                 },

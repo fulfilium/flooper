@@ -4,7 +4,7 @@
 use clocked::{Clock, Latest, Queue, Read, Runner, Tick, Write, latest, queue};
 
 use crate::log::Pressed;
-use crate::sound::{Ends, MIC, PRESSES, Reading, Sound};
+use crate::sound::{Ends, MIC, Order, PRESSES, Reading, Sound};
 
 /// The audio clock, stepped block by block.
 pub struct Stepped;
@@ -15,7 +15,7 @@ pub struct Beside;
 impl Clock for Beside {}
 
 /// The writing end of the decisions.
-pub type Presses = Write<Beside, Queue<Pressed, PRESSES>>;
+pub type Presses = Write<Beside, Queue<Order, PRESSES>>;
 
 /// The looper and the far ends of its buffers. `P` is what fills the queue of decisions, or its writing end itself.
 pub struct Driver<P> {
@@ -76,12 +76,12 @@ impl<P> Driver<P> {
 }
 
 impl Driver<Presses> {
-    /// Gives the audio thread `pressed` before its next block.
+    /// Gives the audio thread `order` before its next block.
     ///
     /// # Panics
-    /// When [`PRESSES`] decisions wait already.
-    pub fn send(&mut self, pressed: Pressed) {
-        self.press(|presses, t| assert!(presses.push(t, pressed).is_ok(), "the presses fit"));
+    /// When [`PRESSES`] orders wait already.
+    pub fn send(&mut self, order: Order) {
+        self.press(|presses, t| assert!(presses.push(t, order).is_ok(), "the presses fit"));
     }
 }
 
@@ -102,7 +102,7 @@ pub fn play(mic: &[f32], sent: &[Sent], cuts: &[usize]) -> (Vec<f32>, Driver<Pre
     let mut at = 0;
     while at < mic.len() {
         while let Some(due) = sent.next_if(|sent| sent.arrives <= at) {
-            driver.send(due.pressed);
+            driver.send(Order::Decided(due.pressed));
         }
         let cut = cuts.next().map_or(mic.len(), |cut| at + cut);
         let arrival = sent.peek().map_or(mic.len(), |sent| sent.arrives);

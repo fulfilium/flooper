@@ -14,9 +14,15 @@ nix run .
 serves the page at `http://127.0.0.1:8788`, on this machine alone. `nix run . 9000` takes another port. Wear headphones, so
 that the loop does not come back in through the microphone. A loop is at most a minute long.
 
-The page is plain: a word that says what is, one button, and "Stop". There is no undo yet, and a loop is gone when the page
-closes. It is tried in Chromium 154 only. [`docs/design.md`](docs/design.md) says what a looper means, shows each
-state of the page to come and gives the order of the work.
+Press the disc to record, and again when the loop should come round; again to add to it, and again when the layer is done. A press counts
+when your finger comes down. The space bar and Enter press the disc too. "Stop" stops it, and then "Clear" throws the loop away and "Put
+it back" brings it back.
+
+If your layers come round late, stop the loop and open "Do layers sound late?". The page plays five clicks, hears when they come
+back in through the microphone, and sets every later layer by that. It is done once for a device.
+
+There is no undo of a layer yet, and a loop is gone when the page closes. It is tried in Chromium 154 only.
+[`docs/design.md`](docs/design.md) says what a looper means, shows each state of the page and gives the order of the work.
 
 ## Try it on Linux
 
@@ -24,13 +30,13 @@ state of the page to come and gives the order of the work.
 nix run .#linux
 ```
 
-It takes the default sound card, which must give 32-bit floats at 48 kHz in and out. `r` records, `s` stops, `o` adds on top, `p` plays; escape quits. A loop
+It takes the default sound card, which must give 32-bit floats at 48 kHz in and out. `r` records, `s` stops, `o` adds on top, `p` plays, `c` clears and `b` puts back; escape quits. A loop
 is at most a minute long. When it closes, it prints how many decisions its log has and the blocks that missed their deadline.
 
 ## Measure it
 
-On the page, open "More". It says how long the last press took to its sound, and how often the browser had no sound ready in
-time. The first is by the browser's own account of its delay, and leaves out what it does not know of your loudspeaker.
+On the page, stop the loop and open "Do layers sound late?". It says how long the last press took to its sound, how often the browser
+had no sound ready in time, and, after the clicks, how long a sound takes to come back in through your microphone. The first is by the browser's own account of its delay, and leaves out what it does not know of your loudspeaker.
 
 ```
 nix develop --command scripts/scene.sh minute
@@ -66,7 +72,7 @@ No metronome, no effects, no several tracks, no tempo, no sharing, no export and
 | `crates/port` | A queue whose two ends are in two memories, with a browser's message port between them. |
 | `crates/flooper-page` | The page's program: what stands, what a press does, and what a person sees. |
 | `crates/flooper-worklet` | The looper as the module of the browser's audio thread. |
-| `web/page` | The page's script: the microphone, the audio clock and the worklet. |
+| `web/page` | The page's script: the microphone, the audio clock and the worklet, the moment of a press, and the picture of the ring. |
 | `web/e2e` | The scenes that a browser plays; `scripts/scene.sh` runs them. |
 | `crates/flooper-linux` | The Linux program: the window with its panel, and the sound card. |
 | `scripts/check.sh` | Runs what CI runs. |
