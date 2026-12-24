@@ -93,7 +93,7 @@ mod script {
         }
     }
 
-    /// [`crate::kept::Found`] for the page's script: the loop, or the sets to forget.
+    /// [`crate::kept::Found`] for the page's script.
     #[wasm_bindgen]
     pub struct Found(crate::kept::Found);
 
@@ -108,32 +108,25 @@ mod script {
     #[wasm_bindgen]
     impl Found {
         #[wasm_bindgen(getter)]
-        pub fn cleared(&self) -> Vec<usize> {
-            match &self.0 {
-                crate::kept::Found::Cleared(sets) => sets.clone(),
-                crate::kept::Found::Loop(_) => Vec::new(),
-            }
+        pub fn sets(&self) -> Vec<usize> {
+            self.0.sets.clone()
+        }
+
+        pub fn copy(&self) -> Copy {
+            Copy(self.0.copy.clone())
         }
 
         pub fn held(self) -> Option<Held> {
-            match self.0 {
-                crate::kept::Found::Cleared(_) => None,
-                crate::kept::Found::Loop(held) => Some(Held(held)),
-            }
+            self.0.held.map(Held)
         }
     }
 
     /// [`crate::kept::Held`] for the page's script.
     #[wasm_bindgen]
-    pub struct Held(Box<crate::kept::Held>);
+    pub struct Held(crate::kept::Held);
 
     #[wasm_bindgen]
     impl Held {
-        #[wasm_bindgen(getter)]
-        pub fn set(&self) -> usize {
-            self.0.set
-        }
-
         #[wasm_bindgen(getter)]
         pub fn rate(&self) -> u32 {
             self.0.rate.hertz()
@@ -142,10 +135,6 @@ mod script {
         /// What the program opens with.
         pub fn events(&self) -> Vec<String> {
             self.0.log.prints()
-        }
-
-        pub fn copy(&self) -> Copy {
-            Copy(self.0.copy.clone())
         }
 
         pub fn watch(&self) -> Watch {

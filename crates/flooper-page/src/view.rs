@@ -1,16 +1,16 @@
 //! What a person sees: the loop as a ring around one disc, whose word says what is and whose sign shows what a press does;
 //! two places under it, for the last layer and for "Stop"; and a corner for what throws a loop away.
 //!
-//! Every part stands in every state, so nothing moves under a finger. What stands in a part of the class `now` is pressed
-//! when the finger comes down (`main.ts`).
+//! Every part stands in every state, so nothing moves under a finger. The disc and "Stop" act when the finger comes
+//! down, and the rest when it leaves.
 
 use components::{Disclosure, Go, button};
 use flooper::face::{Act, Face, Look, PRIVATE, Sign};
-use flooper::log::{Last, Late, Loop, Phase, Rate};
+use flooper::log::{Last, Late, Loop, Phase, Press, Rate};
 use flooper::watch::Fault;
 use viewtree::Attr::{Data, Role};
 use viewtree::kit::para;
-use viewtree::{Node, view};
+use viewtree::{Moment, Node, When, view};
 
 use crate::app::{
     Browser, Clicks, Lack, Memory, Model, Msg, Place, Quiet, Sounding, Stage, Trouble,
@@ -29,7 +29,7 @@ struct Disc {
     /// What is.
     word: &'static str,
     /// What a press does, in words; nothing where there is nothing to press.
-    press: Option<(&'static str, Msg)>,
+    press: Option<(&'static str, Go<Msg>)>,
 }
 
 /// What stands around the disc.
@@ -43,13 +43,18 @@ struct Around {
     fold: Option<Page>,
 }
 
-/// When a button acts.
-#[derive(Clone, Copy)]
-enum Acts {
-    /// When the finger comes down.
-    Down,
-    /// When it leaves. A browser opens a microphone, and lets a page sound, only then.
-    Up,
+/// What a press sends, with its moment. The framework takes a plain function, which holds no press, so there is one for each.
+fn pressed(press: Press) -> fn(Moment) -> Msg {
+    match press {
+        Press::Record => |at| Msg::Press(Press::Record, at),
+        Press::Stop => |at| Msg::Press(Press::Stop, at),
+        Press::Overdub => |at| Msg::Press(Press::Overdub, at),
+        Press::Play => |at| Msg::Press(Press::Play, at),
+        Press::Clear => |at| Msg::Press(Press::Clear, at),
+        Press::Undo => |at| Msg::Press(Press::Undo, at),
+        Press::PutBack => |at| Msg::Press(Press::PutBack, at),
+        Press::Move => |at| Msg::Press(Press::Move, at),
+    }
 }
 
 pub fn page(model: &Model) -> Page {
@@ -70,7 +75,7 @@ pub fn page(model: &Model) -> Page {
                 ]),
                 ..Around::default()
             };
-            drawn(Acts::Up, ready("none", "Silent", None), around, PRIVATE)
+            drawn(ready("none", "Silent", None), around, PRIVATE)
         }
     }
 }
@@ -105,7 +110,7 @@ fn silent(phase: Phase, quiet: Quiet) -> Page {
         look: look(face.look),
         sign: sign(face.sign),
         word: face.word,
-        press: Some((face.disc.words, Msg::Begin(face.disc.press))),
+        press: Some((face.disc.words, Go::Act(Msg::Begin(face.disc.press)))),
     };
     let around = Around {
         corner: face.corner.map(begin),
@@ -161,21 +166,17 @@ fn silent(phase: Phase, quiet: Quiet) -> Page {
             (disc, around, PRIVATE)
         }
     };
-    drawn(Acts::Up, disc, around, foot)
+    drawn(disc, around, foot)
 }
 
-fn drawn(acts: Acts, disc: Disc, around: Around, foot: &str) -> Page {
+fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
     let Disc {
         look,
         sign,
         word,
         press,
     } = disc;
-    let presses = match acts {
-        Acts::Down => "presses now",
-        Acts::Up => "presses",
-    };
-    let press = press.map(|(words, msg)| button(words, Go::Act(msg)));
+    let press = press.map(|(words, go)| button(words, go));
     let trouble = around
         .trouble
         .map(|[what, then]| view! { P [view! { Strong [what] }, then] });
@@ -187,10 +188,10 @@ fn drawn(acts: Acts, disc: Disc, around: Around, foot: &str) -> Page {
             view! { Div "disc" [
                 view! { Span "sign" {Data("sign") => sign} },
                 view! { H1 "word" {Role => "status"} [word] },
-                view! { Div {viewtree::Attr::Class => presses} [press] },
+                view! { Div "presses" [press] },
             ] },
         ] },
-        view! { Div "places" [view! { Div "place" [around.layer] }, view! { Div "place now" [around.stop] }] },
+        view! { Div "places" [view! { Div "place" [around.layer] }, view! { Div "place" [around.stop] }] },
         view! { Div "trouble" {Role => "status"} [trouble] },
         say,
         around.fold,
@@ -198,18 +199,23 @@ fn drawn(acts: Acts, disc: Disc, around: Around, foot: &str) -> Page {
     ] }
 }
 
-fn act(Act { words, press }: Act) -> Page {
-    button(words, Go::Act(Msg::Press(press)))
+fn act(when: When, Act { words, press }: Act) -> Page {
+    button(words, Go::Press(when, pressed(press)))
 }
 
 fn looping(model: &Model, sounding: &Sounding) -> Page {
     let phase = sounding.phase();
     let face = Face::of(phase);
+    // Where the browser holds the sound, a press gives it back, and that needs a whole press.
+    let when = match sounding.browser {
+        Browser::Holds => When::Release,
+        Browser::Runs => When::Down,
+    };
     let disc = Disc {
         look: look(face.look),
         sign: sign(face.sign),
         word: face.word,
-        press: Some((face.disc.words, Msg::Press(face.disc.press))),
+        press: Some((face.disc.words, Go::Press(when, pressed(face.disc.press)))),
     };
     let fold = |looped, clicks| {
         Disclosure::new("Do layers sound late?", model.late, "late")
@@ -226,16 +232,12 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
         | Phase::Playing { .. }
         | Phase::Overdubbing { .. } => None,
     };
-    // Where the browser holds the sound, a press gives it back, and that needs a whole press.
-    let acts = match sounding.browser {
-        Browser::Holds => Acts::Up,
-        Browser::Runs => Acts::Down,
-    };
     let around = Around {
-        corner: face.corner.map(act),
-        layer: face.layer.map(act),
-        stop: face.stop.map(act),
-        trouble: said(sounding.trouble, phase, sounding.place).or_else(|| lacks(sounding.place)),
+        corner: face.corner.map(|corner| act(When::Release, corner)),
+        layer: face.layer.map(|layer| act(When::Release, layer)),
+        stop: face.stop.map(|stop| act(when, stop)),
+        trouble: said(sounding.trouble, phase, sounding.place)
+            .or_else(|| lacks(phase, sounding.place)),
         say: face.say,
         fold,
     };
@@ -247,11 +249,11 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
         | Phase::Playing { .. }
         | Phase::Overdubbing { .. } => PRIVATE,
     };
-    drawn(acts, disc, around, foot)
+    drawn(disc, around, foot)
 }
 
 /// Why the loop is not on the device, and one thing to do.
-fn lacks(place: Place) -> Option<[&'static str; 2]> {
+fn lacks(phase: Phase, place: Place) -> Option<[&'static str; 2]> {
     match place {
         Place::Here | Place::Leaving(_) | Place::Kept => None,
         Place::NoRoom => Some([
@@ -262,10 +264,16 @@ fn lacks(place: Place) -> Option<[&'static str; 2]> {
             "Your browser does not keep your loop.",
             "It is gone when you close the page. A window that is not private may keep it.",
         ]),
-        Place::Elsewhere => Some([
-            "This device keeps one loop, and that is another tab’s now.",
-            "Press again to keep this one instead.",
-        ]),
+        Place::Elsewhere => match phase {
+            Phase::Empty(_) => None,
+            Phase::Recording { .. }
+            | Phase::Stopped(_)
+            | Phase::Playing { .. }
+            | Phase::Overdubbing { .. } => Some([
+                "Another tab changed what this device keeps, and your loop is not kept now.",
+                "Press again to keep this one instead.",
+            ]),
+        },
     }
 }
 
@@ -311,7 +319,7 @@ fn unplugged(phase: Phase, place: Place) -> [&'static str; 2] {
                 "Play it for as long as this page is open. To record again you have to open the page anew, and that loses the loop.",
             ],
             Place::Elsewhere => [
-                "The microphone went away, and this device keeps the loop of another tab.",
+                "The microphone went away, and another tab changed what this device keeps.",
                 "Press again to keep this one instead. Leave this page open until then.",
             ],
         },

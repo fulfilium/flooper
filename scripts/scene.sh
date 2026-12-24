@@ -23,15 +23,6 @@ mkdir "$tree/site/stepped"
 cargo run --locked --quiet -p flooper --example stepped "$tree/site/stepped"
 export FLOOPER_SITE="$tree/site"
 
-# The harness starts a browser with flags of its own, and takes none, so the browser it starts is this script.
-export PROSOPON_CHROMIUM="$tree/chromium"
-cat >"$PROSOPON_CHROMIUM" <<EOF
-#!/usr/bin/env bash
-exec chromium --use-fake-device-for-media-stream --use-fake-ui-for-media-stream \\
-  --use-file-for-fake-audio-capture="$tree/site/stepped/microphone.wav" "\$@"
-EOF
-chmod +x "$PROSOPON_CHROMIUM"
-
 scenes=("${@/#/$tree/e2e/}")
 esbuild "${scenes[@]/%/.test.ts}" --bundle --platform=node --format=esm --target=es2022 --log-level=warning \
   --outdir="$tree/scenes" --out-extension:.js=.mjs

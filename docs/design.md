@@ -157,7 +157,7 @@ bounce of the switch or a slip, and means nothing: what was begun goes on. One r
 for "Stop". A loop that short is a buzz and not a loop. It also bounds how many edges can be waiting.
 
 **A button acts when the finger comes down.** A person who plays in time presses in time, and the framework's click comes when the
-finger leaves. The page's script presses the button for the framework at the moment of the touch, and drops the click that
+finger leaves. The framework has a press for this since Prosopon #117, which acts at the touch, says its moment, and drops the click that
 follows, wherever it lands. So a press has one moment, and nothing that moved under the finger is pressed. This is so for the disc and for
 "Stop". The rest acts when the finger leaves, and so does the disc where the browser has to open the microphone or give back the
 sound: a browser takes only a whole press as the person's leave.
@@ -230,8 +230,12 @@ forgotten. "Undo", "Put it back", "Clear", "Earlier" and "Later" change no sampl
 **Coming back.** The first picture has the ring and "Stopped", because the program opens with the log that the device held. Any press asks for the
 microphone as always, opens the clock at the rate of the loop, gives the tapes to the audio thread, and then does what it says: it plays, undoes or
 clears. A recording at one rate cannot sound right at another, so the loop says the rate and not the browser. The log opens a new run, and
-the fold of it is the loop, stopped. A loop that was cleared is forgotten when the page opens again, and an older one before it. A set without a head is left
-alone, for another tab may be writing its first loop there; whoever writes to it next empties it before.
+the fold of it is the loop, stopped. A loop that was cleared is forgotten when the page opens again, and an older one before it. A page
+forgets it at no other time, for an open page can still put it back. A set without a head is left alone, for another tab may be writing its first loop
+there; whoever writes to it next empties it before.
+
+**"Clear" beside another tab.** Who clears the loop in front of them does not mean the loop of another tab. So "Clear" in a tab whose loop is not the
+kept one asks nothing of the device. "Put it back" does, as any other press: the loop in front of the person is then the one to keep.
 
 **A tape that is full ends its recording with a press of its own.** Nobody pressed, and the state was a function of the time. But a clock that is gone
 has no time, so without the press the log of a full tape would fold to nothing.
@@ -362,7 +366,7 @@ you pressed now: it closes up as you play, and at the press nothing jumps.
 | **The microphone went away and the loop is kept.** Opening the page anew costs nothing. |  | <img src="page/unplugged-kept.png" width="220"> |
 | **The microphone went away and there is no room.** Free some space and press, and do not close the page. |  | <img src="page/unplugged-no-room.png" width="220"> |
 | **The microphone went away and the browser keeps nothing.** Opening the page anew loses the loop, and the box says so. |  | <img src="page/unplugged-not-kept.png" width="220"> |
-| **The microphone went away and another tab keeps its own.** A press keeps this loop instead. |  | <img src="page/unplugged-another-tab.png" width="220"> |
+| **The microphone went away and another tab changed what is kept.** A press keeps this loop instead. |  | <img src="page/unplugged-another-tab.png" width="220"> |
 | **The microphone went away and the loop was cleared.** The box speaks of no loop. |  | <img src="page/unplugged-cleared.png" width="220"> |
 | **The phone put the page away.** Going away is a "Stop", so the loop waits. Where nothing sounded and nothing was recorded, nothing was stopped, and no line says so. | <img src="drawings/was-away.png" width="220"> | <img src="page/was-away.png" width="220"> |
 | **The sound takes no more presses.** The press changed nothing, and the line says so. |  | <img src="page/held-up.png" width="220"> |
@@ -373,6 +377,7 @@ you pressed now: it closes up as you play, and at the press nothing jumps.
 | **The browser keeps nothing**, as in some private windows. |  | <img src="page/not-kept.png" width="220"> |
 | **Forgotten.** Opened again after "Clear": the first page, and nothing is on the device. |  | <img src="page/forgotten.png" width="220"> |
 | **Another tab took the place.** |  | <img src="page/another-tab.png" width="220"> |
+| **Cleared beside a tab that keeps its own.** The loop of the other tab stays. |  | <img src="page/cleared-beside-another-tab.png" width="220"> |
 | **At night.** | <img src="drawings/dark-adding.png" width="220"> | <img src="page/dark.png" width="220"> |
 | **Wide.** | <img src="drawings/wide-playing.png" width="360"> | <img src="page/wide.png" width="360"> |
 | **On its side, and on a small phone.** | | <img src="page/side.png" width="360"> <img src="page/small.png" width="180"> |
@@ -406,7 +411,7 @@ plain page of part 2 had under "More". That page is gone.
 | Kept | "This device keeps your loop. No sound leaves it." |
 | No room | "This device has no room to keep your loop. Free some space and press again, or your last recording is gone when you close the page." |
 | Barred | "Your browser does not keep your loop. It is gone when you close the page. A window that is not private may keep it." |
-| Another tab | "This device keeps one loop, and that is another tab's now. Press again to keep this one instead." |
+| Another tab | "Another tab changed what this device keeps, and your loop is not kept now. Press again to keep this one instead." |
 | Back after closing | "Stopped", "Your loop is still here.", and the ring as it was. |
 | Done | The state itself. No notice. |
 | Undone | "Undo" for a layer, and "Put it back" for an undo and for a clear. |

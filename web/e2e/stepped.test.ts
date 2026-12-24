@@ -3,12 +3,9 @@
 // leaves out some blocks after the first, as Chromium does.
 
 import assert from "node:assert/strict"
-import { serveSite, suite } from "../harness/harness"
+import { built } from "./built"
 
-const site = process.env["FLOOPER_SITE"]
-if (site === undefined) throw new Error("FLOOPER_SITE names no built page: run scripts/scene.sh")
-const address = await serveSite(site)
-const { page, scene } = await suite("stepped")
+const { address, page, scene } = await built("stepped")
 
 // Every message is answered, so that the page knows that the audio thread has it before the sound goes on.
 const ANSWERS = `
