@@ -28,7 +28,7 @@ The state of the channels then lives on one clock. With a string held by each of
 
 - It begins with the lower zone and all fifteen members (2.2.2). A keyboard without MPE that sends on channel 1 is then right too: its wheel reaches two semitones, and its pedal is the manager's. On another channel, its wheel reaches 48 semitones and its pedal is
   ignored, until it is set to channel 1. That is the price of the default.
-- A configuration takes channels from the other zone, and notes stop on each channel that enters or leaves (2.2.1, 2.2.3). They stop as a finger that leaves stops them: the damper falls. The pedals come up first, so that none holds them. Both zones may be there.
+- A configuration takes channels from the other zone, and notes stop on each channel that enters or leaves (2.2.1, 2.2.3). They stop as a finger that leaves stops them: the damper falls. The pedals come up at the same sample, so that none holds them. Both zones may be there.
 - A channel in no zone is a zone of its own: that is MIDI without MPE, so there is no second mode.
 - For a member and its manager, the bends add, the greater pressure counts, and the slides add as they differ from the middle (appendices C and D).
 - "Reset all controllers", "all notes off" and "all sound off" on a manager are for its zone (appendix F). "All sound off" is all notes off here: nothing cuts a string that has no damper, and a pedal that is down holds the others.
