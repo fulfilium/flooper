@@ -15,11 +15,17 @@ path = "src/main.rs"
 flooper.workspace = true
 clocked.workspace = true
 scene.workspace = true
+mpe.workspace = true
+# The one that cpal has.
+alsa = "0.11.0"
 cpal = "0.18.2"
 winit = "0.30.13"
 softbuffer = "0.4.8"
 tiny-skia = "0.12.0"
 thiserror = "2"
+
+[dev-dependencies]
+strings.workspace = true
 
 [lints]
 workspace = true

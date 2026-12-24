@@ -745,11 +745,14 @@ dependencies = [
 name = "flooper-linux"
 version = "0.0.0"
 dependencies = [
+ "alsa",
  "clocked",
  "cpal",
  "flooper",
+ "mpe",
  "scene",
  "softbuffer",
+ "strings",
  "thiserror 2.0.24",
  "tiny-skia 0.12.0",
  "winit",
@@ -763,6 +766,7 @@ dependencies = [
  "clocked",
  "components",
  "flooper",
+ "mpe",
  "prodrome-json",
  "proptest",
  "prosopon",

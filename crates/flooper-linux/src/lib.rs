@@ -4,6 +4,7 @@ pub mod canvas;
 pub mod clocks;
 pub mod device;
 pub mod font;
+pub mod keyboards;
 pub mod panel;
 pub mod window;
 pub mod wire;

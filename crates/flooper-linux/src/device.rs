@@ -19,7 +19,7 @@ use flooper::sound::{MIC, Sound};
 const BLOCK: u32 = 256;
 
 /// The most samples one run of the looper makes; a larger callback is made in parts.
-const MOST: usize = 4096;
+pub const MOST: usize = 4096;
 
 #[derive(Clone, Copy, Debug)]
 pub enum Way {
@@ -80,34 +80,37 @@ fn configuration(
         .ok_or(Error::NoStream(way))
 }
 
-/// Starts the looper on the default output device and its microphone on the default input device.
-pub fn open(sound: Sound<Card>, mic: Write<Capture, Queue<f32, MIC>>) -> Result<Streams, Error> {
-    let host = cpal::default_host();
-    let out: Device = host
+/// A running stream to the loudspeaker, while this is held.
+pub struct Speaker {
+    stream: Stream,
+    pub deadlines: Arc<Deadlines>,
+}
+
+/// Plays on the default output device what `make` makes, left and right, a block at a time.
+pub fn speaker(mut make: impl FnMut(&mut [[f32; 2]]) + Send + 'static) -> Result<Speaker, Error> {
+    let out: Device = cpal::default_host()
         .default_output_device()
         .ok_or(Error::NoDevice(Way::Output))?;
-    let input: Device = host
-        .default_input_device()
-        .ok_or(Error::NoDevice(Way::Input))?;
-    let out_config = configuration(Way::Output, out.supported_output_configs()?)?;
-    let in_config = configuration(Way::Input, input.supported_input_configs()?)?;
-
+    let config = configuration(Way::Output, out.supported_output_configs()?)?;
     let deadlines = Arc::<Deadlines>::default();
     let ran_dry = Arc::clone(&deadlines);
     let counted = Arc::clone(&deadlines);
-    let (mut sound, mut runner) = (sound, Runner::new(Card));
-    let channels = usize::from(out_config.channels);
-    let mut mono = vec![0.0_f32; MOST].into_boxed_slice();
-    let output = out.build_output_stream(
-        out_config,
+    let channels = usize::from(config.channels);
+    let mut pairs = vec![[0.0_f32; 2]; MOST].into_boxed_slice();
+    let stream = out.build_output_stream(
+        config,
         move |data: &mut [f32], _| {
             for part in data.chunks_mut(channels * MOST) {
-                let frames = part.len() / channels;
-                counted.timed(frames, || {
-                    runner.run(&mut sound, &[(); MOST][..frames], &mut mono[..frames]);
-                });
-                for (frame, &x) in part.chunks_exact_mut(channels).zip(&*mono) {
-                    frame.fill(x);
+                let pairs = &mut pairs[..part.len() / channels];
+                counted.timed(pairs.len(), || make(pairs));
+                for (frame, &[left, right]) in part.chunks_exact_mut(channels).zip(&*pairs) {
+                    match frame {
+                        [one] => *one = left.midpoint(right),
+                        // More than two loudspeakers are pairs of the same.
+                        frame => frame.chunks_mut(2).for_each(|pair| {
+                            pair.copy_from_slice(&[left, right][..pair.len()]);
+                        }),
+                    }
                 }
             }
         },
@@ -119,6 +122,26 @@ pub fn open(sound: Sound<Card>, mic: Write<Capture, Queue<f32, MIC>>) -> Result<
         },
         None,
     )?;
+    stream.play()?;
+    Ok(Speaker { stream, deadlines })
+}
+
+/// Starts the looper on the default output device and its microphone on the default input device.
+pub fn open(sound: Sound<Card>, mic: Write<Capture, Queue<f32, MIC>>) -> Result<Streams, Error> {
+    let input: Device = cpal::default_host()
+        .default_input_device()
+        .ok_or(Error::NoDevice(Way::Input))?;
+    let in_config = configuration(Way::Input, input.supported_input_configs()?)?;
+
+    let (mut sound, mut runner) = (sound, Runner::new(Card));
+    let mut mono = vec![0.0_f32; MOST].into_boxed_slice();
+    let Speaker { stream, deadlines } = speaker(move |out| {
+        let mono = &mut mono[..out.len()];
+        runner.run(&mut sound, &[(); MOST][..mono.len()], mono);
+        for (pair, &x) in out.iter_mut().zip(&*mono) {
+            *pair = [x, x];
+        }
+    })?;
 
     let channels = usize::from(in_config.channels);
     let (mut mic, mut capture) = (mic, Runner::new(Capture));
@@ -134,10 +157,9 @@ pub fn open(sound: Sound<Card>, mic: Write<Capture, Queue<f32, MIC>>) -> Result<
         |error| eprintln!("the input stream: {error}"),
         None,
     )?;
-    output.play()?;
     input.play()?;
     Ok(Streams {
-        _output: output,
+        _output: stream,
         _input: input,
         deadlines,
     })
