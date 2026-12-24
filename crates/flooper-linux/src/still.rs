@@ -125,15 +125,14 @@ fn document(part: Part, colours: &Colours, family: &str) -> Option<String> {
                 Look::Recording => (colours.keep, colours.keep, colours.on_keep),
                 Look::Adding => (colours.add, colours.add, colours.on_add),
             };
-            // The edge is a whole number of points, as a browser makes it of five parts of `u`. The picture of the sign has one
-            // part of room around it, so that its rim is not cut.
-            //
             // What a press on the dot begins is kept.
             let of_sign = match sign {
                 Sign::Dot => colours.keep,
                 Sign::Round | Sign::Plus | Sign::Tick | Sign::Triangle => on,
             };
             let [fill, edge, on, of_sign] = [fill, edge, on, of_sign].map(hex);
+            // The picture of the sign has one part of room around it, so that its rim is not cut. The edge of the disc is a
+            // whole number of points, as a browser makes it of five parts of `u`.
             let svg = format!(
                 r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -1 50 50" fill="{of_sign}" color="{of_sign}">{}</svg>"#,
                 shape(sign)
