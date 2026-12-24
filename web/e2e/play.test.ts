@@ -110,7 +110,8 @@ const TAPPED = `
 
 // A loop of a length, on a device that is late, gives at sample n of its k-th turn what the microphone gave k lengths
 // before, and so much after. The noise never repeats, so both can be read off the first turn and the second. In the first
-// places of a turn its two ends fade into each other.
+// places of a turn its two ends fade into each other. A microphone that has just begun may give silence for some blocks, and
+// silence is the same everywhere, so the second turn is looked at a tenth of a second after it begins.
 const LISTEN = `(() => {${TAPPED}
   const first = out.findIndex(x => x !== 0) + RAMP
   const back = from => {
@@ -124,7 +125,7 @@ const LISTEN = `(() => {${TAPPED}
   while (turn < out.length && out[turn] === microphone[turn - once]) turn++
   // The fade begins with a weight of nothing.
   turn--
-  const length = back(turn + RAMP) - once
+  const length = back(turn + sounding.sampleRate / 10) - once
   const late = length - once
   let wrong = 0
   for (let n = turn + 1; n < out.length; n++) {
