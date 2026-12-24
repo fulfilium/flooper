@@ -33,7 +33,7 @@ Everything that couples is a vector used twice, once to read and once to push. T
 | Lengths, tensions, where the hammer strikes, one to three strings | constants of the maker | lengths: Bensa; the rest: Euphonics 12.2.1 |
 | Two decays | **nothing of its own**: strings that share a bridge | Weinreich 1977 |
 | The others answer | **nothing of its own**: the same bridge | |
-| The damper | a loss of a tenth of the wave at each turn, less for a partial with a node under the felt | chosen, and measured below |
+| The damper | a loss of about a tenth of the wave at each turn: nearly two tenths for a partial that moves most under the felt, and a fiftieth for one that does not move there | chosen, and measured below |
 | The body | 169 modes, four numbers for what each ear takes of them | Ege, Boutillon and Rébillat 2013 for density and loss; Bank and others 2010 for the form |
 
 The bridge is one constant, its resistance `1/Y`. A string with wave impedance `Z₀` loses `2 f₀ Z₀ Y` of its amplitude each second into it, for each
@@ -57,7 +57,7 @@ Both were built as a trial outside this repository, on the machine of the tables
 | 16,384 modes | 985 | 664 | 6,902 | 947 |
 | 232 waveguides, 8 allpasses in the bass and 2 in the treble | 162 | | 461 | 127 |
 
-A mode costs 0.47 ns a sample in the trial, and half a block is 1,333 µs. So about 22,000 modes fit, and the instrument has 10,344.
+A mode costs 0.47 ns a sample in the trial, and half a block is 1,333 µs. So about 22,000 modes fit, and the instrument has 9,505.
 **The bank of modes is chosen.** A waveguide would have given three to four times less work, and full bandwidth without counting partials. It would have cost:
 
 - the stretched partials only as well as a chain of allpass filters follows them, designed anew for each step of a bend;
@@ -83,9 +83,10 @@ of the bridge and whose output is its `s`. The bank is the array of them. The la
   contact starts again: a key has one hammer.
 - *A channel is given to a new note while the old one sounds*: a string is held by a finger or by nobody. When the finger leaves, the string keeps its bend as it was and
   hears that finger no more. This is also what the MPE specification asks (2.2.6). The next note of the same channel holds another string.
-- *Two fingers on one key*: the later one holds it. When the earlier one leaves, nothing happens.
+- *Two fingers on one key*: the later one holds it. When the earlier one leaves, nothing happens. When the later one leaves, the damper falls, also if the earlier one
+  is still down: a key has one damper, and the last hand on it decides.
 - *One finger holds several keys*, as a keyboard with one channel does: all of them follow it.
-- *The pedal*: a damper lies on a string when no finger holds it, as far as the pedal lets it. The pedal is a share from 0 to 1, so a half pedal is a light damper. When it goes down
+- *The pedal*: a damper lies on a string when no finger holds it, as far as the pedal lets it. The pedal is a share from 0 to 1, so a half pedal is a light damper. A damper rises at once, before the hammer lands, and falls in 10 ms. When it goes down
   on strings that ring, they go on. The highest strings have no damper, as in a piano.
 
 **3. The bridge.** The force `f = u · s` is summed while a tick turns the modes, and is applied at the start of the next one. Nothing between the two touches `s`. So the delay is the one that every
@@ -97,13 +98,13 @@ The hammer needs the same care, because a hard felt over many modes makes the us
 Then the energy that the felt takes is exactly what hammer and string lose. Law: `a_strike_gives_no_more_than_the_hammer_had`. The bow is the one thing that feeds.
 Its friction points towards the bow's own speed, so a string cannot be driven past it.
 
-**4. A block may be cut anywhere.** There is one way to step, a tick, and `run` is the kit's own loop over it. Each string's slow changes (a bend, a damper, a place) run in pieces of 32 samples
-that begin at the event and not at a block. So the law holds by construction, and `blocks_join` checks it on the hard performance.
+**4. A block may be cut anywhere.** There is one way to step, a tick. `run` is the kit's own loop over it, and `Player`, which plays a list of events, steps the same tick. Each string's slow changes (a bend, a damper, a place) run in pieces of 32 samples
+that begin at the event and not at a block. So the law holds by construction, and `blocks_join` checks it on pages of events of all kinds.
 
 **5. Rest.** Every 512 samples, each string at its own turn, a string is looked at. A number below `10⁻¹⁸` becomes zero. With the greatest loss that the types allow, no mode can fall
 from there to a subnormal number before the next look. When all of a string is below what can be heard and it is damped, or the whole instrument is quiet, all of it becomes zero, and it is left out until a
-hand feeds the instrument again. Taking a string away takes energy away, so point 3 holds. A block at rest takes 0.3 µs. Numbers that are
-subnormal would take 121 ns for a mode and a sample in place of 0.4, on this machine: a sixtieth of the bank would fill the block.
+hand feeds it or something else sounds that it can answer. Events for fingers that hold nothing wake nothing. Taking a string away takes energy away, so point 3 holds. A block at rest takes 0.3 µs. Numbers that are
+subnormal would take 121 to 146 ns for a mode and a sample in place of 0.4 to 0.7: a fiftieth of the bank would fill the block.
 
 **6. The same samples everywhere.** Only `+ − × ÷ √` are used, which IEEE 754 fixes and both targets keep. Sine, cosine, exponential and logarithm are short polynomials of ours in `math.rs`.
 The order of each sum is written: eight lanes, then the eight. Rust does not join a product and a sum into one rounding by itself.
@@ -139,23 +140,23 @@ controller 74 that its channel had before it (2.2.6 to 2.2.8), so the instrument
 ## What was measured
 
 The machine is a virtual one with four cores that it shares with others, so single blocks are late for reasons that are not ours. The hard performance (`strings::hard`: the pedal, the low octaves, wide chords, repeated notes,
-fifteen fingers that bend, press and slide a hundred times a second, and all dampers at once) is 6,000 blocks of 128 samples, and each has 2,667 µs. It runs 10,344 modes at once: all of them.
+fifteen fingers that bend, press and slide a hundred times a second, and all dampers at once) is 6,000 blocks of 128 samples, and each has 2,667 µs. It runs 9,505 modes at once: all of them.
 
 | µs for a block | median | 99.9th | worst |
 |---|---|---|---|
-| x86-64, three runs | 594, 589, 599 | 1325, 1227, 1535 | 1831, 2040, 2803 |
-| x86-64, each block at its best of the three | 565 | 927 | 1226 |
-| Chromium, the first run, while it still compiles | 800 | 2300 | 10200 |
-| Chromium, three runs after it | 900, 1200, 800 | 2400, 4500, 1700 | 3400, 6200, 2100 |
-| Chromium, each block at its best of those three | 800 | 1300 | 2100 |
+| x86-64, six runs | 462 to 981 | 954 to 1780 | 1225 to 2478 |
+| x86-64, each block at its best of three runs, twice | 461 and 614 | 747 and 1440 | 1225 and 1590 |
+| Chromium, the first run, while it still compiles | 800 | 1800 | 4400 |
+| Chromium, three runs after it | 800, 700, 1200 | 1800, 2300, 2900 | 2300, 3200, 4100 |
+| Chromium, each block at its best of those three | 700 | 1400 | 2100 |
 
-`cargo run --release -p strings --example measure` and `nix develop --command scripts/scene.sh strings` print them. The page's clock has steps of 100 µs. The work alone always fits. The worst block is the one in which all dampers fall:
-every factor of every string moves. On this shared machine one run natively and two in Chromium after the first had a block that was late. A program that plays the strings must have a buffer for that, or a machine of its own. The strings were timed on the page's thread and not in an `AudioWorklet`; that
-is for the pull request that puts them there.
+`cargo run --release -p strings --example measure` and `nix develop --command scripts/scene.sh strings` print them. The page's clock has steps of 100 µs. How fast the machine is changed by a factor of two within an hour, so the ranges say as much
+about it as about us. At its best of three runs, each block fits, natively and in Chromium. In single runs none was late natively, and in Chromium two of the three after the first had a late block. The worst block is the one in which all dampers fall:
+every factor of every string moves. A program that plays the strings must have a buffer for a late block. The strings were timed on the page's thread and not in an `AudioWorklet`; that is for the pull request that puts them there.
 
-- **How many modes fit in half a block:** 24,453 natively, bridge and body included, at 0.43 ns for a mode and a sample.
-- **Through `Pool` as it stands:** 1.63 ns for a mode and a sample, 3.8 times as much. A loop over the same machines takes 0.66 ns.
-- **On the way to silence**, a loud chord and then no hand: with less than 1,000 modes left the worst block takes 183 µs, with less than 4,000 it takes 290 µs, and no sample is subnormal.
+- **How many modes fit in half a block**, with the bridge and the body: 28,500 natively when the machine is fast and 15,900 when it is slow, at 0.37 and 0.65 ns for a mode and a sample; 14,400 in Chromium.
+- **Through `Pool` as it stands**: 2.1 ns for a mode and a sample natively, and 2.8 ns in Chromium. So the 9,505 modes would take 2.6 ms of a block natively, and 3.4 ms in Chromium, with no string, bridge or body around them yet. The array `[Mode; N]` is hardly better, at 1.7 to 2.0 ns.
+- **On the way to silence**, a loud chord and then no hand: with less than 1,000 modes left the worst block takes 168 µs, with less than 4,000 it takes 333 µs, and no sample is subnormal.
 
 **The inner loop**, as Rust 1.97 compiles `bank::turn` for x86-64 (the first four lanes of eight; the other four are between these lines):
 
@@ -203,19 +204,21 @@ The slow decay of the lowest keys, which have one string, hardly shows: 40 dB do
 
 ![Levels](strings/levels.svg)
 
-**Neighbour keys** differ by 1.5 dB in the mean and by 6.1 dB at most, where one partial meets a mode of the board and the next key's does not. Above C7 a note at 2 m/s is up to 20 dB softer than in the middle.
+**Neighbour keys** differ by 1.0 dB in the mean and by 4.5 dB at most, where one partial meets a mode of the board and the next key's does not. Above C7 a note at 2 m/s is up to 20 dB softer than in the middle.
 
-**Dampers.** After the finger leaves, the sound is 40 dB down in 1.08 s for C1, 0.50 s for C2, 0.32 s for C3 and 0.20 s for C4.
+**Dampers.** After the finger leaves, the sound is 40 dB down in 1.08 s for C1, 0.54 s for C2, 0.34 s for C3, 0.20 s for C4, 0.32 s for C5 and 0.16 s for C6.
+C5 is longer than C4, probably since the highest strings have no damper and answer it.
 
-**A string that nobody struck.** C3 is held, C4 is struck and left. Half a second later the even partials of C3, which C4 has too, are at −53 to −74 dB of full scale, and the odd ones at −104 to −115 dB. When C3 is not held, all are below −180 dB.
+**A string that nobody struck.** C3 is held, C4 is struck and left. Half a second later the even partials of C3, which C4 has too, are at −54 to −74 dB of full scale, and the odd ones at −104 to −116 dB. When C3 is not held, all are below −180 dB.
 
-**Clicks and aliasing.** Above 10 kHz no string sounds. There, a bend of two semitones adds nothing in forty steps and 4 dB at once, at −162 dB of full scale; a damper adds nothing. The bow is rough by nature, and stays at −105 dB. A partial that a bend takes towards half the sample rate fades out before it: of
+**Clicks and aliasing.** Above 10 kHz A3 has no partial. There, a bend of two semitones adds 1 dB in forty steps and 6 dB at once, at −162 dB of full scale; a damper adds nothing. The bow is rough by nature, and stays at −106 dB. A partial that a bend takes towards half the sample rate fades out before it: of
 C6 bent up by two octaves, all that is below its first partial is 91 dB under it.
 
 ## Where the crate departed
 
-- The highest partial that is kept lies at 10 kHz, and the board has modes up to 13 kHz. What is lost is more than 50 dB down in a loud C4.
+- No partial above 10 kHz is kept, but each key has three at least: the third of the highest keys is at 14 kHz. The board has modes up to 13 kHz. What is lost is more than 50 dB down in a loud C4.
 - The board's modes are heard alike by both ears for the most part, and each ear adds a little that is its own, a quarter of a turn away. Signs by chance, as first planned, made some neighbour keys differ by 9 dB.
+- The ears hear the board's modes in the middle of each sample's push. Without that, and with a gain that forgot the rate, a note at 192 kHz was 4 dB softer than at 48 kHz. Now a test holds the two alike.
 - A string's factors, its slopes and the shape under the finger lie in columns of their own. With one record for all of them, the block in which the dampers fall took about a quarter longer.
 
 ## What the person sees

@@ -377,8 +377,8 @@ fn neighbours() -> String {
     chart("How loud each key is", &x, &y, &series)
 }
 
-/// The greatest eighth difference, in dB of what a full-scale sine at half the rate has: what is above ten kilohertz, where no
-/// string sounds, and next to nothing of what is below.
+/// The greatest eighth difference, in dB of what a full-scale sine at half the rate has: what is above ten kilohertz, where
+/// A3 has no partial, and next to nothing of what is below.
 fn edge(sound: &[f64]) -> f64 {
     let mut rest = sound.to_vec();
     for _ in 0..8 {

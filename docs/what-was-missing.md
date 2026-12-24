@@ -298,13 +298,13 @@ change and gave the same samples, so what follows is about what stands around a 
 
 - **Wanted:** ten thousand modes, each a `Machine` of four numbers, stepped 48,000 times a second. They take the same input, and only the sum of what they
   put out is used.
-- **Looked:** `Pool<M, N>`. It is the right meaning, with slots besides. Its input is `[In; N]` and its output `[Option<Out>; N]`, both by value at each tick: 4 and 8 kB for a thousand modes,
-  and a stack that has to be made larger for them. Each slot holds its machine whole, so eight equal fields never lie together.
-- **Numbers** (`cargo run --release -p strings --example measure`, 1,024 modes, for a mode and a sample): 1.63 ns through `Pool`, 0.66 ns in a loop over the same machines, 0.43 ns in columns
-  with the strings, the bridge and the body around them. With 10,344 modes a block of 2.67 ms takes 0.57 ms in columns, and would take 2.2 ms through `Pool`.
+- **Looked:** `[M; N]` and `Pool<M, N>`, which is the same with slots. They have the right meaning. The input is `[In; N]` and the output `[Out; N]` or `[Option<Out>; N]`, by value at each tick:
+  4 and 8 kB for a thousand modes, and a stack that has to be made larger for them. Each machine lies whole, so eight equal fields never lie together.
+- **Numbers** (`cargo run --release -p strings --example measure`, for a mode and a sample): 1,024 modes take 2.1 ns through `Pool` and 1.7 to 2.0 ns through the array. In columns, 9,505 modes take 0.37 to 0.65 ns, and
+  that is with the strings, the bridge and the body around them. In Chromium (`scripts/scene.sh strings`) `Pool` takes 2.8 ns. For 9,505 modes that is 2.6 ms of a block of 2.67 ms natively and 3.4 ms in Chromium, before anything else is done.
 - **Did:** `crates/strings/src/bank.rs`: groups of eight, and one loop over them.
 - **Would serve:** `Columns<M>`, where `M` says what its fields are in lanes (`trait Lanes { type Group; }`, which the derive can write, since `M` is a product of scalars), and a step that lends one input to all and folds what
-  they put out: `step_all(tick, input, fold)`. It is an instance of what `Pool` is one of: a function `i ↦ Mᵢ` over a finite set, where only the memory differs (a representable functor, tabulated two ways).
+  they put out: `step_all(tick, input, fold)`. It is an instance of what the array is one of: a function `i ↦ Mᵢ` over a finite set, where only the memory differs (a representable functor, tabulated two ways).
 - **Its law:** `to_modes(step_all(columns, x)) = to_modes(columns).map(|m| m.step(x))`, bit for bit, at each tick, for the states and for the outputs. `laws::agree` states it already, and `the_bank_is_the_product_of_its_modes` is written with it.
   The fold needs one more word than "sum": the order. Lanes first and then the eight is what a machine can do at once, and the order must be part of the meaning, or two targets disagree.
 
