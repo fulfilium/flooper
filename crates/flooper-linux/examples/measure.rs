@@ -10,30 +10,35 @@ use std::time::{Duration, Instant};
 
 use clocked::laws::{self, Counting};
 use clocked::{Periodic, Queue, Runner, Write};
-use flooper::log::{Press, Sample};
+use flooper::face::Spot;
+use flooper::log::Sample;
 use flooper::sound::{MIC, Sound};
-use flooper_linux::canvas::Skia;
-use flooper_linux::clocks::{Capture, Card, Deadlines, Frame, Typing};
-use flooper_linux::font::Pixels;
-use flooper_linux::panel::{Look, Panel};
+use flooper_linux::canvas::Screen;
+use flooper_linux::clocks::{Capture, Card, Deadlines, Frame};
+use flooper_linux::panel::{Given, Panel, Touch};
+use flooper_linux::paper::{Light, Paper};
+use flooper_linux::still::{Typesetter, Typst, beside};
 use flooper_linux::wire::{Wired, wired};
 use scene::Time;
-use scene::Typesetter;
-use tiny_skia::Pixmap;
 
 #[global_allocator]
 static COUNTING: Counting = Counting;
 
 const BLOCK: usize = 256;
 
-/// The presses of a session in turn, each of which changes where the loop is.
-const SCRIPT: [Press; 6] = [
-    Press::Record,
-    Press::Stop,
-    Press::Play,
-    Press::Overdub,
-    Press::Play,
-    Press::Stop,
+/// The size of the window on a screen with two pixels for a point.
+const WIDE: u32 = 780;
+const HIGH: u32 = 1_360;
+
+/// The places that are pressed in turn. Each press changes where the loop is.
+const SCRIPT: [Spot; 7] = [
+    Spot::Disc,
+    Spot::Stop,
+    Spot::Disc,
+    Spot::Disc,
+    Spot::Disc,
+    Spot::Stop,
+    Spot::Corner,
 ];
 
 /// Seconds between presses, which is no multiple of a block or a frame.
@@ -62,49 +67,54 @@ struct Pace {
     end: Instant,
 }
 
-/// Frames at 60 Hz and a press every [`GAP`] seconds, each frame painted onto a pixmap. Answers when each press was
-/// made.
+/// Frames at 60 Hz and a press every [`GAP`] seconds, each frame painted as the window paints it. Answers when each press was
+/// made, and how long each frame took.
 fn window_side(
     mut panel: Panel,
-    mut typesetter: Typesetter<Typing, Pixels, 8>,
+    typesetter: Typesetter,
     pace: Pace,
-) -> Vec<Instant> {
-    let (mut frames, mut typing) = (Runner::new(Frame), Runner::new(Typing));
-    let mut pixmap = Pixmap::new(436, 108);
-    let mut pressed = Vec::new();
+) -> (Vec<Instant>, Vec<Duration>) {
+    let mut frames = Runner::new(Frame);
+    let typeset = beside(typesetter);
+    let mut pixels = vec![0; (WIDE * HIGH) as usize];
+    let paper = Paper {
+        light: Light::Day,
+        wide: WIDE,
+    };
+    let (mut pressed, mut took) = (Vec::new(), Vec::new());
     let (mut next_press, mut frame) = (0_u32, 0_u32);
     sleep_until(pace.start);
     loop {
         let press_due = at(pace.start, 0.5 + GAP * f64::from(next_press));
         let frame_due = at(pace.start, f64::from(frame) / 60.0);
-        let (due, key) = if press_due < frame_due {
-            let press = SCRIPT[usize::try_from(next_press).unwrap_or(0) % SCRIPT.len()];
-            (press_due, Some(press))
+        let (due, touch) = if press_due < frame_due {
+            let spot = SCRIPT[usize::try_from(next_press).unwrap_or(0) % SCRIPT.len()];
+            (press_due, Some(Touch::Key(spot)))
         } else {
             (frame_due, None)
         };
         if due >= pace.end {
-            return pressed;
+            return (pressed, took);
         }
         sleep_until(due);
         let before = Instant::now();
         let now = Time::from_nanos(
             u64::try_from(before.duration_since(pace.start).as_nanos()).unwrap_or(0),
         );
-        let look = Look {
+        let given = Given {
             now,
-            key,
-            pointer: None,
+            touch,
+            paper,
+            missed: 0,
         };
-        frames.step(&mut panel, look);
-        typing.step(&mut typesetter, ());
-        if let Some(pixmap) = pixmap.as_mut() {
-            panel.paint(&mut Skia::new(&mut pixmap.as_mut(), 1.0));
-        }
-        if key.is_some() {
+        frames.step(&mut panel, given);
+        let _ = typeset.try_send(());
+        panel.paint(&mut Screen::new(&mut pixels, WIDE as usize, paper));
+        if touch.is_some() {
             pressed.push(before);
             next_press += 1;
         } else {
+            took.push(before.elapsed());
             frame += 1;
         }
     }
@@ -187,6 +197,21 @@ fn delays(pressed: &[Instant], sounded: &[Instant]) {
     );
 }
 
+/// How long the frames took, those without a press.
+fn frames(mut took: Vec<Duration>) {
+    took.sort_unstable();
+    let at = |percent: usize| took[(took.len() - 1) * percent / 100];
+    println!(
+        "{} frames of {} by {} pixels, drawn and painted: {:.2?} in the middle, {:.2?} for 99 of 100, {:.2?} the longest",
+        took.len(),
+        WIDE,
+        HIGH,
+        at(50),
+        at(99),
+        at(100)
+    );
+}
+
 fn main() {
     let seconds: f64 = std::env::args()
         .nth(1)
@@ -197,7 +222,7 @@ fn main() {
         panel,
         typesetter,
         mic,
-    } = wired::<Card>();
+    } = wired::<Card>(Typst::of_desktop().expect("the desktop has a font"));
     let start = Instant::now() + Duration::from_millis(200);
     let pace = Pace {
         start,
@@ -206,7 +231,8 @@ fn main() {
     thread::scope(|scope| {
         let window = scope.spawn(move || window_side(panel, typesetter, pace));
         let sounded = audio_side(sound, mic, pace);
-        let pressed = window.join().expect("the window's thread finishes");
+        let (pressed, took) = window.join().expect("the window's thread finishes");
+        frames(took);
         delays(&pressed, &sounded);
     });
 }

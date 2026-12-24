@@ -15,11 +15,15 @@ path = "src/main.rs"
 flooper.workspace = true
 clocked.workspace = true
 scene.workspace = true
+typeset = { workspace = true, features = ["pixels"] }
 cpal = "0.18.2"
+fontconfig = "0.10"
 winit = "0.30.13"
 softbuffer = "0.4.8"
-tiny-skia = "0.12.0"
 thiserror = "2"
+
+[dev-dependencies]
+png = "0.18"
 
 [lints]
 workspace = true

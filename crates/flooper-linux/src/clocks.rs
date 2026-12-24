@@ -2,7 +2,7 @@
 //! are still two.
 
 use std::num::NonZeroU32;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use clocked::{Clock, Periodic};
@@ -35,7 +35,7 @@ pub const RATE: Rate = Rate(NonZeroU32::new(Card::RATE).unwrap());
 #[derive(Default)]
 pub struct Deadlines {
     blocks: AtomicU64,
-    missed: AtomicU64,
+    missed: AtomicU32,
     worst_ns: AtomicU64,
 }
 
@@ -46,7 +46,7 @@ impl Deadlines {
     }
 
     #[must_use]
-    pub fn missed(&self) -> u64 {
+    pub fn missed(&self) -> u32 {
         self.missed.load(Ordering::Relaxed)
     }
 
