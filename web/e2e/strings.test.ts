@@ -1,5 +1,5 @@
 // The strings of `crates/strings` in Chromium: the same samples of the hard performance as on this machine, bit for bit, and
-// how long each block took. `scripts/scene.sh strings` prints it.
+// how long each block took. Then the same through the looper, which adds what it hears to a loop. `scripts/scene.sh strings` prints it.
 
 import assert from "node:assert/strict"
 import { built } from "./built"
@@ -63,4 +63,89 @@ scene("the strings make the same samples in the browser", async () => {
     return Math.min(...times)
   })()`)
   console.log(`through Pool, a mode takes ${pooled.toFixed(2)} ns for a sample`)
+})
+
+type Together = { readonly times: readonly number[]; readonly loud: number }
+
+// The module of the audio thread, on the page's own thread, for a page cannot measure the other. A loop of two seconds is recorded from the
+// strings, and a layer goes over it to the end. The decisions arrive a tenth of a second late.
+scene("the looper and the strings together", async () => {
+  await page.navigate(address)
+  const runs = await page.evaluate<readonly Together[]>(`(async () => {
+    const said = await (await fetch("stepped/hard.json")).json()
+    const blocks = Map.groupBy(said, ([block]) => block)
+    const module = await WebAssembly.compileStreaming(fetch("worklet.wasm"))
+    const order = (at, press) => {
+      const bytes = new DataView(new ArrayBuffer(13))
+      bytes.setBigUint64(0, BigInt(at), true)
+      bytes.setUint8(8, press)
+      bytes.setUint32(9, 0xffffffff, true)
+      return new Uint8Array(bytes.buffer)
+    }
+    const [RECORD, OVERDUB, PLAY] = [0, 2, 3]
+    const orders = new Map([[100, RECORD], [850, PLAY], [900, OVERDUB]])
+    const run = async () => {
+      const { exports: looper } = await WebAssembly.instantiate(module)
+      if (looper.open(48000) === 0) throw new Error("no such rate")
+      const samples = new Float32Array(looper.memory.buffer, looper.samples(), 128)
+      const message = new Uint8Array(looper.memory.buffer, looper.message(), 13)
+      const [times, loud] = [[], []]
+      for (let block = 0; block < 16 * 375; block++) {
+        const [told, press] = [blocks.get(block) ?? [], orders.get(block - 38)]
+        samples.fill(0.01)
+        const from = performance.now()
+        for (const [, bytes] of told) {
+          message.set(bytes)
+          if (looper.hear() === 0) throw new Error("it was not taken")
+        }
+        if (press !== undefined) {
+          message.set(order((block - 38) * 128, press))
+          if (looper.arrive() === 0) throw new Error("it was no order")
+        }
+        looper.block()
+        times.push(1000 * (performance.now() - from))
+        loud.push(samples.some(x => Math.abs(x) > 0.01))
+      }
+      return { times, loud: loud.filter(loud => loud).length }
+    }
+    return [await run(), await run(), await run(), await run()]
+  })()`)
+  for (const [n, { times, loud }] of runs.entries()) {
+    console.log(`together, run ${n + 1}: ${spread(times)}`)
+    assert.ok(loud > 0.9 * times.length, `${loud} blocks sound`)
+  }
+  const [, ...warm] = runs.map(({ times }) => times)
+  const best = warm[0]!.map((_, n) => Math.min(...warm.map(times => times[n]!)))
+  console.log(`together, each block at its best after the first run: ${spread(best)}`)
+  const slow = best.map((time, block) => ({ time, block })).sort((a, b) => b.time - a.time)
+  console.log(`the slowest: ${slow.slice(0, 8).map(({ time, block }) => `${time.toFixed(0)} us at ${(block / 375).toFixed(2)} s`).join(", ")}`)
+})
+
+type Live = { readonly blocks: number; readonly missed: number | null }
+
+// The same on the audio thread, in time, for the sixteen seconds that it lasts. The browser says how often it had no sound ready.
+scene("the looper and the strings in time", async () => {
+  await page.navigate(address)
+  await page.click(".foot")
+  const live = await page.evaluate<Live>(`(async () => {
+    const said = await (await fetch("stepped/hard.json")).json()
+    const context = new AudioContext({ sampleRate: 48000, latencyHint: "interactive" })
+    await context.audioWorklet.addModule("worklet.js")
+    await context.resume()
+    const module = await WebAssembly.compileStreaming(fetch("worklet.wasm"))
+    const looper = new AudioWorkletNode(context, "looper", { processorOptions: { module }, outputChannelCount: [1] })
+    let broke = false
+    looper.onprocessorerror = () => (broke = true)
+    looper.connect(context.destination)
+    const [began, before] = [context.currentTime + 0.1, context.playbackStats?.underrunEvents]
+    for (let at = 0; at < said.length; await new Promise(passed => setTimeout(passed, 4))) {
+      if (broke) throw new Error("the audio thread ended")
+      const told = []
+      for (; at < said.length && began + said[at][0] * 128 / 48000 <= context.currentTime; at++) told.push(...said[at][1])
+      if (told.length > 0) looper.port.postMessage({ told: Uint8Array.from(told) })
+    }
+    const missed = context.playbackStats === undefined ? null : context.playbackStats.underrunEvents - before
+    return { blocks: Math.round((context.currentTime - began) * 375), missed }
+  })()`)
+  console.log(`in time: ${live.missed ?? "nobody counts how many"} times the sound was not ready, in ${live.blocks} blocks`)
 })
