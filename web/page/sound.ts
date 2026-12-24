@@ -1,6 +1,7 @@
 // The browser's side of the sound: the microphone, the audio clock, and the port to the worklet.
 
-import { Watch } from "./flooper.js"
+import { type Held, Watch } from "./flooper.js"
+import type keeping from "./keeping"
 import type ring from "./ring"
 
 export namespace sound {
@@ -19,6 +20,7 @@ export namespace sound {
     readonly keep: (late: number) => boolean
     /** What the ring shows now. Asks the audio thread how loud it is, too. */
     readonly shown: () => ring.Shown
+    readonly piece: keeping.Piece
     /** Goes on where the browser held the sound. */
     readonly wake: () => void
     /** Comes when the audio thread ends by itself, which may be at once. */
@@ -31,9 +33,13 @@ export namespace sound {
   // The browser counts how often it had no sound ready; not every browser does.
   type Counting = { readonly playbackStats?: { readonly underrunEvents: number } }
 
+  // What the audio thread says: that it has taken orders or was asked how it goes, and a piece of the tapes, if they lie still.
+  type Told = { readonly popped: number; readonly asked: boolean; readonly reading: Uint8Array }
+  type Piece = { readonly begun: number; readonly samples: Uint8Array | null }
+
   // How late this device is, in seconds, from one visit to the next. A browser may keep nothing for a page, and throws then.
   const LATE = "flooper-late"
-  const kept = (): number | null => {
+  const remembered = (): number | null => {
     try {
       const late = localStorage.getItem(LATE)
       return late === null ? null : Number(late)
@@ -51,10 +57,15 @@ export namespace sound {
     }
   }
 
-  /** Asks for the microphone, and starts the audio thread with it. Call it in a press: a browser lets no page sound before. */
-  export const open = async (): Promise<Sound | Lack> => {
-    // The rate is the browser's own: not every browser joins a microphone to a clock of another rate.
-    const context: AudioContext & Counting = new AudioContext({ latencyHint: "interactive" })
+  // How long the page waits before it asks again for a piece of the tapes that are still written, in milliseconds.
+  const AGAIN = 100
+
+  /** Asks for the microphone, and starts the audio thread with it, on the loop that was kept, whose ring is in `watch`. Call it in a press: a browser lets no page sound before. */
+  export const open = async (kept?: { readonly held: Held; readonly watch: Watch }): Promise<Sound | Lack> => {
+    // The rate is that of the loop, which would sound higher or lower at another. For a new one it is the browser's own: not
+    // every browser joins a microphone to a clock of another rate.
+    const rated = kept === undefined ? {} : { sampleRate: kept.held.rate }
+    const context: AudioContext & Counting = new AudioContext({ latencyHint: "interactive", ...rated })
     const { sampleRate: rate } = context
     const file = (name: string): URL => new URL(`./${name}`, import.meta.url)
     // What is refused here is about the microphone, and nothing else is.
@@ -78,7 +89,7 @@ export namespace sound {
         return stream
       }
       const looper = new AudioWorkletNode(context, "looper", {
-        processorOptions: { module },
+        processorOptions: { module, ...(kept === undefined ? {} : { kept: { looped: kept.held.looped(), places: kept.held.places(), samples: kept.held.samples() } }) },
         channelCount: 1,
         channelCountMode: "explicit",
         outputChannelCount: [1],
@@ -93,7 +104,7 @@ export namespace sound {
         void ended.then(never)
       })
 
-      const watch = new Watch(rate)
+      const watch = kept?.watch ?? new Watch(rate)
       // The sample that left the speaker, and when. Where the browser does not say, it is the one made now, less the time
       // that the way to the speaker takes.
       const sample = (time: number): number => time * rate - origin
@@ -108,9 +119,22 @@ export namespace sound {
       let tell = (_frame: string): void => {}
       const waiting: ((report: Report) => void)[] = []
       let answered = 0
+      let given = (_: Piece): void => {}
+      const piece: keeping.Piece = async (begun, place) => {
+        for (;;) {
+          const got = await new Promise<Piece>(give => {
+            given = give
+            looper.port.postMessage(place)
+          })
+          if (got.begun > begun) return null
+          if (got.begun === begun && got.samples !== null) return got.samples
+          await new Promise(passed => setTimeout(passed, AGAIN))
+        }
+      }
       // One question for a reading is out at a time.
       let asked = false
-      looper.port.onmessage = ({ data }: MessageEvent<{ readonly popped: number; readonly asked: boolean; readonly reading: Uint8Array }>) => {
+      looper.port.onmessage = ({ data }: MessageEvent<Piece | Told>) => {
+        if ("samples" in data) return given(data)
         const missed = context.playbackStats?.underrunEvents
         asked &&= !data.asked
         // The module's count is a wasm number, which has a sign here.
@@ -128,7 +152,7 @@ export namespace sound {
       })
       // Until it is measured, what the browser says: the way to the speaker, and the way from the microphone.
       const { latency = 0 }: MediaTrackSettings & { readonly latency?: number } = track?.getSettings() ?? {}
-      const late = kept() ?? (made() - now) / rate + latency
+      const late = remembered() ?? (made() - now) / rate + latency
       return {
         begun: { rate, began: Math.round(Date.now() - (made() / rate) * 1000), heard: now, late: Math.round(late * rate) },
         heard,
@@ -137,6 +161,7 @@ export namespace sound {
           looper.port.postMessage(order)
           return new Promise(answer => waiting.push(answer))
         },
+        piece,
         tell: told => (tell = told),
         keep: late => keep(late / rate),
         shown: () => {

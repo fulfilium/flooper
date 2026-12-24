@@ -177,11 +177,23 @@ const turnOf = (length: number): Promise<number[]> => page.evaluate(`(() => {${T
   return turn
 })()`)
 
+// The page on a device that keeps nothing of it yet. The things are deleted from another page of the same address, for a set
+// that is open cannot be.
+const fresh = async (): Promise<void> => {
+  await page.navigate(`${address}worklet.js`)
+  await page.evaluate(`Promise.all(["kept flooper 0", "kept flooper 1"].map(name => new Promise((done, failed) => {
+    const gone = indexedDB.deleteDatabase(name)
+    gone.onsuccess = done
+    gone.onerror = failed
+  }))).then(() => {})`)
+  await page.navigate(address)
+}
+
 const LATE = /From a sound to the microphone: ([0-9.]+) s/
 const read = async (line: RegExp): Promise<number> => Number(line.exec(await page.evaluate<string>("document.body.innerText"))?.[1])
 
 scene("a person records, hears it come round exactly, adds to it, stops, clears and puts it back", async () => {
-  await page.navigate(address)
+  await fresh()
   await says("press again to hear it come round")
   await picture("first-open")
   await press("Press to record")
@@ -273,8 +285,119 @@ scene("a person records, hears it come round exactly, adds to it, stops, clears 
   assert.equal(again, 0, "each sample of the loop was heard before it was cleared")
 })
 
+scene("a loop is there again after the page was closed", async () => {
+  const KEPT = "This device keeps your loop."
+  const again = async (words: string): Promise<void> => {
+    await page.navigate(address)
+    await says("Your loop is still here.")
+    await press(words)
+  }
+  // Two turns of a loop as two clocks counted them: one begins somewhere in the other, and goes on as it does.
+  const same = (one: readonly number[], other: readonly number[]): boolean => {
+    const at = (n: number): number | undefined => other[n % other.length]
+    return other.some((_, from) => one.every((x, n) => x === at(from + n)))
+  }
+  await fresh()
+  await press("Press to record")
+  await says("Recording")
+  await pass(1_000)
+  await press("Press to loop")
+  await says("Playing")
+  await says(KEPT)
+  await pass(3_500)
+  const { length, rate, wrong } = await page.evaluate<Heard>(LISTEN)
+  assert.equal(wrong, 0)
+  const turn = async (): Promise<number[]> => {
+    await pass((1_000 * length) / rate + 500)
+    return turnOf(length)
+  }
+  const bare = await turn()
+  assert.ok(new Set(bare).size > length / 2, "the loop is noise")
+  await again("Press to play")
+  await says("Playing")
+  assert.ok(same(bare, await turn()), "the loop that comes back is the one that was kept")
+
+  await press("Press to add")
+  await says("Adding")
+  await pass(500)
+  await press("Press to finish")
+  await says("Playing")
+  await says(KEPT)
+  await picture("kept")
+  const layered = await turn()
+  assert.ok(!same(bare, layered))
+  await page.navigate(address)
+  await says("Your loop is still here.")
+  await picture("back-after-closing")
+  await press("Press to play")
+  await says("Playing")
+  assert.ok(same(layered, await turn()), "and with its layer")
+  await press("Undo")
+  await says("Put it back")
+  await says(KEPT)
+  await again("Put it back")
+  await says("Stopped")
+  await says(KEPT)
+  await press("Press to play")
+  await says("Playing")
+  assert.ok(same(layered, await turn()), "a layer that was taken away can be put back after closing")
+
+  // The device throws away what it had before: one loop, its few heads, and no other.
+  const held = await page.evaluate<number>(`(async () => {
+    const got = request => new Promise((done, failed) => { request.onsuccess = () => done(request.result); request.onerror = failed })
+    const count = async name => got((await got(indexedDB.open(name))).transaction("things").objectStore("things").count())
+    return await count("kept flooper 0") + await count("kept flooper 1")
+  })()`)
+  assert.ok(held <= 2 * Math.ceil(length / 14_400) + 4, `${held} things are kept of a loop of ${length} samples`)
+
+  // No room, and then room.
+  await page.evaluate(`void (window.put = IDBObjectStore.prototype.put, IDBObjectStore.prototype.put = () => { throw new DOMException("full", "QuotaExceededError") })`)
+  await press("Press to add")
+  await says("Adding")
+  await pass(500)
+  await press("Press to finish")
+  await says("This device has no room to keep your loop.")
+  await picture("no-room")
+  await page.evaluate("void (IDBObjectStore.prototype.put = put)")
+  await press("Stop")
+  await says(KEPT)
+  await page.evaluate(`void (IDBObjectStore.prototype.put = () => { throw new DOMException("no", "InvalidStateError") })`)
+  await press("Undo")
+  await says("Your browser does not keep your loop.")
+  await picture("not-kept")
+  await page.evaluate("void (IDBObjectStore.prototype.put = put)")
+  await press("Put it back")
+  await says(KEPT)
+
+  // Another tab of the same device, which goes on from the loop and keeps its own.
+  const tab = async (words: string): Promise<void> => {
+    await page.waitFor(`[...document.querySelector("iframe").contentDocument.querySelectorAll("button")].some(button => button.textContent.trim() === ${JSON.stringify(words)})`)
+    await page.evaluate(`(tab => {
+      const button = [...tab.document.querySelectorAll("button")].find(button => button.textContent.trim() === ${JSON.stringify(words)})
+      if (button.closest(".now")) button.dispatchEvent(new tab.PointerEvent("pointerdown", { bubbles: true, isPrimary: true }))
+      else button.click()
+    })(document.querySelector("iframe").contentWindow)`)
+  }
+  await page.evaluate(`void document.body.append(Object.assign(document.createElement("iframe"), { src: location.href, allow: "microphone", hidden: true }))`)
+  await tab("Press to play")
+  await tab("Press to add")
+  await pass(500)
+  await tab("Press to finish")
+  await says("that is another tab’s now")
+  await picture("another-tab")
+  await press("Press to play")
+  await says(KEPT)
+  await press("Stop")
+  await says("Stopped")
+  await press("Clear")
+  await says("The loop is cleared.")
+  await pass(300)
+  await page.navigate(address)
+  await says("press again to hear it come round")
+})
+
 scene("a button acts when the finger comes down, and what stands under the finger then is not pressed", async () => {
-  await page.navigate(`${address}?down`)
+  await fresh()
   await press("Press to record")
   await says("Recording")
   await pass(300)
@@ -298,23 +421,23 @@ scene("a button acts when the finger comes down, and what stands under the finge
 const microphone = (answer: string): Promise<void> => page.evaluate(`void (navigator.mediaDevices.getUserMedia = () => ${answer})`)
 
 scene("the browser asks, and there is no microphone", async () => {
-  await page.navigate(address)
+  await fresh()
   await microphone("new Promise(() => {})")
   await press("Press to record")
   await says("Recording starts when you allow it.")
   await picture("asking")
-  await page.navigate(`${address}?refused`)
+  await fresh()
   await microphone('Promise.reject(new DOMException("no", "NotAllowedError"))')
   await press("Press to record")
   await says("does not let this page use the microphone")
   await picture("refused")
-  await page.navigate(`${address}?missing`)
+  await fresh()
   await microphone('Promise.reject(new DOMException("none", "NotFoundError"))')
   await press("Press to record")
   await says("No microphone answers.")
   await picture("no-microphone")
   // A fault that is not the microphone's is not called one.
-  await page.navigate(`${address}?fault`)
+  await fresh()
   await page.evaluate('void (WebAssembly.compileStreaming = () => Promise.reject(new DOMException("no", "NotAllowedError")))')
   await press("Press to record")
   await says("The sound broke")
@@ -337,7 +460,7 @@ const ROOM = `void (navigator.mediaDevices.getUserMedia = async () => {
 })`
 
 scene("the microphone hears the loop, and the clicks find how late it does", async () => {
-  await page.navigate(`${address}?room`)
+  await fresh()
   await page.evaluate(ROOM)
   await press("Press to record")
   await says("Recording")
@@ -368,7 +491,7 @@ scene("the microphone hears the loop, and the clicks find how late it does", asy
   await says("The clicks were not heard.")
   await picture("timing-not-heard")
 
-  await page.navigate(`${address}?later`)
+  await fresh()
   await press("Press to record")
   await says("Recording")
   await pass(300)
@@ -379,7 +502,7 @@ scene("the microphone hears the loop, and the clicks find how late it does", asy
 })
 
 scene("the page is away, the sound is held up, falls behind, and ends", async () => {
-  await page.navigate(`${address}?trouble`)
+  await fresh()
   await press("Press to record")
   await says("Recording")
   await pass(500)
@@ -437,7 +560,7 @@ scene("the page is away, the sound is held up, falls behind, and ends", async ()
 })
 
 scene("a recording that nobody ends loops after a minute, and the page says so when it is heard", async () => {
-  await page.navigate(`${address}?full`)
+  await fresh()
   await press("Press to record")
   await says("Recording")
   // The sound stands for a while and nobody says so, and the page's clock runs on.
@@ -448,4 +571,13 @@ scene("a recording that nobody ends loops after a minute, and the page says so w
   await page.waitFor(`document.body.innerText.includes("Playing")`, { timeout: 90_000 })
   const at = await page.evaluate<number>(heard)
   assert.ok(at >= 60 * 48_000, `it plays when ${at} samples were heard`)
+  // The longest loop is kept too, and comes back.
+  const [asked, underruns] = [Date.now(), "sounding.playbackStats?.underrunEvents"]
+  const before = await page.evaluate<number>(underruns)
+  await page.waitFor(`document.body.innerText.includes("This device keeps your loop.")`, { timeout: 30_000 })
+  console.log(`a loop of a minute is kept in ${Date.now() - asked} ms, and the sound was not ready ${(await page.evaluate<number>(underruns)) - before} times`)
+  const closed = Date.now()
+  await page.navigate(address)
+  await page.waitFor(`document.body.innerText.includes("Your loop is still here.")`, { timeout: 30_000 })
+  console.log(`and is there ${Date.now() - closed} ms after the page is opened`)
 })

@@ -3,13 +3,16 @@
 //!
 //! The script writes a message into [`message`] and calls [`arrive`]. For a block it writes the microphone into
 //! [`samples`], calls [`block`], which answers how many orders were taken, and reads the output from the same place.
-//! [`reading`] leaves a reading in `message`.
+//! [`reading`] leaves a reading in `message`. A loop that the device kept is laid on the tapes, a [`piece`] at a time, before the
+//! first block, and [`reopen`] stands on it; the pieces are read from the same places when the tapes are [`whole`].
 
 use std::cell::RefCell;
 
 use clocked::Crosses;
+use flooper::log::Loop;
 use flooper::sound::{Order, Reading};
 use flooper::stepped::Driver;
+use flooper::tape::PIECE;
 
 /// The samples that a browser asks for at a time.
 pub const BLOCK: usize = 128;
@@ -56,6 +59,14 @@ impl Looper {
         self.driver.popped()
     }
 
+    /// Stands on the loop in the message, whose pieces are laid on the tape. Whether it was one.
+    pub fn reopen(&mut self) -> bool {
+        let looped = Loop::arrive(&self.message);
+        looped
+            .inspect(|&looped| self.driver.sound.reopen(looped))
+            .is_some()
+    }
+
     pub fn read(&mut self) {
         self.driver.reading().depart(&mut self.message);
     }
@@ -99,6 +110,36 @@ pub extern "C" fn arrive() -> bool {
 #[unsafe(no_mangle)]
 pub extern "C" fn block() -> u32 {
     LOOPER.with_borrow_mut(Looper::block)
+}
+
+/// How many recordings began.
+#[unsafe(no_mangle)]
+pub extern "C" fn begun() -> u32 {
+    LOOPER.with_borrow(|looper| looper.driver.sound.tape().begun())
+}
+
+/// Whether the tapes lie still until another recording begins.
+#[unsafe(no_mangle)]
+pub extern "C" fn whole() -> bool {
+    LOOPER.with_borrow_mut(|looper| looper.driver.whole())
+}
+
+/// Where a piece of the tapes is.
+#[unsafe(no_mangle)]
+pub extern "C" fn piece(n: u32) -> *mut i32 {
+    LOOPER.with_borrow_mut(|looper| looper.driver.sound.tape_mut().piece(n).as_mut_ptr())
+}
+
+/// How many bytes a piece is.
+#[unsafe(no_mangle)]
+pub extern "C" fn piece_length() -> usize {
+    PIECE * size_of::<i32>()
+}
+
+/// Stands on the loop in [`message`], whose pieces the script laid on the tapes, and says whether it was one.
+#[unsafe(no_mangle)]
+pub extern "C" fn reopen() -> bool {
+    LOOPER.with_borrow_mut(Looper::reopen)
 }
 
 /// Lets a block pass that the browser did not ask for.

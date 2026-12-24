@@ -2,8 +2,9 @@
 
 use clocked::{Crosses, Permission, Sends};
 use components::disclosure::Fold;
-use flooper::log::{Late, Log, Opened, Phase, Press, Rate, Sample, Session, TAPE, Wall};
+use flooper::log::{Back, Late, Log, Opened, Phase, Press, Rate, Sample, Session, TAPE, Wall};
 use flooper::sound::{Order, PRESSES, Reading};
+use flooper::tape::pieces;
 use prodrome_json::{At, FromJson, Refused};
 use prosopon::{Never, Reply, answered};
 use serde::Serialize;
@@ -22,18 +23,27 @@ const NOW: &str = "/now";
 const SOUND: &str = "/sound";
 /// Keeps how late this device is for the next time.
 const LATE: &str = "/late";
+/// Keeps the loop for the next time.
+const KEEP: &str = "/keep";
 
 /// The page that stands.
 #[derive(Clone)]
 pub enum Stage {
-    /// Nothing was asked for.
-    Ready,
-    /// The browser asks the person for the microphone.
-    Asked,
-    Without(Lack),
+    /// Before the sound, with what the device kept: a log that folds to a loop, or an empty one.
+    Silent(Box<Log>, Quiet),
     Sounding(Box<Sounding>),
     /// The audio thread ended by itself, or did not begin.
     Broken,
+}
+
+/// Why nothing sounds yet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Quiet {
+    /// Nothing was asked for.
+    Ready,
+    /// The browser asks the person for the microphone, for this press.
+    Asked(Press),
+    Without(Lack),
 }
 
 /// Why there is no microphone.
@@ -57,6 +67,24 @@ pub struct Sounding {
     pub browser: Browser,
     pub memory: Memory,
     pub clicks: Clicks,
+    pub place: Place,
+}
+
+/// Where the loop is, as it stands now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    /// On the page alone.
+    Here,
+    /// On its way to the device.
+    Leaving,
+    /// On the device too.
+    Kept,
+    /// The device has no room for it.
+    NoRoom,
+    /// The browser keeps nothing for this page.
+    Barred,
+    /// Another tab kept its own in the place of this one.
+    Elsewhere,
 }
 
 /// How the measurement of the device stands.
@@ -138,8 +166,8 @@ pub struct Model {
 
 #[derive(Clone)]
 pub enum Msg {
-    /// Ask for the microphone, and record when it is there.
-    Begin,
+    /// Ask for the microphone, and do this press when it is there.
+    Begin(Press),
     /// The microphone is there, and the sound has begun.
     Began(Begun),
     Lacks(Lack),
@@ -156,6 +184,8 @@ pub enum Msg {
     Broke,
     Late,
     Kept(Memory),
+    /// The device answered about the loop as it was after so many recordings.
+    Placed(u32, Place),
     /// Move the last layer by ear to where it lies on a device that is this late, and take this device for one.
     Move(Late),
 }
@@ -176,9 +206,11 @@ pub enum Ask {
     Fills(Sample),
     Now(Sample),
     Kept,
+    /// Whether the loop is kept, as it is after so many recordings.
+    Placed(u32),
 }
 
-viewtree::kinded!(Ask: Microphone, Heard, Told, Fills, Now, Kept);
+viewtree::kinded!(Ask: Microphone, Heard, Told, Fills, Now, Kept, Placed);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Stream {
@@ -187,13 +219,20 @@ pub enum Stream {
 
 viewtree::kinded!(Stream: Sound);
 
-/// What the program posts: a question, an order as its bytes, or a number of samples.
+/// What the program posts: a question, an order as its bytes, a number of samples, or what is to be kept of the loop beside its
+/// samples.
 #[derive(Clone, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
 pub enum Parcel {
     Question,
     Order(Vec<u8>),
     Samples(u32),
+    Loop {
+        /// How many recordings had begun when the loop was so.
+        begun: u32,
+        pieces: Vec<u32>,
+        events: Vec<String>,
+    },
 }
 
 pub type Effect = prosopon::Effect<Ask, Parcel, Never>;
@@ -217,6 +256,7 @@ fn sent(room: Permission<Order, PRESSES>, order: &Order) -> Parcel {
 
 impl Sounding {
     fn new(
+        log: Log,
         Begun {
             opened,
             heard,
@@ -224,7 +264,7 @@ impl Sounding {
         }: Begun,
     ) -> Self {
         Self {
-            session: Session::open(Log::default(), opened, late),
+            session: Session::open(log, opened, late),
             sends: Sends::default(),
             now: heard,
             told: Report {
@@ -236,6 +276,7 @@ impl Sounding {
             browser: Browser::Runs,
             memory: Memory::Unknown,
             clicks: Clicks::NotPlayed,
+            place: Place::Kept,
         }
     }
 
@@ -245,6 +286,7 @@ impl Sounding {
     }
 
     fn decide(&mut self, press: Press, at: Sample) -> Vec<Effect> {
+        let before = self.phase();
         self.now = self.now.max(at);
         let Some(room) = self.sends.reserve() else {
             self.trouble = self.trouble.then(Trouble::HeldUp);
@@ -256,6 +298,7 @@ impl Sounding {
             return Vec::new();
         };
         let sent = post(Ask::Told, SOUND, sent(room, &Order::Decided(pressed)));
+        let keeps = self.keeps(before);
         let full = match self.phase() {
             Phase::Recording { from, .. } => Some(self.fills(from)),
             Phase::Empty(_)
@@ -263,7 +306,47 @@ impl Sounding {
             | Phase::Playing { .. }
             | Phase::Overdubbing { .. } => None,
         };
-        [sent].into_iter().chain(full).collect()
+        [sent].into_iter().chain(full).chain(keeps).collect()
+    }
+
+    /// Asks the device to keep the loop, where it is no longer as the device has it, or was refused. A recording is kept when
+    /// it has ended.
+    fn keeps(&mut self, before: Phase) -> Option<Effect> {
+        let after = self.phase();
+        let looped = match after {
+            Phase::Recording { .. } | Phase::Overdubbing { .. } => {
+                self.place = Place::Here;
+                return None;
+            }
+            Phase::Empty(Back::Nothing) => return None,
+            Phase::Empty(Back::Cleared(looped))
+            | Phase::Stopped(looped)
+            | Phase::Playing { looped, .. } => looped,
+        };
+        let same = before.reopened() == after.reopened();
+        match self.place {
+            Place::Leaving | Place::Kept if same => return None,
+            Place::Leaving
+            | Place::Kept
+            | Place::Here
+            | Place::NoRoom
+            | Place::Barred
+            | Place::Elsewhere => {}
+        }
+        self.place = Place::Leaving;
+        let begun = self.session.begun();
+        let body = Parcel::Loop {
+            begun,
+            pieces: pieces(looped.len),
+            events: self.session.log().prints(),
+        };
+        Some(post(Ask::Placed(begun), KEEP, body))
+    }
+
+    fn placed(&mut self, begun: u32, place: Place) {
+        if begun == self.session.begun() && self.place == Place::Leaving {
+            self.place = place;
+        }
     }
 
     /// Asks again when a recording that began at `from` should have filled the tape. Nobody presses then, and the page
@@ -278,15 +361,18 @@ impl Sounding {
         }
     }
 
+    /// When the recording that began at `from` has filled the tape, it is ended as if the person had pressed.
     fn heard(&mut self, now: Sample, from: Sample) -> Vec<Effect> {
+        let records =
+            |phase| matches!(phase, Phase::Recording { from: began, .. } if began == from);
+        if !records(self.phase()) {
+            return Vec::new();
+        }
         self.now = self.now.max(now);
-        match self.phase() {
-            Phase::Recording { from: began, .. } if began == from => vec![self.fills(from)],
-            Phase::Empty(_)
-            | Phase::Recording { .. }
-            | Phase::Stopped(_)
-            | Phase::Playing { .. }
-            | Phase::Overdubbing { .. } => Vec::new(),
+        if records(self.phase()) {
+            vec![self.fills(from)]
+        } else {
+            self.decide(Press::Play, now)
         }
     }
 
@@ -311,6 +397,7 @@ impl Sounding {
             News::Gap => self.trouble = self.trouble.then(Trouble::Gap),
             News::Leaks => self.trouble = self.trouble.then(Trouble::Leaks),
             News::Unplugged => self.trouble = self.trouble.then(Trouble::Unplugged),
+            News::Elsewhere => self.place = Place::Elsewhere,
             News::Unheard => self.clicks = Clicks::Unheard,
             News::Late { samples } => {
                 let late = Late::clamped(samples);
@@ -352,13 +439,13 @@ impl Program for Flooper {
     type Model = Model;
     type Msg = Msg;
     type Effect = Effect;
-    type Flags = ();
+    type Flags = Before;
     type Slot = Slot;
     type Sub = prosopon::Sub<Never, Never>;
 
-    fn init((): ()) -> (Model, Vec<Effect>) {
+    fn init(Before(log): Before) -> (Model, Vec<Effect>) {
         let model = Model {
-            stage: Stage::Ready,
+            stage: Stage::Silent(Box::new(log), Quiet::Ready),
             late: Fold::Shut,
         };
         (model, Vec::new())
@@ -366,20 +453,23 @@ impl Program for Flooper {
 
     fn update(model: &mut Model, msg: Msg) -> Vec<Effect> {
         match msg {
-            Msg::Begin => {
-                model.stage = Stage::Asked;
+            Msg::Begin(press) => model.silent(|quiet| {
+                *quiet = Quiet::Asked(press);
                 vec![post(Ask::Microphone, MICROPHONE, Parcel::Question)]
-            }
+            }),
             Msg::Began(begun) => {
-                let mut sounding = Box::new(Sounding::new(begun));
-                let effects = sounding.decide(Press::Record, begun.heard);
+                let Stage::Silent(log, Quiet::Asked(press)) = &mut model.stage else {
+                    return Vec::new();
+                };
+                let mut sounding = Box::new(Sounding::new(std::mem::take(&mut **log), begun));
+                let effects = sounding.decide(*press, begun.heard);
                 model.stage = Stage::Sounding(sounding);
                 effects
             }
-            Msg::Lacks(lack) => {
-                model.stage = Stage::Without(lack);
+            Msg::Lacks(lack) => model.silent(|quiet| {
+                *quiet = Quiet::Without(lack);
                 Vec::new()
-            }
+            }),
             Msg::Press(press) => vec![post(Ask::Heard(press), HEARD, Parcel::Question)],
             Msg::Decide(press, at) => model.sounding(|sounding| sounding.decide(press, at)),
             Msg::Told(report) => model.sounding(|sounding| {
@@ -402,6 +492,10 @@ impl Program for Flooper {
                 sounding.memory = memory;
                 Vec::new()
             }),
+            Msg::Placed(begun, place) => model.sounding(|sounding| {
+                sounding.placed(begun, place);
+                Vec::new()
+            }),
             Msg::Move(late) => {
                 let mut effects = model.sounding(|sounding| vec![sounding.set_late(late)]);
                 effects.extend(Self::update(model, Msg::Press(Press::Move)));
@@ -417,7 +511,7 @@ impl Program for Flooper {
     fn subscriptions(model: &Model) -> Subs<Slot, Self::Sub> {
         let sound = match model.stage {
             Stage::Sounding(_) => Some(prosopon::stream(Stream::Sound, SOUND.to_owned())),
-            Stage::Ready | Stage::Asked | Stage::Without(_) | Stage::Broken => None,
+            Stage::Silent(..) | Stage::Broken => None,
         };
         sound.into_iter().collect()
     }
@@ -428,8 +522,26 @@ impl Model {
     fn sounding(&mut self, then: impl FnOnce(&mut Sounding) -> Vec<Effect>) -> Vec<Effect> {
         match &mut self.stage {
             Stage::Sounding(sounding) => then(sounding),
-            Stage::Ready | Stage::Asked | Stage::Without(_) | Stage::Broken => Vec::new(),
+            Stage::Silent(..) | Stage::Broken => Vec::new(),
         }
+    }
+
+    fn silent(&mut self, then: impl FnOnce(&mut Quiet) -> Vec<Effect>) -> Vec<Effect> {
+        match &mut self.stage {
+            Stage::Silent(_, quiet) => then(quiet),
+            Stage::Sounding(_) | Stage::Broken => Vec::new(),
+        }
+    }
+}
+
+/// The log that the device kept, which the page's script tells as its prints; an empty one when it kept none.
+pub struct Before(Log);
+
+impl FromJson for Before {
+    fn read(at: At<'_>) -> Result<Self, Refused> {
+        Log::parse(&at.read::<Vec<String>>()?)
+            .map(Before)
+            .ok_or_else(|| Refused::message(&"the prints are no log"))
     }
 }
 
@@ -479,6 +591,12 @@ impl FromJson for Report {
 const REFUSED: u16 = 403;
 const MISSING: u16 = 404;
 
+/// What it answers when another tab took the place of the loop, when another recording began before it was kept, and when
+/// the device has no room.
+const TAKEN: u16 = 409;
+const GONE: u16 = 410;
+const FULL: u16 = 507;
+
 /// What the page says, read once.
 fn heard(input: Input<viewtree::Text>) -> Option<Msg> {
     match input {
@@ -515,6 +633,20 @@ fn heard(input: Input<viewtree::Text>) -> Option<Msg> {
             Answer::Done { .. } => Memory::Keeps,
             Answer::Refused { .. } | Answer::Unreached => Memory::Forgets,
         })),
+        Input::Answered {
+            ask: Ask::Placed(begun),
+            answer,
+        } => match answer {
+            Answer::Refused { status, .. } if status == GONE => None,
+            Answer::Refused { status, .. } if status == FULL => {
+                Some(Msg::Placed(begun, Place::NoRoom))
+            }
+            Answer::Refused { status, .. } if status == TAKEN => {
+                Some(Msg::Placed(begun, Place::Elsewhere))
+            }
+            Answer::Refused { .. } | Answer::Unreached => Some(Msg::Placed(begun, Place::Barred)),
+            Answer::Done { .. } => Some(Msg::Placed(begun, Place::Kept)),
+        },
         Input::Heard {
             ask: Stream::Sound,
             frame,

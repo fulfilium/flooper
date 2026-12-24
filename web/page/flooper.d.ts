@@ -18,5 +18,31 @@ export class Watch {
   hand(at: number): number | undefined
 }
 
+/** A loop on its way to the device. What it answers is a thing with its name, as JSON. */
+export class Copy {
+  constructor()
+  next(): Copy
+  piece(samples: Uint8Array): string | undefined
+  head(events: string[]): string | undefined
+}
+
+/** The loop that the device holds. */
+export class Held {
+  private constructor()
+  readonly set: number
+  readonly rate: number
+  /** The decisions that it rests on. */
+  events(): string[]
+  copy(): Copy
+  watch(): Watch
+  /** The loop as the audio thread reads it, its pieces' places on the tapes, and the pieces one after the other. */
+  looped(): Uint8Array
+  places(): Uint32Array
+  samples(): Uint8Array
+}
+
+/** The loop that these sets hold, each as the device tells what it held. */
+export function held(sets: string): Held | undefined
+
 /** The program, as the host's `run.Module` reads it. */
 export class FlooperPage extends Program {}

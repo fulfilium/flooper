@@ -28,6 +28,8 @@ pub enum News {
     Held { at: u64 },
     /// The microphone went away.
     Unplugged,
+    /// Another tab has kept a loop, and the device has no longer the one that this page kept.
+    Elsewhere,
 }
 
 pub struct Watch {
@@ -39,10 +41,10 @@ pub struct Watch {
 
 impl Watch {
     #[must_use]
-    pub fn new(rate: Rate) -> Self {
+    pub fn new(rate: Rate, ring: Ring) -> Self {
         Self {
             map: Heard::new(rate),
-            ring: Ring::default(),
+            ring,
             told: Reading::REST,
             missed: None,
         }

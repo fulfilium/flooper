@@ -757,10 +757,12 @@ dependencies = [
 name = "flooper-page"
 version = "0.0.0"
 dependencies = [
+ "base64",
  "clocked",
  "components",
  "flooper",
  "prodrome-json",
+ "proptest",
  "prosopon",
  "serde",
  "serde_json",
