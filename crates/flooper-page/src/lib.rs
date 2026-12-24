@@ -2,7 +2,6 @@
 
 pub mod app;
 pub mod kept;
-pub mod ring;
 mod view;
 pub mod watch;
 
@@ -17,11 +16,10 @@ mod script {
     use clocked::Crosses;
     use flooper::heard::Said;
     use flooper::log::{Rate, Sample};
+    use flooper::ring::Ring;
     use prosopon::Device;
     use wasm_bindgen::JsError;
     use wasm_bindgen::prelude::wasm_bindgen;
-
-    use crate::ring::Ring;
 
     #[wasm_bindgen]
     pub struct Watch(crate::watch::Watch);
@@ -43,7 +41,7 @@ mod script {
                 moment: said,
                 made,
             };
-            self.0.at(said, moment).0 as f64
+            self.0.0.at(said, moment).0 as f64
         }
 
         pub fn follow(&mut self, order: &[u8]) {
@@ -60,14 +58,14 @@ mod script {
         /// The bars of the ring when `at` is heard: those of all the layers but the last, then those of the last.
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         pub fn bars(&self, at: f64) -> Vec<f32> {
-            let (under, last) = self.0.ring().bars(Sample(at as u64));
+            let (under, last) = self.0.0.ring().bars(Sample(at as u64));
             under.into_iter().chain(last).collect()
         }
 
         /// How far round the hand is, from 0 to 1; nothing where nothing sounds.
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         pub fn hand(&self, at: f64) -> Option<f64> {
-            self.0.ring().hand(Sample(at as u64))
+            self.0.0.ring().hand(Sample(at as u64))
         }
     }
     /// [`crate::kept::Copy`] for the page's script. What it answers is a thing with its name, for the device.

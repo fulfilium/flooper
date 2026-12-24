@@ -21,6 +21,9 @@ pub struct Said {
 /// happened.
 const KEPT: Moment = 1_000.0;
 
+/// Room for the moments of [`KEPT`], for a host that asks up to a thousand times in a second. It allocates nothing then.
+const ROOM: usize = 1_024;
+
 /// The map. What the driver says may jump, back as well as forward. A later moment never gets an earlier sample, and a
 /// moment that is asked twice gets one answer, for as long as it is less than [`KEPT`] before the latest. No sample is
 /// heard before it is made.
@@ -35,7 +38,7 @@ impl Heard {
     pub fn new(rate: Rate) -> Self {
         Self {
             rate,
-            knots: VecDeque::new(),
+            knots: VecDeque::with_capacity(ROOM),
         }
     }
 

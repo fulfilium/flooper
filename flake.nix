@@ -3,7 +3,7 @@
 
   inputs = {
     # One revision of Prosopon: the one that Cargo.toml names.
-    prosopon.url = "github:fulfilium/prosopon/20f8bb0254f3f0355afc8ede6e57b141de767cc8";
+    prosopon.url = "github:fulfilium/prosopon/34bcc61901b3cf567818e6886aa07c21b69b9a6b";
     nixpkgs.follows = "prosopon/nixpkgs";
     flake-utils.follows = "prosopon/flake-utils";
     crane.follows = "prosopon/crane";
@@ -48,7 +48,7 @@
           assets = worklet;
         };
 
-        # The Linux program. The sound card's library is linked when it is built; the window's libraries are opened when it
+        # The Linux program. The libraries of the sound card and of the desktop's fonts are linked when it is built; the window's libraries are opened when it
         # starts, so the wrapper puts them on its library path.
         windowLibs = with pkgs; [ wayland libxkbcommon libx11 libxcursor libxi libxrandr libxcb ];
         common = {
@@ -60,7 +60,7 @@
           # CI's part "rust" runs the tests.
           doCheck = false;
           nativeBuildInputs = [ pkgs.pkg-config pkgs.makeWrapper ];
-          buildInputs = [ pkgs.alsa-lib ];
+          buildInputs = [ pkgs.alsa-lib pkgs.fontconfig ];
         };
         linux = craneLib.buildPackage (common // {
           cargoArtifacts = craneLib.buildDepsOnly common;
@@ -84,7 +84,7 @@
 
         devShells.default = pkgs.mkShell {
           packages = with pkgs; [ cargo rustc rustfmt clippy lld pkg-config esbuild typescript nodejs_24 chromium ];
-          buildInputs = [ pkgs.alsa-lib ];
+          buildInputs = [ pkgs.alsa-lib pkgs.fontconfig ];
           # The browser scene's harness, of the same revision as the page.
           PROSOPON = prosopon;
           # A runner has no fonts, and the browser needs one.

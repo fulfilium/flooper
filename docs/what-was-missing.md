@@ -3,9 +3,10 @@
 This is the list of places where writing this looper needed a guess, a look into a library's source, a piece written by hand that looks general, or a
 way around something. It was kept from the first hour, and is now in the order of cost: first what a person would have heard, then what had to be
 written, then what had to be looked up. A number is the name of an entry and not its place, because the libraries' own pull requests name them.
+The entries 31 to 39 came later, with the picture of the Linux window, and stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Nine of the 30 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Ten of the 39 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -132,7 +133,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 |---|---|---|
 | 4 | A crate of 215 lines, written in part 2 and deleted in part 4. | Served |
 | 11 | A part of that crate: a type beside each end, and a value that waited in two places. | Served |
-| 10 | `ring.ts`, 74 lines. | Open |
+| 10 | `ring.ts`, 74 lines. | Half served |
 | 9 | The build of the module, and a script of 67 lines that nothing checks. | Open |
 | 1 | The build of the Linux program, and `crane` as an input. | Open |
 | 13 | Paths and status numbers in place of types, on both sides. | Open |
@@ -174,6 +175,9 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
   the heap with a scene of its own, for each bar in each frame. No `Canvas` of the kit draws on a browser's page.
 - **Did:** drew the ring by hand on a 2D canvas (`web/page/ring.ts`, 80 lines). Rust answers how loud each bar is.
 - **Would serve:** `Item::Fill` with a `Frame`, as a group has it, and a `Canvas` over a browser's 2D context.
+- **Served** by Prosopon #131 in its first half, for the Linux window: `Item::Fill { to, rect, round, rgba }`, with the law that it is a group that holds the plain
+  fill. It takes an `Affine`, because a fill holds no point, and it has round corners, because the hand has a round end.
+  "The same scene on a canvas" in [`design.md`](design.md) says what the second half would take.
 
 ### 9. A module for a worklet has another shape than a module for a page
 
@@ -358,6 +362,77 @@ A few lines each, once it was known.
 - **Looked:** `Machine::run`. It takes one input for each tick, `&[In]`. An input that is a slice of events is legal, but somebody has to lay out 128 slices for each block, of which 126 are empty.
 - **Did:** `Player::block` in `crates/strings/src/lib.rs`: it walks the list and calls `Runner::step` for each sample. It works, and `run` with its law of blocks is not used by it.
 - **Would serve:** `Runner::run_timed(&mut machine, events: &[(u32, Ev)], out)` for a machine whose input is `&[Ev]`. *Law:* it is `run` on the input that has at each tick the events of that tick, and so `blocks_join` holds for it, with the list cut where the block is.
+
+## The window that shows the page's picture
+
+### 31. Typst gives no pixels
+
+- **Wanted:** a `scene::Typeset` over Typst for a window. Section 7 of the machines note says "Typst in a host".
+- **Looked:** `crates/typeset`. It gives a page as SVG. Its fonts and files are private, so with `typst-render` beside it an application writes the
+  whole of its `world.rs` again, as the measurement in `docs/design-machines/measure` did.
+- **Did:** a feature `pixels` in a patched copy, with `Typesetter::draw`.
+- **Served** by Prosopon #131. The `Typeset` over it is twenty lines of the application's.
+
+### 32. A typesetter cannot say that it has nothing to do
+
+- **Wanted:** the typesetter on a thread beside the frame, asleep while nothing is asked for.
+- **Looked:** `scene::Typesetter`. Its step answers nothing, and its queue wakes nobody. In a test and on a frame's own thread that is enough; there the
+  stand-in for Typst ran, and Typst would have held the frame.
+- **Did:** `still::beside`: a thread that a word from each frame wakes, and that steps as often as there can be asks.
+- **Would serve:** that function in `scene`, or a step that answers whether it typeset something.
+
+### 33. A place has to be drawn in every scene
+
+- **Wanted:** a button that is there in some states and not in others.
+- **Looked:** `scene::laws::painting_is_fresh`: "The places are each drawn in every scene". `Memo::frame` does not ask for it.
+- **Did:** a part that is typeset to no page (`Part::Nothing`), drawn where nothing stands. It is the page's rule too: every part stands in every state.
+- **Would serve:** the sentence at `Place` or at `Memo`, where a painter reads it.
+
+### 34. A region is an upright rectangle
+
+- **Wanted:** a press on a round disc, and on a button as wide as its words.
+- **Looked:** `Scene::regions` and `Rect::holds`. The browser takes a press by the round shape that it draws.
+- **Did:** one region for each point of the disc's height. A button's region is the size of the layer that its place shows, which the panel reads from the
+  memo after the frame.
+- **Would serve:** a region with round corners, as a fill has them now, and `Memo` telling the size of a layer that has one.
+
+### 35. The colours are only in a style sheet
+
+- **Wanted:** `--ink`, `--ground` and the rest, by day and by night, in a window.
+- **Looked:** `components::look`. Since Prosopon #130 the look is a function of Rust, but its one answer is `tokens_css`, a style sheet. The values that the sheet is
+  written from, `Palette`, are private.
+- **Did:** wrote the four that the window needs again in `paper.rs`, with the looper's own four from `flooper.css`. A test reads both sheets and compares.
+- **Would serve:** `pub fn palette(look: &Look, theme: Theme) -> Palette`, with its fields public.
+
+### 36. A window has no canvas
+
+- **Wanted:** a `Canvas` on the pixels of a window that allocates nothing.
+- **Looked:** `scene::Canvas`, which has one body in the kit, a test's record. `tiny-skia` makes a path and a mask for each rectangle that is not upright.
+- **Did:** `canvas.rs`, 130 lines: each pixel takes as much of the colour as the distance from its middle to the shape's edge says. A layer is laid on whole pixels, so a scene that turns one is not
+  drawn right there. Ours turns none.
+- **Would serve:** that canvas, beside `scene`, for the next program with a window.
+
+### 37. Typst sets a line by other rules than a browser
+
+- **Wanted:** words at the places where the page has them.
+- **Looked:** CSS puts a font's ascent and descent in the middle of the line's height. Typst has edges of a font, and no height of a line.
+- **Did:** `line` in `still.rs`. The ascent less the descent is taken as 0.72 of the size, which was read off two fonts and is a guess for any other. The places of the page's flow are written down as numbers in
+  `panel.rs`, for one size of window.
+- **Would serve:** nothing in the libraries yet. Two applications that did this would be a reason.
+
+### 38. Nobody gives a program the page's font
+
+- **Wanted:** the font that the browser takes for `system-ui`.
+- **Looked:** `typeset::Typesetter::add_font`, which takes the bytes of a file.
+- **Did:** asked fontconfig for three weights of `system-ui`, as the browser does on Linux, and read the files.
+- **Would serve:** nothing in the libraries. A page's fonts come from the page there.
+
+### 39. Nobody tells a window on Linux whether the desktop is dark
+
+- **Wanted:** the night, as the page has it from the browser.
+- **Looked:** `winit`. `Window::theme` answers what the program itself chose, on Wayland, and nothing on X11.
+- **Did:** `light.rs` asks the settings portal over D-Bus and listens for changes. A desktop without a portal is taken as light, which is a guess.
+- **Would serve:** nothing in the two libraries. It is a hint for the next window.
 
 ## What this adds to the list of lalia
 
