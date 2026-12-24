@@ -2,6 +2,7 @@
 
 import { type Held, Watch } from "./flooper.js"
 import type keeping from "./keeping"
+import { type Lack, lack } from "./lack"
 import type ring from "./ring"
 
 export namespace sound {
@@ -26,9 +27,6 @@ export namespace sound {
     /** Comes when the audio thread ends by itself, which may be at once. */
     readonly ended: Promise<unknown>
   }
-
-  /** Why there is no microphone: the person or the browser said no, or there is none that answers. */
-  export type Lack = "refused" | "missing"
 
   // The browser counts how often it had no sound ready; not every browser does.
   type Counting = { readonly playbackStats?: { readonly underrunEvents: number } }
@@ -71,7 +69,7 @@ export namespace sound {
     // What is refused here is about the microphone, and nothing else is.
     const microphone = navigator.mediaDevices
       .getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
-      .catch((no: DOMException): Lack => (no.name === "NotAllowedError" ? "refused" : "missing"))
+      .catch(lack)
     // Nothing listens on after the sound has ended.
     const close = (): void => {
       void context.close()

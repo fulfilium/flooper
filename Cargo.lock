@@ -1283,22 +1283,27 @@ version = "0.0.0"
 dependencies = [
  "chrono",
  "clocked",
+ "mpe",
  "prodrome-core",
  "proptest",
+ "strings",
 ]
 
 [[package]]
 name = "flooper-linux"
 version = "0.0.0"
 dependencies = [
+ "alsa",
  "clocked",
  "components",
  "cpal",
  "flooper",
  "fontconfig",
+ "libc",
  "png",
  "scene",
  "softbuffer",
+ "strings",
  "thiserror 2.0.24",
  "typeset",
  "winit",
@@ -2238,6 +2243,13 @@ checksum = "c43bc72de2af4ccf9054523f29f90a5d5358c7fa55b10cbed92de2208ba71191"
 dependencies = [
  "num-traits",
  "pxfm",
+]
+
+[[package]]
+name = "mpe"
+version = "0.0.0"
+dependencies = [
+ "proptest",
 ]
 
 [[package]]

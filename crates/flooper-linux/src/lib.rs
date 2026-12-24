@@ -3,6 +3,7 @@
 pub mod canvas;
 pub mod clocks;
 pub mod device;
+pub mod keyboards;
 pub mod light;
 pub mod panel;
 pub mod paper;

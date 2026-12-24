@@ -10,7 +10,9 @@ publish = false
 [dependencies]
 chrono.workspace = true
 clocked.workspace = true
+mpe.workspace = true
 prodrome.workspace = true
+strings.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

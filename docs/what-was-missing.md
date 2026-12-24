@@ -131,9 +131,11 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 
 | | What it cost | |
 |---|---|---|
+| 29 | The strings' bank in columns, 378 lines. Without them no block is in time in a browser. | Open |
 | 4 | A crate of 215 lines, written in part 2 and deleted in part 4. | Served |
 | 11 | A part of that crate: a type beside each end, and a value that waited in two places. | Served |
 | 10 | `ring.ts`, 74 lines. | Half served |
+| 30 | A loop over the events beside `run`. | Open |
 | 9 | The build of the module, and a script of 67 lines that nothing checks. | Open |
 | 1 | The build of the Linux program, and `crane` as an input. | Open |
 | 13 | Paths and status numbers in place of types, on both sides. | Open |
@@ -141,6 +143,20 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 | 28 | `keys.ts`, 16 lines. | Open |
 | 26 | One function for each of eight presses. | Open |
 | 16 | A canvas that is looked for at each frame. | Open |
+
+### 29. A product of many equal parts has one representation
+
+- **Wanted:** ten thousand modes, each a `Machine` of four numbers, stepped 48,000 times a second. They take the same input, and only the sum of what they
+  put out is used.
+- **Looked:** `[M; N]` and `Pool<M, N>`, which is the same with slots. They have the right meaning. The input is `[In; N]` and the output `[Out; N]` or `[Option<Out>; N]`, by value at each tick:
+  4 and 8 kB for a thousand modes, and a stack that has to be made larger for them. Each machine lies whole, so eight equal fields never lie together.
+- **Numbers** (`cargo run --release -p strings --example measure`, for a mode and a sample): 1,024 modes take 2.1 ns through `Pool` and 1.7 to 2.0 ns through the array. In columns, 9,505 modes take 0.37 to 0.65 ns, and
+  that is with the strings, the bridge and the body around them. In Chromium (`scripts/scene.sh strings`) `Pool` takes 2.8 ns. For 9,505 modes that is 2.6 ms of a block of 2.67 ms natively and 3.4 ms in Chromium, before anything else is done.
+- **Did:** `crates/strings/src/bank.rs`: groups of eight, and one loop over them.
+- **Would serve:** `Columns<M>`, where `M` says what its fields are in lanes (`trait Lanes { type Group; }`, which the derive can write, since `M` is a product of scalars), and a step that lends one input to all and folds what
+  they put out: `step_all(tick, input, fold)`. It is an instance of what the array is one of: a function `i ↦ Mᵢ` over a finite set, where only the memory differs (a representable functor, tabulated two ways).
+- **Its law:** `to_modes(step_all(columns, x)) = to_modes(columns).map(|m| m.step(x))`, bit for bit, at each tick, for the states and for the outputs. `laws::agree` states it already, and `the_bank_is_the_product_of_its_modes` is written with it.
+  The fold needs one more word than "sum": the order. Lanes first and then the eight is what a machine can do at once, and the order must be part of the meaning, or two targets disagree.
 
 ### 4. A buffer ends where the memory ends
 
@@ -178,6 +194,13 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Served** by Prosopon #131 in its first half, for the Linux window: `Item::Fill { to, rect, round, rgba }`, with the law that it is a group that holds the plain
   fill. It takes an `Affine`, because a fill holds no point, and it has round corners, because the hand has a round end.
   "The same scene on a canvas" in [`design.md`](design.md) says what the second half would take.
+
+### 30. Input that is rare has to be there at each tick
+
+- **Wanted:** to give a block its events, each at its own sample: a list of `(sample, event)`, with nothing for most samples.
+- **Looked:** `Machine::run`. It takes one input for each tick, `&[In]`. An input that is a slice of events is legal, but somebody has to lay out 128 slices for each block, of which 126 are empty.
+- **Did:** `Player::block` in `crates/strings/src/lib.rs`: it walks the list and calls `Runner::step` for each sample. It works, and `run` with its law of blocks is not used by it. `Played` in `crates/flooper/src/keyboard.rs` is the other way: a machine that pops from a queue what is due at each tick, so `run` serves, and each sample asks the queue.
+- **Would serve:** `Runner::run_timed(&mut machine, events: &[(u32, Ev)], out)` for a machine whose input is `&[Ev]`. *Law:* it is `run` on the input that has at each tick the events of that tick, and so `blocks_join` holds for it, with the list cut where the block is.
 
 ### 9. A module for a worklet has another shape than a module for a page
 
@@ -339,29 +362,6 @@ A few lines each, once it was known.
   out just after the first, and the machine is then behind for good. The sentence needs 19: compare the count with `currentFrame` at each block.
 - **"It needs what it replaced"** is one way of two. The looper did that with floats. Now it keeps the last second of its input alone, and its tape in
   whole numbers, which take back what they added. That is smaller, and it let undo be exact as well.
-
-## Thousands of small states
-
-### 29. A product of many equal parts has one representation
-
-- **Wanted:** ten thousand modes, each a `Machine` of four numbers, stepped 48,000 times a second. They take the same input, and only the sum of what they
-  put out is used.
-- **Looked:** `[M; N]` and `Pool<M, N>`, which is the same with slots. They have the right meaning. The input is `[In; N]` and the output `[Out; N]` or `[Option<Out>; N]`, by value at each tick:
-  4 and 8 kB for a thousand modes, and a stack that has to be made larger for them. Each machine lies whole, so eight equal fields never lie together.
-- **Numbers** (`cargo run --release -p strings --example measure`, for a mode and a sample): 1,024 modes take 2.1 ns through `Pool` and 1.7 to 2.0 ns through the array. In columns, 9,505 modes take 0.37 to 0.65 ns, and
-  that is with the strings, the bridge and the body around them. In Chromium (`scripts/scene.sh strings`) `Pool` takes 2.8 ns. For 9,505 modes that is 2.6 ms of a block of 2.67 ms natively and 3.4 ms in Chromium, before anything else is done.
-- **Did:** `crates/strings/src/bank.rs`: groups of eight, and one loop over them.
-- **Would serve:** `Columns<M>`, where `M` says what its fields are in lanes (`trait Lanes { type Group; }`, which the derive can write, since `M` is a product of scalars), and a step that lends one input to all and folds what
-  they put out: `step_all(tick, input, fold)`. It is an instance of what the array is one of: a function `i ↦ Mᵢ` over a finite set, where only the memory differs (a representable functor, tabulated two ways).
-- **Its law:** `to_modes(step_all(columns, x)) = to_modes(columns).map(|m| m.step(x))`, bit for bit, at each tick, for the states and for the outputs. `laws::agree` states it already, and `the_bank_is_the_product_of_its_modes` is written with it.
-  The fold needs one more word than "sum": the order. Lanes first and then the eight is what a machine can do at once, and the order must be part of the meaning, or two targets disagree.
-
-### 30. Input that is rare has to be there at each tick
-
-- **Wanted:** to give a block its events, each at its own sample: a list of `(sample, event)`, with nothing for most samples.
-- **Looked:** `Machine::run`. It takes one input for each tick, `&[In]`. An input that is a slice of events is legal, but somebody has to lay out 128 slices for each block, of which 126 are empty.
-- **Did:** `Player::block` in `crates/strings/src/lib.rs`: it walks the list and calls `Runner::step` for each sample. It works, and `run` with its law of blocks is not used by it.
-- **Would serve:** `Runner::run_timed(&mut machine, events: &[(u32, Ev)], out)` for a machine whose input is `&[Ev]`. *Law:* it is `run` on the input that has at each tick the events of that tick, and so `blocks_join` holds for it, with the list cut where the block is.
 
 ## The window that shows the page's picture
 

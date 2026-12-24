@@ -57,11 +57,17 @@ runs a minute of play on the Linux program's driver, with no sound card, and pri
 press to its sound, how long the frames took, and what the audio blocks allocated. `-p flooper --example log_cost` prints what the log costs.
 
 ```
-nix develop --command cargo run --release -p strings --example wav target/strings
+nix develop --command cargo run --release -p flooper --example wav target/strings
 ```
 
-writes four files to listen to: single notes, a slow chord, what fingers do to a string, and the performance that the strings are measured with. `--example measure`
+writes four files to listen to: single notes, a slow chord, what fingers do to a string, and the performance that the strings are measured with. `-p strings --example measure`
 prints what it costs, `--example sound docs/strings` measures how it sounds, and `scripts/scene.sh strings` plays it in Chromium.
+
+```
+nix develop --command cargo run --release -p flooper-linux --example strings
+```
+
+plays the strings on Linux from the MIDI keyboards that are plugged in, or will be. Enter ends it.
 
 ## Check it
 
@@ -90,13 +96,15 @@ No metronome, no effects, no several tracks, no tempo, no sharing, no export and
 | `crates/flooper` | The log of what the player decided, the audio thread's machines, the ring, and what the looper says and offers in each state. No driver is in it. |
 | `crates/flooper-page` | The page's program: what stands, what it does with the browser, and the looper's picture as HTML. |
 | `crates/flooper-worklet` | The looper as the module of the browser's audio thread. |
-| `crates/strings` | Struck strings, computed: events in, two channels of samples out. No program plays them yet. |
-| `web/page` | The page's script: the microphone, the audio clock and the worklet, what the device keeps, and the picture of the ring. |
+| `crates/strings` | Struck strings, computed: events in, two channels of samples out. An example plays them from a keyboard; the looper does not yet. |
+| `crates/mpe` | What the hands on a MIDI keyboard do, with MPE: bytes in, events out. |
+| `web/page` | The page's script: the microphone, the audio clock and the worklet, the MIDI keyboards, what the device keeps, and the picture of the ring. |
 | `web/e2e` | The scenes that a browser plays; `scripts/scene.sh` runs them. |
 | `crates/flooper-linux` | The Linux program: the window, which shows the page's picture, and the sound card. |
 | `scripts/check.sh` | Runs what CI runs. |
 | [`docs/design.md`](docs/design.md) | What a looper means, and what a person sees. |
 | [`docs/strings.md`](docs/strings.md) | What the strings mean, why they are a bank of modes, and what was measured. |
+| [`docs/keyboards.md`](docs/keyboards.md) | How a MIDI keyboard plays the strings, in the browser and on Linux. |
 | [`docs/what-was-missing.md`](docs/what-was-missing.md) | What the two libraries did not serve. |
 
 It is the third application on [Prosopon](https://github.com/fulfilium/prosopon), the page framework, and the

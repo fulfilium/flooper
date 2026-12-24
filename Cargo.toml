@@ -10,6 +10,8 @@ license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
 flooper = { path = "crates/flooper" }
+mpe = { path = "crates/mpe" }
+strings = { path = "crates/strings" }
 # One revision of Prosopon, the one `flake.nix` pins, and the revision of the Prodrome that it pins.
 components = { git = "https://github.com/fulfilium/prosopon", rev = "34bcc61901b3cf567818e6886aa07c21b69b9a6b" }
 prosopon = { git = "https://github.com/fulfilium/prosopon", rev = "34bcc61901b3cf567818e6886aa07c21b69b9a6b" }

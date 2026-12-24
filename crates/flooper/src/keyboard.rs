@@ -1,0 +1,553 @@
+//! The strings, played from keyboards. A driver's thread reads the bytes of [`Keyboards`], gives what each says the sample at which it
+//! acts, and sends it to the audio thread, where [`Played`] keeps what the hands do and moves the strings.
+
+use clocked::{Clock, Machine, Queue, Read, Tick};
+use mpe::{Channel, Message, Mpe, Parser, Says, U7, Wide};
+use strings::{Bend, Event, Finger, Hammer, Key, Place, Share, Speed, Strings};
+
+use crate::log::Sample;
+
+/// What a key says when it is held and pressed deeper.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Deeper {
+    /// The channel's pressure, as MPE has it.
+    Pressure,
+    /// Controller 74. The channel's pressure is then the first part of the way down, which the strike has told already.
+    Slide,
+}
+
+/// The controller of the third dimension.
+const SLIDE: u8 = 74;
+
+/// One keyboard's bytes, read into messages that say the same whatever its maker chose: pressure is a key pressed deeper.
+#[derive(Clone, Copy, Debug)]
+struct Keyboard {
+    parser: Parser,
+    deeper: Deeper,
+}
+
+/// The last words of the names of an Osmose's ports that do not say what is played: its manual (page 15) tells to use the first
+/// port alone.
+const BESIDE: [&str; 8] = [
+    "engine",
+    "interface",
+    "control",
+    "haken",
+    "2",
+    "3",
+    "4",
+    "5",
+];
+
+/// How Windows begins the name of each port of a device but the first, before the number.
+const NOT_FIRST: &str = "midiin";
+
+impl Keyboard {
+    /// The keyboard whose port the system calls `name`, which its maker's may stand before, unless the port is one
+    /// beside its keys. An Osmose sends its "aftertouch" as controller 74 (its manual, page 52).
+    fn named(name: &str) -> Option<Self> {
+        let name = name.to_ascii_lowercase();
+        let mut words = name
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|word| !word.is_empty());
+        let deeper = if !name.contains("osmose") {
+            Deeper::Pressure
+        } else if words.clone().any(|word| word.starts_with(NOT_FIRST))
+            || words.next_back().is_some_and(|last| BESIDE.contains(&last))
+        {
+            return None;
+        } else {
+            Deeper::Slide
+        };
+        Some(Self {
+            parser: Parser::default(),
+            deeper,
+        })
+    }
+
+    /// The message that ends with `byte`.
+    fn read(&mut self, byte: u8) -> Option<Message> {
+        let Message { channel, says } = self.parser.read(byte)?;
+        let says = match (self.deeper, says) {
+            (Deeper::Slide, Says::Pressure(_)) => return None,
+            (Deeper::Slide, Says::Control { controller, value }) if controller.get() == SLIDE => {
+                Says::Pressure(value)
+            }
+            (Deeper::Slide | Deeper::Pressure, says) => says,
+        };
+        Some(Message { channel, says })
+    }
+}
+
+/// One of the keyboards that play at once, each with sixteen fingers of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Line(u8);
+
+impl Line {
+    pub const COUNT: usize = Finger::COUNT / Channel::COUNT;
+
+    #[must_use]
+    pub fn new(line: u8) -> Option<Self> {
+        (usize::from(line) < Self::COUNT).then_some(Self(line))
+    }
+
+    #[must_use]
+    pub fn number(self) -> u8 {
+        self.0
+    }
+
+    fn index(self) -> usize {
+        usize::from(self.0)
+    }
+
+    /// The finger of a channel.
+    fn finger(self, channel: Channel) -> Finger {
+        Finger::ALL[self.index() * Channel::COUNT + channel.index()]
+    }
+}
+
+/// What the audio thread is told of a keyboard.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum What {
+    Says(Message),
+    /// It is gone, or it may be that some of its messages were lost. It holds nothing any more.
+    Leaves,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Told {
+    pub line: Line,
+    pub what: What,
+}
+
+/// What became of a port that the system told of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Plugged {
+    Plays,
+    /// It was there already.
+    Known,
+    /// It is not where the keys of its keyboard are heard.
+    Beside,
+    /// [`Line::COUNT`] keyboards play.
+    TooMany,
+}
+
+/// The keyboards that a driver listens to, by the names `P` that the system gives their ports.
+pub struct Keyboards<P>([Option<(P, Keyboard)>; Line::COUNT]);
+
+impl<P> Default for Keyboards<P> {
+    fn default() -> Self {
+        Self([const { None }; Line::COUNT])
+    }
+}
+
+impl<P: PartialEq> Keyboards<P> {
+    fn line(&mut self, port: &P) -> Option<(Line, &mut Option<(P, Keyboard)>)> {
+        let mut lines = (0..).map(Line).zip(&mut self.0);
+        lines.find(|(_, slot)| slot.as_ref().is_some_and(|(known, _)| known == port))
+    }
+
+    pub fn has(&mut self, port: &P) -> bool {
+        self.line(port).is_some()
+    }
+
+    /// Listens to `port`, whose words for a person are `name`.
+    pub fn plug(&mut self, port: P, name: &str) -> Plugged {
+        if self.has(&port) {
+            return Plugged::Known;
+        }
+        let Some(keyboard) = Keyboard::named(name) else {
+            return Plugged::Beside;
+        };
+        let Some(free) = self.0.iter_mut().find(|slot| slot.is_none()) else {
+            return Plugged::TooMany;
+        };
+        *free = Some((port, keyboard));
+        Plugged::Plays
+    }
+
+    /// What `bytes` of `port` say; nothing when nobody listens to it.
+    pub fn read(&mut self, port: &P, bytes: &[u8]) -> impl Iterator<Item = Told> {
+        let mut heard = self.line(port);
+        bytes.iter().filter_map(move |&byte| {
+            let (line, slot) = heard.as_mut()?;
+            let (_, keyboard) = slot.as_mut()?;
+            let what = What::Says(keyboard.read(byte)?);
+            Some(Told { line: *line, what })
+        })
+    }
+
+    /// `port` is gone.
+    pub fn unplug(&mut self, port: &P) -> Option<Told> {
+        let (line, slot) = self.line(port)?;
+        *slot = None;
+        Some(Told {
+            line,
+            what: What::Leaves,
+        })
+    }
+
+    /// All are gone.
+    pub fn clear(&mut self) -> impl Iterator<Item = Told> {
+        let lines = (0..).map(Line).zip(&mut self.0);
+        lines.filter_map(|(line, slot)| {
+            slot.take().map(|_| Told {
+                line,
+                what: What::Leaves,
+            })
+        })
+    }
+}
+
+/// What a keyboard says, and the sample at which it acts. What arrives after its sample acts at once.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sent {
+    pub at: Sample,
+    pub told: Told,
+}
+
+/// How much may wait for the audio thread.
+pub const WAITING: usize = 256;
+
+/// The most events that one of them makes: each of [`Mpe`]'s is three at most here.
+const MOST: usize = 3 * Mpe::MOST;
+
+/// What the hands do, as what happens to the strings.
+#[derive(Clone, Copy, Debug)]
+pub struct Hands {
+    lines: [Mpe; Line::COUNT],
+    zones: [[Wide; Channel::COUNT]; Line::COUNT],
+}
+
+impl Default for Hands {
+    fn default() -> Self {
+        Self {
+            lines: [Mpe::default(); Line::COUNT],
+            zones: [[Wide::REST; Channel::COUNT]; Line::COUNT],
+        }
+    }
+}
+
+fn share(part: U7) -> Share {
+    Share::nearest(f32::from(part.get()) / 127.0)
+}
+
+/// The hammer's own place in the middle, and each end of the way at an end of the numbers.
+fn place(slide: U7) -> Place {
+    let from = f32::from(slide.get()) - 64.0;
+    Place::nearest(from / if from < 0.0 { 64.0 } else { 63.0 })
+}
+
+impl Hands {
+    /// Gives `to` what happens to the strings, in order. A note that the 88 keys do not have is nothing.
+    pub fn hear(&mut self, Told { line, what }: Told, to: &mut impl FnMut(Event)) {
+        let Self { lines, zones } = self;
+        let mpe = &mut lines[line.index()];
+        let mut to = |event| match event {
+            mpe::Event::Strike {
+                channel,
+                note,
+                velocity,
+            } => {
+                if let Some(key) = Key::midi(note.get()) {
+                    // The slowest that a keyboard can say is a key that threw no hammer.
+                    let hammer = match velocity.get() {
+                        1 => Hammer::Stays,
+                        velocity => Hammer::Flies(Speed::midi(velocity)),
+                    };
+                    to(Event::Down {
+                        key,
+                        finger: line.finger(channel),
+                        hammer,
+                    });
+                }
+            }
+            mpe::Event::Release {
+                channel,
+                note,
+                velocity,
+            } => {
+                if let Some(key) = Key::midi(note.get()) {
+                    // Keyboards that do not measure it say 64, as MIDI asks, or 0. Both are at once, and so is all above 64.
+                    let slowness = match velocity {
+                        U7::ZERO => Share::NONE,
+                        velocity => Share::nearest(1.0 - f32::from(velocity.get()) / 64.0),
+                    };
+                    to(Event::Up {
+                        key,
+                        finger: line.finger(channel),
+                        slowness,
+                    });
+                }
+            }
+            mpe::Event::LetGo(channel) => to(Event::LetGo(line.finger(channel))),
+            mpe::Event::Hand { channel, hand } => {
+                let finger = line.finger(channel);
+                to(Event::Bend {
+                    finger,
+                    by: Bend::nearest(hand.bend),
+                });
+                to(Event::Press {
+                    finger,
+                    depth: share(hand.pressure),
+                });
+                to(Event::Slide {
+                    finger,
+                    to: place(hand.slide),
+                });
+            }
+            // There is one instrument, with one pedal and one lever for all its strings. All zones share them: the pedal is as
+            // deep as the deepest, and the levers add.
+            mpe::Event::Zone { manager, wide } => {
+                zones[line.index()][manager.index()] = wide;
+                let bend = zones.iter().flatten().map(|zone| zone.bend).sum();
+                let pedal = zones.iter().flatten().map(|zone| zone.pedal).max();
+                to(Event::BendAll(Bend::nearest(bend)));
+                to(Event::Pedal(share(pedal.unwrap_or(U7::ZERO))));
+            }
+        };
+        match what {
+            What::Says(message) => mpe.hear(message, &mut to),
+            What::Leaves => mpe.leave(&mut to),
+        }
+    }
+}
+
+/// The strings on the audio clock, and the end of the queue by which the messages come.
+pub struct Played<C: Clock> {
+    hands: Hands,
+    strings: Strings<C>,
+    sent: Read<C, Queue<Sent, WAITING>>,
+    /// What happens at this sample. Its room is made once.
+    now: Vec<Event>,
+}
+
+/// How many events one sample takes. What would make more acts at the next one.
+const ROOM: usize = 4 * MOST;
+
+impl<C: Clock> Played<C> {
+    #[must_use]
+    pub fn new(strings: Strings<C>, sent: Read<C, Queue<Sent, WAITING>>) -> Self {
+        Self {
+            hands: Hands::default(),
+            strings,
+            sent,
+            now: Vec::with_capacity(ROOM),
+        }
+    }
+}
+
+impl<C: Clock> Machine for Played<C> {
+    type Clock = C;
+    type In<'t> = ();
+    type Out = [f32; 2];
+
+    fn step(&mut self, t: Tick<C>, (): ()) -> [f32; 2] {
+        self.now.clear();
+        while self.now.len() + MOST <= ROOM
+            && let Some(sent) = self.sent.pop_if(t, |sent| sent.at.0 <= t.n())
+        {
+            let now = &mut self.now;
+            self.hands.hear(sent.told, &mut |event| now.push(event));
+        }
+        self.strings.step(t, &self.now)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use clocked::{Crosses, Runner, laws, queue};
+    use strings::{Performance, Player, Rate};
+
+    use super::*;
+    use crate::stepped::{Beside, Stepped};
+
+    fn events(name: &str, bytes: &[u8]) -> Vec<Event> {
+        let (mut keyboards, mut hands, mut events) =
+            (Keyboards::default(), Hands::default(), vec![]);
+        assert_eq!(keyboards.plug((), name), Plugged::Plays);
+        for told in keyboards.read(&(), bytes) {
+            hands.hear(told, &mut |event| events.push(event));
+        }
+        events
+    }
+
+    fn pressed(events: &[Event]) -> Vec<f32> {
+        let depth = |event: &Event| {
+            if let Event::Press { depth, .. } = event {
+                Some(depth.get())
+            } else {
+                None
+            }
+        };
+        events.iter().filter_map(depth).collect()
+    }
+
+    #[test]
+    fn a_key_pressed_deeper_is_the_same_on_every_keyboard() {
+        let (pressure, slide) = ([0xD1, 127], [0xB1, 74, 127]);
+        assert_eq!(pressed(&events("Any", &pressure)), [1.0]);
+        assert_eq!(pressed(&events("Any", &slide)), [0.0]);
+        assert_eq!(pressed(&events("Osmose Port 1", &pressure)), []);
+        assert_eq!(pressed(&events("Osmose Port 1", &slide)), [1.0]);
+    }
+
+    #[test]
+    fn a_keyboard_says_how_the_hammer_flies() {
+        let hammer = |velocity| match events("Any", &[0x91, 60, velocity])[..] {
+            [Event::Down { hammer, .. }] => hammer,
+            ref events => panic!("{events:?}"),
+        };
+        assert_eq!(hammer(1), Hammer::Stays);
+        assert_eq!(hammer(52), Hammer::Flies(Speed::new(1.0).expect("a speed")));
+        assert_eq!(
+            hammer(127),
+            Hammer::Flies(Speed::new(8.0).expect("a speed"))
+        );
+        assert_eq!(events("Any", &[0x91, 20, 90, 0x91, 109, 90]), []);
+    }
+
+    /// Two zones share the one pedal and the one lever.
+    #[test]
+    fn the_deepest_pedal_counts_and_the_levers_add() {
+        let zones = [0xB0, 101, 0, 100, 6, 6, 5, 0xBF, 101, 0, 100, 6, 6, 5];
+        let both = [0xB0, 64, 127, 0xBF, 64, 9, 0xE0, 127, 127, 0xEF, 127, 127];
+        let events = events("Any", &[&zones[..], &both].concat());
+        let last = [Event::BendAll(Bend::nearest(4.0)), Event::Pedal(Share::ALL)];
+        assert_eq!(events[events.len() - 2..], last);
+    }
+
+    /// What arrives from the keyboard sounds as the list of what it does, each at its own sample, wherever the blocks are cut.
+    /// And the audio thread allocates nothing.
+    #[test]
+    fn a_message_acts_at_its_sample() {
+        let bytes: [(u32, &[u8]); 7] = [
+            (0, &[0xB0, 64, 127, 0x91, 40, 90]),
+            (701, &[0x92, 64, 110, 0xE2, 9, 70]),
+            (1999, &[0xD2, 80]),
+            (2000, &[0x82, 64, 10]),
+            (2001, &[0xB0, 64, 0, 0x81, 40, 0]),
+            (3500, &[0x93, 70, 1, 0xD3, 127]),
+            (
+                4100,
+                &[
+                    0xD0, 1, 0xD0, 2, 0xD0, 3, 0xD0, 4, 0xD0, 5, 0xD0, 6, 0xD0, 7, 0xD0, 8,
+                ],
+            ),
+        ];
+        let (mut write, read) = queue::<Beside, Stepped, _, WAITING>();
+        let rate = Rate::new(48_000).expect("a rate");
+        let mut played = Played::new(Strings::new(rate), read);
+        let (mut beside, mut runner) = (Runner::new(Beside), Runner::new(Stepped));
+        let (mut keyboards, mut hands, mut list) = (Keyboards::default(), Hands::default(), vec![]);
+        assert_eq!(keyboards.plug((), "Any"), Plugged::Plays);
+        for (at, bytes) in bytes {
+            for told in keyboards.read(&(), bytes) {
+                let sent = Sent {
+                    at: Sample(at.into()),
+                    told,
+                };
+                assert_eq!(write.push(beside.tick(), sent), Ok(()));
+                hands.hear(told, &mut |event| list.push((at as usize, event)));
+            }
+        }
+        let mut out = vec![[0.0; 2]; 8000];
+        let ((), made) = laws::allocations(|| {
+            let mut left = &mut out[..];
+            for cut in [1, 128, 77, 700].into_iter().cycle() {
+                let (block, rest) = left.split_at_mut(cut.min(left.len()));
+                runner.run(&mut played, &[(); 700][..block.len()], block);
+                left = rest;
+                if left.is_empty() {
+                    break;
+                }
+            }
+        });
+        assert_eq!(made, 0);
+        let performance = Performance::new(list);
+        let mut want = vec![[0.0; 2]; out.len()];
+        Player::new(rate, &performance).block(&mut want);
+        assert!(want[4000..].iter().any(|[left, _]| left.abs() > 1e-4));
+        assert_eq!(out, want);
+    }
+
+    #[test]
+    fn an_osmose_plays_by_its_first_port() {
+        let plug = |name| Keyboards::default().plug((), name);
+        for name in [
+            "Osmose Osmose play",
+            "Osmose 61",
+            "Osmose 49 Play",
+            "Osmose Osmose MIDI 1",
+            "Any MIDI 2",
+        ] {
+            assert_eq!(plug(name), Plugged::Plays, "{name}");
+        }
+        for name in [
+            "Osmose Osmose sound engine",
+            "Osmose 61 din interface",
+            "Osmose daw control",
+            "Osmose haken",
+            "MIDIIN2 (Osmose 61)",
+            " MIDIIN2 (Osmose 61)",
+            "Any maker MIDIIN5 (Osmose)",
+            "Osmose Osmose MIDI 2",
+        ] {
+            assert_eq!(plug(name), Plugged::Beside, "{name}");
+        }
+    }
+
+    /// Two keyboards on the same channels: what one says of itself, and that it is gone, is nothing to the other.
+    #[test]
+    fn each_keyboard_has_hands_of_its_own() {
+        let mut keyboards = Keyboards::default();
+        for port in 0..4 {
+            assert_eq!(keyboards.plug(port, "Any"), Plugged::Plays);
+        }
+        assert_eq!(keyboards.plug(3, "Any"), Plugged::Known);
+        assert_eq!(keyboards.plug(4, "Any"), Plugged::TooMany);
+        let mut hands = Hands::default();
+        let mut hear = |told: Vec<Told>| {
+            let mut events = vec![];
+            for told in told {
+                hands.hear(told, &mut |event| events.push(event));
+            }
+            events
+        };
+        // Half of one keyboard's parameter, and all of another's.
+        hear(keyboards.read(&0, &[0xB1, 101, 0, 100, 0]).collect());
+        hear(
+            keyboards
+                .read(&1, &[0xB1, 101, 0, 100, 6, 6, 3, 0xE1, 127, 127])
+                .collect(),
+        );
+        let after = hear(keyboards.read(&0, &[6, 12, 0xE1, 127, 127]).collect());
+        let bend = |finger: usize, by| Event::Bend {
+            finger: Finger::ALL[finger],
+            by: Bend::nearest(by),
+        };
+        assert!(after.contains(&bend(1, 12.0)), "{after:?}");
+        let gone = hear(keyboards.unplug(&1).into_iter().collect());
+        assert!(gone.contains(&Event::LetGo(Finger::ALL[17])) && gone.contains(&bend(17, 0.0)));
+        assert!(!gone.contains(&Event::LetGo(Finger::ALL[1])));
+        assert_eq!(keyboards.read(&1, &[0x91, 60, 9]).count(), 0);
+        assert_eq!(keyboards.plug(4, "Any"), Plugged::Plays);
+    }
+
+    #[test]
+    fn what_is_told_crosses() {
+        let mut keyboards = Keyboards::default();
+        keyboards.plug((), "Any");
+        let bytes = [0x9F, 60, 1, 0x80, 60, 3, 0xB2, 74, 5, 0xD3, 99, 0xE4, 6, 7];
+        let mut told: Vec<Told> = keyboards.read(&(), &bytes).collect();
+        assert_eq!(told.len(), 5);
+        told.extend(keyboards.unplug(&()));
+        for told in told {
+            let mut bytes = [0; Told::LEN];
+            told.depart(&mut bytes);
+            assert_eq!(Told::arrive(&bytes), Some(told));
+        }
+        assert_eq!(Told::arrive(&[4, 0x90, 60, 9]), None);
+        assert_eq!(Told::arrive(&[0, 0x90, 200, 9]), None);
+    }
+}

@@ -19,8 +19,7 @@ const mean = (times: readonly number[]): number => times.reduce((sum, time) => s
 scene("the strings make the same samples in the browser", async () => {
   await page.navigate(address)
   const runs = await page.evaluate<readonly Run[]>(`(async () => {
-    // After the header of the file: 32-bit floats, left and right in turn.
-    const want = new Uint32Array(await (await fetch("strings/hard.wav")).arrayBuffer(), 44)
+    const want = new Uint32Array(await (await fetch("strings/hard.bits")).arrayBuffer())
     const module = await WebAssembly.compileStreaming(fetch("strings/browser.wasm"))
     const run = async () => {
       const { exports: strings } = await WebAssembly.instantiate(module)

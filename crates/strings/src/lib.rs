@@ -13,6 +13,8 @@ mod event;
 pub mod hard;
 mod key;
 mod math;
+mod page;
+mod places;
 mod scale;
 #[cfg(test)]
 mod tests;
@@ -22,11 +24,13 @@ use std::marker::PhantomData;
 use clocked::{Clock, Machine, Prev, Readout, Reset, Runner, Tick};
 
 pub use bank::Mode;
-pub use event::{Bend, Event, Finger, Hammer, Key, Place, Share, Speed, Touch};
+pub use event::{Bend, Event, Finger, Hammer, Key, Place, Share, Speed};
+pub use page::Page;
 
 use bank::{Bank, LOOK};
 use body::Body;
-use key::{Hand, Held, Level, Unison, Whole};
+use key::{Hand, Level, Unison, Whole};
+use places::Places;
 
 /// How many samples a second has: enough for the third partial of all but the highest keys, and no more than cards give.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,36 +45,6 @@ impl Rate {
     #[must_use]
     pub fn get(self) -> u32 {
         self.0
-    }
-}
-
-/// A set of keys, by their places.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Keys(u128);
-
-impl Keys {
-    const NONE: Self = Self(0);
-
-    fn has(self, at: usize) -> bool {
-        self.0 >> at & 1 == 1
-    }
-
-    fn add(&mut self, at: usize) {
-        self.0 |= 1 << at;
-    }
-
-    fn remove(&mut self, at: usize) {
-        self.0 &= !(1 << at);
-    }
-
-    /// In order.
-    fn places(self) -> impl Iterator<Item = usize> {
-        let mut left = self.0;
-        std::iter::from_fn(move || {
-            let first = left.trailing_zeros() as usize;
-            left &= left.wrapping_sub(1);
-            (first < Key::COUNT).then_some(first)
-        })
     }
 }
 
@@ -91,7 +65,7 @@ pub struct Strings<C> {
     bank: Bank,
     keys: Vec<Unison>,
     /// The keys whose strings are computed. The others are silent.
-    awake: Keys,
+    awake: Places,
     hands: [Hand; Finger::COUNT],
     whole: Whole,
     /// What the strings did to the bridge at the last sample.
@@ -122,7 +96,7 @@ impl<C> Strings<C> {
             second: 1.0 / hertz,
             bank,
             keys,
-            awake: Keys::NONE,
+            awake: Places::NONE,
             hands: [Hand::REST; Finger::COUNT],
             whole: Whole::REST,
             force: Prev::new(0.0),
@@ -152,14 +126,16 @@ impl<C> Strings<C> {
                 finger,
                 slowness,
             } => {
-                let strings = &mut self.keys[key.index()];
-                if strings.held() == Held::By(finger) {
-                    strings.up(slowness, whole);
+                self.keys[key.index()].up(finger, slowness, &self.hands, whole);
+            }
+            Event::LetGo(finger) => {
+                for strings in &mut self.keys {
+                    strings.up(finger, Share::NONE, &self.hands, whole);
                 }
             }
             Event::Bend { finger, by } => self.hand(finger, |hand| hand.bend = by),
             Event::Press { finger, depth } => self.hand(finger, |hand| hand.depth = depth),
-            Event::Slide { finger, to } => self.hand(finger, |hand| hand.touch = to),
+            Event::Slide { finger, to } => self.hand(finger, |hand| hand.place = to),
             Event::BendAll(bend) => self.all(Whole { bend, ..whole }),
             Event::Pedal(pedal) => self.all(Whole { pedal, ..whole }),
         }
@@ -168,15 +144,22 @@ impl<C> Strings<C> {
 
     fn hand(&mut self, finger: Finger, change: impl FnOnce(&mut Hand)) {
         let hand = &mut self.hands[finger.index()];
+        let before = *hand;
         change(hand);
+        if *hand == before {
+            return;
+        }
         for strings in &mut self.keys {
-            if strings.held() == Held::By(finger) {
+            if strings.hears(finger) {
                 strings.hear(*hand, self.whole);
             }
         }
     }
 
     fn all(&mut self, whole: Whole) {
+        if self.whole == whole {
+            return;
+        }
         self.whole = whole;
         self.keys.iter_mut().for_each(|strings| strings.lift(whole));
     }
@@ -200,7 +183,7 @@ impl<C> Strings<C> {
 }
 
 /// Whether strings that are quiet can be left out: damped ones at once, and those that answer when nothing sounds.
-fn rests(keys: &[Unison], awake: Keys, at: usize) -> bool {
+fn rests(keys: &[Unison], awake: Places, at: usize) -> bool {
     !keys[at].answers()
         || awake
             .places()
@@ -236,7 +219,7 @@ impl<C: Clock> Machine for Strings<C> {
             ((force, lean), force)
         });
         self.board = match left - 1 {
-            0 if self.body.trim() < STILL && self.awake == Keys::NONE => {
+            0 if self.body.trim() < STILL && self.awake == Places::NONE => {
                 self.body.silence();
                 Board::Rests
             }
@@ -262,7 +245,7 @@ impl<C> Reset for Strings<C> {
         for strings in &mut self.keys {
             strings.reset(&mut self.bank);
         }
-        self.awake = Keys::NONE;
+        self.awake = Places::NONE;
         self.hands = [Hand::REST; Finger::COUNT];
         self.whole = Whole::REST;
         self.force.reset();

@@ -31,12 +31,21 @@ impl Key {
     }
 }
 
-/// One of the sixteen hands that a string can hear: a channel of MIDI has one.
+/// One of the hands that a string can hear: each channel of four MIDI keyboards has one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Finger(u8);
 
 impl Finger {
-    pub const COUNT: usize = 16;
+    pub const COUNT: usize = 64;
+    pub const ALL: [Self; Self::COUNT] = {
+        let mut all = [Self(0); Self::COUNT];
+        let mut n = 0;
+        while n < all.len() {
+            all[n].0 = n as u8;
+            n += 1;
+        }
+        all
+    };
 
     #[must_use]
     pub fn new(finger: u8) -> Option<Self> {
@@ -47,6 +56,11 @@ impl Finger {
     pub fn index(self) -> usize {
         usize::from(self.0)
     }
+}
+
+/// The number in `[least, most]` that is nearest to `x`, which is `least` for what is no number.
+fn within(x: f32, least: f32, most: f32) -> f32 {
+    if x > least { x.min(most) } else { least }
 }
 
 /// A part of a whole, in `[0, 1]`.
@@ -60,6 +74,12 @@ impl Share {
     #[must_use]
     pub fn new(share: f32) -> Option<Self> {
         (0.0..=1.0).contains(&share).then_some(Self(share))
+    }
+
+    /// The share that comes nearest to `share`.
+    #[must_use]
+    pub fn nearest(share: f32) -> Self {
+        Self(within(share, 0.0, 1.0))
     }
 
     #[must_use]
@@ -79,6 +99,15 @@ impl Speed {
     pub fn new(metres_a_second: f32) -> Option<Self> {
         (metres_a_second > 0.0 && metres_a_second <= Self::GREATEST)
             .then_some(Self(metres_a_second))
+    }
+
+    /// The speed that a computer-controlled grand gives the hammer for a MIDI velocity: `velocity = 52 + 25 log2(speed)`, from 0.24 to 8
+    /// metres a second (Goebl and Bresin, J. Acoust. Soc. Am. 114, 2003, note 11, for a Bösendorfer SE).
+    #[must_use]
+    pub fn midi(velocity: u8) -> Self {
+        // The same on every machine, which a logarithm of the system's library is not.
+        let speed = crate::math::power(2.0, (f64::from(velocity.min(127)) - 52.0) / 25.0);
+        Self((speed as f32).min(Self::GREATEST))
     }
 
     #[must_use]
@@ -109,60 +138,66 @@ impl Bend {
         (by.abs() <= Self::GREATEST).then_some(Self(by))
     }
 
+    /// The bend that comes nearest to `by` semitones.
+    #[must_use]
+    pub fn nearest(by: f32) -> Self {
+        Self(within(by, -Self::GREATEST, Self::GREATEST))
+    }
+
     #[must_use]
     pub fn get(self) -> f32 {
         self.0
     }
 }
 
-/// A place on a string, as a part of its length from the end that is near the keys.
+/// Where on its string a finger lies: from the end that is near the keys, at -1, over the place that the hammer strikes, at 0,
+/// to the middle of the string, at 1.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Place(f32);
 
 impl Place {
-    /// Nearer to the end no finger fits, and the half is the middle.
-    pub const RANGE: std::ops::RangeInclusive<f32> = 0.02..=0.5;
+    pub const HAMMER: Self = Self(0.0);
 
     #[must_use]
-    pub fn new(part: f32) -> Option<Self> {
-        Self::RANGE.contains(&part).then_some(Self(part))
+    pub fn new(place: f32) -> Option<Self> {
+        (-1.0..=1.0).contains(&place).then_some(Self(place))
+    }
+
+    /// The place that comes nearest to `place`.
+    #[must_use]
+    pub fn nearest(place: f32) -> Self {
+        Self(within(place, -1.0, 1.0))
     }
 
     #[must_use]
     pub fn get(self) -> f32 {
         self.0
     }
-}
-
-/// Where a finger lies on the string that it holds.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Touch {
-    /// Where the maker of the instrument put the hammer.
-    Hammer,
-    At(Place),
 }
 
 /// What happens at one sample. `Bend`, `Press` and `Slide` are remembered for the finger, also while it holds nothing.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Event {
-    /// The damper leaves the strings of `key`, and `finger` holds them from now on, also when another one did.
+    /// The damper leaves the strings of `key`, and they hear `finger` from now on, also when others hold the key too.
     Down {
         key: Key,
         finger: Finger,
         hammer: Hammer,
     },
-    /// The finger leaves the key. `slowness` is how much longer than at once the damper takes to fall, up to a tenth of a second.
+    /// The finger leaves the key. When another one holds it still, the strings hear that one. When none does, `slowness` is how much longer than at once the damper takes to fall, up to a tenth of a second.
     Up {
         key: Key,
         finger: Finger,
         slowness: Share,
     },
+    /// The finger leaves all keys that it holds, at once.
+    LetGo(Finger),
     /// The tension of the strings that the finger holds.
     Bend { finger: Finger, by: Bend },
     /// How deep the finger presses after the strike: the weight and the speed of a bow.
     Press { finger: Finger, depth: Share },
     /// The place where the finger's bow rubs and its next hammer strikes.
-    Slide { finger: Finger, to: Touch },
+    Slide { finger: Finger, to: Place },
     /// The tension of all strings.
     BendAll(Bend),
     /// How far the pedal lifts the dampers.

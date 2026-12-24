@@ -20,6 +20,10 @@ impl Clock for Typing {}
 pub struct Capture;
 impl Clock for Capture {}
 
+/// The keyboards' clock: a tick for each of their messages.
+pub struct Hands;
+impl Clock for Hands {}
+
 /// The audio clock at 48 kHz: the sound card's output callback, or a test or a measurement that stands in for it.
 pub struct Card;
 impl Clock for Card {}

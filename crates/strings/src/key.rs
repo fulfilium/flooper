@@ -4,35 +4,36 @@ use std::ops::Range;
 
 use crate::bank::{Bank, Course, Factors, LOOK, PIECE, Pose};
 use crate::contact::{Bow, Flight, Head};
-use crate::event::{Bend, Finger, Key, Share, Speed, Touch};
+use crate::event::{Bend, Finger, Key, Place, Share, Speed};
 use crate::math::exp;
+use crate::places::Places;
 use crate::scale::strung;
 
-/// Whose hand, if any, the strings hear.
+/// Which fingers hold the key, and which of them the strings hear.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Held {
+enum Held {
     Free,
-    By(Finger),
+    By { heard: Finger, others: Places },
 }
 
 /// What a finger does to the strings that it holds, now or later.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Hand {
     pub bend: Bend,
     pub depth: Share,
-    pub touch: Touch,
+    pub place: Place,
 }
 
 impl Hand {
     pub const REST: Self = Self {
         bend: Bend::NONE,
         depth: Share::NONE,
-        touch: Touch::Hammer,
+        place: Place::HAMMER,
     };
 }
 
 /// What reaches all strings.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Whole {
     pub bend: Bend,
     pub pedal: Share,
@@ -78,6 +79,9 @@ const QUIET: f32 = 3.0e-7;
 /// The seconds in which all but `1/e` of the way to a bend or a place is gone, and the distance that is gone at once.
 const SETTLES: f64 = 0.0019;
 const NEAR: f32 = 1.0e-3;
+/// The ends of the way of a finger, as parts of the length: nearer to the end none fits.
+const END: f32 = 0.02;
+const MIDDLE: f32 = 0.5;
 /// The seconds in which a damper falls when the pedal or the finger leaves at once, and how many more when the finger leaves
 /// slowly. It rises in one piece: a key lifts it before its hammer lands.
 const FALLS: (f32, f32) = (0.01, 0.1);
@@ -87,7 +91,7 @@ pub struct Unison {
     courses: Vec<Course>,
     groups: Range<usize>,
     head: Head,
-    /// Where the hammer strikes when no finger lies elsewhere.
+    /// Where the hammer strikes when no finger lies elsewhere, as a part of the length.
     struck: f32,
     /// How much of a damper lies on the strings when nothing holds it: one, or none where there is no damper.
     damper: f32,
@@ -157,7 +161,7 @@ impl Unison {
         self.rub = Rub::Off;
         self.falls = self.fast;
         self.level = Level::Quiet;
-        self.ask(Whole::REST, Touch::Hammer);
+        self.ask(Whole::REST, Place::HAMMER);
         self.place(bank);
         bank.silence(self.groups.clone());
     }
@@ -171,22 +175,25 @@ impl Unison {
         self.give = bank.touch(&self.courses, self.pose.place);
     }
 
-    fn ask(&mut self, whole: Whole, touch: Touch) {
+    fn ask(&mut self, whole: Whole, place: Place) {
+        let place = place.get();
+        let to = if place < 0.0 {
+            self.struck - END
+        } else {
+            MIDDLE - self.struck
+        };
         self.asked = Pose {
             bend: self.bend + whole.bend.get(),
             damper: match self.held {
                 Held::Free => self.damper * (1.0 - whole.pedal.get()),
-                Held::By(_) => 0.0,
+                Held::By { .. } => 0.0,
             },
-            place: match touch {
-                Touch::Hammer => self.struck,
-                Touch::At(place) => place.get(),
-            },
+            place: self.struck + to * place,
         };
     }
 
-    pub fn held(&self) -> Held {
-        self.held
+    pub fn hears(&self, finger: Finger) -> bool {
+        matches!(self.held, Held::By { heard, .. } if heard == finger)
     }
 
     pub fn level(&self) -> Level {
@@ -207,9 +214,20 @@ impl Unison {
         matches!(self.hammer, Hammer::Flies(_)) || matches!(self.rub, Rub::On(_))
     }
 
-    /// `finger` takes the strings.
+    /// `finger` takes the key, also from others.
     pub fn down(&mut self, finger: Finger, hand: Hand, whole: Whole) {
-        self.held = Held::By(finger);
+        let mut others = match self.held {
+            Held::Free => Places::NONE,
+            Held::By { heard, mut others } => {
+                others.add(heard.index());
+                others
+            }
+        };
+        others.remove(finger.index());
+        self.held = Held::By {
+            heard: finger,
+            others,
+        };
         self.hear(hand, whole);
     }
 
@@ -218,15 +236,30 @@ impl Unison {
         self.level = Level::Sounds;
     }
 
-    /// The finger that holds the strings leaves them.
-    pub fn up(&mut self, slowness: Share, whole: Whole) {
+    /// `finger` leaves the key, if it held it. The strings hear another one that does, whose hand is in `hands`.
+    pub fn up(&mut self, finger: Finger, slowness: Share, hands: &[Hand], whole: Whole) {
+        let Held::By { heard, mut others } = self.held else {
+            return;
+        };
+        if heard != finger {
+            others.remove(finger.index());
+            self.held = Held::By { heard, others };
+            return;
+        }
+        if let Some(next) = others.places().next() {
+            others.remove(next);
+            let heard = Finger::ALL[next];
+            self.held = Held::By { heard, others };
+            self.hear(hands[next], whole);
+            return;
+        }
         self.held = Held::Free;
         self.rub = Rub::Off;
         self.lift(whole);
         self.falls = self.fast * FALLS.0 / (FALLS.0 + FALLS.1 * slowness.get());
     }
 
-    /// The finger that holds the strings is now `hand`.
+    /// The finger that the strings hear is now `hand`.
     pub fn hear(&mut self, hand: Hand, whole: Whole) {
         self.bend = hand.bend.get();
         self.rub = if hand.depth == Share::NONE {
@@ -235,13 +268,13 @@ impl Unison {
             self.level = Level::Sounds;
             Rub::On(Bow::new(hand.depth))
         };
-        self.ask(whole, hand.touch);
+        self.ask(whole, hand.place);
     }
 
     /// The pedal or the bend of all is now `whole`.
     pub fn lift(&mut self, whole: Whole) {
         let before = self.asked;
-        self.ask(whole, Touch::Hammer);
+        self.ask(whole, Place::HAMMER);
         self.asked.place = before.place;
         if self.asked.damper > before.damper {
             self.falls = self.fast;

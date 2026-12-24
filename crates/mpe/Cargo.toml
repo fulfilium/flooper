@@ -1,0 +1,14 @@
+[package]
+name = "mpe"
+description = "MIDI from a keyboard whose keys each bend, press and slide: bytes in, what each hand does out"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

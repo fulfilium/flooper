@@ -15,6 +15,7 @@ mod script {
 
     use clocked::Crosses;
     use flooper::heard::Said;
+    use flooper::keyboard::Told;
     use flooper::log::{Rate, Sample};
     use flooper::ring::Ring;
     use prosopon::Device;
@@ -68,6 +69,42 @@ mod script {
             self.0.0.ring().hand(Sample(at as u64))
         }
     }
+
+    /// [`flooper::keyboard::Keyboards`] for the page's script, by the names that the browser gives the ports. What it answers is a
+    /// list of [`Told`], as they cross to the audio thread.
+    #[wasm_bindgen]
+    #[derive(Default)]
+    pub struct Keyboards(flooper::keyboard::Keyboards<String>);
+
+    fn crossing(told: impl Iterator<Item = Told>) -> Vec<u8> {
+        let bytes = told.flat_map(|told| {
+            let mut bytes = [0; Told::LEN];
+            told.depart(&mut bytes);
+            bytes
+        });
+        bytes.collect()
+    }
+
+    #[wasm_bindgen]
+    impl Keyboards {
+        #[wasm_bindgen(constructor)]
+        pub fn new() -> Keyboards {
+            Keyboards::default()
+        }
+
+        pub fn plug(&mut self, port: String, name: &str) {
+            self.0.plug(port, name);
+        }
+
+        pub fn read(&mut self, port: &str, bytes: &[u8]) -> Vec<u8> {
+            crossing(self.0.read(&port.to_owned(), bytes))
+        }
+
+        pub fn unplug(&mut self, port: &str) -> Vec<u8> {
+            crossing(self.0.unplug(&port.to_owned()).into_iter())
+        }
+    }
+
     /// [`crate::kept::Copy`] for the page's script. What it answers is a thing with its name, for the device.
     #[wasm_bindgen]
     #[derive(Default)]
