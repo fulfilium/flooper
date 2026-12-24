@@ -8,7 +8,7 @@
 # beside it, in a new directory. $PROSOPON_E2E_SHOTS names where the pictures go. The microphone is a file.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-(($#)) || set -- stepped strings play
+(($#)) || set -- stepped strings keyboards play
 
 tree="$(mktemp -d "${TMPDIR:-/tmp}/flooper-scene.XXXXXX")"
 mkdir "$tree/site"
@@ -25,6 +25,8 @@ cargo run --locked --quiet -p flooper --example stepped "$tree/site/stepped"
 cargo run --locked --quiet --release -p strings --example wav "$tree/site/strings"
 cargo build --locked --quiet --profile wasm-release --target wasm32-unknown-unknown -p strings --example browser
 cp target/wasm32-unknown-unknown/wasm-release/examples/browser.wasm "$tree/site/strings/"
+# The keyboards' part of the page's script. The page does not ask for them yet.
+esbuild web/page/keyboards.ts --bundle --format=esm --external:./flooper.js --log-level=warning --outfile="$tree/site/keyboards.js"
 export FLOOPER_SITE="$tree/site"
 
 scenes=("${@/#/$tree/e2e/}")

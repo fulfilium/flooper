@@ -14,6 +14,7 @@ crate-type = ["cdylib", "rlib"]
 clocked.workspace = true
 components.workspace = true
 flooper.workspace = true
+mpe.workspace = true
 prodrome_json.workspace = true
 prosopon.workspace = true
 serde.workspace = true

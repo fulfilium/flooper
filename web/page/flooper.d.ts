@@ -18,6 +18,15 @@ export class Watch {
   hand(at: number): number | undefined
 }
 
+/** What one MIDI keyboard says, in bytes that mean the same whatever its maker chose. */
+export class Keyboard {
+  constructor(name: string)
+  /** The messages that end in `bytes`; nothing when they are not for the strings. */
+  read(bytes: Uint8Array): Uint8Array
+  /** What it says when nobody plays it. */
+  static rest(): Uint8Array
+}
+
 /** A loop on its way to the device. What it answers is a thing with its name, as JSON. */
 export class Copy {
   constructor()

@@ -70,6 +70,32 @@ mod script {
             self.0.ring().hand(Sample(at as u64))
         }
     }
+
+    /// [`flooper::keyboard::Keyboard`] for the page's script.
+    #[wasm_bindgen]
+    pub struct Keyboard(flooper::keyboard::Keyboard);
+
+    #[wasm_bindgen]
+    impl Keyboard {
+        #[wasm_bindgen(constructor)]
+        pub fn new(name: &str) -> Keyboard {
+            Keyboard(flooper::keyboard::Keyboard::named(name))
+        }
+
+        /// The messages that end in `bytes`, as bytes that say the same whatever the keyboard is.
+        pub fn read(&mut self, bytes: &[u8]) -> Vec<u8> {
+            let messages = bytes.iter().filter_map(|&byte| self.0.read(byte));
+            messages.flat_map(mpe::Message::bytes).collect()
+        }
+
+        /// What it says when nobody plays it.
+        pub fn rest() -> Vec<u8> {
+            mpe::Message::rest()
+                .flat_map(mpe::Message::bytes)
+                .collect()
+        }
+    }
+
     /// [`crate::kept::Copy`] for the page's script. What it answers is a thing with its name, for the device.
     #[wasm_bindgen]
     #[derive(Default)]
