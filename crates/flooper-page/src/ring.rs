@@ -5,7 +5,7 @@
 use std::num::NonZeroUsize;
 
 use flooper::log::{Late, Phase, Pressed, Sample, TAPE};
-use flooper::sound::{Reading, position};
+use flooper::sound::{Reading, position, turned};
 use flooper::taking::since;
 
 /// The bars of the ring.
@@ -155,15 +155,13 @@ impl Ring {
 
     /// How far round the loop is what sounds at `now`; nothing where nothing sounds. A loop that is being recorded is
     /// always at its end, which is its start.
-    // A loop is far below 2^52 samples.
-    #[allow(clippy::cast_precision_loss)]
     #[must_use]
     pub fn hand(&self, now: Sample) -> Option<f64> {
         match self.phase.by(now) {
             Phase::Empty(_) | Phase::Stopped { .. } => None,
             Phase::Recording { .. } => Some(0.0),
             Phase::Playing { from, len } | Phase::Overdubbing { from, len, .. } => {
-                Some(position(from, len, now) as f64 / len.get() as f64)
+                Some(turned(from, len, now))
             }
         }
     }

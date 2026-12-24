@@ -135,6 +135,14 @@ pub fn position(from: Sample, len: NonZeroUsize, at: Sample) -> usize {
     (at.since(from) % len.get() as u64) as usize
 }
 
+/// How far round the loop that place is, from 0 to 1.
+// A loop is far below 2^52 samples.
+#[allow(clippy::cast_precision_loss)]
+#[must_use]
+pub fn turned(from: Sample, len: NonZeroUsize, at: Sample) -> f64 {
+    position(from, len, at) as f64 / len.get() as f64
+}
+
 /// The loop that sounds in `phase`: the sample from which it plays, and its length.
 fn sounds(phase: Phase) -> Option<(Sample, NonZeroUsize)> {
     match phase {

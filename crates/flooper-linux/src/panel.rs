@@ -5,7 +5,7 @@
 use clocked::{Latest, Machine, Queue, Read, Tick, Write};
 use flooper::heard::{Heard, Said};
 use flooper::log::{Log, Phase, Press, Pressed, Sample, Session, TAPE};
-use flooper::sound::{DECAY, Order, PRESSES, Reading, position};
+use flooper::sound::{DECAY, Order, PRESSES, Reading, turned};
 use scene::{Canvas, Item, Memo, Place, Point, Rect, Scene, Time};
 
 use crate::clocks::Frame;
@@ -49,12 +49,12 @@ pub fn meter(reading: Reading, now: Sample) -> f32 {
 
 /// The play head at `now`, as a fraction: of the loop while it sounds, of the tape while recording, and at the start
 /// when there is nothing to play.
-#[allow(clippy::cast_precision_loss)]
+#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
 #[must_use]
 pub fn head(phase: Phase, now: Sample) -> f32 {
     match phase.by(now) {
         Phase::Playing { from, len } | Phase::Overdubbing { from, len, .. } => {
-            position(from, len, now) as f32 / len.get() as f32
+            turned(from, len, now) as f32
         }
         Phase::Recording { from } => now.since(from) as f32 / TAPE as f32,
         Phase::Empty(_) | Phase::Stopped { .. } => 0.0,
