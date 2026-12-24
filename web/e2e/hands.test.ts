@@ -211,6 +211,10 @@ scene("the letters play by their places, and nothing is heard of them with the m
   await page.press(" ")
   await says("Recording")
   assert.equal(await page.evaluate("document.querySelector('.plays [role=option]')"), null, "the choice is there while something is recorded")
+  // A recording has a tenth of a second at least: a "Stop" that comes sooner is a slip, and what was begun goes on.
+  await page.key("Down", "a")
+  await pass(300)
+  await page.key("Up", "a")
   await press("Stop")
   await choose("Microphone")
   await page.waitFor("document.querySelector('.keys') === null")
