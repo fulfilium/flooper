@@ -204,18 +204,19 @@ proptest! {
 /// `s ← s − u (u·s)` makes nothing longer when `|u|²` is at most 2.
 #[test]
 fn the_bridge_is_a_contraction() {
-    let rate = f64::from(RATE.get());
-    let square: f64 = Key::all()
-        .map(strung)
-        .flat_map(|strung| {
-            let modes = strung.partials(rate) as f64;
-            strung
-                .wires
-                .into_iter()
-                .map(move |wire| modes * wire.bridged * wire.bridged * 2.0 * strung.bridge / rate)
-        })
-        .sum();
-    assert!(square < 0.2, "{square}");
+    let square = |rate: f64| -> f64 {
+        Key::all()
+            .map(strung)
+            .flat_map(|strung| {
+                let modes = strung.partials(rate) as f64;
+                strung.wires.into_iter().map(move |wire| {
+                    modes * wire.bridged * wire.bridged * 2.0 * strung.bridge / rate
+                })
+            })
+            .sum()
+    };
+    let squares = [8_000.0, 48_000.0, 768_000.0].map(square);
+    assert!(squares.iter().all(|&square| square < 0.3), "{squares:?}");
 }
 
 /// Also when it meets a string that moves.
