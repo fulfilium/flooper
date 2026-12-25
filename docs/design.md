@@ -448,7 +448,7 @@ The Linux window shows the page's picture. This part was written before its code
 face  : (Phase, Instrument) → Face    the word, the sign, the look, and what stands in each of the four places to press
 ring  : (decisions, readings) → bars and a hand, at a sample
 page   = HTML   ∘ (face, ring)        window = Scene ∘ (face, ring)
-press  = face(phase) at a place       so one place gives one press in both
+press  = face at a place              so one place gives one press in both
 ```
 
 **The types**, all in `crates/flooper`, which knows no browser and no window:
@@ -461,7 +461,7 @@ press  = face(phase) at a place       so one place gives one press in both
   what is the port's: bytes in, news out.
 
 **The hypothesis, tested on paper.** Before the sound begins, the page has a stage of its own (`Stage::Silent`), with words for a loop that the device kept. Those words are
-`Face::of(phase.reopened())`, so that is no second list. Three things stop a complete union, and each is a type:
+`Face::of(phase.reopened(), Microphone)`, so that is no second list. Three things stop a complete union, and each is a type:
 
 | What | What stops it |
 |---|---|
@@ -482,7 +482,7 @@ second buffer, so a frame allocates nothing.
 - *Pages as pixels belong in `typeset`*, as a feature, beside pages as SVG. The compiler, its fonts and its files are there and private, so an application would have to write the whole world again.
 - *The `scene::Typeset` over it stays here.* What a content's document is, and what to do with one that does not compile, are the application's. That is twenty lines, and `typeset` does not have to know `scene`.
 
-**The five questions.** *`Face`.* Meaning: a function of the phase. Already there: yes, inside `looping`, mixed with HTML. Law: `page = HTML ∘ face`; the page's pictures do not change. By construction: the window has no word of its own to get wrong.
+**The five questions.** *`Face`.* Meaning: a function of the phase and of what the person plays. Already there: yes, inside `looping`, mixed with HTML. Law: `page = HTML ∘ face`; the page's pictures do not change. By construction: the window has no word of its own to get wrong, but for what is missing on Linux alone: a sequencer, or a microphone when it starts.
 Goes: `STOPPED` and the match in `silent`, `label`, `name` and `BUTTONS` in `panel.rs`. *`Spot`.* Meaning: a place where one can press. Already there: as the page's `corner`, `layer` and `stop`.
 Law: a key and a pointer on one spot are one press. By construction: a press comes only out of `Face::at`, so what does not stand there cannot be pressed. Goes: seven letters that each named a decision, whether or not it was offered.
 *`Fault`.* Already there: as four of the page's `Trouble`. Goes: a line on the standard error that nobody read.

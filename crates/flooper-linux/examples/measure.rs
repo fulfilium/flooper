@@ -58,6 +58,12 @@ fn sleep_until(due: Instant) {
     }
 }
 
+/// How long the card plays a block.
+#[allow(clippy::cast_precision_loss)]
+fn lasts() -> Duration {
+    Duration::from_secs_f64(BLOCK as f64 / f64::from(Card::RATE))
+}
+
 fn tone(n: u64) -> f32 {
     #[allow(clippy::cast_precision_loss)]
     let seconds = (n % 480_000) as f32 / 48_000.0;
@@ -139,8 +145,7 @@ fn audio_side(
     let mut sounded = Vec::new();
     let mut out = [0.0_f32; BLOCK];
     let samples_a_block = BLOCK as u64;
-    #[allow(clippy::cast_precision_loss)]
-    let lasts = Duration::from_secs_f64(BLOCK as f64 / f64::from(Card::RATE));
+    let lasts = lasts();
     let (mut block, mut allocations, mut late, mut compute) = (0_u64, 0, 0_u64, Duration::ZERO);
     loop {
         #[allow(clippy::cast_precision_loss)]
@@ -220,8 +225,8 @@ fn frames(mut took: Vec<Duration>) {
 }
 
 /// The blocks of a layer, ten seconds long, that `plays` gives over a loop as long as the tape, and how long each took. All strings are
-/// struck as it begins and ring in the pedal. After three seconds fifteen fingers bend and bow them, each a hundred times a second and more, and after
-/// eight the pedal comes up and all dampers fall. With the microphone nobody hears it.
+/// struck as it begins and ring in the pedal. After three seconds the fifteen fingers that still hold a key bend and bow, each a hundred times a second and more, and after
+/// eight they and the pedal come up and all dampers fall. With the microphone nobody hears it.
 fn layer(plays: Instrument) -> Vec<Duration> {
     const BLOCKS: u16 = 1_875;
     let mut driver = Driver::new(STRUNG, 0);
@@ -252,8 +257,8 @@ fn layer(plays: Instrument) -> Vec<Duration> {
                 .into_iter()
                 .chain((21..109).flat_map(|note| [0x91 + note % 15, note, 127]))
                 .collect(),
-            // The keys are up, and the pedal holds the strings.
-            10 => (21..109)
+            // Fifteen keys stay down, one for each finger, and the pedal holds the other strings.
+            10 => (36..109)
                 .flat_map(|note| [0x81 + note % 15, note, 64])
                 .collect(),
             560..1_500 => {
@@ -262,7 +267,10 @@ fn layer(plays: Instrument) -> Vec<Duration> {
                     .flat_map(|finger| [0xE1 + finger, way, 60 + way % 8, 0xD1 + finger, way])
                     .collect()
             }
-            1_500 => vec![0xB0, 64, 0],
+            1_500 => (21..36)
+                .flat_map(|note| [0x81 + note % 15, note, 64])
+                .chain([0xB0, 64, 0])
+                .collect(),
             _ => Vec::new(),
         };
         for told in keyboards.read(&(), &bytes) {
@@ -292,8 +300,9 @@ fn layers(plays: Instrument) {
         let mut sorted: Vec<(Duration, usize)> = took.iter().copied().zip(0..).collect();
         sorted.sort_unstable();
         let (worst, block) = sorted[sorted.len() - 1];
+        let late = took.iter().filter(|&&took| took > lasts()).count();
         println!(
-            "  {name}: {} µs in the middle, {} µs for 999 of 1000, {} µs the longest, which was block {block}",
+            "  {name}: {} µs in the middle, {} µs for 999 of 1000, {} µs the longest, which was block {block}; {late} took longer than they last",
             sorted[sorted.len() / 2].0.as_micros(),
             sorted[(sorted.len() - 1) * 999 / 1_000].0.as_micros(),
             worst.as_micros(),

@@ -40,7 +40,7 @@ nix run .#linux
 
 opens a window with the page's picture, and a press in it does what the same press does on the page. Choose "Strings" to play them from the MIDI keyboards that are plugged in, or will be; the window has no keys of its own. It is dark when the desktop is.
 The space bar and Enter press the disc, `S` presses "Stop", `U` the button at the left and `C` the one in the corner, and the arrows to the left and to the right choose what you play; escape quits. A loop
-is at most a minute long, and is gone when the window closes. The window does not know how late your sound card is, so a layer comes round late by as much. The program takes the default sound card, which must give 32-bit floats at 48 kHz. Without a microphone there it plays the strings alone. When it closes, it prints how many decisions its log has and the blocks that missed their deadline.
+is at most a minute long, and is gone when the window closes. The window does not know how late your sound card is, so a layer comes round late by as much. The program takes the default sound card, which must give 32-bit floats at 48 kHz. Without a microphone there it says so, and the strings still play. When it closes, it prints how many decisions its log has and the blocks that missed their deadline.
 
 ## Measure it
 

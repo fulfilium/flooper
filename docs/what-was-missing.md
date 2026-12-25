@@ -497,7 +497,7 @@ A few lines each, once it was known.
 
 - **Wanted:** the name of a keyboard in the window, which the program learns while it runs.
 - **Looked:** `scene::Typeset`: `type Content: Copy + Hash + Send`. A `String` or an `Arc<str>` is not `Copy`. All other words of the window are written in the program.
-- **Did:** `Midi::of` leaks the sentence, some tens of bytes each time that a keyboard comes or goes.
+- **Did:** `Midi::of` leaks the sentence, some tens of bytes each time that a keyboard that plays comes or goes.
 - **Would serve:** `Clone` in the place of `Copy`. The memo knows a layer by the hash of its content, and an `Arc<str>` clones without a piece of the heap, so a frame still allocates nothing.
 
 ## The keys that play the strings

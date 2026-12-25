@@ -24,7 +24,7 @@ The disc, "Undo", "Stop" and "Clear" do to a layer of strings what they do to an
 
 **The choice is not there** while something is recorded, for a recording is made of one thing; while the clicks are played, for the strings would be heard among them; and while the browser asks for the microphone at the first press on the disc, which is answered first. Its room stays, so that nothing moves.
 
-**A keyboard that is plugged in while "Microphone" is chosen** does nothing. The audio thread is told what is chosen, and drops what the keyboards say then. What a keyboard had set before, its zones and how far its bends reach, stays. What it sets meanwhile is not heard.
+**A keyboard that is plugged in while "Microphone" is chosen** does nothing. The audio thread is told what is chosen, and the strings hear no hand then. What a keyboard sets counts all the same, before and meanwhile: its zones, how far its bends reach, and a pedal that is down when "Strings" is chosen. A key that was struck meanwhile sounds when it is struck again.
 
 **While the browser holds the sound**, as a phone does when it is locked, all fingers let go and nothing is told. When it runs again, what is pressed from then on sounds. A key that is touched wakes it, and is not heard itself.
 
@@ -134,21 +134,21 @@ The Linux window has one size, that of a phone, and all its states have one layo
 | Recorded, added, come round, undone, stopped, cleared | As with the microphone. While something is recorded the choice is gone and its room stays, and the line of the keyboards stands |
 | Back to "Microphone" | The hands let go, and the strings die away |
 | The sound is held up | "The sound is held up, and this press was not taken." "Wait until it plays, then press again." What was chosen stays |
-| The system has no sequencer | "No way to a MIDI keyboard here." "Load the kernel’s module snd-seq, then start flooper again." |
+| The system has no sequencer | "No way to a MIDI keyboard here." "Load the module snd-seq and start again, or see the terminal." |
 | No microphone answers | "No microphone answers." "Plug one in and start flooper again, or choose “Strings”." It stands while "Microphone" is chosen |
 
 Linux asks for no permission, so there is no state for one, and `Midi` of the window has no case for it.
 
 **The window has no keys to click, and no letters that play.** Letters would share the board with `S`, `U` and `C`, so one press would mean two things by what is chosen. A key to click plays one note at one strength. The window is for a person with a keyboard, and its line says the one thing to do. The arrows to the left and to the right choose, since every other thing in the window can be pressed from the board too.
 
-**What it costs.** `--example measure` records a layer of ten seconds over a loop that fills the tape, in blocks of 256 samples, which last 5,333 µs. All 88 strings are struck in the first block and ring in the pedal; then fifteen fingers bend and bow them; then the pedal comes up. On the machine of the table above, in µs for a block, each block at its best of three runs:
+**What it costs.** `--example measure` records a layer of ten seconds over a loop that fills the tape, in blocks of 256 samples, which last 5,333 µs. All 88 strings are struck in the first block and ring in the pedal. Fifteen fingers hold a key each, and after three seconds they bend and bow their strings, all of them in every block. Then they and the pedal come up. In µs for a block, each block at its best of three runs, in five such measurements:
 
 | A layer of | middle | 99.9th | longest |
 |---|---|---|---|
-| the microphone, as before | 12 | 637 | 642 |
-| the strings | 1249 | 2196 | 3624 |
+| the microphone, as before | 13 | 628 to 657 | 646 to 659 |
+| the strings | 1946 to 2624 | 3393 to 3746 | 3653 to 5113 |
 
-The longest is the first, in which 88 hammers strike at one sample. The machine does other things too: in six single runs the longest of the strings was between 3576 and 7622 µs, and the one of 7622 would have been a gap. Nothing in a block allocates (`the_audio_thread_allocates_nothing`).
+The longest is mostly the first, in which 88 hammers strike at one sample. In one run and not at the best of three, up to 21 of the 1,875 blocks took longer than they last, and the longest took 10,478. The machine is a virtual one that others share, and this is at its edge. It is harder than two hands can play. Nothing in a block allocates (`the_audio_thread_allocates_nothing`).
 
 | | By day | By night |
 |---|---|---|
