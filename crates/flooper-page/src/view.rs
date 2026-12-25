@@ -1,20 +1,23 @@
 //! What a person sees: the loop as a ring around one disc, whose word says what is and whose sign shows what a press does;
 //! two places under it, for the last layer and for "Stop"; and a corner for what throws a loop away.
 //!
+//! Under them the person chooses what they play. The strings have their keys at the foot of the page.
+//!
 //! Every part stands in every state, so nothing moves under a finger. The disc and "Stop" act when the finger comes
 //! down, and the rest when it leaves.
 
-use components::{Disclosure, Go, Tone, button};
+use components::{Chosen, Disclosure, Go, Tone, button, choice};
 use flooper::face::{Act, Face, Look, PRIVATE, Sign};
-use flooper::log::{Last, Late, Loop, Phase, Rate, Source};
-use viewtree::Attr::{Data, Role};
+use flooper::log::{Instrument, Last, Late, Loop, Phase, Rate, Source};
+use viewtree::Attr::{AriaLabel, Data, Role};
 use viewtree::Shortcut::{Enter, Space};
 use viewtree::kit::para;
 use viewtree::node::{Handler, foreign};
 use viewtree::{Node, When, view};
 
 use crate::app::{
-    Browser, Clicks, Lack, Memory, Model, Msg, Place, Quiet, Sounding, Stage, Trouble,
+    Access, Browser, Clicks, Lack, Memory, Midi, Model, Msg, Octave, Place, Quiet, Sounding, Stage,
+    Trouble,
 };
 
 const KEPT: &str = "This device keeps your loop. No sound leaves it.";
@@ -37,12 +40,34 @@ struct Disc {
 /// What stands around the disc.
 #[derive(Default)]
 struct Around {
+    /// What the person plays, to be chosen.
+    choice: Option<Page>,
     corner: Option<Page>,
     layer: Option<Page>,
     stop: Option<Page>,
     trouble: Option<[&'static str; 2]>,
     say: Option<&'static str>,
     fold: Option<Page>,
+    strings: Option<Strings>,
+}
+
+/// What stands for the strings while they are played.
+struct Strings {
+    line: Page,
+    midi: Option<Page>,
+    octave: Octave,
+}
+
+fn chosen(plays: Instrument) -> Page {
+    choice(
+        "What you play",
+        &Chosen::Required(plays),
+        [
+            (Instrument::Microphone, "Microphone".into()),
+            (Instrument::Strings, "Strings".into()),
+        ],
+        |plays| Go::Act(Msg::Choose(*plays)),
+    )
 }
 
 pub fn page(model: &Model) -> Page {
@@ -115,6 +140,7 @@ fn silent(phase: Phase, quiet: Quiet) -> Page {
         press: Some((face.disc.words, Go::Act(Msg::Begin(face.disc.press)))),
     };
     let around = Around {
+        choice: Some(chosen(Instrument::Microphone)),
         corner: face.corner.map(begin),
         layer: face.layer.map(begin),
         ..Around::default()
@@ -151,24 +177,65 @@ fn silent(phase: Phase, quiet: Quiet) -> Page {
             (disc, around, PRIVATE)
         }
         Quiet::Without(lack) => {
-            let trouble = match lack {
-                Lack::Refused => [
-                    "The browser does not let this page use the microphone.",
-                    "Allow it beside the page’s address, then press again.",
-                ],
-                Lack::Missing => [
-                    "No microphone answers.",
-                    "Plug one in, or close the program that uses it, then press again.",
-                ],
-            };
             let around = Around {
-                trouble: Some(trouble),
+                trouble: Some(deaf(lack)),
                 ..around
             };
             (disc, around, PRIVATE)
         }
+        // The sound begins in a moment, and until then there is nothing to press.
+        Quiet::Strings => {
+            let around = Around {
+                choice: Some(chosen(Instrument::Strings)),
+                ..Around::default()
+            };
+            (
+                Disc {
+                    press: None,
+                    ..disc
+                },
+                around,
+                PRIVATE,
+            )
+        }
     };
     drawn(disc, around, foot)
+}
+
+const NO_WAY: &str = "The browser does not let this page use the microphone.";
+const NO_ANSWER: &str = "No microphone answers.";
+
+/// Why there is no microphone for a recording, and one thing to do.
+fn deaf(lack: Lack) -> [&'static str; 2] {
+    match lack {
+        Lack::Refused => [
+            NO_WAY,
+            "Allow it beside the page’s address, then press again.",
+        ],
+        Lack::Missing => [
+            NO_ANSWER,
+            "Plug one in, or close the program that uses it, then press again.",
+        ],
+    }
+}
+
+/// The same while the strings are played.
+fn deaf_beside(lack: Lack) -> [&'static str; 2] {
+    match lack {
+        Lack::Refused => [
+            NO_WAY,
+            "Allow it beside the page’s address, then choose “Microphone” again.",
+        ],
+        Lack::Missing => [
+            NO_ANSWER,
+            "Plug one in, or close the program that uses it, then choose “Microphone” again.",
+        ],
+    }
+}
+
+/// What is, and one thing to do.
+fn notice([what, then]: [&str; 2]) -> Page {
+    view! { P [view! { Strong [what] }, then] }
 }
 
 fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
@@ -180,11 +247,16 @@ fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
         press,
     } = disc;
     let press = press.map(|(words, go)| Tone::Quiet.keyed(&[Space, Enter], words, go));
-    let trouble = around
-        .trouble
-        .map(|[what, then]| view! { P [view! { Strong [what] }, then] });
+    let trouble = around.trouble.map(notice);
     let say = around.say.map(|words| para("say", words));
-    view! { Div "looper" {Role => "main", Data("look") => look} [
+    let (plays, line, keys) = match around.strings {
+        Some(strings) => {
+            let line = view! { Div "line" [view! { Div {Role => "status"} [strings.line] }, strings.midi] };
+            ("strings", Some(line), Some(keys(strings.octave)))
+        }
+        None => ("microphone", None, None),
+    };
+    view! { Div "looper" {Role => "main", Data("look") => look, Data("plays") => plays} [
         view! { Div "corner" [around.corner] },
         view! { Div "face" [
             view! { Div "ring" [ring] },
@@ -195,11 +267,133 @@ fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
             ] },
         ] },
         view! { Div "places" [view! { Div "place" [around.layer] }, view! { Div "place" [around.stop] }] },
+        view! { Div "plays" [around.choice] },
         view! { Div "trouble" {Role => "status"} [trouble] },
         say,
         around.fold,
+        line,
+        keys,
         para("foot", foot),
     ] }
+}
+
+/// The keys from a C on: how many half tones over it, and the letter that plays it, by its place on an English keyboard.
+const WHITE: [(u8, &str); 9] = [
+    (0, "A"),
+    (2, "S"),
+    (4, "D"),
+    (5, "F"),
+    (7, "G"),
+    (9, "H"),
+    (11, "J"),
+    (12, "K"),
+    (14, "L"),
+];
+
+/// Those between two white keys, and nothing where there is none.
+const BLACK: [Option<(u8, &str)>; 8] = [
+    Some((1, "W")),
+    Some((3, "E")),
+    None,
+    Some((6, "T")),
+    Some((8, "Y")),
+    Some((10, "U")),
+    None,
+    Some((13, "O")),
+];
+
+/// The page's own keys, which `hands.ts` plays by what stands here. At the foot of the page they never move.
+fn keys(octave: Octave) -> Page {
+    let key = |(over, letter): (u8, &'static str)| {
+        let name = (over % 12 == 0).then(|| {
+            let name = format!("C{}", octave.number() + over / 12);
+            view! { Span "name" [name] }
+        });
+        let note = (octave.first() + over).to_string();
+        view! { Div "key" {Data("note") => note, Data("letter") => letter} [view! { Span "letter" [letter] }, name] }
+    };
+    let white: Vec<Page> = WHITE.into_iter().map(key).collect();
+    let black: Vec<Page> = BLACK
+        .into_iter()
+        .map(|black| view! { Div "between" [black.map(key)] })
+        .collect();
+    // They act as the finger comes down, as every finger does then: another one may hold a key. At the end of the octaves they
+    // stay, or the key that pressed one would press the disc next.
+    let lower = button(
+        "Lower",
+        Go::Press(When::Down, Handler::new((), |(), _| Msg::Lower)),
+    );
+    let higher = button(
+        "Higher",
+        Go::Press(When::Down, Handler::new((), |(), _| Msg::Higher)),
+    );
+    view! { Div "hands" [
+        view! { Div "octaves" [lower, higher] },
+        view! { Div "keys" {Role => "group", AriaLabel => "Keys"} [
+            view! { Div "white" [white] },
+            view! { Div "black" [black] },
+        ] },
+    ] }
+}
+
+/// The most keyboards that play at once, beside the page's own keys.
+const MOST: usize = flooper::keyboard::Line::COUNT - 1;
+
+/// What plays the strings, and what else could.
+fn strings(sounding: &Sounding) -> Strings {
+    let ask = || button("Use a MIDI keyboard", Go::Act(Msg::Midi));
+    let touch = || {
+        view! { P ["Touch the keys", view! { Span "letters" [", or play the letters A to L"] }, "."] }
+    };
+    let (line, midi) = match &sounding.midi {
+        Midi::NotAsked => (touch(), Some(ask())),
+        Midi::Asked => (
+            view! { P ["The browser asks for your MIDI keyboards."] },
+            None,
+        ),
+        Midi::Without(Lack::Refused) => (
+            notice([
+                "The browser does not let this page use MIDI keyboards.",
+                "Allow them beside the page’s address, then press again.",
+            ]),
+            Some(ask()),
+        ),
+        Midi::Without(Lack::Missing) => (
+            notice([
+                "This browser has no way to a MIDI keyboard.",
+                "The keys here play, and another browser may have one.",
+            ]),
+            None,
+        ),
+        Midi::Heard(names) => (view! { P [heard(names)] }, None),
+    };
+    let line = match (sounding.browser, sounding.access) {
+        (Browser::Holds, _) => view! { P ["The sound sleeps. Touch a key to wake it."] },
+        (Browser::Runs, Access::Asked) => {
+            view! { P ["The browser asks for the microphone. The strings play until you allow it."] }
+        }
+        (Browser::Runs, Access::NotAsked | Access::There | Access::Gone) => line,
+    };
+    Strings {
+        line,
+        midi,
+        octave: sounding.octave,
+    }
+}
+
+fn heard(names: &[String]) -> String {
+    match names {
+        [] => "Plug a MIDI keyboard in, and it plays.".to_owned(),
+        [name] => format!("{name} plays."),
+        [names @ .., last] => {
+            let full = if names.len() + 1 == MOST {
+                " No more can play at once."
+            } else {
+                ""
+            };
+            format!("{} and {last} play.{full}", names.join(", "))
+        }
+    }
 }
 
 fn act(when: When, Act { words, press }: Act) -> Page {
@@ -231,7 +425,10 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
             || vec![late(sounding, looped, clicks)],
         )
     };
+    let plays = sounding.session.plays();
     let fold = match phase {
+        // It is about the microphone.
+        _ if plays == Instrument::Strings => None,
         Phase::Stopped(looped) => Some(fold(looped, clicks(sounding))),
         // The clicks would play into the loop.
         Phase::Playing { looped, .. } if looped.last == Last::Layer => {
@@ -242,14 +439,21 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
         | Phase::Playing { .. }
         | Phase::Overdubbing { .. } => None,
     };
+    // A recording is made of one thing, and the clicks are measured in silence.
+    let choice = (!phase.records() && sounding.clicks != Clicks::Playing).then(|| chosen(plays));
+    let (say, strings) = match plays {
+        Instrument::Microphone => (face.say, None),
+        Instrument::Strings => (None, Some(strings(sounding))),
+    };
     let around = Around {
+        choice,
         corner: face.corner.map(|corner| act(When::Release, corner)),
         layer: face.layer.map(|layer| act(When::Release, layer)),
         stop: face.stop.map(|stop| act(when, stop)),
-        trouble: said(sounding.trouble, phase, sounding.place)
-            .or_else(|| lacks(phase, sounding.place)),
-        say: face.say,
+        trouble: said(sounding, phase).or_else(|| lacks(phase, sounding.place)),
+        say,
         fold,
+        strings,
     };
     let foot = match phase {
         Phase::Stopped(_) | Phase::Playing { .. } if sounding.place == Place::Kept => KEPT,
@@ -288,19 +492,22 @@ fn lacks(phase: Phase, place: Place) -> Option<[&'static str; 2]> {
 }
 
 /// What went wrong, and one thing to do.
-fn said(trouble: Trouble, phase: Phase, place: Place) -> Option<[&'static str; 2]> {
-    match trouble {
+fn said(sounding: &Sounding, phase: Phase) -> Option<[&'static str; 2]> {
+    if (sounding.session.plays(), sounding.access) == (Instrument::Microphone, Access::Gone) {
+        return Some(unplugged(phase, sounding.place));
+    }
+    match sounding.trouble {
         Trouble::Nothing => None,
         Trouble::Sound(fault) => Some(fault.says()),
         Trouble::Held => Some([
             "The sound was stopped while this page was away.",
             "Press to play.",
         ]),
-        Trouble::Unplugged => Some(unplugged(phase, place)),
+        Trouble::Without(lack) => Some(deaf_beside(lack)),
     }
 }
 
-/// This stands for as long as the page is open, so it says where the loop is too. Only a page that is opened anew asks for the
+/// This stands for as long as the microphone is chosen, so it says where the loop is too. Only a page that is opened anew asks for the
 /// microphone again, and that costs a loop that is not kept.
 fn unplugged(phase: Phase, place: Place) -> [&'static str; 2] {
     const AWAY: &str = "The microphone went away.";

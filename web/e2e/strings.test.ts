@@ -3,6 +3,7 @@
 
 import assert from "node:assert/strict"
 import { built } from "./built"
+import { ORDER } from "./order"
 
 const { address, page, scene } = await built("strings")
 
@@ -64,16 +65,6 @@ scene("the strings make the same samples in the browser", async () => {
   })()`)
   console.log(`through Pool, a mode takes ${pooled.toFixed(2)} ns for a sample`)
 })
-
-const ORDER = `
-    const order = (at, press) => {
-      const bytes = new DataView(new ArrayBuffer(13))
-      bytes.setBigUint64(0, BigInt(at), true)
-      bytes.setUint8(8, press)
-      bytes.setUint32(9, 0xffffffff, true)
-      return new Uint8Array(bytes.buffer)
-    }
-    const [RECORD, OVERDUB, PLAY] = [0, 2, 3]`
 
 type Together = { readonly times: readonly number[]; readonly loud: number }
 

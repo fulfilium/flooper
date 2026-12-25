@@ -3,6 +3,7 @@
 
 use clocked::Crosses;
 use flooper::clicks::Found;
+use flooper::leak::Room;
 use flooper::log::Rate;
 use flooper::ring::Ring;
 use flooper::sound::{Order, Reading};
@@ -11,23 +12,34 @@ use prodrome_json::FromJson;
 use serde::Serialize;
 
 /// What the program is told between its own acts.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, FromJson)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, FromJson)]
 #[serde(tag = "type")]
 pub enum News {
     /// The browser had no sound ready in time.
     Gap,
-    /// The microphone hears the loop.
+    /// The microphone hears the loop from now on, and from now on it does not.
     Leaks,
+    Apart,
     /// The clicks were not heard.
     Unheard,
     /// The clicks came back this many samples late.
-    Late { samples: u32 },
+    Late {
+        samples: u32,
+    },
     /// The browser holds the sound, which stands at this sample.
-    Held { at: u64 },
+    Held {
+        at: u64,
+    },
+    /// The browser lets the sound run again.
+    Runs,
     /// The microphone went away.
     Unplugged,
     /// Another tab has kept a loop, and the device has no longer the one that this page kept.
     Elsewhere,
+    /// These MIDI keyboards are heard now, by the names that the system gives them.
+    Keyboards {
+        names: Vec<String>,
+    },
 }
 
 pub struct Watch(pub Core);
@@ -51,7 +63,12 @@ impl Watch {
         let Some(reading) = Reading::arrive(reading) else {
             return Vec::new();
         };
-        let clicked = (self.0.told().clicked.times != reading.clicked.times).then_some({
+        let before = self.0.told();
+        let room = (before.room != reading.room).then_some(match reading.room {
+            Room::Leaks => News::Leaks,
+            Room::Apart => News::Apart,
+        });
+        let clicked = (before.clicked.times != reading.clicked.times).then_some({
             match reading.clicked.found {
                 Found::Unheard => News::Unheard,
                 Found::Heard(late) => News::Late {
@@ -62,10 +79,10 @@ impl Watch {
         let faults = self.0.hear(reading, missed);
         let news = |fault| match fault {
             Fault::Gap => Some(News::Gap),
-            Fault::Leaks => Some(News::Leaks),
-            // The program finds these itself: one in the answer to an order, the other when it has no room for one.
-            Fault::Behind | Fault::HeldUp => None,
+            // `room` says the first, and its end. The program finds the others itself: one in the answer to an order, the
+            // other when it has no room for one.
+            Fault::Leaks | Fault::Behind | Fault::HeldUp => None,
         };
-        faults.filter_map(news).chain(clicked).collect()
+        faults.filter_map(news).chain(room).chain(clicked).collect()
     }
 }

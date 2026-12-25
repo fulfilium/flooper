@@ -4,6 +4,7 @@
 
 import assert from "node:assert/strict"
 import { built } from "./built"
+import { ORDER } from "./order"
 
 const { address, page, scene } = await built("stepped")
 
@@ -75,18 +76,12 @@ scene("what was heard of the strings comes round, and undo takes it out bit for 
   const judged = await page.evaluate<Judged>(`(async () => {
     ${PLAY}
     const LEN = 32000
-    const [RECORD, OVERDUB, PLAY, UNDO] = [0, 2, 3, 5]
-    // The sample, the press, and the strings, which are never late. It arrives two blocks after its sample at least.
-    const order = (at, press) => {
-      const bytes = new DataView(new ArrayBuffer(13))
-      bytes.setBigUint64(0, BigInt(at), true)
-      bytes.setUint8(8, press)
-      bytes.setUint32(9, 0xffffffff, true)
-      return { arrives: Math.ceil(at / 128 + 2) * 128, messages: [[...new Uint8Array(bytes.buffer)]] }
-    }
+    ${ORDER}
+    // It arrives two blocks after its sample at least.
+    const pressed = (at, press) => ({ arrives: Math.ceil(at / 128 + 2) * 128, messages: [[...order(at, press)]] })
     const says = (block, ...told) => ({ arrives: block * 128, messages: [{ told: [0, ...told] }] })
     const notes = [says(70, 0x91, 60, 100), says(200, 0x81, 60, 64), says(430, 0x92, 67, 110), says(560, 0x82, 67, 64)]
-    const presses = [order(8000, RECORD), order(40000, PLAY), order(50000, OVERDUB), order(82000, PLAY), order(120000, UNDO)]
+    const presses = [pressed(8000, RECORD), pressed(40000, PLAY), pressed(50000, OVERDUB), pressed(82000, PLAY), pressed(120000, UNDO)]
     const room = microphone.subarray(0, 170000)
     const alone = await played(room, notes)
     const out = await played(room, [...notes, ...presses])

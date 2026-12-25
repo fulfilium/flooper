@@ -26,6 +26,8 @@ body { margin: 0; }
 }
 .looper p { margin: 0; }
 
+.plays { width: min(100%, 22rem); min-height: 50px; margin-top: var(--s-apart); }
+
 .corner { align-self: stretch; display: flex; justify-content: start; min-height: 48px; }
 
 .face { display: grid; width: var(--face); height: var(--face); }
@@ -105,8 +107,78 @@ body { margin: 0; }
 /* The look has no property for the edge of a button: docs/what-was-missing.md, 43. */
 .place .prosopon-button, .corner .prosopon-button { border: 2px solid var(--edge); }
 
+/* The strings. The page is as high as the window, and its keys and buttons stand at the foot of it. The words that come and go
+   stand under the ring and take their room from it, so that nothing that is pressed moves under a finger. The framework keeps a line of one pixel after the page, and a page
+   that is higher than its window moves under a finger too. */
+[data-plays="strings"] { --foot: calc(var(--s-with) + env(safe-area-inset-bottom)); height: calc(100dvh - 1px); min-height: 30rem; padding-bottom: var(--foot); }
+[data-plays="strings"] .corner { position: absolute; top: var(--s-with); left: var(--s-apart); min-height: 0; }
+[data-plays="strings"] .face { order: -2; flex: 1 1 0; min-height: 7.5rem; width: 100%; container-type: size; place-items: center; }
+[data-plays="strings"] :is(.ring, .disc) { --u: calc(min(100cqw, 100cqh, 480px) / 400); }
+[data-plays="strings"] .ring { width: calc(400 * var(--u)); height: calc(400 * var(--u)); }
+[data-plays="strings"][data-look="ready"] .ring { width: calc(276 * var(--u)); height: calc(276 * var(--u)); margin: 0; }
+[data-plays="strings"] :is(.places, .plays, .line, .trouble, .hands, .foot) { flex: none; }
+[data-plays="strings"] :is(.trouble, .line) { order: -1; }
+[data-plays="strings"] .word { font-size: max(38 * var(--u), 18px); }
+[data-plays="strings"] .disc .prosopon-button { font-size: max(20 * var(--u), 12px); }
+[data-plays="strings"] .places { height: 48px; }
+[data-plays="strings"] :is(.plays, .trouble) { margin-top: var(--s-with); }
+[data-plays="strings"] .foot { margin-top: 0; padding-top: var(--s-with); }
+
+/* A disc that is this small has room for its words alone. */
+@container (max-height: 180px) {
+  [data-plays="strings"] .disc { justify-content: center; padding-top: 0; }
+  [data-plays="strings"] .sign { display: none; }
+  [data-plays="strings"] .word { margin: 0; }
+}
+/* In a low window a warning stands in the place of the words beside it. */
+@media (max-height: 780px) {
+  [data-plays="strings"] .trouble:not(:empty) ~ .line > [role="status"] { display: none; }
+  [data-plays="strings"] .trouble { font-size: 15px; }
+}
+@media (max-height: 600px) {
+  [data-plays="strings"] .foot { display: none; }
+}
+@media (orientation: portrait) and (max-height: 600px) {
+  [data-plays="strings"] .trouble:not(:empty) ~ .line { display: none; }
+}
+
+.line { display: flex; flex-flow: row wrap; align-items: center; justify-content: center; margin-top: var(--s-with); width: min(100%, 22rem); min-height: 48px; text-align: center; }
+.line strong { display: block; }
+.octaves { display: flex; justify-content: space-between; min-height: 44px; }
+
+/* The keys. A black one lies over the edge of two white ones, and the room beside it belongs to them. */
+.hands { width: min(100%, 40rem); touch-action: none; }
+.keys { position: relative; height: clamp(7rem, 20dvh, 11rem); cursor: pointer; }
+.white, .black { display: flex; height: 100%; }
+.white { gap: 2px; }
+.black { position: absolute; inset: 0 calc(100% / 18); height: 58%; pointer-events: none; }
+.between { flex: 1; display: grid; justify-items: center; }
+.between .key { width: 66%; pointer-events: auto; }
+.key {
+  --key: #fff;
+  --name: #22252a;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  align-items: center;
+  padding-bottom: 6px;
+  border: 1px solid var(--edge);
+  border-radius: 0 0 8px 8px;
+  background: var(--key);
+  color: var(--name);
+  font: var(--t-note);
+}
+.white .key { flex: 1; }
+.black .key { --key: #22252a; --name: #fff; }
+.key[data-down] { --key: var(--add); --name: var(--on-add); }
+
+/* Who has a mouse has letters. */
+@media not ((hover: hover) and (pointer: fine)) { .letter, .letters { display: none; } }
+
 /* A finger that plays does not scroll, zoom or select. */
-.places, .disc { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.places, .disc { touch-action: manipulation; }
+.places, .disc, .hands { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 
 .trouble, .say, .late { width: min(100%, 22rem); margin-top: var(--s-apart); box-sizing: border-box; font-size: 17px; }
 .trouble:empty { display: none; }
@@ -123,4 +195,12 @@ body { margin: 0; }
   .looper { --face: min(48vw, 100dvh - 2 * var(--s-with)); display: grid; grid-template-columns: var(--face) 1fr; justify-items: center; align-content: start; column-gap: var(--s-apart); }
   .face { grid-area: 1 / 1 / span 7; }
   .looper > :not(.face) { grid-column: 2; }
+  /* The keys have the whole width, and all else stands over them. */
+  [data-plays="strings"] { grid-template: 1fr auto auto auto / 52dvh 1fr 1fr; height: calc(100dvh - 1px); min-height: 0; }
+  [data-plays="strings"] .face { grid-area: 1 / 1 / span 3; width: 100%; height: 100%; }
+  [data-plays="strings"] .hands { grid-column: 1 / span 3; }
+  [data-plays="strings"] :is(.trouble, .line) { grid-column: 2 / span 2; align-self: center; }
+  [data-plays="strings"] .places { grid-area: 3 / 2; }
+  [data-plays="strings"] .plays { grid-area: 3 / 3; }
+  [data-plays="strings"] .trouble { width: 100%; }
 }

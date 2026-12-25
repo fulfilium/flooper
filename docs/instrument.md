@@ -1,16 +1,16 @@
 # The instrument in the looper
 
-How the strings of [`strings.md`](strings.md) get into the loop, and what a person sees of them. This note was written before the code. It comes in two pull requests: first the sound's way into the loop, then the page.
+How the strings of [`strings.md`](strings.md) get into the loop, and what a person sees of them. This note was written before the code. The sound's way into the loop came first, and then the page.
 
 ## What the person sees
 
-One choice stands under the disc: **Microphone** or **Strings**. It says what the person plays, so it says both what they hear of themselves and what the next recording is made of. The page opens on "Microphone", and is then the page of before.
-A press on "Strings" starts the sound, and asks for nothing. Under the choice stand the keys that a finger can touch, one line that says what plays, and a button for a keyboard.
-Everything above the choice stays: the disc, "Undo", "Stop" and "Clear" do to a layer of strings what they do to any layer.
+One choice stands under the disc: **Microphone** or **Strings**. It says what the person plays, so it says both what they hear of themselves and what the next recording is made of. The page opens on "Microphone", and is then the page of before with the choice in it.
+A press on "Strings" starts the sound, and asks for nothing. Then the page has, from the top: the disc, one line that says what plays, "Undo" and "Stop", the choice, and at the bottom the keys, with "Lower" and "Higher" over them. In a low window a warning takes the place of the words in that line, and on the smallest phones that of the whole line.
+The disc, "Undo", "Stop" and "Clear" do to a layer of strings what they do to any layer.
 
 | State | What the person reads |
 |---|---|
-| Nothing plugged in | "Touch the keys, or play the letters A to L." On a device without a keyboard of letters: "Touch the keys." And the button "Use a MIDI keyboard" |
+| Nothing plugged in | "Touch the keys, or play the letters A to L." On a device without a mouse, which has no letters either: "Touch the keys." And the button "Use a MIDI keyboard" |
 | Asked for permission | "The browser asks for your MIDI keyboards." The button is gone until it is answered; the keys play meanwhile |
 | Allowed, and none is there | "Plug a MIDI keyboard in, and it plays." |
 | Refused | "The browser does not let this page use MIDI keyboards." "Allow them beside the page’s address, then press again." The button stands |
@@ -18,14 +18,26 @@ Everything above the choice stays: the disc, "Undo", "Stop" and "Clear" do to a 
 | Playing | The key under the finger lights at once. With a keyboard: "Osmose plays.", by the name that the system gives it |
 | Recorded into the loop | "Recording" and "Adding" as before; the ring grows with what the strings give. When it comes round, it is what was heard |
 | Undone | The layer is gone from the ring and from the loop, and "Put it back" stands. What the fingers hold still sounds: it is not in the loop |
-| The microphone is refused | As before, and "Strings" can still be chosen. The strings need no microphone |
-| Back to "Microphone" | The fingers let go, and the strings die away as strings do. The first time, the browser asks for the microphone |
+| The microphone is refused | As before, and "Strings" can still be chosen. The strings need no microphone. Refused while they are chosen, it says to choose "Microphone" again |
+| The browser holds the sound | "The sound sleeps. Touch a key to wake it." |
+| Back to "Microphone" | The fingers let go, and the strings die away as strings do. The first time, the browser asks for the microphone; the strings play until it is allowed, and stay when it is not. When strings are recorded at that moment they stay too, and "Microphone" is chosen by one more press |
 
-While something is recorded, the choice is not there: a recording is made of one thing.
+**The choice is not there** while something is recorded, for a recording is made of one thing; while the clicks are played, for the strings would be heard among them; and while the browser asks for the microphone at the first press on the disc, which is answered first. Its room stays, so that nothing moves.
 
-**Which behaviour gets simpler:** the instrument works with no permission at all, and there is no volume, no mix and no "monitor" to set. **Which gets more complicated:** there is one more choice, and the page is longer when it is made.
+**A keyboard that is plugged in while "Microphone" is chosen** does nothing. The audio thread adds the strings to what goes out whatever is chosen, so the page tells it nothing then. What a keyboard had set before, its zones and how far its bends reach, stays. What it sets meanwhile is not heard.
 
-**The window on Linux** draws the page's picture. It does not get the choice in these two pull requests: it records the microphone, as before. The third brings it there, with the keyboards that ALSA already gives.
+**While the browser holds the sound**, as a phone does when it is locked, all fingers let go and nothing is told. When it runs again, what is pressed from then on sounds. A key that is touched wakes it, and is not heard itself.
+
+**The warning that the microphone hears the loop** does not stand while the strings are chosen: no layer brings the old ones with it then. When "Microphone" is chosen again and it still hears the loop, the warning comes.
+
+**Under a finger that plays**, the page does not scroll, zoom or select, and a finger that slides off the keys still holds its own. The keys and the buttons are pinned to the bottom of the window. The words that come and go, a warning too, stand under the ring and take their room from it, so nothing that is pressed moves. An upright window lower than 568 points has no room for all of it beside a warning, and scrolls then. Beside the keys are "Lower" and "Higher" alone.
+A finger that slides to a side bends its note, and one that slides up bows it. The nearer to the bottom of a key it lands, the harder it strikes.
+
+**The letters** are places and not signs: the row that begins with A on an English keyboard has the white keys, and the row above it the black ones. On a French keyboard the first of them is the letter Q.
+
+**Which behaviour gets simpler:** the instrument works with no permission at all, and there is no volume, no mix and no "monitor" to set. **Which gets more complicated:** there is one more choice, and the page is another one when it is made.
+
+**The window on Linux** draws the page's picture of before. It does not get the choice yet: it records the microphone. The next pull request brings it there, with the keyboards that ALSA already gives.
 
 ## What it means
 
@@ -63,8 +75,6 @@ On Linux `Beat` spends one block to make them even.
 
 **What the audio thread cannot take at once.** A page that was held up sends all that waited. The script of the audio thread keeps what is over the 256 that fit, in order, and gives it before the next block: a lost release would be a note that never ends. A decision waits for a permission (`clocked::Sends`), and a note does not: with none left the page would have to hold it, and the wait would only move.
 
-**For the page, from the sound's side.** While the browser holds the sound, the page tells nothing of the keyboards, and all fingers let go when that begins; else all that was pressed meanwhile would strike at once. And the warning that the microphone hears the loop is about layers of the microphone, so it does not stand while the strings are chosen.
-
 **What goes:** the field `late` in four types.
 
 ## What was measured
@@ -81,6 +91,31 @@ On Linux `Beat` spends one block to make them even.
 - **On the audio thread, in time**, with the same loop and layer, in four runs Chromium counted no sound that was not ready in the fourteen seconds. Before, without a loop, it had counted none in one run, and 19 in another. So the hard performance is at the edge of this machine. A phone was not tried.
 - With silence, a meter fell to the smallest number that a float has and stayed there, and each block cost 7 µs more for ever (natively, with a program that is not kept). It now falls to zero.
 
-## Files
+## The page
 
-The first pull request changes the looper's core, the browser's audio thread, their laws and the scenes that compare and time them. The second has the page: the choice, the keys, the letters, the keyboards' permission, and the pictures of the states above.
+- `web/page/hands.ts` hears the fingers, the letters and the MIDI keyboards, and tells the audio thread. The page's own keys are one keyboard more, so there is no second way into the instrument. It alone keeps the strings quiet while "Microphone" is chosen.
+- `web/page/sound.ts` opens with or without a microphone. One that is allowed later joins the sound that runs, and no loop is lost.
+- The program in `crates/flooper-page` knows what is chosen, what was answered and which octave is shown. It does not know which finger is down: a key lights in the script, at once.
+
+`scripts/scene.sh hands` plays the states on the built page of a phone. It takes the pictures below, and asserts that nothing that is pressed stands elsewhere from one to the next. It judges the sound by its samples.
+The scene of the warning that the microphone hears the loop is in `web/e2e/play.test.ts`.
+
+| | By day | By night |
+|---|---|---|
+| **Nothing plugged in** | <img src="page/strings-nothing-plugged-in-light.png" width="220"> | <img src="page/strings-nothing-plugged-in-dark.png" width="220"> |
+| **Asked for permission** | <img src="page/strings-midi-asked-light.png" width="220"> | <img src="page/strings-midi-asked-dark.png" width="220"> |
+| **Allowed, and none is there** | <img src="page/strings-midi-allowed-light.png" width="220"> | <img src="page/strings-midi-allowed-dark.png" width="220"> |
+| **Refused** | <img src="page/strings-midi-refused-light.png" width="220"> | <img src="page/strings-midi-refused-dark.png" width="220"> |
+| **No way to a keyboard here** | <img src="page/strings-midi-missing-light.png" width="220"> | <img src="page/strings-midi-missing-dark.png" width="220"> |
+| **Playing** | <img src="page/strings-playing-light.png" width="220"> | <img src="page/strings-playing-dark.png" width="220"> |
+| **With a keyboard** | <img src="page/strings-midi-plays-light.png" width="220"> | <img src="page/strings-midi-plays-dark.png" width="220"> |
+| **Recorded into the loop** | <img src="page/strings-recording-light.png" width="220"> | <img src="page/strings-recording-dark.png" width="220"> |
+| **A layer of strings on it** | <img src="page/strings-adding-light.png" width="220"> | <img src="page/strings-adding-dark.png" width="220"> |
+| **It comes round** | <img src="page/strings-with-a-layer-light.png" width="220"> | <img src="page/strings-with-a-layer-dark.png" width="220"> |
+| **Undone** | <img src="page/strings-undone-light.png" width="220"> | <img src="page/strings-undone-dark.png" width="220"> |
+| **The browser holds the sound** | <img src="page/strings-held-light.png" width="220"> | <img src="page/strings-held-dark.png" width="220"> |
+| **The microphone is refused** | <img src="page/strings-microphone-refused-light.png" width="220"> | <img src="page/strings-microphone-refused-dark.png" width="220"> |
+| **Back to "Microphone", asked** | <img src="page/strings-microphone-asked-light.png" width="220"> | <img src="page/strings-microphone-asked-dark.png" width="220"> |
+| **Refused there** | <img src="page/strings-microphone-refused-beside-light.png" width="220"> | <img src="page/strings-microphone-refused-beside-dark.png" width="220"> |
+| **Allowed** | <img src="page/strings-microphone-again-light.png" width="220"> | <img src="page/strings-microphone-again-dark.png" width="220"> |
+| **In a low window, on a small phone, and on its side** | <img src="page/strings-low.png" width="180"> <img src="page/strings-small.png" width="150"> | <img src="page/strings-side.png" width="360"> |
