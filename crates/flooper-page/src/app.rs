@@ -166,7 +166,7 @@ pub enum Msg {
     /// The device answered this ask to keep the loop.
     Placed(u32, Place),
     /// Move the last layer by ear to where it lies on a device that is this late, and take this device for one.
-    Move(Late),
+    Move(Late, Moment),
 }
 
 /// The audio clock as it began, and the sample heard when it did.
@@ -553,11 +553,9 @@ impl Program for Flooper {
                 sounding.placed(asked, place);
                 Vec::new()
             }),
-            Msg::Move(late) => {
+            Msg::Move(late, at) => {
                 let mut effects = model.sounding(|sounding| vec![sounding.set_late(late)]);
-                effects.push(Effect::Other(Own::Now {
-                    ask: Waits::with(Ask::Heard, Press::Move),
-                }));
+                effects.extend(Self::update(model, Msg::Press(Press::Move, at)));
                 effects
             }
         }

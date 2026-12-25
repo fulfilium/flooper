@@ -4,10 +4,11 @@
 //! Every part stands in every state, so nothing moves under a finger. The disc and "Stop" act when the finger comes
 //! down, and the rest when it leaves.
 
-use components::{Disclosure, Go, button};
+use components::{Disclosure, Go, Tone, button};
 use flooper::face::{Act, Face, Look, PRIVATE, Sign};
 use flooper::log::{Last, Late, Loop, Phase, Rate, Source};
 use viewtree::Attr::{Data, Role};
+use viewtree::Shortcut::{Enter, Space};
 use viewtree::kit::para;
 use viewtree::node::Handler;
 use viewtree::{Node, When, view};
@@ -162,7 +163,7 @@ fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
         word,
         press,
     } = disc;
-    let press = press.map(|(words, go)| button(words, go));
+    let press = press.map(|(words, go)| Tone::Quiet.keyed(&[Space, Enter], words, go));
     let trouble = around
         .trouble
         .map(|[what, then]| view! { P [view! { Strong [what] }, then] });
@@ -347,7 +348,7 @@ fn moves(rate: Rate, late: Late) -> Vec<Page> {
     let step = rate.hertz() / STEP;
     let to = |words, samples: u32| {
         let to = Late::clamped(samples);
-        (to != late).then(|| button(words, Go::Act(Msg::Move(to))))
+        (to != late).then(|| button(words, Go::Press(When::Release, Handler::new(to, Msg::Move))))
     };
     let earlier = to("Earlier", late.samples() + step);
     let later = to("Later", late.samples().saturating_sub(step));

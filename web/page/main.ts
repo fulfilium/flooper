@@ -7,11 +7,9 @@ import type { Sub } from "../wire/generated/prosopon"
 import type { Handle } from "../wire/generated/viewtree"
 import init, { type From, type Microphone, type News, type Own, FlooperPage } from "./flooper.js"
 import keeping from "./keeping"
-import keys from "./keys"
 import ring from "./ring"
 import sound from "./sound"
 
-keys.listen()
 let playing: sound.Sound | null = null
 let news = (_: News): void => {}
 const kept = await init({ module_or_path: new URL("./flooper_bg.wasm", import.meta.url) }).then(() =>
