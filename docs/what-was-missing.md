@@ -29,7 +29,7 @@ Of what is still open, in this order:
 
 1. **A runner that is told the device's sample**: 19.
 2. **A time that says whose it is**: 7.
-3. **A module and a script for a worklet, and a Linux program, from the flake**: 9 and 1.
+3. **The types of a worklet**: 9.
 4. **The script's types of a program's own effects, written by the build**: 40.
 5. **Columns for a product of many equal parts, and a run over a list of timed events**: 29 and 30, from the strings.
 
@@ -138,8 +138,8 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 | 11 | A part of that crate: a type beside each end, and a value that waited in two places. | Served |
 | 10 | `ring.ts`, 74 lines. | Half served |
 | 30 | A loop over the events beside `run`. | Open |
-| 9 | The build of the module, and a script of 67 lines that nothing checks. | Open |
-| 1 | The build of the Linux program, and `crane` as an input. | Open |
+| 9 | The build of the module, and a script of 67 lines that nothing checks. | Half served |
+| 1 | The build of the Linux program, and `crane` as an input. | Served |
 | 13 | Paths and status numbers in place of types, on both sides. | Served |
 | 17 | The same for what comes in. | Served |
 | 28 | `keys.ts`, 16 lines. | Served |
@@ -213,6 +213,8 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
   on a module that has none of it. The worklet's script is plain JavaScript, which nothing checks. The page compiles the module and
   hands it to the worklet, which has no `fetch` and no `TextDecoder`.
 - **Would serve:** `wasmOf { bindgen = false; }`, `pageOf { scripts = [ "main.ts" "worklet.ts" ] }`, and the worklet's few types in the framework.
+- **Served** by Prosopon #147 in part: `lib.bareWasmOf` builds the module, and the build in this flake is gone. `pageOf` bundles a `worklet.ts` beside `main.ts`.
+  What is left is the types: the framework's `web/tsconfig.json` has the types of a page and none of an audio thread, so `worklet.js` is still plain JavaScript that nothing checks.
 
 ### 1. The flake builds a page for an outside application, and no program
 
@@ -222,6 +224,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Did:** took `crane` as an input that follows Prosopon's, and wrote the build again in this flake.
 - **Would serve:** `lib.${system}.programOf { crate, src, buildInputs, libraries }`, where `libraries` are the ones that a
   program opens when it starts.
+- **Served** by Prosopon #147: `lib.programOf`. The looper's build and its `crane` input are gone.
 
 ### 13. A page with effects of its own has to dress them as posts
 
@@ -336,6 +339,7 @@ A few lines each, once it was known.
 - **Did:** copied lalia's, which was itself made from Prosopon's, with the steps of the workflow around the matrix. This is
   the third copy.
 - **Would serve:** `apps.check` in Prosopon's flake, which reads the matrix of the repository that it is run in.
+- **Served** by Prosopon #147: `lib.check`. `nix run .#check` takes the place of `scripts/check.sh`.
 
 ### 2. The revision of the Prodrome has to be copied by eye
 
@@ -345,6 +349,7 @@ A few lines each, once it was known.
   a type that does not match itself.
 - **Would serve:** Prosopon exports the crate (`pub use prodrome` in `prosopon-store`, say), so that an application names one
   revision.
+- **Served** by Prosopon #147: `prosopon-prodrome` and `prosopon-prodrome-json` export the Prodrome, and `Cargo.toml` names one revision.
 
 ### 8. No law says that a block may be cut anywhere
 

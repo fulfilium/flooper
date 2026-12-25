@@ -72,7 +72,7 @@ plays the strings on Linux from the MIDI keyboards that are plugged in, or will 
 ## Check it
 
 ```
-scripts/check.sh
+nix run .#check
 ```
 
 runs what CI runs: format, clippy, the tests with the looper's laws, the build of the Linux program, the build of the page, and
@@ -101,7 +101,7 @@ No metronome, no effects, no several tracks, no tempo, no sharing, no export and
 | `web/page` | The page's script: the microphone, the audio clock and the worklet, the MIDI keyboards, what the device keeps, and the picture of the ring. |
 | `web/e2e` | The scenes that a browser plays; `scripts/scene.sh` runs them. |
 | `crates/flooper-linux` | The Linux program: the window, which shows the page's picture, and the sound card. |
-| `scripts/check.sh` | Runs what CI runs. |
+| `nix run .#check` | Runs what CI runs. |
 | [`docs/design.md`](docs/design.md) | What a looper means, and what a person sees. |
 | [`docs/strings.md`](docs/strings.md) | What the strings mean, why they are a bank of modes, and what was measured. |
 | [`docs/keyboards.md`](docs/keyboards.md) | How a MIDI keyboard plays the strings, in the browser and on Linux. |

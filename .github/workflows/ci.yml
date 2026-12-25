@@ -18,7 +18,7 @@ env:
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
-  # Each part needs nothing from another. scripts/check.sh reads this list, so it is written once. `keep` names the Nix
+  # Each part needs nothing from another. `nix run .#check` reads this list, so it is written once. `keep` names the Nix
   # builds of a part that the default branch saves.
   part:
     name: ${{ matrix.name }}
