@@ -6,6 +6,7 @@
 use std::process::ExitCode;
 
 use flooper::log::Run;
+use flooper_linux::panel::Microphone;
 use flooper_linux::still::Typst;
 use flooper_linux::wire::{Wired, wired};
 use flooper_linux::{device, window};
@@ -33,8 +34,15 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let microphone = match &streams.input {
+        Ok(_) => Microphone::There,
+        Err(error) => {
+            eprintln!("flooper: {error}");
+            Microphone::Missing
+        }
+    };
     let deadlines = streams.deadlines.clone();
-    let runs = window::run(panel, typesetter, hands, deadlines.clone());
+    let runs = window::run(panel, typesetter, microphone, hands, deadlines.clone());
     drop(streams);
     println!(
         "{} blocks, {} missed their deadline, the longest took {:?}",

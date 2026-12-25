@@ -17,7 +17,7 @@ use flooper::sound::{MIC, Sound};
 use flooper_linux::canvas::Screen;
 use flooper_linux::clocks::{Capture, Card, Deadlines, Frame};
 use flooper_linux::keyboards::Midi;
-use flooper_linux::panel::{Given, Panel, Target, Touch};
+use flooper_linux::panel::{Given, Microphone, Panel, Target, Touch};
 use flooper_linux::paper::{Light, Paper};
 use flooper_linux::still::{Part, Still, Typesetter, Typst, beside};
 use flooper_linux::wire::{Wired, wired};
@@ -108,6 +108,7 @@ fn window_side(
             now,
             touch,
             paper,
+            microphone: Microphone::There,
             keyboards,
             missed: 0,
         };

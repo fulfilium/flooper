@@ -51,7 +51,8 @@ pub enum Error {
 /// The two streams, running while this is held.
 pub struct Streams {
     _output: Stream,
-    _input: Stream,
+    /// The microphone, or why there is none.
+    pub input: Result<Stream, Error>,
     pub deadlines: Arc<Deadlines>,
 }
 
@@ -82,8 +83,8 @@ fn configuration(
         .ok_or(Error::NoStream(way))
 }
 
-/// Starts the looper on the default output device and its microphone on the default input device. `beat` is told when each block
-/// begins.
+/// Starts the looper on the default output device and its microphone on the default input device. The strings need no
+/// microphone, so the looper runs without one. `beat` is told when each block begins.
 pub fn open(
     mut sound: Sound<Card>,
     mic: Write<Capture, Queue<f32, MIC>>,
@@ -126,7 +127,7 @@ pub fn open(
     output.play()?;
     Ok(Streams {
         _output: output,
-        _input: listen(mic)?,
+        input: listen(mic),
         deadlines,
     })
 }

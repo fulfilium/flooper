@@ -84,6 +84,19 @@ impl Target {
     }
 }
 
+/// How the window and the microphone stand, for as long as the program runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Microphone {
+    There,
+    Missing,
+}
+
+/// Who plays to a microphone that is not there reads this.
+const NO_MICROPHONE: [&str; 2] = [
+    "No microphone answers.",
+    "Plug one in and start flooper again, or choose “Strings”.",
+];
+
 /// Who is on a system that has no way to MIDI keyboards reads this.
 const NO_KEYBOARDS: [&str; 2] = [
     "No way to a MIDI keyboard here.",
@@ -241,6 +254,7 @@ pub struct Given {
     pub now: Time<Frame>,
     pub touch: Option<Touch>,
     pub paper: Paper,
+    pub microphone: Microphone,
     pub keyboards: Midi,
     /// How many blocks missed their deadline.
     pub missed: u32,
@@ -327,12 +341,19 @@ impl Panel {
     }
 
     /// What stands under the choice: what went wrong, or who plays the strings, or what the face says.
-    fn says(&self, keyboards: Midi) -> Part {
-        match (self.fault, self.session.plays(), keyboards) {
-            (Some(fault), ..) => Part::Notice(fault.says()),
-            (None, Instrument::Microphone, _) => self.face.say.map_or(Part::Nothing, Part::Say),
-            (None, Instrument::Strings, Midi::Heard(words)) => Part::Plays(words),
-            (None, Instrument::Strings, Midi::Missing) => Part::Notice(NO_KEYBOARDS),
+    fn says(&self, given: &Given) -> Part {
+        let fault = self.fault.map(Fault::says);
+        match (self.session.plays(), given.microphone, given.keyboards) {
+            // This stands for as long as the microphone is chosen.
+            (Instrument::Microphone, Microphone::Missing, _) => Part::Notice(NO_MICROPHONE),
+            (Instrument::Microphone, Microphone::There, _) => {
+                let say = self.face.say.map_or(Part::Nothing, Part::Say);
+                fault.map_or(say, Part::Notice)
+            }
+            (Instrument::Strings, _, Midi::Heard(words)) => {
+                fault.map_or(Part::Plays(words), Part::Notice)
+            }
+            (Instrument::Strings, _, Midi::Missing) => Part::Notice(fault.unwrap_or(NO_KEYBOARDS)),
         }
     }
 }
@@ -367,7 +388,7 @@ impl Machine for Panel {
             Some(does) => self.press(t, now, does),
         };
         self.face = Face::of(self.session.phase(now), self.session.plays());
-        let says = self.says(given.keyboards);
+        let says = self.says(&given);
         draw(
             &mut self.scene,
             self.face,

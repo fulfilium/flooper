@@ -20,7 +20,7 @@ use crate::canvas::Screen;
 use crate::clocks::{Deadlines, Frame};
 use crate::keyboards::{Ends, Midi, listen};
 use crate::light;
-use crate::panel::{Given, Panel, Target, Touch};
+use crate::panel::{Given, Microphone, Panel, Target, Touch};
 use crate::paper::{Light, Paper, SIZE};
 use crate::still::{Typesetter, beside};
 use flooper::face::Spot;
@@ -90,6 +90,7 @@ struct App {
     /// Wakes the typesetter.
     typeset: SyncSender<()>,
     light: Light,
+    microphone: Microphone,
     keyboards: Midi,
     frames: Runner<Frame>,
     deadlines: Arc<Deadlines>,
@@ -112,6 +113,7 @@ impl App {
             ),
             touch,
             paper,
+            microphone: self.microphone,
             keyboards: self.keyboards,
             missed: self.deadlines.missed(),
         };
@@ -241,6 +243,7 @@ impl ApplicationHandler<Told> for App {
 pub fn run(
     panel: Panel,
     typesetter: Typesetter,
+    microphone: Microphone,
     hands: Ends,
     deadlines: Arc<Deadlines>,
 ) -> Result<Vec<Run>, winit::error::EventLoopError> {
@@ -257,6 +260,7 @@ pub fn run(
         panel,
         typeset: beside(typesetter),
         light: Light::Day,
+        microphone,
         keyboards: Midi::of(&Keyboards::default()),
         frames: Runner::new(Frame),
         deadlines,
