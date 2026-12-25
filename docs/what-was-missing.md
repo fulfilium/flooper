@@ -197,7 +197,6 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Would serve:** `Item::Fill` with a `Frame`, as a group has it, and a `Canvas` over a browser's 2D context.
 - **Served** by Prosopon #131 in its first half, for the Linux window: `Item::Fill { to, rect, round, rgba }`, with the law that it is a group that holds the plain
   fill. It takes an `Affine`, because a fill holds no point, and it has round corners, because the hand has a round end.
-  "The same scene on a canvas" in [`design.md`](design.md) says what the second half would take.
 - **Served** by Prosopon #155 in its second half: `Scene::fills` and `canvas.parts`. `ring.ts` is gone, and `Ring::draw` draws the ring of the window and of the page. 41 says what the looper does beside it.
 
 ### 30. Input that is rare has to be there at each tick

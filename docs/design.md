@@ -532,6 +532,9 @@ four colours that the style gives, and paints the numbers that come back: twelve
 The library's pictures hold still for a person who asked for less motion, until their props change. The hand says where the loop is and the bars grow with what is heard, so the ring goes on for that person too, as it did:
 `moving` in `web/page/main.ts` changes the part's props at each frame.
 
+*What it costs in each frame.* The script of one frame took 0.4 ms in the middle and 0.5 ms for the slowest twentieth when `ring.ts` drew it. It takes 0.6 ms and 0.8 to 0.9 ms now. That is headless Chromium without a
+graphics card, over 12 seconds of play with a layer, twice each. A frame has 16.7 ms, and 720 were drawn in the 12 seconds both times. On a phone nobody has measured it.
+
 ### What came out otherwise
 
 - **A press on the place, not on the words.** For as long as a button's new words are typeset, a frame or two, it shows the old ones. What it does is already what the face says.
