@@ -151,7 +151,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 | 42 | A rule that names the library's class for a button, to make its target the whole disc. | Served |
 | 43 | The same, to give the other buttons an edge. | Served |
 | 41 | Some 20 lines that keep the ring moving. | Served |
-| 47 | Two lines of style, so that a screen reader meets the state word once. | Open |
+| 47 | Three lines of style, so that a screen reader meets the state word once. | Open |
 
 ### 29. A product of many equal parts has one representation
 
@@ -328,8 +328,9 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Wanted:** the disc's word in the drawing for the eye, and in a status outside it for a screen reader, once.
 - **Looked:** `viewtree::Attr` has `Role`, `AriaLabel` and `Hidden`, which hides from the eye too, and no `aria-hidden`. A drawing that is a button is
   named by `Shows::drawn`, but its text is still in the browser's accessibility tree, and where there is nothing to press the drawing is no button.
-- **Did:** the style draws the word, with no words as its alternative: `content: attr(data-word) / ""`.
-- **Would serve:** `Attr::AriaHidden`.
+- **Did:** the style draws the word, with no words as its alternative: `content: attr(data-word) / ""`. The status that is only heard is a
+  rule of ours, `.heard`, the same as the library's own `.unseen`, which no part draws for a page.
+- **Would serve:** `Attr::AriaHidden`, and a part for words that are only heard.
 
 ## What cost a look into the source
 
