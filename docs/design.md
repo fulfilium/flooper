@@ -121,9 +121,9 @@ the ring: a behaviour, sampled at each frame  ◀── Latest ── a reading,
    move the map, when a person puts on wireless headphones for example. The map never goes back: a later moment never gets an
    earlier sample. If it did, a "Stop" could stand before its "Record". And no sample is heard before it is made: when a phone
    holds the sound, the page's clock goes on, and a map without this bound puts the next press that much in the future. The
-   samples are the looper's own: its sample 0 is the first that it made, and the browser's clock runs for some 40 ms before
+   samples are the looper's own: its sample 0 is the browser's at the moment when the worklet made it, and the browser's clock runs for some 40 ms before
    that. The worklet says at which of the browser's samples it began, and the map takes that off. Chromium may leave out
-   some blocks just after, and its clock goes on. The looper makes those blocks for nobody, with a silent microphone, so its samples stay the browser's. Where a browser gives no
+   some blocks just after, and its clock goes on. The worklet says the browser's sample before each block too, and `Runner::catch_up` makes the blocks between for nobody, with a silent microphone, so the looper's samples stay the browser's. Where a browser gives no
    `getOutputTimestamp`, the sample is the context's `currentTime` less its `outputLatency`, asked at the moment of the press.
 
 **The one general piece is a buffer across a port.** `clocked` has the buffers and a browser has message ports. A port keeps

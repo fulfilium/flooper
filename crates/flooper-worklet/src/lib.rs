@@ -1,9 +1,9 @@
 //! The looper as the module of a browser's audio thread, which `web/page/worklet.js` calls. The module has one looper. It
 //! imports nothing, so the scope of an audio worklet, which has few of a page's functions, can hold it.
 //!
-//! The script calls [`open`] first, with the rate of the browser's clock. It writes an order into [`message`] and calls [`arrive`], or what a
-//! keyboard says, for which there is [`room`], and calls [`hear`]. For a block it writes the microphone into
-//! [`samples`], calls [`block`], which answers how many orders were taken, and reads the output from the same place.
+//! The script calls [`open`] first, with the rate of the browser's clock and its sample. It writes an order into [`message`] and calls [`arrive`], or what a
+//! keyboard says, for which there is [`room`], and calls [`hear`]. For a block it calls [`catch_up`] before
+//! it calls `hear`, writes the microphone into [`samples`], calls [`block`], which answers how many orders were taken, and reads the output from the same place.
 //! [`reading`] leaves a reading in `message`. A loop that the device kept is laid on the tapes, a [`piece`] at a time, before the
 //! first block, and [`reopen`] stands on it; the pieces are read from the same places when the tapes are [`whole`].
 
@@ -33,9 +33,9 @@ pub struct Looper {
 
 impl Looper {
     #[must_use]
-    pub fn new(rate: Rate) -> Self {
+    pub fn new(rate: Rate, at: u64) -> Self {
         Self {
-            driver: Driver::new(rate),
+            driver: Driver::starting(rate, at),
             samples: [0.0; BLOCK],
             message: [0; MESSAGE],
         }
@@ -49,11 +49,6 @@ impl Looper {
     /// Whether the message was what a keyboard says, and there was room for it.
     pub fn hear(&mut self) -> bool {
         Told::arrive(&self.message[..Told::LEN]).is_some_and(|told| self.driver.hear(told).is_ok())
-    }
-
-    /// A block that the browser's clock counted and nobody asked for.
-    pub fn miss(&mut self) {
-        self.driver.miss(BLOCK);
     }
 
     /// Makes a block, and answers how many orders were taken since the start.
@@ -85,10 +80,11 @@ fn looper<T>(then: impl FnOnce(&mut Looper) -> T) -> T {
     LOOPER.with_borrow_mut(|looper| then(looper.as_mut().expect("the script opened the looper")))
 }
 
-/// Makes the looper of a clock with `rate` samples a second, and says whether it is one that a card or a headset has.
+/// Makes the looper of a clock with `rate` samples a second, and says whether it is one that a card or a headset has. The
+/// looper's sample 0 is the browser's sample `at`.
 #[unsafe(no_mangle)]
-pub extern "C" fn open(rate: u32) -> bool {
-    let made = Rate::new(rate).map(Looper::new);
+pub extern "C" fn open(rate: u32, at: u64) -> bool {
+    let made = Rate::new(rate).map(|rate| Looper::new(rate, at));
     LOOPER.with_borrow_mut(|looper| {
         *looper = made;
         looper.is_some()
@@ -179,10 +175,10 @@ pub extern "C" fn reopen() -> bool {
     looper(Looper::reopen)
 }
 
-/// Lets a block pass that the browser did not ask for.
+/// Lets the blocks pass that the browser left out before its sample `at`, where the next one begins.
 #[unsafe(no_mangle)]
-pub extern "C" fn miss() {
-    looper(Looper::miss);
+pub extern "C" fn catch_up(at: u64) {
+    looper(|looper| looper.driver.catch_up(at));
 }
 
 #[cfg(test)]
@@ -199,7 +195,7 @@ mod tests {
     /// No block allocates, also when it takes decisions that are a second late, and no reading does.
     #[test]
     fn a_block_allocates_nothing() {
-        let mut looper = Looper::new(Rate::new(48_000).expect("a rate"));
+        let mut looper = Looper::new(Rate::new(48_000).expect("a rate"), 0);
         let order = [Press::Record, Press::Overdub, Press::Play, Press::Stop];
         let mut taken = 0;
         for block in 0..3_000 {

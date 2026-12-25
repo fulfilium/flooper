@@ -6,7 +6,7 @@ written, then what had to be looked up. A number is the name of an entry and not
 The entries 31 to 39 came later, with the picture of the Linux window, and stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Twenty-six of the 41 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Twenty-seven of the 41 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -27,11 +27,10 @@ worklet, its build and its scene. A page has the counter to start from, and a pa
 
 Of what is still open, in this order:
 
-1. **A runner that is told the device's sample**: 19.
-2. **A time that says whose it is**: 7.
-3. **The types of a worklet**: 9.
-4. **The script's types of a program's own effects, written by the build**: 40.
-5. **A picture that is drawn at each frame for every person**: 41.
+1. **A time that says whose it is**: 7.
+2. **The types of a worklet**: 9.
+3. **The script's types of a program's own effects, written by the build**: 40.
+4. **A picture that is drawn at each frame for every person**: 41.
 
 ## What a person would have heard, or lost
 
@@ -40,7 +39,7 @@ Each of these made a loop that was late, wrong or gone, and no law of the librar
 | | What it cost | |
 |---|---|---|
 | 5 | Every press some 40 ms late, while every law was green. | Served |
-| 19 | Presses up to 29 ms late on a busy machine, found by CI. | Open |
+| 19 | Presses up to 29 ms late on a busy machine, found by CI. | Served |
 | 6 | A slow message made a longer loop. `Tape::turn`, which takes back what came late, is still the looper's. | Served |
 | 21 | `keeping.ts`, 132 lines, and a good part of `kept.rs`. Three faults came from there being two sets, and each was found by reading. | Served |
 | 24 | A loop of a minute was gone after closing. | Served |
@@ -69,6 +68,8 @@ Each of these made a loop that was late, wrong or gone, and no law of the librar
   for nobody's ears (`worklet.js`, `stepped.rs`).
 - **Would serve:** a `Runner` that is told the device's sample with each block, and runs the ticks between. With it, a sentence on what a machine's
   inputs hold in ticks that no driver filled.
+- **Served** by Prosopon #161: `Runner::starting` and `Runner::catch_up`. The count in the worklet and `Driver::miss` are gone. An input holds in a
+  left-out tick what it holds at that tick, and the microphone holds nothing.
 
 ### 6. A press has no sample
 
@@ -394,7 +395,7 @@ A few lines each, once it was known.
 ### 20. Section 14 of the machines note, corrected by the looper
 
 - **"The machine's sample at a context time is `time * sampleRate - began`"** holds only while the browser asks for every block. Chromium leaves some
-  out just after the first, and the machine is then behind for good. The sentence needs 19: compare the count with `currentFrame` at each block.
+  out just after the first, and the machine is then behind for good. The sentence needed 19, and Prosopon #161 gave it both.
 - **"It needs what it replaced"** is one way of two. The looper did that with floats. Now it keeps the last second of its input alone, and its tape in
   whole numbers, which take back what they added. That is smaller, and it let undo be exact as well.
 

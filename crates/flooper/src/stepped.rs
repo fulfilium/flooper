@@ -29,9 +29,15 @@ pub struct Driver {
 }
 
 impl Driver {
-    /// The looper at rest.
+    /// The looper at rest, whose sample 0 is the first that its device counts.
     #[must_use]
     pub fn new(rate: Rate) -> Self {
+        Self::starting(rate, 0)
+    }
+
+    /// The looper at rest, whose sample 0 is the sample `at` of a device that began to count before.
+    #[must_use]
+    pub fn starting(rate: Rate, at: u64) -> Self {
         let (presses, presses_out) = queue();
         let (mic, mic_out) = queue();
         let (told, told_out) = queue();
@@ -46,7 +52,7 @@ impl Driver {
                     shown: shown_in,
                 },
             ),
-            audio: Runner::new(Stepped),
+            audio: Runner::starting(Stepped, at),
             beside: Runner::new(Beside),
             presses,
             mic,
@@ -96,11 +102,10 @@ impl Driver {
             .run(&mut self.sound, &[(); MIC][..mic.len()], out);
     }
 
-    /// Makes `len` samples that nobody asked for and nobody hears, where a driver's clock went on without a block. The
-    /// microphone left them out.
-    pub fn miss(&mut self, len: usize) {
-        self.audio
-            .run(&mut self.sound, &[(); MIC][..len], &mut [0.0; MIC][..len]);
+    /// Lets the samples pass that the device left out before its own sample `at`, where its next block begins. The microphone
+    /// left them out too. What the keyboards say with that block comes after this, so that somebody hears how a note begins.
+    pub fn catch_up(&mut self, at: u64) {
+        self.audio.catch_up(at, &mut self.sound, |_| ());
     }
 
     /// Whether the tapes lie still, as of the last block.
