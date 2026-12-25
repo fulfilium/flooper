@@ -98,7 +98,7 @@ The hammer needs the same care, because a hard felt over many modes makes the us
 Then the energy that the felt takes is exactly what hammer and string lose. Law: `a_strike_gives_no_more_than_the_hammer_had`. The bow is the one thing that feeds.
 Its friction points towards the bow's own speed, so a string cannot be driven past it.
 
-**4. A block may be cut anywhere.** There is one way to step, a tick. `run` is the kit's own loop over it, and `Player`, which plays a list of events, steps the same tick. Each string's slow changes (a bend, a damper, a place) run in pieces of 32 samples
+**4. A block may be cut anywhere.** There is one way to step, a tick. `run` is the kit's own loop over it, and `Player`, which plays a list of events, calls it through `Runner::run_timed`. Each string's slow changes (a bend, a damper, a place) run in pieces of 32 samples
 that begin at the event and not at a block. So the law holds by construction, and `blocks_join` checks it on pages of events of all kinds.
 
 **5. Rest.** Every 512 samples, each string at its own turn, a string is looked at. A number below `10⁻¹⁸` becomes zero. With the greatest loss that the types allow, no mode can fall

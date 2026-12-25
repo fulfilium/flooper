@@ -19,7 +19,7 @@ mod scale;
 #[cfg(test)]
 mod tests;
 
-use clocked::{Clock, Machine, Prev, Readout, Reset, Runner, Tick};
+use clocked::{Clock, Machine, Prev, Readout, Reset, Runner, Tick, Timed};
 
 pub use bank::Mode;
 pub use event::{Bend, Event, Finger, Hammer, Key, Place, Share, Speed};
@@ -277,40 +277,25 @@ pub struct Offline;
 impl Clock for Offline {}
 
 /// Steps a performance a block at a time.
-pub struct Player<'p> {
+pub struct Player {
     pub strings: Strings<Offline>,
     runner: Runner<Offline>,
-    at: usize,
-    left: &'p [(usize, Event)],
-    events: Vec<Event>,
+    events: Timed<Event>,
 }
 
-impl<'p> Player<'p> {
+impl Player {
     #[must_use]
-    pub fn new(rate: Rate, performance: &'p Performance) -> Self {
+    pub fn new(rate: Rate, performance: &Performance) -> Self {
+        let events = performance.0.iter();
         Self {
             strings: Strings::new(rate),
             runner: Runner::new(Offline),
-            at: 0,
-            left: &performance.0,
-            events: performance.0.iter().map(|&(_, event)| event).collect(),
+            events: events.map(|&(at, event)| (at as u64, event)).collect(),
         }
     }
 
     /// The next samples, as many as `out` holds.
     pub fn block(&mut self, out: &mut [[f32; 2]]) {
-        for out in out {
-            let here = self
-                .left
-                .iter()
-                .take_while(|&&(at, _)| at == self.at)
-                .count();
-            let from = self.events.len() - self.left.len();
-            *out = self
-                .runner
-                .step(&mut self.strings, &self.events[from..from + here]);
-            self.left = &self.left[here..];
-            self.at += 1;
-        }
+        self.runner.run_timed(&mut self.strings, &self.events, out);
     }
 }

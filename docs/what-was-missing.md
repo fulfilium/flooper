@@ -6,7 +6,7 @@ written, then what had to be looked up. A number is the name of an entry and not
 The entries 31 to 39 came later, with the picture of the Linux window, and stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Twenty-five of the 41 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Twenty-six of the 41 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -31,7 +31,7 @@ Of what is still open, in this order:
 2. **A time that says whose it is**: 7.
 3. **The types of a worklet**: 9.
 4. **The script's types of a program's own effects, written by the build**: 40.
-5. **A run over a list of timed events**: 30, from the strings.
+5. **A picture that is drawn at each frame for every person**: 41.
 
 ## What a person would have heard, or lost
 
@@ -137,7 +137,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 | 4 | A crate of 215 lines, written in part 2 and deleted in part 4. | Served |
 | 11 | A part of that crate: a type beside each end, and a value that waited in two places. | Served |
 | 10 | `ring.ts`, 74 lines. | Served |
-| 30 | A loop over the events beside `run`. | Open |
+| 30 | A loop over the events beside `run`. | Served |
 | 9 | The build of the module, and a script of 67 lines that nothing checks. | Half served |
 | 1 | The build of the Linux program, and `crane` as an input. | Served |
 | 13 | Paths and status numbers in place of types, on both sides. | Served |
@@ -206,6 +206,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Looked:** `Machine::run`. It takes one input for each tick, `&[In]`. An input that is a slice of events is legal, but somebody has to lay out 128 slices for each block, of which 126 are empty.
 - **Did:** `Player::block` in `crates/strings/src/lib.rs`: it walks the list and calls `Runner::step` for each sample. It works, and `run` with its law of blocks is not used by it. `Played` in `crates/flooper/src/keyboard.rs` is the other way: a machine that pops from a queue what is due at each tick, so `run` serves, and each sample asks the queue.
 - **Would serve:** `Runner::run_timed(&mut machine, events: &[(u32, Ev)], out)` for a machine whose input is `&[Ev]`. *Law:* it is `run` on the input that has at each tick the events of that tick, and so `blocks_join` holds for it, with the list cut where the block is.
+- **Served** by Prosopon #160: `clocked::Timed` and `Runner::run_timed`. `Player::block` is one call of it, and keeps no place in the list. `Played` in `keyboard.rs` pops from a queue what a port brought, which is no list, and stays.
 
 ### 9. A module for a worklet has another shape than a module for a page
 
