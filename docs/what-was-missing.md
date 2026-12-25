@@ -6,7 +6,7 @@ written, then what had to be looked up. A number is the name of an entry and not
 The entries 31 to 39 came later, with the picture of the Linux window, and stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Nineteen of the 40 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Twenty-six of the 41 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -29,9 +29,9 @@ Of what is still open, in this order:
 
 1. **A runner that is told the device's sample**: 19.
 2. **A time that says whose it is**: 7.
-3. **A module and a script for a worklet, and a Linux program, from the flake**: 9 and 1.
+3. **The types of a worklet**: 9.
 4. **The script's types of a program's own effects, written by the build**: 40.
-5. **Columns for a product of many equal parts, and a run over a list of timed events**: 29 and 30, from the strings.
+5. **A picture that is drawn at each frame for every person**: 41.
 
 ## What a person would have heard, or lost
 
@@ -133,18 +133,19 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 
 | | What it cost | |
 |---|---|---|
-| 29 | The strings' bank in columns, 378 lines. Without them no block is in time in a browser. | Open |
+| 29 | The strings' bank in columns, 378 lines. Without them no block is in time in a browser. | Served |
 | 4 | A crate of 215 lines, written in part 2 and deleted in part 4. | Served |
 | 11 | A part of that crate: a type beside each end, and a value that waited in two places. | Served |
-| 10 | `ring.ts`, 74 lines. | Half served |
-| 30 | A loop over the events beside `run`. | Open |
-| 9 | The build of the module, and a script of 67 lines that nothing checks. | Open |
-| 1 | The build of the Linux program, and `crane` as an input. | Open |
+| 10 | `ring.ts`, 74 lines. | Served |
+| 30 | A loop over the events beside `run`. | Served |
+| 9 | The build of the module, and a script of 67 lines that nothing checks. | Half served |
+| 1 | The build of the Linux program, and `crane` as an input. | Served |
 | 13 | Paths and status numbers in place of types, on both sides. | Served |
 | 17 | The same for what comes in. | Served |
 | 28 | `keys.ts`, 16 lines. | Served |
 | 26 | One function for each of eight presses. | Served |
-| 16 | A canvas that is looked for at each frame. | Open |
+| 16 | A canvas that is looked for at each frame. | Served |
+| 41 | Some 20 lines that keep the ring moving. | Open |
 
 ### 29. A product of many equal parts has one representation
 
@@ -157,8 +158,9 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Did:** `crates/strings/src/bank.rs`: groups of eight, and one loop over them.
 - **Would serve:** `Columns<M>`, where `M` says what its fields are in lanes (`trait Lanes { type Group; }`, which the derive can write, since `M` is a product of scalars), and a step that lends one input to all and folds what
   they put out: `step_all(tick, input, fold)`. It is an instance of what the array is one of: a function `i ↦ Mᵢ` over a finite set, where only the memory differs (a representable functor, tabulated two ways).
-- **Its law:** `to_modes(step_all(columns, x)) = to_modes(columns).map(|m| m.step(x))`, bit for bit, at each tick, for the states and for the outputs. `laws::agree` states it already, and `the_bank_is_the_product_of_its_modes` is written with it.
+- **Its law:** `to_modes(step_all(columns, x)) = to_modes(columns).map(|m| m.step(x))`, bit for bit, at each tick, for the states and for the outputs. `laws::agree` states it already, and `the_bank_is_the_product_of_its_modes` was written with it.
   The fold needs one more word than "sum": the order. Lanes first and then the eight is what a machine can do at once, and the order must be part of the meaning, or two targets disagree.
+- **Served** by Prosopon #153: `clocked::Scalar`, `Lanes` and `Together`, and the law `columns_are_the_product_of_their_machines`. The looper's loop over the groups is gone. `Mode` is still written here, as is the body's own loop over its lanes, which feeds each mode and hears it in one pass.
 
 ### 4. A buffer ends where the memory ends
 
@@ -195,7 +197,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Would serve:** `Item::Fill` with a `Frame`, as a group has it, and a `Canvas` over a browser's 2D context.
 - **Served** by Prosopon #131 in its first half, for the Linux window: `Item::Fill { to, rect, round, rgba }`, with the law that it is a group that holds the plain
   fill. It takes an `Affine`, because a fill holds no point, and it has round corners, because the hand has a round end.
-  "The same scene on a canvas" in [`design.md`](design.md) says what the second half would take.
+- **Served** by Prosopon #155 in its second half: `Scene::fills` and `canvas.parts`. `ring.ts` is gone, and `Ring::draw` draws the ring of the window and of the page. 41 says what the looper does beside it.
 
 ### 30. Input that is rare has to be there at each tick
 
@@ -203,6 +205,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Looked:** `Machine::run`. It takes one input for each tick, `&[In]`. An input that is a slice of events is legal, but somebody has to lay out 128 slices for each block, of which 126 are empty.
 - **Did:** `Player::block` in `crates/strings/src/lib.rs`: it walks the list and calls `Runner::step` for each sample. It works, and `run` with its law of blocks is not used by it. `Played` in `crates/flooper/src/keyboard.rs` is the other way: a machine that pops from a queue what is due at each tick, so `run` serves, and each sample asks the queue.
 - **Would serve:** `Runner::run_timed(&mut machine, events: &[(u32, Ev)], out)` for a machine whose input is `&[Ev]`. *Law:* it is `run` on the input that has at each tick the events of that tick, and so `blocks_join` holds for it, with the list cut where the block is.
+- **Served** by Prosopon #160: `clocked::Timed` and `Runner::run_timed`. `Player::block` is one call of it, and keeps no place in the list. `Played` in `keyboard.rs` pops from a queue what a port brought, which is no list, and stays.
 
 ### 9. A module for a worklet has another shape than a module for a page
 
@@ -213,6 +216,8 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
   on a module that has none of it. The worklet's script is plain JavaScript, which nothing checks. The page compiles the module and
   hands it to the worklet, which has no `fetch` and no `TextDecoder`.
 - **Would serve:** `wasmOf { bindgen = false; }`, `pageOf { scripts = [ "main.ts" "worklet.ts" ] }`, and the worklet's few types in the framework.
+- **Served** by Prosopon #147 in part: `lib.bareWasmOf` builds the module, and the build in this flake is gone. `pageOf` bundles a `worklet.ts` beside `main.ts`.
+  What is left is the types: the framework's `web/tsconfig.json` has the types of a page and none of an audio thread, so `worklet.js` is still plain JavaScript that nothing checks.
 
 ### 1. The flake builds a page for an outside application, and no program
 
@@ -222,6 +227,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Did:** took `crane` as an input that follows Prosopon's, and wrote the build again in this flake.
 - **Would serve:** `lib.${system}.programOf { crate, src, buildInputs, libraries }`, where `libraries` are the ones that a
   program opens when it starts.
+- **Served** by Prosopon #147: `lib.programOf`. The looper's build and its `crane` input are gone.
 
 ### 13. A page with effects of its own has to dress them as posts
 
@@ -271,6 +277,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Did:** the program draws an empty `Div "ring"`, and the page's script puts a canvas in it, looked for again at each frame in case
   the part was made anew. It works because the framework leaves the children of an empty part alone, which nothing promises.
 - **Would serve:** `plain.mount({ parts: { ring: element => stop } })`, as the larger host takes them.
+- **Served** by Prosopon #155: `plain.mount` takes `parts`, and `canvas.parts` keeps the canvas. The script looks for nothing.
 
 ### 40. The script's side of a program's own effects is written by hand
 
@@ -280,6 +287,14 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Did:** wrote `Own`, `Microphone`, `News` and `From` in `flooper.d.ts`. A case that Rust has and the script's type lacks is found when it runs.
 - **Would serve:** `wasmOf` writing the types that the crate exports with `ts-rs` beside its module, so that `tsc` holds the script to them.
   With it, `#[derive(Asks)]`: `Own::map` in `app.rs` is some 40 lines that name each case and field again, to change the asks.
+
+### 41. A picture that shows where something is stands still for a person who asked for less motion
+
+- **Wanted:** the ring as it was for every person: the hand at the sample that is heard, and the bars growing while a loop is recorded.
+- **Looked:** `web/src/prosopon/canvas.ts`. For a person who asked for less motion a picture is drawn again only when its props, its size, the screen's pixels or its colours change.
+  That is right for decoration. A looper's hand is the only thing that says where the loop is, and while it records the bars are the only thing that says that it hears.
+- **Did:** `moving` in `web/page/main.ts` changes the part's props at each frame, through `host.Parts`.
+- **Would serve:** a picture that says that it is a reading, and is drawn at each frame for every person.
 
 ## What cost a look into the source
 
@@ -336,6 +351,7 @@ A few lines each, once it was known.
 - **Did:** copied lalia's, which was itself made from Prosopon's, with the steps of the workflow around the matrix. This is
   the third copy.
 - **Would serve:** `apps.check` in Prosopon's flake, which reads the matrix of the repository that it is run in.
+- **Served** by Prosopon #147: `lib.check`. `nix run .#check` takes the place of `scripts/check.sh`.
 
 ### 2. The revision of the Prodrome has to be copied by eye
 
@@ -345,6 +361,7 @@ A few lines each, once it was known.
   a type that does not match itself.
 - **Would serve:** Prosopon exports the crate (`pub use prodrome` in `prosopon-store`, say), so that an application names one
   revision.
+- **Served** by Prosopon #147: `prosopon-prodrome` and `prosopon-prodrome-json` export the Prodrome, and `Cargo.toml` names one revision.
 
 ### 8. No law says that a block may be cut anywhere
 

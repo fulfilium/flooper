@@ -14,10 +14,8 @@ export class Watch {
   follow(order: Uint8Array): void
   /** What is news, each a `News` as JSON. */
   hear(reading: Uint8Array, missed: number | undefined): string[]
-  /** How loud each part of the loop is: all the layers but the last, then the last, in as many bars. */
-  bars(at: number): Float32Array
-  /** How far round the loop is what sounds, from 0 to 1. */
-  hand(at: number): number | undefined
+  /** The picture of the ring when `at` is heard, `wide` across, for a canvas. */
+  ring(at: number, wide: number, bar: number, layer: number, ground: number, hand: number): Uint32Array
 }
 
 /** The MIDI keyboards, each by the name of its port. What it answers is what they say, as bytes for the audio thread; nothing when

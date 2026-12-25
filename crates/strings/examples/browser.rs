@@ -9,16 +9,14 @@ use product::Kicked;
 use strings::{Player, Rate, hard};
 
 struct Played {
-    player: Player<'static>,
+    player: Player,
     out: [[f32; 2]; 128],
 }
 
 thread_local! {
     static PLAYED: RefCell<Played> = RefCell::new({
         let rate = Rate::new(48_000).expect("a rate");
-        // The page has one performance and keeps it until it is closed.
-        let performance = Box::leak(Box::new(hard::performance(rate)));
-        Played { player: Player::new(rate, performance), out: [[0.0; 2]; 128] }
+        Played { player: Player::new(rate, &hard::performance(rate)), out: [[0.0; 2]; 128] }
     });
 }
 

@@ -3,7 +3,6 @@
 import { type Held, type News, Watch } from "./flooper.js"
 import type keeping from "./keeping"
 import { type Lack, lack } from "./lack"
-import type ring from "./ring"
 
 export namespace sound {
   /** What the audio thread answers an order with. */
@@ -19,8 +18,8 @@ export namespace sound {
     readonly tell: (told: (news: News) => void) => void
     /** Keeps how many samples late this device is for the next time, and answers whether the browser did. */
     readonly keep: (late: number) => boolean
-    /** What the ring shows now. Asks the audio thread how loud it is, too. */
-    readonly shown: () => ring.Shown
+    /** The ring that follows the sound. */
+    readonly watch: Watch
     readonly piece: keeping.Piece
     /** Goes on where the browser held the sound. */
     readonly wake: () => void
@@ -141,6 +140,13 @@ export namespace sound {
         answered = popped
         watch.hear(data.reading, missed).forEach(news => tell(JSON.parse(news) as News))
       }
+      // How loud it is and what went wrong is asked at each frame, so not while nobody sees the page.
+      const ask = (): void => {
+        if (!asked) looper.port.postMessage(new Uint8Array())
+        asked = true
+        requestAnimationFrame(ask)
+      }
+      requestAnimationFrame(ask)
       const now = heard(performance.now())
       const [track] = stream.getAudioTracks()
       track?.addEventListener("ended", () => tell({ type: "Unplugged" }))
@@ -162,12 +168,7 @@ export namespace sound {
         piece,
         tell: told => (tell = told),
         keep: late => keep(late / rate),
-        shown: () => {
-          if (!asked) looper.port.postMessage(new Uint8Array())
-          asked = true
-          const at = heard(performance.now())
-          return { bars: watch.bars(at), hand: watch.hand(at) }
-        },
+        watch,
         wake: () => {
           if (context.state !== "running") void context.resume()
         },

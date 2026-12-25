@@ -66,16 +66,16 @@ A mode costs 0.47 ns a sample in the trial, and half a block is 1,333 µs. So ab
 - an account of the energy for each of these filters. In modes it is one line.
 
 **`simd128` is needed.** Without it the hard performance takes 3.0 ms in the median block of 2.67 ms, and with it 0.8 ms (Node 22, the same engine as Chromium's). Chrome 91, Firefox 89 and Safari 16.4 were the first that have it.
-The eight functions with a hot loop ask for it by an attribute (`target_feature`). A flag for the whole build would have been a tenth faster, but each program that uses the crate would need the flag, and one that forgets it would be
+The seven functions with a hot loop ask for it by an attribute (`target_feature`). A flag for the whole build would have been a tenth faster, but each program that uses the crate would need the flag, and one that forgets it would be
 four times slower without a word. Relaxed SIMD is not used:
 its results may differ between machines. Nor are AVX2 and a choice at run time: it would make a second path for a gain of a third, on the side that is not the narrow one.
 
 ## The seven points
 
 **1. A product of many equal parts.** Yes: the columns are another representation of the same product. The meaning is one machine, a mode, whose input is the kick
-of the bridge and whose output is its `s`. The bank is the array of them. The law is that they agree, bit for bit, at each tick and for any input:
-`the_bank_is_the_product_of_its_modes`. The bank holds eight modes in a group: eight `v`, eight `s`, eight of each factor. It belongs in `clocked`; see
-[`what-was-missing.md`](what-was-missing.md), 29.
+of the bridge and whose output is its `s`. The bank is the array of them. `Mode` is written once, over a scalar: at `f32` it is one mode, and at `clocked::Lanes` it is a group of eight, with eight `v`, eight `s` and eight of each factor.
+`clocked::Together` steps the groups of a string with one kick and adds what they put out. That this is the array of modes, bit for bit, at each tick and for any finite input,
+is a law of `clocked`: `columns_are_the_product_of_their_machines`.
 
 **2. A note that is added** is energy that is put into a string that was always there. There are 88 keys and nothing is taken from a pool, so *all are taken* cannot happen.
 
@@ -98,7 +98,7 @@ The hammer needs the same care, because a hard felt over many modes makes the us
 Then the energy that the felt takes is exactly what hammer and string lose. Law: `a_strike_gives_no_more_than_the_hammer_had`. The bow is the one thing that feeds.
 Its friction points towards the bow's own speed, so a string cannot be driven past it.
 
-**4. A block may be cut anywhere.** There is one way to step, a tick. `run` is the kit's own loop over it, and `Player`, which plays a list of events, steps the same tick. Each string's slow changes (a bend, a damper, a place) run in pieces of 32 samples
+**4. A block may be cut anywhere.** There is one way to step, a tick. `run` is the kit's own loop over it, and `Player`, which plays a list of events, calls it through `Runner::run_timed`. Each string's slow changes (a bend, a damper, a place) run in pieces of 32 samples
 that begin at the event and not at a block. So the law holds by construction, and `blocks_join` checks it on pages of events of all kinds.
 
 **5. Rest.** Every 512 samples, each string at its own turn, a string is looked at. A number below `10⁻¹⁸` becomes zero. With the greatest loss that the types allow, no mode can fall
@@ -159,27 +159,26 @@ every factor of every string moves. A program that plays the strings must have a
 - **Through `Pool` as it stands**: 2.1 ns for a mode and a sample natively, and 2.8 ns in Chromium. So the 9,505 modes would take 2.6 ms of a block natively, and 3.4 ms in Chromium, with no string, bridge or body around them yet. The array `[Mode; N]` is hardly better, at 1.7 to 2.0 ns.
 - **On the way to silence**, a loud chord and then no hand: with less than 1,000 modes left the worst block takes 168 µs, with less than 4,000 it takes 333 µs, and no sample is subnormal.
 
-**The inner loop**, as Rust 1.97 compiles `bank::turn` for x86-64 (the first four lanes of eight; the other four are between these lines):
+**The inner loop**, as Rust 1.98 compiles `Bank::turn` for x86-64 (the first four lanes of eight; the other four are between these lines):
 
 ```asm
-movups 0x40(%rsi),%xmm4        ; cos
-movups (%rsi),%xmm5            ; v
-movups 0x20(%rsi),%xmm6        ; s
-subps  %xmm0,%xmm6             ; s − kick
-movups 0x60(%rsi),%xmm8        ; sin
-movaps %xmm5,%xmm9
-mulps  %xmm8,%xmm9             ; v sin
-movaps %xmm6,%xmm10
-mulps  %xmm4,%xmm10            ; s cos
-addps  %xmm9,%xmm10            ; the new s
-mulps  %xmm4,%xmm5             ; v cos
-mulps  %xmm8,%xmm6             ; s sin
-subps  %xmm6,%xmm5             ; the new v
-movaps %xmm5,(%rsi)
-movaps %xmm10,0x20(%rsi)
-addps  %xmm10,%xmm1            ; the sum
-sub    $0xffffffffffffff80,%rsi
-cmp    %rdx,%rsi
+movups 0x60(%rdi),%xmm3        ; s
+subps  %xmm0,%xmm3             ; s − kick
+movups 0x40(%rdi),%xmm7        ; v
+movups (%rdi),%xmm6            ; cos
+movups 0x20(%rdi),%xmm9        ; sin
+movaps %xmm6,%xmm5
+mulps  %xmm3,%xmm5             ; s cos
+mulps  %xmm9,%xmm3             ; s sin
+mulps  %xmm7,%xmm9             ; v sin
+addps  %xmm9,%xmm5             ; the new s
+mulps  %xmm7,%xmm6             ; v cos
+subps  %xmm3,%xmm6             ; the new v
+movups %xmm6,0x40(%rdi)
+movups %xmm5,0x60(%rdi)
+addps  %xmm5,%xmm1             ; the sum
+sub    $0xffffffffffffff80,%rdi
+cmp    %rsi,%rdi
 jne    1b                      ; the only branch: the next 128 bytes
 ```
 
