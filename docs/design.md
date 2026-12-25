@@ -529,8 +529,7 @@ of its own. The window places it among its other fills, and the page gives it a 
 The view names the ring as a part of the page's own, and `canvas.parts` of Prosopon keeps the canvas, its size and the frames. In each frame the script asks the module for the ring at the sample that is heard now, with the
 four colours that the style gives, and paints the numbers that come back: twelve for each fill. So a fill's colour is a number in both hosts, and the names of the colours stay in the page's style.
 
-The library's pictures hold still for a person who asked for less motion, until their props change. The hand says where the loop is and the bars grow with what is heard, so the ring goes on for that person too, as it did:
-`moving` in `web/page/main.ts` changes the part's props at each frame.
+The hand says where the loop is and the bars grow with what is heard, so the ring goes on also for a person who asked for less motion: the page says that it is a reading, in `web/page/main.ts`.
 
 *What it costs in each frame.* The script of one frame took 0.4 ms in the middle and 0.5 ms for the slowest twentieth when `ring.ts` drew it. It takes 0.6 ms and 0.8 to 0.9 ms now. That is headless Chromium without a
 graphics card, over 12 seconds of play with a layer, twice each. A frame has 16.7 ms, and 720 were drawn in the 12 seconds both times. On a phone nobody has measured it.
