@@ -31,7 +31,7 @@ const microphone = async (): Promise<Answer> => {
 addEventListener("click", () => playing?.wake(), { capture: true })
 
 // The program reads these numbers.
-const NOT_KEPT = { Elsewhere: 409, Gone: 410, Barred: 403, NoRoom: 507 } as const
+const NOT_KEPT = { Gone: 410, Barred: 403, NoRoom: 507 } as const
 
 const broke = (fault: unknown): Answer => ({ type: "Refused", status: 500, words: String(fault) })
 

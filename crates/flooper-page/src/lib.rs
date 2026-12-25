@@ -18,7 +18,7 @@ mod script {
     use flooper::keyboard::Told;
     use flooper::log::{Rate, Sample};
     use flooper::ring::Ring;
-    use prosopon::Device;
+    use prosopon::Thing;
     use wasm_bindgen::JsError;
     use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -125,6 +125,10 @@ mod script {
             self.0.piece(samples)
         }
 
+        pub fn pieces(&self) -> Option<String> {
+            self.0.pieces()
+        }
+
         pub fn head(&self, events: Vec<String>) -> Option<String> {
             self.0.head(events)
         }
@@ -134,19 +138,19 @@ mod script {
     #[wasm_bindgen]
     pub struct Found(crate::kept::Found);
 
-    /// What `sets` hold, each as the device tells what it held.
+    /// What `things` hold, a list of them as the device tells them.
     #[wasm_bindgen]
-    pub fn found(sets: &str) -> Result<Found, JsError> {
-        let sets: Vec<Device> = prodrome_json::from_slice(sets.as_bytes())
+    pub fn found(things: &str) -> Result<Found, JsError> {
+        let things: Vec<Thing> = prodrome_json::from_slice(things.as_bytes())
             .map_err(|fault| JsError::new(&fault.to_string()))?;
-        Ok(Found(crate::kept::Found::of(&sets)))
+        Ok(Found(crate::kept::Found::of(&things)))
     }
 
     #[wasm_bindgen]
     impl Found {
-        #[wasm_bindgen(getter)]
-        pub fn sets(&self) -> Vec<usize> {
-            self.0.sets.clone()
+        /// The names of the roots, as JSON.
+        pub fn roots(&self) -> Option<String> {
+            serde_json::to_string(&self.0.roots).ok()
         }
 
         pub fn copy(&self) -> Copy {

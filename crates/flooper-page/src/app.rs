@@ -590,9 +590,7 @@ impl FromJson for Report {
 const REFUSED: u16 = 403;
 const MISSING: u16 = 404;
 
-/// What it answers when another tab took the place of the loop, when another recording began before it was kept, and when
-/// the device has no room.
-const TAKEN: u16 = 409;
+/// What it answers when another recording began before the loop was kept, and when the device has no room.
 const GONE: u16 = 410;
 const FULL: u16 = 507;
 
@@ -640,9 +638,6 @@ fn heard(input: Input<viewtree::Text>) -> Option<Msg> {
             Answer::Refused { status, .. } if status == FULL => {
                 Some(Msg::Placed(asked, Place::NoRoom))
             }
-            Answer::Refused { status, .. } if status == TAKEN => {
-                Some(Msg::Placed(asked, Place::Elsewhere))
-            }
             Answer::Refused { .. } | Answer::Unreached => Some(Msg::Placed(asked, Place::Barred)),
             Answer::Done { .. } => Some(Msg::Placed(asked, Place::Kept)),
         },
@@ -655,7 +650,7 @@ fn heard(input: Input<viewtree::Text>) -> Option<Msg> {
         // The program does not ask the device to keep anything, and it has one place, so a move of the address goes nowhere.
         Input::Opened { ask: Stream::Sound }
         | Input::Kept { .. }
-        | Input::Added { .. }
+        | Input::Changed { .. }
         | Input::Moved { .. } => None,
         Input::Context(never) => match never {},
         Input::Held { ask, .. } => match ask {},

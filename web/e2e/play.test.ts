@@ -167,7 +167,7 @@ const turnOf = (length: number): Promise<number[]> => page.evaluate(`(() => {${T
 // that is open cannot be.
 const fresh = async (): Promise<void> => {
   await page.navigate(`${address}worklet.js`)
-  await page.evaluate(`Promise.all(["kept flooper 0", "kept flooper 1"].map(name => new Promise((done, failed) => {
+  await page.evaluate(`Promise.all(["kept flooper"].map(name => new Promise((done, failed) => {
     const gone = indexedDB.deleteDatabase(name)
     gone.onsuccess = done
     gone.onerror = failed
@@ -283,15 +283,14 @@ const tab = async (words: string, presses = true): Promise<void> => {
   })(document.querySelector("iframe").contentWindow)`)
 }
 
-// Holds the questions for pieces from when the first piece is on the device until they are released.
+// Holds the questions for pieces after the first, until they are released. What is kept of a loop is then still to be read.
 const HOLDS = `void (() => {
-  const [post, put] = [MessagePort.prototype.postMessage, IDBObjectStore.prototype.put]
-  let written = false
+  const post = MessagePort.prototype.postMessage
+  let asked = 0
   window.held = []
-  window.released = () => { MessagePort.prototype.postMessage = post; IDBObjectStore.prototype.put = put; held.forEach(send => send()) }
-  IDBObjectStore.prototype.put = function (...value) { written ||= this.name === "things"; return put.apply(this, value) }
+  window.released = () => { MessagePort.prototype.postMessage = post; held.forEach(send => send()) }
   MessagePort.prototype.postMessage = function (...message) {
-    if (typeof message[0] !== "number" || !written) return post.apply(this, message)
+    if (typeof message[0] !== "number" || asked++ === 0) return post.apply(this, message)
     held.push(() => post.apply(this, message))
   }
 })()`
@@ -360,7 +359,7 @@ scene("a loop is there again after the page was closed", async () => {
   await press("Press to record")
   await says("Recording")
   await pass(1_000)
-  // The first piece is on the device, and the others wait until another tab has opened.
+  // The first piece is read, and the others wait until another tab has opened.
   await page.evaluate(HOLDS)
   await press("Press to loop")
   await says("Playing")
@@ -388,8 +387,7 @@ scene("a loop is there again after the page was closed", async () => {
   const things = (): Promise<number> => page.evaluate(`(async () => {
     const got = request => new Promise((done, failed) => { request.onsuccess = () => done(request.result); request.onerror = failed })
     // A thing's first piece is at place 0. The other keys are its next pieces, and whose it is.
-    const count = async name => (await got((await got(indexedDB.open(name))).transaction("things").objectStore("things").getAllKeys())).filter(([, , place]) => place === 0).length
-    return await count("kept flooper 0") + await count("kept flooper 1")
+    return (await got((await got(indexedDB.open("kept flooper"))).transaction("things").objectStore("things").getAllKeys())).filter(([, , place]) => place === 0).length
   })()`)
   const bare = await turn()
   assert.ok(new Set(bare).size > length / 2, "the loop is noise")

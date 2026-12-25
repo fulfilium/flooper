@@ -34,6 +34,8 @@ export class Copy {
   constructor()
   next(): Copy
   piece(samples: Uint8Array): string | undefined
+  /** The names of the pieces that were read, as JSON. */
+  pieces(): string | undefined
   head(events: string[]): string | undefined
 }
 
@@ -50,19 +52,19 @@ export class Held {
   samples(): Uint8Array
 }
 
-/** What was kept last. */
+/** What the things of a device hold. */
 export class Found {
   private constructor()
-  /** The sets that have a loop or had one that was cleared, the last one last. */
-  readonly sets: Uint32Array
+  /** The names of its roots, as JSON. */
+  roots(): string | undefined
   /** What the next loop to keep comes after. */
   copy(): Copy
   /** Gives the loop, once; nothing when there is none, or when it was cleared. */
   held(): Held | undefined
 }
 
-/** What these sets hold, each as the device tells what it held. */
-export function found(sets: string): Found
+/** What these things hold, a JSON list of them as the device tells them. */
+export function found(things: string): Found
 
 /** The program, as the host's `run.Module` reads it. */
 export class FlooperPage extends Program {}
