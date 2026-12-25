@@ -32,6 +32,8 @@ body { margin: 0; }
 .ring, .heard, .press { grid-area: 1 / 1; }
 .heard { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .press { position: relative; place-self: center; display: grid; --r-control: var(--r-round); }
+/* The browser's own ring is the edge's colour here, and reads as a second edge: docs/what-was-missing.md, 48. */
+.press :focus-visible { outline: 3px solid var(--act); }
 
 /* A filled disc means that what you play is being kept. */
 .disc {
