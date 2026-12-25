@@ -63,8 +63,8 @@ pub enum Midi {
 
 impl Midi {
     #[must_use]
-    pub fn of(keyboards: &Keyboards<Addr>) -> Self {
-        Midi::Heard(face::heard(&keyboards.names(), Line::COUNT).leak())
+    pub fn of(names: &[String]) -> Self {
+        Midi::Heard(face::heard(names, Line::COUNT).leak())
     }
 }
 
@@ -88,47 +88,58 @@ impl Ends {
     }
 }
 
-/// Listens to `port` if the keys of a keyboard are heard there: it is a device, and may be listened to.
-fn join(keyboards: &mut Keyboards<Addr>, seq: &Seq, port: Addr, ours: Addr) -> Result<()> {
-    let info = seq.get_any_port_info(port)?;
-    let heard = PortCap::READ | PortCap::SUBS_READ;
-    if !info.get_capability().contains(heard) || !info.get_type().contains(PortType::HARDWARE) {
-        return Ok(());
-    }
-    let name = name(seq, port);
-    match keyboards.plug(port, &name) {
-        Plugged::Plays => match subscribe(seq, port, ours) {
-            // It is joined already, by a person or by us.
-            Err(error) if error.errno() == libc::EBUSY => Ok(()),
-            Err(error) => {
-                // It has said nothing yet.
-                keyboards.unplug(&port);
-                Err(error)
-            }
-            Ok(()) => Ok(()),
-        },
-        Plugged::Known | Plugged::Beside | Plugged::TooMany => Ok(()),
-    }
+/// The keyboards that are heard, and those that wait until one of them goes.
+struct Heard<'a> {
+    seq: &'a Seq,
+    ours: Addr,
+    keyboards: Keyboards<Addr>,
+    waiting: Vec<Addr>,
 }
 
-/// Listens to all that are there and that `may` be listened to.
-fn join_all(keyboards: &mut Keyboards<Addr>, seq: &Seq, ours: Addr, may: impl Fn(Addr) -> bool) {
-    for client in ClientIter::new(seq) {
-        let ports = PortIter::new(seq, client.get_client()).map(|port| port.addr());
-        for port in ports.filter(|&port| may(port)) {
-            report(join(keyboards, seq, port, ours));
+impl Heard<'_> {
+    /// Listens to `port` if the keys of a keyboard are heard there: it is a device, and may be listened to.
+    fn join(&mut self, port: Addr) -> Result<()> {
+        let info = self.seq.get_any_port_info(port)?;
+        let heard = PortCap::READ | PortCap::SUBS_READ;
+        if !info.get_capability().contains(heard) || !info.get_type().contains(PortType::HARDWARE) {
+            return Ok(());
+        }
+        match self.keyboards.plug(port, &name(self.seq, port)) {
+            Plugged::Plays => match subscribe(self.seq, port, self.ours) {
+                // It is joined already, by a person or by us.
+                Err(error) if error.errno() == libc::EBUSY => {}
+                Err(error) => {
+                    // It has said nothing yet.
+                    self.keyboards.unplug(&port);
+                    return Err(error);
+                }
+                Ok(()) => {}
+            },
+            Plugged::TooMany => self.waiting.push(port),
+            Plugged::Known | Plugged::Beside => {}
+        }
+        Ok(())
+    }
+
+    /// Listens to all that are there.
+    fn join_all(&mut self) {
+        for client in ClientIter::new(self.seq) {
+            for port in PortIter::new(self.seq, client.get_client()) {
+                report(self.join(port.addr()));
+            }
         }
     }
-}
 
-/// `port` is gone, or parted from us. Where as many played as can, another one has room now.
-fn part(keyboards: &mut Keyboards<Addr>, seq: &Seq, port: Addr, ours: Addr) -> Option<Told> {
-    let full = keyboards.names().len() == Line::COUNT;
-    let told = keyboards.unplug(&port)?;
-    if full {
-        join_all(keyboards, seq, ours, |other| other != port);
+    /// `port` is gone, or parted from us. Another one may have room now.
+    fn part(&mut self, port: Addr) -> Option<Told> {
+        self.waiting.retain(|&other| other != port);
+        let told = self.keyboards.unplug(&port)?;
+        if !self.waiting.is_empty() {
+            let next = self.waiting.remove(0);
+            report(self.join(next));
+        }
+        Some(told)
     }
-    Some(told)
 }
 
 fn subscribe(seq: &Seq, sender: Addr, dest: Addr) -> Result<()> {
@@ -183,49 +194,47 @@ fn hear(
 ) -> Result<Infallible> {
     let decoder = MidiEvent::new(0)?;
     decoder.enable_running_status(false);
-    let mut keyboards = Keyboards::default();
-    join_all(&mut keyboards, seq, ours, |_| true);
-    stands(Midi::of(&keyboards));
+    let mut heard = Heard {
+        seq,
+        ours,
+        keyboards: Keyboards::default(),
+        waiting: Vec::new(),
+    };
+    heard.join_all();
+    let mut names = heard.keyboards.names();
+    stands(Midi::of(&names));
     let mut input = seq.input();
     loop {
         let mut event = match input.event_input() {
             Ok(event) => event,
             Err(error) => {
                 let now = Instant::now();
-                keyboards.clear().for_each(|told| tell(now, told));
+                heard.keyboards.clear().for_each(|told| tell(now, told));
                 // The sequencer had no room for some events. One may have been the end of a note, or a keyboard that came or went.
                 if error.errno() == libc::ENOSPC {
-                    join_all(&mut keyboards, seq, ours, |_| true);
-                    stands(Midi::of(&keyboards));
+                    heard.waiting.clear();
+                    heard.join_all();
+                    names = heard.keyboards.names();
+                    stands(Midi::of(&names));
                     continue;
                 }
                 return Err(error);
             }
         };
         let now = Instant::now();
-        match event.get_type() {
+        let gone = match event.get_type() {
             EventType::PortStart => {
                 if let Some(port) = event.get_data() {
-                    report(join(&mut keyboards, seq, port, ours));
+                    report(heard.join(port));
                 }
+                None
             }
-            EventType::PortExit => {
-                let gone = event.get_data();
-                let gone = gone.and_then(|port| part(&mut keyboards, seq, port, ours));
-                if let Some(told) = gone {
-                    tell(now, told);
-                }
-            }
+            EventType::PortExit => event.get_data().and_then(|port| heard.part(port)),
             // A person took the two apart.
-            EventType::PortUnsubscribed => {
-                let parted = event
-                    .get_data()
-                    .filter(|joined: &Connect| joined.dest == ours);
-                let gone = parted.and_then(|joined| part(&mut keyboards, seq, joined.sender, ours));
-                if let Some(told) = gone {
-                    tell(now, told);
-                }
-            }
+            EventType::PortUnsubscribed => event
+                .get_data()
+                .filter(|joined: &Connect| joined.dest == ours)
+                .and_then(|joined| heard.part(joined.sender)),
             _ => {
                 let port = event.get_source();
                 let mut bytes = [0; 12];
@@ -234,17 +243,25 @@ fn hear(
                     continue;
                 };
                 // A person joined it.
-                if !keyboards.has(&port) {
-                    keyboards.plug(port, &name(seq, port));
-                    stands(Midi::of(&keyboards));
+                if !heard.keyboards.has(&port)
+                    && heard.keyboards.plug(port, &name(seq, port)) == Plugged::Plays
+                {
+                    names = heard.keyboards.names();
+                    stands(Midi::of(&names));
                 }
-                keyboards
-                    .read(&port, &bytes[..len])
-                    .for_each(|told| tell(now, told));
+                let told = heard.keyboards.read(&port, &bytes[..len]);
+                told.for_each(|told| tell(now, told));
                 continue;
             }
+        };
+        // The window first, for the audio thread may take nothing for a while.
+        let before = std::mem::replace(&mut names, heard.keyboards.names());
+        if names != before {
+            stands(Midi::of(&names));
         }
-        stands(Midi::of(&keyboards));
+        if let Some(told) = gone {
+            tell(now, told);
+        }
     }
 }
 

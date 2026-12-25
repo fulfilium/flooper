@@ -85,7 +85,7 @@ fn window_side(
         light: Light::Day,
         wide: WIDE,
     };
-    let keyboards = Midi::of(&Keyboards::default());
+    let keyboards = Midi::of(&[]);
     let (mut pressed, mut took) = (Vec::new(), Vec::new());
     let (mut next_press, mut frame) = (0_u32, 0_u32);
     sleep_until(pace.start);

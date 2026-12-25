@@ -93,24 +93,26 @@ impl Watch {
         self.ring.follow(pressed);
     }
 
-    /// Takes a reading, and how often the device had no sound ready, where it counts that. Answers what went wrong since the
-    /// reading before.
+    /// Takes a reading, and how often the device had no sound ready, where it counts that. Answers how the microphone and the
+    /// loudspeaker stand to each other when that is another way than at the reading before, and what went wrong since then.
     pub fn hear(
         &mut self,
         reading: Reading,
         missed: Option<u32>,
-    ) -> impl Iterator<Item = Fault> + use<> {
+    ) -> (Option<Room>, impl Iterator<Item = Fault> + use<>) {
         self.ring.hear(reading);
         let before = std::mem::replace(&mut self.told, reading);
         let missed_before = std::mem::replace(&mut self.missed, missed);
         // A device that starts its sound misses a time or two, and nobody hears it.
         let sounds = self.ring.hand(reading.at).is_some();
         let gap = missed_before.is_some_and(|before| missed.is_some_and(|now| now > before));
-        [
+        let room = (before.room != reading.room).then_some(reading.room);
+        let faults = [
             (gap && sounds).then_some(Fault::Gap),
             reading.fell_behind(before).then_some(Fault::Behind),
         ]
         .into_iter()
-        .flatten()
+        .flatten();
+        (room, faults)
     }
 }

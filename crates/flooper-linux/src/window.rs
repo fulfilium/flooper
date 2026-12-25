@@ -24,7 +24,6 @@ use crate::panel::{Given, Microphone, Panel, Target, Touch};
 use crate::paper::{Light, Paper, SIZE};
 use crate::still::{Typesetter, beside};
 use flooper::face::Spot;
-use flooper::keyboard::Keyboards;
 use flooper::log::{Instrument, Run};
 
 /// The frame the window draws at least this often.
@@ -261,7 +260,7 @@ pub fn run(
         typeset: beside(typesetter),
         light: Light::Day,
         microphone,
-        keyboards: Midi::of(&Keyboards::default()),
+        keyboards: Midi::of(&[]),
         frames: Runner::new(Frame),
         deadlines,
         start: Instant::now(),

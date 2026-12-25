@@ -7,7 +7,7 @@
 //! down, and the rest when it leaves.
 
 use components::{Chosen, Disclosure, Go, Tone, button, choice};
-use flooper::face::{Act, Face, Look, PRIVATE, Sign, heard};
+use flooper::face::{Act, Face, Look, NO_ANSWER, PRIVATE, Sign, heard};
 use flooper::log::{Instrument, Last, Late, Loop, Phase, Rate, Source};
 use viewtree::Attr::{AriaLabel, Data, Role};
 use viewtree::Shortcut::{Enter, Space};
@@ -200,7 +200,6 @@ fn silent(phase: Phase, quiet: Quiet) -> Page {
 }
 
 const NO_WAY: &str = "The browser does not let this page use the microphone.";
-const NO_ANSWER: &str = "No microphone answers.";
 
 /// Why there is no microphone for a recording, and one thing to do.
 fn deaf(lack: Lack) -> [&'static str; 2] {

@@ -81,7 +81,7 @@ impl Played {
             hands,
             keyboards: Keyboards::default(),
             microphone: Microphone::There,
-            midi: Midi::of(&Keyboards::default()),
+            midi: Midi::of(&[]),
             playing: Runner::new(Hands),
             audio: Runner::new(Card),
             capture: Runner::new(Capture),
@@ -149,7 +149,7 @@ impl Played {
     fn plug(&mut self, client: i32, name: &str) {
         let port = Addr { client, port: 0 };
         assert_eq!(self.keyboards.plug(port, name), Plugged::Plays);
-        self.midi = Midi::of(&self.keyboards);
+        self.midi = Midi::of(&self.keyboards.names());
     }
 
     /// The keyboard `client` says `bytes`, and goes on for a number of blocks.

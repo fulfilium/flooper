@@ -4,7 +4,7 @@
 //! that same sample.
 
 use clocked::{Latest, Machine, Queue, Read, Tick, Write};
-use flooper::face::{Face, Look, PRIVATE, Spot};
+use flooper::face::{Face, Look, NO_ANSWER, PRIVATE, Spot};
 use flooper::heard::Said;
 use flooper::log::{Instrument, Log, Phase, Press, Sample, Session};
 use flooper::ring::{FILLS, Inks, Ring};
@@ -79,7 +79,10 @@ impl Target {
     fn does(self, face: &Face) -> Option<Does> {
         match self {
             Target::Act(spot) => face.at(spot).map(|act| Does::Press(act.press)),
-            Target::Choose(plays) => face.choice.map(|_| Does::Choose(plays)),
+            Target::Choose(plays) => {
+                let other = face.choice.filter(|&chosen| chosen != plays);
+                other.map(|_| Does::Choose(plays))
+            }
         }
     }
 }
@@ -93,14 +96,14 @@ pub enum Microphone {
 
 /// Who plays to a microphone that is not there reads this.
 const NO_MICROPHONE: [&str; 2] = [
-    "No microphone answers.",
+    NO_ANSWER,
     "Plug one in and start flooper again, or choose “Strings”.",
 ];
 
 /// Who is on a system that has no way to MIDI keyboards reads this.
 const NO_KEYBOARDS: [&str; 2] = [
     "No way to a MIDI keyboard here.",
-    "Load the kernel’s module snd-seq, then start flooper again.",
+    "Load the module snd-seq and start again, or see the terminal.",
 ];
 
 /// The ring at `now`.
@@ -342,18 +345,16 @@ impl Panel {
 
     /// What stands under the choice: what went wrong, or who plays the strings, or what the face says.
     fn says(&self, given: &Given) -> Part {
-        let fault = self.fault.map(Fault::says);
+        if let Some(fault) = self.fault {
+            return Part::Notice(fault.says());
+        }
         match (self.session.plays(), given.microphone, given.keyboards) {
-            // This stands for as long as the microphone is chosen.
             (Instrument::Microphone, Microphone::Missing, _) => Part::Notice(NO_MICROPHONE),
             (Instrument::Microphone, Microphone::There, _) => {
-                let say = self.face.say.map_or(Part::Nothing, Part::Say);
-                fault.map_or(say, Part::Notice)
+                self.face.say.map_or(Part::Nothing, Part::Say)
             }
-            (Instrument::Strings, _, Midi::Heard(words)) => {
-                fault.map_or(Part::Plays(words), Part::Notice)
-            }
-            (Instrument::Strings, _, Midi::Missing) => Part::Notice(fault.unwrap_or(NO_KEYBOARDS)),
+            (Instrument::Strings, _, Midi::Heard(words)) => Part::Plays(words),
+            (Instrument::Strings, _, Midi::Missing) => Part::Notice(NO_KEYBOARDS),
         }
     }
 }
@@ -372,11 +373,8 @@ impl Machine for Panel {
             made,
         };
         let now = self.watch.at(said, given.now);
-        let room = self.watch.told().room;
-        let faults = self.watch.hear(reading, Some(given.missed));
-        let leaks = (room != reading.room)
-            .then(|| Fault::of(reading.room, self.session.plays()))
-            .flatten();
+        let (room, faults) = self.watch.hear(reading, Some(given.missed));
+        let leaks = room.and_then(|room| Fault::of(room, self.session.plays()));
         self.fault = faults.last().or(leaks).or(self.fault);
 
         let target = given.touch.and_then(|touch| match touch {

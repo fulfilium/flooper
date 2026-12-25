@@ -6,6 +6,9 @@ use crate::log::{Back, Instrument, Last, Loop, Phase, Press};
 /// What is true of every host.
 pub const PRIVATE: &str = "No sound leaves this device.";
 
+/// What is wrong when there is no microphone.
+pub const NO_ANSWER: &str = "No microphone answers.";
+
 /// The look of the disc and the ring: what is being kept, and what sounds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Look {
