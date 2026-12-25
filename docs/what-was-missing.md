@@ -6,7 +6,7 @@ written, then what had to be looked up. A number is the name of an entry and not
 The entries 31 to 39 came later, with the picture of the Linux window, and stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Twenty-eight of the 43 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Twenty-nine of the 43 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -29,8 +29,7 @@ Of what is still open, in this order:
 
 1. **The types of a worklet**: 9.
 2. **The script's types of a program's own effects, written by the build**: 40.
-3. **A picture that is drawn at each frame for every person**: 41.
-4. **A button with an edge, and one whose target is larger than its box**: 42 and 43.
+3. **A button with an edge, and one whose target is larger than its box**: 42 and 43.
 
 ## What a person would have heard, or lost
 
@@ -151,7 +150,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 | 16 | A canvas that is looked for at each frame. | Served |
 | 42 | A rule that names the library's class for a button, to make its target the whole disc. | Open |
 | 43 | The same, to give the other buttons an edge. | Open |
-| 41 | Some 20 lines that keep the ring moving. | Open |
+| 41 | Some 20 lines that keep the ring moving. | Served |
 
 ### 29. A product of many equal parts has one representation
 
@@ -203,7 +202,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Would serve:** `Item::Fill` with a `Frame`, as a group has it, and a `Canvas` over a browser's 2D context.
 - **Served** by Prosopon #131 in its first half, for the Linux window: `Item::Fill { to, rect, round, rgba }`, with the law that it is a group that holds the plain
   fill. It takes an `Affine`, because a fill holds no point, and it has round corners, because the hand has a round end.
-- **Served** by Prosopon #155 in its second half: `Scene::fills` and `canvas.parts`. `ring.ts` is gone, and `Ring::draw` draws the ring of the window and of the page. 41 says what the looper does beside it.
+- **Served** by Prosopon #155 in its second half: `Scene::fills` and `canvas.parts`. `ring.ts` is gone, and `Ring::draw` draws the ring of the window and of the page. 41 says what the looper did beside it.
 
 ### 30. Input that is rare has to be there at each tick
 
@@ -301,6 +300,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
   That is right for decoration. A looper's hand is the only thing that says where the loop is, and while it records the bars are the only thing that says that it hears.
 - **Did:** `moving` in `web/page/main.ts` changes the part's props at each frame, through `host.Parts`.
 - **Would serve:** a picture that says that it is a reading, and is drawn at each frame for every person.
+- **Served** by Prosopon #170: `canvas.parts` takes `{ reading: picture }`. `moving` is gone.
 
 ### 42. A button's target is its own box, and its words have the look's size
 

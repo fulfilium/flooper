@@ -2,7 +2,6 @@
 
 import canvas from "../prosopon/canvas"
 import effects from "../prosopon/effects"
-import type host from "../prosopon/host"
 import plain from "../prosopon/plain"
 import sources from "../prosopon/sources"
 import type { Sub } from "../wire/generated/prosopon"
@@ -41,43 +40,21 @@ const own: effects.Own<Own<Handle>> = {
   Loop: loop => kept.keep(loop, playing!.piece),
 }
 
-// The ring says where the loop is, so it goes on also for a person who asked for less motion. A picture of the library
-// holds still for them until its props change, so the ring's change at each frame.
-const moving = ({ draw, refresh, gone }: host.Parts): host.Parts => {
-  const turning = new Map<Node, number>()
-  return {
-    refresh,
-    draw: (kind, key, props) => {
-      const node = draw(kind, key, props)
-      const turn = (now: number): void => {
-        refresh(node, kind, key, `${now}`)
-        turning.set(node, requestAnimationFrame(turn))
-      }
-      turning.set(node, requestAnimationFrame(turn))
-      return node
-    },
-    gone: node => {
-      cancelAnimationFrame(turning.get(node)!)
-      turning.delete(node)
-      gone(node)
-    },
-  }
-}
-
 plain.mount<never, Sub<never, never, From>, never, Own<Handle>>({
   page: "flooper",
   make: flags => new FlooperPage(flags),
   flags: () => JSON.stringify(kept.held?.events() ?? []),
   own,
-  parts: moving(
-    canvas.parts({
-      ring: ({ wide, ink }) => {
+  parts: canvas.parts({
+    // The ring says where the loop is, so it is a reading.
+    ring: {
+      reading: ({ wide, ink }) => {
         // The program draws a ring only of a loop, which was kept or sounds.
         const { watch, heard } = (playing ?? before)!
         return watch.ring(heard(performance.now()), wide, ink("--bar"), ink("--layer"), ink("--ground"), ink("--ink"))
       },
-    }),
-  ),
+    },
+  }),
   // The program listens from when the sound begins until it ends, so there is nothing to stop.
   listen: (ask: Handle, source, send) => {
     if (source.type !== "Stream") return () => {}
