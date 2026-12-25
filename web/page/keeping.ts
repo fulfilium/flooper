@@ -36,8 +36,10 @@ export namespace keeping {
 
     const replace = async (thing: Named, rests: readonly (Named | Name)[]) => {
       ours.add(thing.name)
-      const came = await set.keep([{ thing, rests }], "Person", roots)
-      if (came === "Kept") roots = [thing.name]
+      const replaced = [...roots]
+      const came = await set.keep([{ thing, rests }], "Person", replaced)
+      // What another tab kept while this was written is still there, for the next keep to replace.
+      if (came === "Kept") roots = [thing.name, ...roots.filter(name => !replaced.includes(name))]
       return came
     }
     set.hear(({ things }) => {
@@ -71,18 +73,21 @@ export namespace keeping {
 
     const root = last.root()
     const held = last.held()
-    // The page does not wait for this. A loop of the old sets becomes a root before they are emptied, and a page that ends
-    // on the way does it all again at the next opening. What was cleared is forgotten here and at no other time, for a page
-    // that is open can still put it back.
+    // The page does not wait for this. A loop of the old sets becomes a root before it is taken from them, and a page that
+    // ends on the way does it all again at the next opening. What was cleared is forgotten here and at no other time, for a
+    // page that is open can still put it back.
     const carried = async (): Promise<void> => {
-      if (old.things.length > 0) {
-        if (root !== undefined) {
-          const { thing, rests } = JSON.parse(root) as Root
-          if ((await replace(thing, rests)) !== "Kept") return
-        }
-        await old.forget()
+      if (held === undefined) {
+        // Nothing to carry. The roots go first, so that no older loop comes back.
+        if (set.held.type === "Barred" || (await set.keep([], "Person", roots)) === "Kept") await old.forget()
+        return
       }
-      if (held === undefined) await set.keep([], "Person", roots)
+      if (old.things.length === 0) return
+      const { thing, rests } = JSON.parse(root!) as Root
+      // The device may have the pieces already, and then it needs no room for them.
+      let came = await replace(thing, rests.map(piece => piece.name))
+      if (came === "Lacks") came = await replace(thing, rests)
+      if (came === "Kept") await old.forget()
     }
 
     let wanted: Loop | undefined

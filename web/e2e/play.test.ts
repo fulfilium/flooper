@@ -680,14 +680,21 @@ scene("a recording that nobody ends loops after a minute, and the page says so w
 })
 
 // What the set of now holds, written as the pages before this one wrote it, under `name`: the same things, under its one
-// mark. `keeping` says whether the set of now stays, as where a page ended after it kept the root and before it emptied this.
-const writtenBefore = async (name: string, keeping = false): Promise<void> => {
+// mark. The set of now is then gone, or empty as on a device that has opened it, or stays as where a page ended after it kept
+// the root and before it emptied the old one.
+const writtenBefore = async (name: string, now_: "Gone" | "Empty" | "Stays" = "Gone"): Promise<void> => {
   await page.navigate(`${address}worklet.js`)
   await page.evaluate(`(async () => {
     ${DB}
     const now = await got(indexedDB.open("kept flooper"))
     const read = now.transaction(["things", "mark"])
     const [mark, keys, values] = await Promise.all([got(read.objectStore("mark").get("set")), got(read.objectStore("things").getAllKeys()), got(read.objectStore("things").getAll())])
+    if (${JSON.stringify(now_)} === "Empty") {
+      const emptied = now.transaction(["things", "mark"], "readwrite")
+      emptied.objectStore("things").clear()
+      emptied.objectStore("mark").delete(IDBKeyRange.bound([], [[]]))
+      await new Promise(done => (emptied.oncomplete = done))
+    }
     now.close()
     const request = indexedDB.open(${JSON.stringify(name)})
     request.onupgradeneeded = () => ["things", "mark"].forEach(store => request.result.createObjectStore(store))
@@ -697,7 +704,7 @@ const writtenBefore = async (name: string, keeping = false): Promise<void> => {
     keys.forEach((key, n) => write.objectStore("things").put(values[n], key))
     await new Promise(done => (write.oncomplete = done))
     before.close()
-    if (!${keeping}) await got(indexedDB.deleteDatabase("kept flooper"))
+    if (${JSON.stringify(now_)} === "Gone") await got(indexedDB.deleteDatabase("kept flooper"))
   })()`)
   await page.navigate(address)
 }
@@ -725,13 +732,13 @@ scene("a loop in a set of before is heard, becomes the root once, and nothing of
     await says("Playing")
     assert.ok(same(layered, await firstTurnOf(length, rate)), "the loop is the one that was kept, with its layer")
   }
-  const carriedTo = async (before: string): Promise<void> => {
+  const carriedTo = async (before: string, inRoot = kept): Promise<void> => {
     await page.waitFor(`(async () => {
       ${DB}
       const keys = async name => (await got((await got(indexedDB.open(name))).transaction("things").objectStore("things").getAllKeys())).filter(([, , place]) => place === 0).length
       return (await keys(${JSON.stringify(before)})) === 0
     })()`)
-    assert.equal(await thingsIn("kept flooper"), kept, "the root has all of the loop")
+    if (inRoot > 0) assert.equal(await thingsIn("kept flooper"), inRoot, "the root has all of the loop")
   }
 
   // Only the second set is there. Keys play it, as they play any loop.
@@ -744,18 +751,20 @@ scene("a loop in a set of before is heard, becomes the root once, and nothing of
   await picture("old-loop-after-a-key")
   assert.ok(same(layered, await firstTurnOf(length, rate)), "the loop is the one that was kept, with its layer")
 
-  // The device has no room: the loop is heard, and stays where it was until there is.
-  await page.evaluate('void localStorage.setItem("full", "full")')
-  await writtenBefore("kept flooper 0")
-  await heardAgain()
-  assert.equal(await thingsIn("kept flooper 0"), kept, "nothing is taken from the old set")
-  await page.evaluate('void localStorage.removeItem("full")')
-  await page.navigate(address)
-  await carriedTo("kept flooper 0")
-  await heardAgain()
+  // The device has no room, to open a set or to keep in one: the loop is heard, and stays where it was until there is.
+  for (const now of ["Gone", "Empty"] as const) {
+    await page.evaluate('void localStorage.setItem("full", "full")')
+    await writtenBefore("kept flooper 0", now)
+    await heardAgain()
+    assert.equal(await thingsIn("kept flooper 0"), kept, "nothing is taken from the old set")
+    await page.evaluate('void localStorage.removeItem("full")')
+    await page.navigate(address)
+    await carriedTo("kept flooper 0")
+    await heardAgain()
+  }
 
   // The page ended between the root and the emptying.
-  await writtenBefore("kept flooper 1", true)
+  await writtenBefore("kept flooper 1", "Stays")
   await carriedTo("kept flooper 1")
   await heardAgain()
 
@@ -766,6 +775,10 @@ scene("a loop in a set of before is heard, becomes the root once, and nothing of
   await says("The loop is cleared.")
   await says(PRIVATE)
   await pass(500)
-  await page.navigate(address)
+  // It needs no room to be forgotten, also where it was cleared the old way.
+  await page.evaluate('void localStorage.setItem("full", "full")')
+  await writtenBefore("kept flooper 0")
   await says("press again to hear it come round")
+  await carriedTo("kept flooper 0", 0)
+  await page.evaluate('void localStorage.removeItem("full")')
 })

@@ -1,4 +1,4 @@
-// The page: the framework's host over the program of `crates/flooper-page`, and the sound as what it posts to.
+// The page: the framework's host over the program of `crates/flooper-page`, and the sound as what performs its own effects.
 
 import effects from "../prosopon/effects"
 import plain from "../prosopon/plain"

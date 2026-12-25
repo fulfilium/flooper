@@ -234,7 +234,7 @@ page can still put it back.
 
 **A loop that was kept before there were roots.** Such a device has the loop in one of two sets, `flooper 0` and `flooper 1`, each thing by itself.
 When the page opens, the head that holds is the greatest of everything that the device has, in the old sets and in the new one. It is kept as the root,
-its bytes unchanged, and only when the device has it are the old sets emptied. Keeping a root twice is keeping it once, so a page that ends at any
+its bytes unchanged, and only when the device has it is what was read taken from the old sets. Keeping a root twice is keeping it once, so a page that ends at any
 point does it all again. The old sets are read as they lie, with no write (`web/page/carry.ts`): a device that is full still gives its loop, and keeps it
 where it was until there is room. The page does not wait for any of this.
 
@@ -245,7 +245,7 @@ kept one asks nothing of the device. "Put it back" does, as any other press: the
 has no time, so without the press the log of a full tape would fold to nothing.
 
 **What can go wrong**, a line for each. *No room*, *the browser keeps nothing*, and *another tab took the place*: the words are in the table
-of the states below. In each, the next press tries again. Two tabs take the place from each other, and the last one used has it. Where two keep at
+of the states below. In each, the next press tries again. Two tabs take the place from each other, and the last one to keep has it. Where two keep at
 once, both roots are there, and the greater head holds.
 
 **An answer names the ask that it answers.** An undo while the layer is on its way asks again, and the device answers both. The place is what it
