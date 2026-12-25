@@ -465,7 +465,7 @@ press  = face(phase) at a place       so one place gives one press in both
 |---|---|
 | "Waiting" and its microphone, "Silent" | They are no function of the phase: the browser is asked, or the sound broke. They stay in the page. |
 | The fold "Do layers sound late?" | It is a function of the phase and of measurements that the window does not make. It stays in the page. |
-| Where a thing stands, and its shape | The page says it in CSS and `ring.ts`, the window in points and Typst. The words are one, and the colours, the signs' outlines and the measures of the ring are written twice. "The same scene on a canvas", below, would remove the ring's. |
+| Where a thing stands, and its shape | The page says it in CSS, the window in points and Typst. The words and the ring are one, and the colours and the signs' outlines are written twice. |
 
 **How the window draws.** What stands still is typeset: the dotted line, the disc with its sign and words, the three buttons, the lines under them and the foot, seven places. A layer
 is named by what it says, the theme and the width of the window in pixels, so a night or another screen is a new name and nothing is marked dirty. Typst runs on a thread of its own, which
@@ -523,15 +523,14 @@ where there were three. More code in one place: the canvas draws a round corner 
 
 ### The same scene on a canvas
 
-**Can the page's ring be this scene, painted on a canvas of the browser? Yes.** Nothing in the ring is typeset: it is 180 to 360 bars and the three fills of the hand, and each is now an `Item::Fill`. It is not built.
+The page's ring is this scene too, painted on a canvas of the browser. `Ring::draw` in `crates/flooper/src/ring.rs` is the one description of it: the 180 to 360 bars and the three fills of the hand, in a measure
+of its own. The window places it among its other fills, and the page gives it a canvas.
 
-*What it would take.* `ring` in `panel.rs` moves to the core or beside it, with the measures that `ring.ts` has a second time. In the module, a `Canvas` that writes each fill as twelve numbers into an
-array: six for the place, four for the rectangle, the corners and the colour. In the script, a loop of about fifteen lines over that array: `setTransform`, then `fillRect`, or `roundRect` where the corners are round.
-Of `ring.ts` there remain the canvas, its size, and that loop: `high`, `spoke`, `stroke`, `draw` and the two radii go. The colours have to reach the module, or the script goes on reading them from the style and the fill
-names one. The second is less, but then a fill's colour is a name in one host and a number in the other. That is the one type in the way: `rgba: u32`. The core would get a dependency on `scene`, or the ring's drawing a crate of its own.
+The view names the ring as a part of the page's own, and `canvas.parts` of Prosopon keeps the canvas, its size and the frames. In each frame the script asks the module for the ring at the sample that is heard now, with the
+four colours that the style gives, and paints the numbers that come back: twelve for each fill. So a fill's colour is a number in both hosts, and the names of the colours stay in the page's style.
 
-*What it would cost in each frame.* A trial outside this repository drew one ring of 346 bars and the hand both ways, 732 pixels wide, in headless Chromium 154 without a graphics card: 3.3 ms as the lines of `ring.ts`, and 2.3 ms
-as fills, each in the middle of 300 frames. The array is 17 kilobytes in each frame. On a phone nobody has measured it. So it costs no more to draw, and what it saves is one description of the ring in two languages.
+The library's pictures hold still for a person who asked for less motion, until their props change. The hand says where the loop is and the bars grow with what is heard, so the ring goes on for that person too, as it did:
+`moving` in `web/page/main.ts` changes the part's props at each frame.
 
 ### What came out otherwise
 

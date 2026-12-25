@@ -11,7 +11,7 @@
 
 body { margin: 0; }
 
-/* Every part has its place in every state. `--u` is a four-hundredth of the face, the measure of `ring.ts`. */
+/* Every part has its place in every state. `--u` is a four-hundredth of the face, the measure of `flooper::ring`. */
 .looper {
   --face: min(100vw - 2 * var(--s-apart), 56dvh, 480px);
   --u: calc(var(--face) / 400);
@@ -30,7 +30,6 @@ body { margin: 0; }
 
 .face { display: grid; width: var(--face); height: var(--face); }
 .ring, .disc { grid-area: 1 / 1; }
-.ring canvas { display: block; width: 100%; height: 100%; }
 
 /* A filled disc means that what you play is being kept. */
 .disc {
@@ -56,7 +55,6 @@ body { margin: 0; }
 
 /* Before there is a loop, the ring is a line where it will be. */
 [data-look="ready"] .ring { box-sizing: border-box; margin: calc(62 * var(--u)); border: 2px dotted var(--edge); border-radius: 50%; }
-[data-look="ready"] canvas { display: none; }
 [data-look="stopped"] { --bar: color-mix(in srgb, var(--ink) 40%, var(--ground)); --layer: color-mix(in srgb, var(--add) 50%, var(--ground)); }
 
 .word { margin: calc(10 * var(--u)) 0 0; font-size: calc(38 * var(--u)); line-height: 1.15; }

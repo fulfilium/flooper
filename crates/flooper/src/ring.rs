@@ -4,6 +4,8 @@
 
 use std::num::NonZeroUsize;
 
+use scene::{Affine, Item, Rect, Scene};
+
 use crate::log::{Last, Late, Loop, Phase, Pressed, Sample, Source, TAPE};
 use crate::sound::{Reading, position, turned};
 use crate::tape::{float, heard};
@@ -17,6 +19,31 @@ const APART: usize = 128;
 
 /// The most readings that a first turn has.
 const READINGS: usize = TAPE / APART + 1;
+
+/// How wide the picture is in its own measure, whose disc has a radius of 124.
+pub const WIDE: f32 = 400.0;
+
+/// The most fills of a picture: two for each bar, and three for the hand.
+pub const FILLS: usize = 2 * BARS + 3;
+
+/// How far from the middle a bar begins, and how far the hand reaches.
+const INNER: f32 = 136.0;
+const HAND: f32 = 190.0;
+
+/// The colours of the picture, as `0xrrggbbaa`: of all the layers but the last, of the last, of what is behind them, and
+/// of the hand.
+#[derive(Clone, Copy, Debug)]
+pub struct Inks {
+    pub bar: u32,
+    pub layer: u32,
+    pub ground: u32,
+    pub hand: u32,
+}
+
+/// A sound half as loud is a bar much more than half as high, as it is to the ear.
+fn high(level: f32) -> f32 {
+    level.min(1.0).sqrt()
+}
 
 /// How loud each part of a loop is.
 pub type Bars = [f32; BARS];
@@ -240,6 +267,54 @@ impl Ring {
                 .sounds()
                 .map(|(from, looped)| turned(from, looped.len, now)),
         }
+    }
+
+    /// Adds the picture at `now` to `scene`: the bars, then the hand. `place` takes the picture's own measure, whose middle
+    /// is the origin, to the scene's.
+    // A bar's number is small, and a hand is where a pixel is.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+    pub fn draw<N, C>(&self, scene: &mut Scene<N, C>, place: Affine, inks: Inks, now: Sample) {
+        // A fill that stands out from the middle, `turns` round it.
+        let spoke = |turns: f32, from: f32, to: f32, wide: f32, round: f32, rgba| Item::Fill {
+            to: Affine::turn(turns).then(place),
+            rect: Rect {
+                x: -wide / 2.0,
+                y: -to,
+                w: wide,
+                h: to - from,
+            },
+            round,
+            rgba,
+        };
+        let (under, last) = self.bars(now);
+        for (n, (&under, &last)) in under.iter().zip(&last).enumerate() {
+            let turns = (n as f32 + 0.5) / BARS as f32;
+            let to = INNER + 4.0 + 30.0 * high(under);
+            scene
+                .items
+                .push(spoke(turns, INNER, to, 2.6, 0.0, inks.bar));
+            if last > 0.0 {
+                let from = to + 3.0;
+                let to = from + 2.0 + 20.0 * high(last);
+                scene
+                    .items
+                    .push(spoke(turns, from, to, 2.6, 0.0, inks.layer));
+            }
+        }
+        let Some(turns) = self.hand(now) else {
+            return;
+        };
+        let turns = turns as f32;
+        let line = |wide: f32, rgba| {
+            let round = wide / 2.0;
+            spoke(turns, INNER - 8.0 - round, HAND + round, wide, round, rgba)
+        };
+        scene.items.extend([
+            // A gap around the hand, so that it is seen among the bars.
+            line(12.0, inks.ground),
+            line(5.0, inks.hand),
+            spoke(turns, HAND - 8.0, HAND + 8.0, 16.0, 8.0, inks.hand),
+        ]);
     }
 }
 

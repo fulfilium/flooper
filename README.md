@@ -98,7 +98,7 @@ No metronome, no effects, no several tracks, no tempo, no sharing, no export and
 | `crates/flooper-worklet` | The looper as the module of the browser's audio thread. |
 | `crates/strings` | Struck strings, computed: events in, two channels of samples out. An example plays them from a keyboard. The looper's audio thread plays them and records them; the page does not ask for them yet. |
 | `crates/mpe` | What the hands on a MIDI keyboard do, with MPE: bytes in, events out. |
-| `web/page` | The page's script: the microphone, the audio clock and the worklet, the MIDI keyboards, what the device keeps, and the picture of the ring. |
+| `web/page` | The page's script: the microphone, the audio clock and the worklet, the MIDI keyboards, and what the device keeps. |
 | `web/e2e` | The scenes that a browser plays; `scripts/scene.sh` runs them. |
 | `crates/flooper-linux` | The Linux program: the window, which shows the page's picture, and the sound card. |
 | `nix run .#check` | Runs what CI runs. |

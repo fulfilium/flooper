@@ -1286,6 +1286,7 @@ dependencies = [
  "mpe",
  "proptest",
  "prosopon-prodrome",
+ "scene",
  "strings",
 ]
 
@@ -1321,6 +1322,7 @@ dependencies = [
  "proptest",
  "prosopon",
  "prosopon-prodrome-json",
+ "scene",
  "serde",
  "serde_json",
  "viewtree",

@@ -11,14 +11,16 @@ viewtree::export_element!(FlooperPage = app::Flooper);
 /// [`watch::Watch`] for the page's script. Moments are in milliseconds, and samples may lie between two.
 #[cfg(target_arch = "wasm32")]
 mod script {
+    use std::convert::Infallible;
     use std::num::NonZeroU32;
 
     use clocked::Crosses;
     use flooper::heard::Said;
     use flooper::keyboard::Told;
     use flooper::log::{Rate, Sample};
-    use flooper::ring::Ring;
-    use prosopon::Thing;
+    use flooper::ring::{FILLS, Inks, Ring, WIDE};
+    use prosopon::{Never, Thing};
+    use scene::{Affine, Scene};
     use wasm_bindgen::JsError;
     use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -56,17 +58,30 @@ mod script {
                 .collect()
         }
 
-        /// The bars of the ring when `at` is heard: those of all the layers but the last, then those of the last.
+        /// The picture of the ring when `at` is heard, `wide` across, as [`Scene::fills`] writes it. The colours are those
+        /// of [`Inks`].
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        pub fn bars(&self, at: f64) -> Vec<f32> {
-            let (under, last) = self.0.0.ring().bars(Sample(at as u64));
-            under.into_iter().chain(last).collect()
-        }
-
-        /// How far round the hand is, from 0 to 1; nothing where nothing sounds.
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        pub fn hand(&self, at: f64) -> Option<f64> {
-            self.0.0.ring().hand(Sample(at as u64))
+        pub fn ring(
+            &self,
+            at: f64,
+            wide: f32,
+            bar: u32,
+            layer: u32,
+            ground: u32,
+            hand: u32,
+        ) -> Vec<u32> {
+            let mut scene = Scene::<Never, Infallible>::with_capacity(FILLS, 0);
+            let k = wide / WIDE;
+            let place = Affine::scale(k, k).then(Affine::translate(wide / 2.0, wide / 2.0));
+            let inks = Inks {
+                bar,
+                layer,
+                ground,
+                hand,
+            };
+            let at = Sample(at as u64);
+            self.0.0.ring().draw(&mut scene, place, inks, at);
+            scene.fills()
         }
     }
 

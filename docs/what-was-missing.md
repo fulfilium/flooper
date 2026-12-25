@@ -6,7 +6,7 @@ written, then what had to be looked up. A number is the name of an entry and not
 The entries 31 to 39 came later, with the picture of the Linux window, and stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Nineteen of the 40 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Twenty-four of the 41 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -136,7 +136,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 | 29 | The strings' bank in columns, 378 lines. Without them no block is in time in a browser. | Open |
 | 4 | A crate of 215 lines, written in part 2 and deleted in part 4. | Served |
 | 11 | A part of that crate: a type beside each end, and a value that waited in two places. | Served |
-| 10 | `ring.ts`, 74 lines. | Half served |
+| 10 | `ring.ts`, 74 lines. | Served |
 | 30 | A loop over the events beside `run`. | Open |
 | 9 | The build of the module, and a script of 67 lines that nothing checks. | Half served |
 | 1 | The build of the Linux program, and `crane` as an input. | Served |
@@ -144,7 +144,8 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 | 17 | The same for what comes in. | Served |
 | 28 | `keys.ts`, 16 lines. | Served |
 | 26 | One function for each of eight presses. | Served |
-| 16 | A canvas that is looked for at each frame. | Open |
+| 16 | A canvas that is looked for at each frame. | Served |
+| 41 | Some 20 lines that keep the ring moving. | Open |
 
 ### 29. A product of many equal parts has one representation
 
@@ -196,6 +197,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Served** by Prosopon #131 in its first half, for the Linux window: `Item::Fill { to, rect, round, rgba }`, with the law that it is a group that holds the plain
   fill. It takes an `Affine`, because a fill holds no point, and it has round corners, because the hand has a round end.
   "The same scene on a canvas" in [`design.md`](design.md) says what the second half would take.
+- **Served** by Prosopon #155 in its second half: `Scene::fills` and `canvas.parts`. `ring.ts` is gone, and `Ring::draw` draws the ring of the window and of the page. 41 says what the looper does beside it.
 
 ### 30. Input that is rare has to be there at each tick
 
@@ -274,6 +276,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Did:** the program draws an empty `Div "ring"`, and the page's script puts a canvas in it, looked for again at each frame in case
   the part was made anew. It works because the framework leaves the children of an empty part alone, which nothing promises.
 - **Would serve:** `plain.mount({ parts: { ring: element => stop } })`, as the larger host takes them.
+- **Served** by Prosopon #155: `plain.mount` takes `parts`, and `canvas.parts` keeps the canvas. The script looks for nothing.
 
 ### 40. The script's side of a program's own effects is written by hand
 
@@ -283,6 +286,14 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Did:** wrote `Own`, `Microphone`, `News` and `From` in `flooper.d.ts`. A case that Rust has and the script's type lacks is found when it runs.
 - **Would serve:** `wasmOf` writing the types that the crate exports with `ts-rs` beside its module, so that `tsc` holds the script to them.
   With it, `#[derive(Asks)]`: `Own::map` in `app.rs` is some 40 lines that name each case and field again, to change the asks.
+
+### 41. A picture that shows where something is stands still for a person who asked for less motion
+
+- **Wanted:** the ring as it was for every person: the hand at the sample that is heard, and the bars growing while a loop is recorded.
+- **Looked:** `web/src/prosopon/canvas.ts`. For a person who asked for less motion a picture is drawn again only when its props, its size, the screen's pixels or its colours change.
+  That is right for decoration. A looper's hand is the only thing that says where the loop is, and while it records the bars are the only thing that says that it hears.
+- **Did:** `moving` in `web/page/main.ts` changes the part's props at each frame, through `host.Parts`.
+- **Would serve:** a picture that says that it is a reading, and is drawn at each frame for every person.
 
 ## What cost a look into the source
 

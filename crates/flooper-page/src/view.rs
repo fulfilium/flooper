@@ -10,7 +10,7 @@ use flooper::log::{Last, Late, Loop, Phase, Rate, Source};
 use viewtree::Attr::{Data, Role};
 use viewtree::Shortcut::{Enter, Space};
 use viewtree::kit::para;
-use viewtree::node::Handler;
+use viewtree::node::{Handler, foreign};
 use viewtree::{Node, When, view};
 
 use crate::app::{
@@ -25,6 +25,7 @@ type Page = Node<Msg>;
 struct Disc {
     /// Its look, and that of the ring: what is being kept, and what sounds.
     look: &'static str,
+    ring: Option<Page>,
     /// What a press does, as a shape.
     sign: &'static str,
     /// What is.
@@ -47,6 +48,7 @@ struct Around {
 pub fn page(model: &Model) -> Page {
     let ready = |sign, word, press| Disc {
         look: "ready",
+        ring: None,
         sign,
         word,
         press,
@@ -88,6 +90,18 @@ fn sign(sign: Sign) -> &'static str {
     }
 }
 
+/// The ring, which the page's script draws at each frame. Where there is no loop, the style draws a line where the ring
+/// will be.
+fn ring(phase: Phase) -> Option<Page> {
+    match phase {
+        Phase::Empty(_) => None,
+        Phase::Recording { .. }
+        | Phase::Stopped(_)
+        | Phase::Playing { .. }
+        | Phase::Overdubbing { .. } => Some(foreign("ring", "ring", "")),
+    }
+}
+
 /// Before the sound. A loop that the device kept stands as it was, and any press asks for the microphone first.
 fn silent(phase: Phase, quiet: Quiet) -> Page {
     let face = Face::of(phase);
@@ -95,6 +109,7 @@ fn silent(phase: Phase, quiet: Quiet) -> Page {
     let begin = |Act { words, press }| button(words, Go::Act(Msg::Begin(press)));
     let disc = Disc {
         look: look(face.look),
+        ring: ring(phase),
         sign: sign(face.sign),
         word: face.word,
         press: Some((face.disc.words, Go::Act(Msg::Begin(face.disc.press)))),
@@ -159,6 +174,7 @@ fn silent(phase: Phase, quiet: Quiet) -> Page {
 fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
     let Disc {
         look,
+        ring,
         sign,
         word,
         press,
@@ -171,7 +187,7 @@ fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
     view! { Div "looper" {Role => "main", Data("look") => look} [
         view! { Div "corner" [around.corner] },
         view! { Div "face" [
-            view! { Div "ring" },
+            view! { Div "ring" [ring] },
             view! { Div "disc" [
                 view! { Span "sign" {Data("sign") => sign} },
                 view! { H1 "word" {Role => "status"} [word] },
@@ -200,6 +216,7 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
     };
     let disc = Disc {
         look: look(face.look),
+        ring: ring(phase),
         sign: sign(face.sign),
         word: face.word,
         press: Some((
