@@ -187,7 +187,7 @@ pub enum Touch {
 /// What the window gives a frame.
 #[derive(Clone, Copy, Debug)]
 pub struct Given {
-    pub now: Time,
+    pub now: Time<Frame>,
     pub touch: Option<Touch>,
     pub paper: Paper,
     /// How many blocks missed their deadline.
@@ -273,7 +273,7 @@ impl Machine for Panel {
     type Out = Sent;
     fn step(&mut self, t: Tick<Frame>, given: Given) -> Sent {
         let reading = self.shown.read(t);
-        let moment = given.now.seconds() * 1e3;
+        let moment = (given.now - Time::ZERO) * 1e3;
         // A sound of 2^53 samples lasts six thousand years.
         #[allow(clippy::cast_precision_loss)]
         let heard = reading.at.0 as f64;
