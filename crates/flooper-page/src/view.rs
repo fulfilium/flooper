@@ -4,12 +4,11 @@
 //! Every part stands in every state, so nothing moves under a finger. The disc and "Stop" act when the finger comes
 //! down, and the rest when it leaves.
 
-use components::{Disclosure, Go, Tone, button};
+use components::{Disclosure, Go, Shows, Tone, button};
 use flooper::face::{Act, Face, Look, PRIVATE, Sign};
 use flooper::log::{Last, Late, Loop, Phase, Rate, Source};
 use viewtree::Attr::{Data, Role};
 use viewtree::Shortcut::{Enter, Space};
-use viewtree::kit::para;
 use viewtree::node::{Handler, foreign};
 use viewtree::{Node, When, view};
 
@@ -179,26 +178,39 @@ fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
         word,
         press,
     } = disc;
-    let press = press.map(|(words, go)| Tone::Quiet.keyed(&[Space, Enter], words, go));
+    let disc = match press {
+        Some((words, go)) => Tone::Quiet.keyed(
+            &[Space, Enter],
+            Shows::drawn(words, vec![picture(sign, word, Some(words))]),
+            go,
+        ),
+        None => picture(sign, word, None),
+    };
     let trouble = around
         .trouble
         .map(|[what, then]| view! { P [view! { Strong [what] }, then] });
-    let say = around.say.map(|words| para("say", words));
+    let say = around.say.map(|words| view! { P "say" [words] });
     view! { Div "looper" {Role => "main", Data("look") => look} [
         view! { Div "corner" [around.corner] },
         view! { Div "face" [
             view! { Div "ring" [ring] },
-            view! { Div "disc" [
-                view! { Span "sign" {Data("sign") => sign} },
-                view! { H1 "word" {Role => "status"} [word] },
-                view! { Div "presses" [press] },
-            ] },
+            view! { H1 "heard" {Role => "status"} [word] },
+            view! { Div "press" [disc] },
         ] },
         view! { Div "places" [view! { Div "place" [around.layer] }, view! { Div "place" [around.stop] }] },
         view! { Div "trouble" {Role => "status"} [trouble] },
         say,
         around.fold,
-        para("foot", foot),
+        view! { P "foot" [foot] },
+    ] }
+}
+
+/// The disc: all of it is the button, where it is one. The status beside it says the word, so here the style draws it.
+fn picture<M>(sign: &str, word: &str, words: Option<&str>) -> viewtree::Node<M> {
+    view! { Span "disc" [
+        view! { Span "sign" {Data("sign") => sign} },
+        view! { Span "word" {Data("word") => word} },
+        view! { Span "presses" [words] },
     ] }
 }
 
@@ -354,7 +366,7 @@ fn clicks(sounding: &Sounding) -> Vec<Page> {
             Some(clicks()),
         ),
     };
-    [para("words", words.as_str())]
+    [view! { P "words" [words.as_str()] }]
         .into_iter()
         .chain(again)
         .collect()
@@ -373,12 +385,9 @@ fn moves(rate: Rate, late: Late) -> Vec<Page> {
     let earlier = to("Earlier", late.samples() + step);
     let later = to("Later", late.samples().saturating_sub(step));
     vec![
-        para(
-            "words",
-            "Move your last layer until it is in time. Your next layers are set the same.",
-        ),
+        view! { P "words" ["Move your last layer until it is in time. Your next layers are set the same."] },
         view! { Div "moves" [view! { Div "place" [earlier] }, view! { Div "place" [later] }] },
-        para("words", format!("Set to {}.", seconds(rate, late)).as_str()),
+        view! { P "words" [format!("Set to {}.", seconds(rate, late))] },
     ]
 }
 
@@ -420,9 +429,9 @@ fn late(sounding: &Sounding, looped: Loop, clicks: Vec<Page>) -> Page {
     ];
     let lines: Vec<Page> = lines
         .into_iter()
-        .map(|line| para("measure", line.as_str()))
+        .map(|line| view! { P "measure" [line.as_str()] })
         .collect();
-    let memory = memory.map(|words| para("words", words));
+    let memory = memory.map(|words| view! { P "words" [words] });
     view! { Div "answers" [moves, clicks, memory, view! { Div [lines] }] }
 }
 
