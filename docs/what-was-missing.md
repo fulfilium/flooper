@@ -6,7 +6,7 @@ written, then what had to be looked up. A number is the name of an entry and not
 The entries 31 to 39 came later, with the picture of the Linux window, and stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Thirty-one of the 45 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Thirty-three of the 45 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -29,8 +29,6 @@ Of what is still open, in this order:
 
 1. **The types of a worklet**: 9.
 2. **The script's types of a program's own effects, written by the build**: 40.
-3. **A drawing that a screen reader passes over**: 47.
-4. **A keyboard's ring that a drawn button can be seen by**: 48.
 
 ## What a person would have heard, or lost
 
@@ -152,8 +150,8 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 | 42 | A rule that names the library's class for a button, to make its target the whole disc. | Served |
 | 43 | The same, to give the other buttons an edge. | Served |
 | 41 | Some 20 lines that keep the ring moving. | Served |
-| 47 | Three lines of style, so that a screen reader meets the state word once. | Open |
-| 48 | A rule of style, so that the keyboard's ring is seen beside the disc's edge. | Open |
+| 47 | Three lines of style, so that a screen reader meets the state word once. | Served |
+| 48 | A rule of style, so that the keyboard's ring is seen beside the disc's edge. | Served |
 
 ### 29. A product of many equal parts has one representation
 
@@ -333,6 +331,8 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Did:** the style draws the word, with no words as its alternative: `content: attr(data-word) / ""`. The status that is only heard is a
   rule of ours, `.heard`, the same as the library's own `.unseen`, which no part draws for a page.
 - **Would serve:** `Attr::AriaHidden`, and a part for words that are only heard.
+- **Served** by Prosopon #184: `components::seen_only`, a picture that a screen reader passes over, and `heard_news`, words that are heard and not seen.
+  The style's two rules are gone.
 
 ### 48. The keyboard's ring of a button has no colour of its own
 
@@ -341,6 +341,8 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
   Chromium. 2px from the disc's black edge, it reads as a second edge.
 - **Did:** one rule, `.press :focus-visible`, draws it 3px wide in `--act`.
 - **Would serve:** the ring of a button in `--act`, as a field's is, or a property for its colour.
+- **Served** by Prosopon #184: one rule of `components.css` draws the keyboard's ring in `--act` on every part. It is 2px wide, where ours was 3px, and
+  the looper's rule is gone.
 
 ## What cost a look into the source
 

@@ -532,6 +532,7 @@ scene("the browser asks, and there is no microphone", async () => {
   await press("Press to record")
   await says("Recording starts when you allow it.")
   await picture("asking")
+  assert.deepEqual((await page.heard(".face")).filter(words => words === "Waiting"), ["Waiting"])
   await fresh()
   await microphone('Promise.reject(new DOMException("no", "NotAllowedError"))')
   await press("Press to record")
