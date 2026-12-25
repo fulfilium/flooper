@@ -370,7 +370,8 @@ impl Mpe {
         self.tell_all(to);
     }
 
-    fn tell_all(&self, to: &mut impl FnMut(Event)) {
+    /// Tells what each hand and each zone is now, to whoever has not heard it.
+    pub fn tell_all(&self, to: &mut impl FnMut(Event)) {
         for channel in Channel::all() {
             to(Event::Hand {
                 channel,
