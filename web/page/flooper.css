@@ -64,6 +64,7 @@ body { margin: 0; }
 .presses {
   --tap: 0px;
   --s-with: 0px;
+  --s-near: 0px;
   --fill: transparent;
   --act: var(--on);
 }
