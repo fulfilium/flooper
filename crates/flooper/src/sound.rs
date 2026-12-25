@@ -11,7 +11,7 @@ use strings::{Rate, Strings};
 use crate::clicks::{Clicks, Found};
 use crate::keyboard::{Played, Sent, WAITING};
 use crate::leak::{Leak, Room};
-use crate::log::{Both, Loop, Phase, Pressed, Sample, TAPE};
+use crate::log::{Both, Instrument, Loop, Phase, Pressed, Sample, TAPE};
 use crate::loud::{Loud, VOLUME};
 use crate::tape::{Layer, RAMP, Tape, float, part};
 
@@ -22,6 +22,8 @@ pub const DECAY: f32 = 0.9995;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Order {
     Decided(Pressed),
+    /// From now on the person plays this, and the hands on the keyboards are heard with the strings alone.
+    Plays(Instrument),
     /// Play the clicks, and say how late they come back.
     Click,
 }
@@ -197,6 +199,7 @@ pub struct Sound<C: Clock> {
     phase: Phase,
     tape: Tape,
     gate: Gate,
+    plays: Instrument,
     strings: Pipe<Played<C>, Loud<C>>,
     meters: Both<Meter<C>>,
     clicks: Clicks<C>,
@@ -225,6 +228,7 @@ impl<C: Clock> Sound<C> {
             phase: Phase::REST,
             tape: Tape::default(),
             gate: Gate::SHUT,
+            plays: Instrument::Microphone,
             strings: Pipe(
                 Played::new(Strings::new(rate), ends.told),
                 Loud::new(rate, VOLUME),
@@ -272,11 +276,12 @@ impl<C: Clock> Sound<C> {
     /// Takes every order whose sample is not after `now`.
     fn follow(&mut self, t: Tick<C>, now: Sample) {
         let due = |order: &Order| match order {
-            Order::Click => true,
+            Order::Plays(_) | Order::Click => true,
             Order::Decided(pressed) => pressed.at <= now,
         };
         while let Some(order) = self.presses.pop_if(t, due) {
             match order {
+                Order::Plays(plays) => self.plays = plays,
                 Order::Click => self.clicks.start(),
                 Order::Decided(pressed) => self.turn(pressed, now),
             }
@@ -354,7 +359,7 @@ impl<C: Clock> Machine for Sound<C> {
             0.0
         });
         // The tape has one ear.
-        let [left, right] = self.strings.step(t, ());
+        let [left, right] = self.strings.step(t, self.plays);
         let strings = f32::midpoint(left, right);
         self.meters.microphone.step(t, mic);
         self.meters.strings.step(t, strings);

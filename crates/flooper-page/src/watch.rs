@@ -54,7 +54,7 @@ impl Watch {
     pub fn follow(&mut self, order: &[u8]) {
         match Order::arrive(order) {
             Some(Order::Decided(pressed)) => self.0.follow(pressed),
-            Some(Order::Click) | None => {}
+            Some(Order::Plays(_) | Order::Click) | None => {}
         }
     }
 

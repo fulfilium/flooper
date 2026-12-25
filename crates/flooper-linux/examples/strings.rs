@@ -7,7 +7,7 @@ use std::time::Instant;
 
 use clocked::{Pipe, Runner, latest, queue};
 use flooper::keyboard::Played;
-use flooper::log::Sample;
+use flooper::log::{Instrument, Sample};
 use flooper::loud::{Loud, VOLUME};
 use flooper_linux::clocks::{Card, STRUNG};
 use flooper_linux::device::{MOST, speaker};
@@ -30,7 +30,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             long: u32::try_from(out.len()).expect("a block of the card"),
         };
         told.put(audio.tick(), beat);
-        audio.run(&mut strings, &[(); MOST][..out.len()], out);
+        audio.run(&mut strings, &[Instrument::Strings; MOST][..out.len()], out);
     })?;
     println!("play; Enter ends it");
     std::io::stdin().read_line(&mut String::new())?;

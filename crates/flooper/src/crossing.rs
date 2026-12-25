@@ -8,7 +8,7 @@ use mpe::{Message, Parser};
 use crate::clicks::Found;
 use crate::keyboard::{Line, Told, What};
 use crate::leak::Room;
-use crate::log::{Both, Last, Late, Loop, Press, Pressed, Sample, Source, TAPE};
+use crate::log::{Both, Instrument, Last, Late, Loop, Press, Pressed, Sample, Source, TAPE};
 use crate::sound::{Clicked, Lost, Order, Reading};
 
 /// In the place of the lateness that a microphone has.
@@ -33,18 +33,23 @@ impl Crosses for Source {
     }
 }
 
-/// An order: the sample, the press as its number or one more for the clicks, and what the person played.
+/// An order: the sample, the press as its number or one of the two after them, and what the person plays.
 type Ordered = ((u64, u8), Source);
 
 /// The number of [`Order::Click`].
 #[allow(clippy::cast_possible_truncation)]
 const CLICK: u8 = Press::ALL.len() as u8;
 
+/// That of [`Order::Plays`].
+const PLAYS: u8 = CLICK + 1;
+
 impl Crosses for Order {
     const LEN: usize = Ordered::LEN;
 
     fn depart(&self, out: &mut [u8]) {
         let told: Ordered = match *self {
+            Order::Plays(Instrument::Microphone) => ((0, PLAYS), Source::Microphone(Late::NONE)),
+            Order::Plays(Instrument::Strings) => ((0, PLAYS), Source::Strings),
             // It has no sample and no source, and these are not read.
             Order::Click => ((0, CLICK), Source::Strings),
             Order::Decided(Pressed { at, press, source }) => ((at.0, press as u8), source),
@@ -54,15 +59,16 @@ impl Crosses for Order {
 
     fn arrive(bytes: &[u8]) -> Option<Self> {
         let ((at, number), source) = Ordered::arrive(bytes)?;
-        if number == CLICK {
-            return Some(Order::Click);
-        }
-        let press = *Press::ALL.get(usize::from(number))?;
-        Some(Order::Decided(Pressed {
-            at: Sample(at),
-            press,
-            source,
-        }))
+        Some(match (number, source) {
+            (CLICK, _) => Order::Click,
+            (PLAYS, Source::Microphone(_)) => Order::Plays(Instrument::Microphone),
+            (PLAYS, Source::Strings) => Order::Plays(Instrument::Strings),
+            (press, source) => Order::Decided(Pressed {
+                at: Sample(at),
+                press: *Press::ALL.get(usize::from(press))?,
+                source,
+            }),
+        })
     }
 }
 

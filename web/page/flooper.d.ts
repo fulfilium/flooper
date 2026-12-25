@@ -1,7 +1,6 @@
 // The module of `crates/flooper-page`, which the build puts beside the bundle.
 
 import type { Program } from "../prosopon/program"
-import type hands from "./hands"
 import type keeping from "./keeping"
 import type { Lack } from "./lack"
 import type sound from "./sound"
@@ -80,7 +79,6 @@ export type Own<A> =
   | { readonly type: "Microphone"; readonly ask: Waits<A, Microphone> }
   | { readonly type: "Strings"; readonly ask: Waits<A, sound.Sound["begun"]> }
   | { readonly type: "Join"; readonly ask: Waits<A, Joined> }
-  | { readonly type: "Plays"; readonly ask: Waits<A, null>; readonly plays: hands.Plays }
   | { readonly type: "Keyboards"; readonly ask: Waits<A, Plugged> }
   | { readonly type: "Heard"; readonly ask: Waits<A, number>; readonly moment: number }
   | { readonly type: "Now"; readonly ask: Waits<A, number> }

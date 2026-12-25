@@ -243,7 +243,6 @@ pub enum Ask {
     Microphone(Waits<(), Microphone>),
     Strings(Waits<(), Begun>),
     Join(Waits<(), Joined>),
-    Plays(Waits<(), ()>),
     Keyboards(Waits<(), Plugged>),
     /// Which sample was heard, for this press.
     Heard(Waits<Press, u64>),
@@ -256,7 +255,7 @@ pub enum Ask {
     Placed(Waits<u32, Came>),
 }
 
-viewtree::kinded!(Ask: Microphone, Strings, Join, Plays, Keyboards, Heard, Told, Fills, Now, Kept, Placed);
+viewtree::kinded!(Ask: Microphone, Strings, Join, Keyboards, Heard, Told, Fills, Now, Kept, Placed);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Stream {
@@ -276,11 +275,6 @@ pub enum Own<A> {
     Strings { ask: Waits<A, Begun> },
     /// Ask for the microphone while the sound runs.
     Join { ask: Waits<A, Joined> },
-    /// Whose hands are heard: with the strings the keyboards and the page's own keys, and with the microphone none.
-    Plays {
-        ask: Waits<A, ()>,
-        plays: &'static str,
-    },
     /// Ask for the MIDI keyboards.
     Keyboards { ask: Waits<A, Plugged> },
     /// The sample that was heard at this moment.
@@ -315,10 +309,6 @@ impl<A, B> Asks<A, B> for Own<A> {
             Own::Microphone { ask } => Own::Microphone { ask: ask.map(f) },
             Own::Strings { ask } => Own::Strings { ask: ask.map(f) },
             Own::Join { ask } => Own::Join { ask: ask.map(f) },
-            Own::Plays { ask, plays } => Own::Plays {
-                ask: ask.map(f),
-                plays,
-            },
             Own::Keyboards { ask } => Own::Keyboards { ask: ask.map(f) },
             Own::Heard { ask, moment } => Own::Heard {
                 ask: ask.map(f),
@@ -428,19 +418,17 @@ impl Sounding {
         }
     }
 
-    /// From now on the person plays this, and only its hands are heard.
+    /// From now on the person plays this.
     fn play(&mut self, plays: Instrument) -> Vec<Effect> {
+        let Some(room) = self.sends.reserve() else {
+            self.trouble = Trouble::Sound(Fault::HeldUp);
+            return Vec::new();
+        };
+        let sent = sent(room, &Order::Plays(plays));
         self.session.choose(plays);
         self.trouble = Trouble::Nothing;
         self.leaks();
-        let plays = match plays {
-            Instrument::Microphone => "Microphone",
-            Instrument::Strings => "Strings",
-        };
-        vec![Effect::Other(Own::Plays {
-            ask: Waits::with(Ask::Plays, ()),
-            plays,
-        })]
+        vec![sent]
     }
 
     /// Warns of a loop that comes back by the microphone, for a person who plays to it.
@@ -878,10 +866,6 @@ fn heard(input: Input<viewtree::Text>) -> Option<Msg> {
                 Ok(Joined::There { late }) => Msg::Joined(Late::clamped(late)),
                 Ok(Joined::Lacks { lack }) => Msg::NotJoined(lack),
                 Err(_) => Msg::NotJoined(Lack::Missing),
-            },
-            Ask::Plays(ask) => match ask.answered(answer).1 {
-                Ok(()) => return None,
-                Err(_) => Msg::Broke,
             },
             Ask::Keyboards(ask) => Msg::Keyboards(match ask.answered(answer).1 {
                 Ok(Plugged::Heard { names }) => Midi::Heard(names),

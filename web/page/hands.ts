@@ -1,15 +1,12 @@
 // What plays the strings: the page's own keys, by fingers, a mouse and letters, and the MIDI keyboards of the browser. The
-// page's keys speak as one MPE keyboard more, where each finger has a channel of its own.
+// page's keys speak as one MPE keyboard more, where each finger has a channel of its own. The audio thread hears them while the
+// strings are chosen.
 
 import { Keyboards } from "./flooper.js"
 import { type Lack, lack } from "./lack"
 
 export namespace hands {
-  export type Plays = "Microphone" | "Strings"
-
   export type Hands = {
-    /** Says whose hands are heard from now on: with the strings all, and with the microphone none. */
-    readonly choose: (plays: Plays) => void
     /** All fingers let go. What they do after that is nothing until they strike again. */
     readonly rest: () => void
     /** Asks for the MIDI keyboards, and gives the names of those that are heard. Call it in a press: a browser may ask the person. */
@@ -39,10 +36,8 @@ export namespace hands {
   export const listen = (tell: (told: Uint8Array) => void, runs: () => boolean, heard: (names: readonly string[]) => void): Hands => {
     const ports = new Keyboards()
     ports.plug(PAGE, "")
-    let plays: Plays = "Microphone"
-    const open = (): boolean => plays === "Strings" && runs()
     const say = (port: string, bytes: Uint8Array): void => {
-      const told = open() ? ports.read(port, bytes) : new Uint8Array()
+      const told = runs() ? ports.read(port, bytes) : new Uint8Array()
       if (told.length > 0) tell(told)
     }
 
@@ -51,7 +46,7 @@ export namespace hands {
     // The first is the one that is longest free, so that a string that still sounds keeps its bend.
     const free = [...CHANNELS]
     const strike = (id: number | string, key: Element, hard: number, x = 0, y = 0): void => {
-      if (!open() || fingers.has(id)) return
+      if (!runs() || fingers.has(id)) return
       const channel = free.shift()
       if (channel === undefined) return
       const note = Number(key.getAttribute("data-note"))
@@ -120,10 +115,6 @@ export namespace hands {
       input.onmidimessage = ({ data }) => say(input.id, data ?? new Uint8Array())
     }
     return {
-      choose: chosen => {
-        plays = chosen
-        rest()
-      },
       rest,
       ask: async () => {
         if (navigator.requestMIDIAccess === undefined) return "Missing"

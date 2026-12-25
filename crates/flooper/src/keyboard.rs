@@ -5,7 +5,7 @@ use clocked::{Clock, Machine, Queue, Read, Tick};
 use mpe::{Channel, Message, Mpe, Parser, Says, U7, Wide};
 use strings::{Bend, Event, Finger, Hammer, Key, Place, Share, Speed, Strings};
 
-use crate::log::Sample;
+use crate::log::{Instrument, Sample};
 
 /// What a key says when it is held and pressed deeper.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -332,6 +332,8 @@ pub struct Played<C: Clock> {
     hands: Hands,
     strings: Strings<C>,
     sent: Read<C, Queue<Sent, WAITING>>,
+    /// What the person played at the sample before.
+    was: Instrument,
     /// What happens at this sample. Its room is made once.
     now: Vec<Event>,
 }
@@ -346,23 +348,40 @@ impl<C: Clock> Played<C> {
             hands: Hands::default(),
             strings,
             sent,
+            was: Instrument::Microphone,
             now: Vec::with_capacity(ROOM),
         }
     }
 }
 
+/// It is told at each sample what the person plays. What the keyboards say is nothing while that is the microphone, and where it
+/// begins to be, all hands let go. The keyboards stay as they were set.
 impl<C: Clock> Machine for Played<C> {
     type Clock = C;
-    type In<'t> = ();
+    type In<'t> = Instrument;
     type Out = [f32; 2];
 
-    fn step(&mut self, t: Tick<C>, (): ()) -> [f32; 2] {
+    fn step(&mut self, t: Tick<C>, plays: Instrument) -> [f32; 2] {
         self.now.clear();
+        let before = std::mem::replace(&mut self.was, plays);
+        if (before, plays) == (Instrument::Strings, Instrument::Microphone) {
+            for line in (0..).map(Line).take(Line::COUNT) {
+                let what = What::Rests;
+                let now = &mut self.now;
+                self.hands
+                    .hear(Told { line, what }, &mut |event| now.push(event));
+            }
+        }
         while self.now.len() + MOST <= ROOM
             && let Some(sent) = self.sent.pop_if(t, |sent| sent.at.0 <= t.n())
         {
-            let now = &mut self.now;
-            self.hands.hear(sent.told, &mut |event| now.push(event));
+            match plays {
+                Instrument::Microphone => {}
+                Instrument::Strings => {
+                    let now = &mut self.now;
+                    self.hands.hear(sent.told, &mut |event| now.push(event));
+                }
+            }
         }
         self.strings.step(t, &self.now)
     }
@@ -371,6 +390,7 @@ impl<C: Clock> Machine for Played<C> {
 #[cfg(test)]
 mod tests {
     use clocked::{Crosses, Runner, laws, queue};
+    use proptest::prelude::*;
     use strings::{Performance, Player, Rate};
 
     use super::*;
@@ -470,7 +490,11 @@ mod tests {
             let mut left = &mut out[..];
             for cut in [1, 128, 77, 700].into_iter().cycle() {
                 let (block, rest) = left.split_at_mut(cut.min(left.len()));
-                runner.run(&mut played, &[(); 700][..block.len()], block);
+                runner.run(
+                    &mut played,
+                    &[Instrument::Strings; 700][..block.len()],
+                    block,
+                );
                 left = rest;
                 if left.is_empty() {
                     break;
@@ -483,6 +507,71 @@ mod tests {
         Player::new(rate, &performance).block(&mut want);
         assert!(want[4000..].iter().any(|[left, _]| left.abs() > 1e-4));
         assert_eq!(out, want);
+    }
+
+    /// Notes, a pedal, a bend, a bow, and how far a bend reaches.
+    const SAYS: [&[u8]; 9] = [
+        &[0x91, 60, 110],
+        &[0x81, 60, 64],
+        &[0x92, 67, 90],
+        &[0x82, 67, 64],
+        &[0xB0, 64, 127],
+        &[0xB0, 64, 0],
+        &[0xE1, 9, 90],
+        &[0xD1, 90],
+        &[0xB1, 101, 0, 100, 0, 6, 12],
+    ];
+
+    /// The strings while these are told, and while the person plays `plays` at each sample.
+    fn strings(plays: &[Instrument], told: &[Sent]) -> Vec<[f32; 2]> {
+        let (mut write, read) = queue::<Beside, Stepped, _, WAITING>();
+        let mut beside = Runner::new(Beside);
+        for &sent in told {
+            assert_eq!(write.push(beside.tick(), sent), Ok(()));
+        }
+        let rate = Rate::new(48_000).expect("a rate");
+        let mut out = vec![[0.0; 2]; plays.len()];
+        Runner::new(Stepped).run(&mut Played::new(Strings::new(rate), read), plays, &mut out);
+        out
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(48))]
+
+        /// The person chooses the strings and the microphone in turn. What sounds is what would sound of the strings alone, if the
+        /// keyboards had said only what they said meanwhile, and let go at the end of each.
+        #[test]
+        fn the_hands_are_heard_with_the_strings_alone(
+            mut turns in prop::collection::vec(1_usize..4_000, 0..7),
+            mut said in prop::collection::vec((0_usize..4_000, 0..2, prop::sample::select(&SAYS)), 0..24),
+        ) {
+            turns.sort_unstable();
+            said.sort_by_key(|&(at, ..)| at);
+            let plays = |n: usize| {
+                let made = turns.iter().filter(|&&turn| turn <= n).count();
+                if made % 2 == 1 { Instrument::Strings } else { Instrument::Microphone }
+            };
+            let mut keyboards = Keyboards::default();
+            for port in 0..2 {
+                assert_eq!(keyboards.plug(port, "Any"), Plugged::Plays);
+            }
+            let (mut told, mut meanwhile, mut said) = (vec![], vec![], said.into_iter().peekable());
+            for n in 0..4_000 {
+                let at = Sample(n as u64);
+                if n > 0 && (plays(n - 1), plays(n)) == (Instrument::Strings, Instrument::Microphone) {
+                    meanwhile.extend(keyboards.let_go().map(|told| Sent { at, told }));
+                }
+                while let Some((_, port, bytes)) = said.next_if(|&(when, ..)| when == n) {
+                    let now: Vec<Sent> = keyboards.read(&port, bytes).map(|told| Sent { at, told }).collect();
+                    told.extend(&now);
+                    if plays(n) == Instrument::Strings {
+                        meanwhile.extend(now);
+                    }
+                }
+            }
+            let chosen: Vec<Instrument> = (0..4_000).map(plays).collect();
+            prop_assert!(strings(&chosen, &told) == strings(&[Instrument::Strings; 4_000], &meanwhile));
+        }
     }
 
     #[test]

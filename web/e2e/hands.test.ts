@@ -155,9 +155,6 @@ scene("a person plays the strings into the loop with a finger, and undo takes a 
   await page.viewport(390, 844)
 })
 
-// All hands leave a keyboard.
-const RESTS = (line: number): readonly number[] => [line, 1, 1, 1]
-
 // The keyboard of the page is line 0, and its first finger has channel 1.
 scene("each finger holds its own key, and presses nothing else wherever it goes", async () => {
   await strings()
@@ -235,9 +232,7 @@ scene("a MIDI keyboard is heard with the strings alone, and lets go when the bro
   // A key is held when the person goes back to the microphone, and struck after that.
   await choose("Microphone")
   await page.waitFor("document.querySelector('.keys') === null")
-  assert.deepEqual(await said(), [RESTS(0), RESTS(1)])
   await page.evaluate("midi.say(osmose, 0x81, 60, 0, 0x91, 62, 90)")
-  assert.deepEqual(await said(), [])
   await pass(SILENT)
   assert.ok(await page.evaluate(`(() => {${TAPPED}
     return out.slice(-3000).every(x => x === 0)})()`), "the strings still sound")
@@ -316,11 +311,9 @@ scene("the microphone is chosen, refused and allowed", async () => {
   // A key is held when it is allowed.
   const at = await on(60)
   await page.evaluate("delete navigator.mediaDevices.getUserMedia")
-  await said()
   await page.pointer("Down", at, "Finger")
   await choose("Microphone")
   await page.waitFor("document.querySelector('.keys') === null")
-  assert.deepEqual((await said()).at(-1), RESTS(0))
   await page.pointer("Up", at, "Finger")
   await picture("microphone-again")
 })
