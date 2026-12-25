@@ -648,7 +648,7 @@ dependencies = [
 [[package]]
 name = "clocked"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=f7e9532d0dfa24f26a53e5d0185696ddf9474beb#f7e9532d0dfa24f26a53e5d0185696ddf9474beb"
+source = "git+https://github.com/fulfilium/prosopon?rev=842812ec119bddb7f1ba5ae8f05dd7295aee5691#842812ec119bddb7f1ba5ae8f05dd7295aee5691"
 
 [[package]]
 name = "cobs"
@@ -710,14 +710,14 @@ dependencies = [
 [[package]]
 name = "components"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=f7e9532d0dfa24f26a53e5d0185696ddf9474beb#f7e9532d0dfa24f26a53e5d0185696ddf9474beb"
+source = "git+https://github.com/fulfilium/prosopon?rev=842812ec119bddb7f1ba5ae8f05dd7295aee5691#842812ec119bddb7f1ba5ae8f05dd7295aee5691"
 dependencies = [
  "clocked",
+ "partnames",
  "qrcodegen",
  "scene",
  "serde",
  "ts-rs",
- "viewtree",
 ]
 
 [[package]]
@@ -1178,7 +1178,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -1284,8 +1284,9 @@ dependencies = [
  "chrono",
  "clocked",
  "mpe",
- "prodrome-core",
  "proptest",
+ "prosopon-prodrome",
+ "scene",
  "strings",
 ]
 
@@ -1318,9 +1319,10 @@ dependencies = [
  "clocked",
  "components",
  "flooper",
- "prodrome-json",
  "proptest",
  "prosopon",
+ "prosopon-prodrome-json",
+ "scene",
  "serde",
  "serde_json",
  "viewtree",
@@ -2792,6 +2794,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "partnames"
+version = "0.0.0"
+source = "git+https://github.com/fulfilium/prosopon?rev=842812ec119bddb7f1ba5ae8f05dd7295aee5691#842812ec119bddb7f1ba5ae8f05dd7295aee5691"
+dependencies = [
+ "viewtree",
+]
+
+[[package]]
 name = "paste"
 version = "1.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3062,7 +3072,7 @@ dependencies = [
 [[package]]
 name = "prodrome-core"
 version = "0.14.0"
-source = "git+https://github.com/fulfilium/prodrome?rev=ce1755bc7b9ec529a514a4d151c871ab52a1d13f#ce1755bc7b9ec529a514a4d151c871ab52a1d13f"
+source = "git+https://github.com/fulfilium/prodrome?rev=204835c29139afb3cd29beeb871690ad62fd21b8#204835c29139afb3cd29beeb871690ad62fd21b8"
 dependencies = [
  "prodrome-dag",
  "prodrome-data",
@@ -3084,7 +3094,7 @@ dependencies = [
 [[package]]
 name = "prodrome-dag"
 version = "0.14.0"
-source = "git+https://github.com/fulfilium/prodrome?rev=ce1755bc7b9ec529a514a4d151c871ab52a1d13f#ce1755bc7b9ec529a514a4d151c871ab52a1d13f"
+source = "git+https://github.com/fulfilium/prodrome?rev=204835c29139afb3cd29beeb871690ad62fd21b8#204835c29139afb3cd29beeb871690ad62fd21b8"
 dependencies = [
  "ed25519-dalek",
  "prodrome-data",
@@ -3094,7 +3104,7 @@ dependencies = [
 [[package]]
 name = "prodrome-data"
 version = "0.14.0"
-source = "git+https://github.com/fulfilium/prodrome?rev=ce1755bc7b9ec529a514a4d151c871ab52a1d13f#ce1755bc7b9ec529a514a4d151c871ab52a1d13f"
+source = "git+https://github.com/fulfilium/prodrome?rev=204835c29139afb3cd29beeb871690ad62fd21b8#204835c29139afb3cd29beeb871690ad62fd21b8"
 dependencies = [
  "chrono",
  "ed25519-dalek",
@@ -3107,7 +3117,7 @@ dependencies = [
 [[package]]
 name = "prodrome-declared"
 version = "0.14.0"
-source = "git+https://github.com/fulfilium/prodrome?rev=ce1755bc7b9ec529a514a4d151c871ab52a1d13f#ce1755bc7b9ec529a514a4d151c871ab52a1d13f"
+source = "git+https://github.com/fulfilium/prodrome?rev=204835c29139afb3cd29beeb871690ad62fd21b8#204835c29139afb3cd29beeb871690ad62fd21b8"
 dependencies = [
  "prodrome-data",
  "prodrome-term",
@@ -3117,7 +3127,7 @@ dependencies = [
 [[package]]
 name = "prodrome-derive"
 version = "0.14.0"
-source = "git+https://github.com/fulfilium/prodrome?rev=ce1755bc7b9ec529a514a4d151c871ab52a1d13f#ce1755bc7b9ec529a514a4d151c871ab52a1d13f"
+source = "git+https://github.com/fulfilium/prodrome?rev=204835c29139afb3cd29beeb871690ad62fd21b8#204835c29139afb3cd29beeb871690ad62fd21b8"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3127,7 +3137,7 @@ dependencies = [
 [[package]]
 name = "prodrome-digest"
 version = "0.14.0"
-source = "git+https://github.com/fulfilium/prodrome?rev=ce1755bc7b9ec529a514a4d151c871ab52a1d13f#ce1755bc7b9ec529a514a4d151c871ab52a1d13f"
+source = "git+https://github.com/fulfilium/prodrome?rev=204835c29139afb3cd29beeb871690ad62fd21b8#204835c29139afb3cd29beeb871690ad62fd21b8"
 dependencies = [
  "prodrome-data",
  "prodrome-memo",
@@ -3136,7 +3146,7 @@ dependencies = [
 [[package]]
 name = "prodrome-fpl"
 version = "0.14.0"
-source = "git+https://github.com/fulfilium/prodrome?rev=ce1755bc7b9ec529a514a4d151c871ab52a1d13f#ce1755bc7b9ec529a514a4d151c871ab52a1d13f"
+source = "git+https://github.com/fulfilium/prodrome?rev=204835c29139afb3cd29beeb871690ad62fd21b8#204835c29139afb3cd29beeb871690ad62fd21b8"
 dependencies = [
  "chrono",
  "prodrome-data",
@@ -3147,7 +3157,7 @@ dependencies = [
 [[package]]
 name = "prodrome-json"
 version = "0.14.0"
-source = "git+https://github.com/fulfilium/prodrome?rev=ce1755bc7b9ec529a514a4d151c871ab52a1d13f#ce1755bc7b9ec529a514a4d151c871ab52a1d13f"
+source = "git+https://github.com/fulfilium/prodrome?rev=204835c29139afb3cd29beeb871690ad62fd21b8#204835c29139afb3cd29beeb871690ad62fd21b8"
 dependencies = [
  "prodrome-derive",
 ]
@@ -3155,7 +3165,7 @@ dependencies = [
 [[package]]
 name = "prodrome-memo"
 version = "0.14.0"
-source = "git+https://github.com/fulfilium/prodrome?rev=ce1755bc7b9ec529a514a4d151c871ab52a1d13f#ce1755bc7b9ec529a514a4d151c871ab52a1d13f"
+source = "git+https://github.com/fulfilium/prodrome?rev=204835c29139afb3cd29beeb871690ad62fd21b8#204835c29139afb3cd29beeb871690ad62fd21b8"
 dependencies = [
  "memchr",
  "prodrome-data",
@@ -3166,7 +3176,7 @@ dependencies = [
 [[package]]
 name = "prodrome-nest"
 version = "0.14.0"
-source = "git+https://github.com/fulfilium/prodrome?rev=ce1755bc7b9ec529a514a4d151c871ab52a1d13f#ce1755bc7b9ec529a514a4d151c871ab52a1d13f"
+source = "git+https://github.com/fulfilium/prodrome?rev=204835c29139afb3cd29beeb871690ad62fd21b8#204835c29139afb3cd29beeb871690ad62fd21b8"
 dependencies = [
  "prodrome-dag",
  "prodrome-data",
@@ -3176,7 +3186,7 @@ dependencies = [
 [[package]]
 name = "prodrome-reading"
 version = "0.14.0"
-source = "git+https://github.com/fulfilium/prodrome?rev=ce1755bc7b9ec529a514a4d151c871ab52a1d13f#ce1755bc7b9ec529a514a4d151c871ab52a1d13f"
+source = "git+https://github.com/fulfilium/prodrome?rev=204835c29139afb3cd29beeb871690ad62fd21b8#204835c29139afb3cd29beeb871690ad62fd21b8"
 dependencies = [
  "prodrome-dag",
  "prodrome-data",
@@ -3190,7 +3200,7 @@ dependencies = [
 [[package]]
 name = "prodrome-slot"
 version = "0.14.0"
-source = "git+https://github.com/fulfilium/prodrome?rev=ce1755bc7b9ec529a514a4d151c871ab52a1d13f#ce1755bc7b9ec529a514a4d151c871ab52a1d13f"
+source = "git+https://github.com/fulfilium/prodrome?rev=204835c29139afb3cd29beeb871690ad62fd21b8#204835c29139afb3cd29beeb871690ad62fd21b8"
 dependencies = [
  "chacha20poly1305",
  "prodrome-dag",
@@ -3204,7 +3214,7 @@ dependencies = [
 [[package]]
 name = "prodrome-store"
 version = "0.14.0"
-source = "git+https://github.com/fulfilium/prodrome?rev=ce1755bc7b9ec529a514a4d151c871ab52a1d13f#ce1755bc7b9ec529a514a4d151c871ab52a1d13f"
+source = "git+https://github.com/fulfilium/prodrome?rev=204835c29139afb3cd29beeb871690ad62fd21b8#204835c29139afb3cd29beeb871690ad62fd21b8"
 dependencies = [
  "prodrome-dag",
  "prodrome-data",
@@ -3216,7 +3226,7 @@ dependencies = [
 [[package]]
 name = "prodrome-tags"
 version = "0.14.0"
-source = "git+https://github.com/fulfilium/prodrome?rev=ce1755bc7b9ec529a514a4d151c871ab52a1d13f#ce1755bc7b9ec529a514a4d151c871ab52a1d13f"
+source = "git+https://github.com/fulfilium/prodrome?rev=204835c29139afb3cd29beeb871690ad62fd21b8#204835c29139afb3cd29beeb871690ad62fd21b8"
 dependencies = [
  "prodrome-dag",
  "prodrome-data",
@@ -3226,7 +3236,7 @@ dependencies = [
 [[package]]
 name = "prodrome-term"
 version = "0.14.0"
-source = "git+https://github.com/fulfilium/prodrome?rev=ce1755bc7b9ec529a514a4d151c871ab52a1d13f#ce1755bc7b9ec529a514a4d151c871ab52a1d13f"
+source = "git+https://github.com/fulfilium/prodrome?rev=204835c29139afb3cd29beeb871690ad62fd21b8#204835c29139afb3cd29beeb871690ad62fd21b8"
 dependencies = [
  "chrono",
  "prodrome-data",
@@ -3237,7 +3247,7 @@ dependencies = [
 [[package]]
 name = "prodrome-todo"
 version = "0.14.0"
-source = "git+https://github.com/fulfilium/prodrome?rev=ce1755bc7b9ec529a514a4d151c871ab52a1d13f#ce1755bc7b9ec529a514a4d151c871ab52a1d13f"
+source = "git+https://github.com/fulfilium/prodrome?rev=204835c29139afb3cd29beeb871690ad62fd21b8#204835c29139afb3cd29beeb871690ad62fd21b8"
 dependencies = [
  "prodrome-data",
  "prodrome-term",
@@ -3266,7 +3276,7 @@ dependencies = [
 [[package]]
 name = "prosopon"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=f7e9532d0dfa24f26a53e5d0185696ddf9474beb#f7e9532d0dfa24f26a53e5d0185696ddf9474beb"
+source = "git+https://github.com/fulfilium/prosopon?rev=842812ec119bddb7f1ba5ae8f05dd7295aee5691#842812ec119bddb7f1ba5ae8f05dd7295aee5691"
 dependencies = [
  "base64 0.22.1",
  "prodrome-json",
@@ -3275,6 +3285,22 @@ dependencies = [
  "sha2",
  "ts-rs",
  "viewtree",
+]
+
+[[package]]
+name = "prosopon-prodrome"
+version = "0.0.0"
+source = "git+https://github.com/fulfilium/prosopon?rev=842812ec119bddb7f1ba5ae8f05dd7295aee5691#842812ec119bddb7f1ba5ae8f05dd7295aee5691"
+dependencies = [
+ "prodrome-core",
+]
+
+[[package]]
+name = "prosopon-prodrome-json"
+version = "0.0.0"
+source = "git+https://github.com/fulfilium/prosopon?rev=842812ec119bddb7f1ba5ae8f05dd7295aee5691#842812ec119bddb7f1ba5ae8f05dd7295aee5691"
+dependencies = [
+ "prodrome-json",
 ]
 
 [[package]]
@@ -3585,7 +3611,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.101.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -3642,7 +3668,7 @@ dependencies = [
 [[package]]
 name = "scene"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=f7e9532d0dfa24f26a53e5d0185696ddf9474beb#f7e9532d0dfa24f26a53e5d0185696ddf9474beb"
+source = "git+https://github.com/fulfilium/prosopon?rev=842812ec119bddb7f1ba5ae8f05dd7295aee5691#842812ec119bddb7f1ba5ae8f05dd7295aee5691"
 dependencies = [
  "clocked",
  "serde",
@@ -4076,7 +4102,7 @@ dependencies = [
  "getrandom",
  "once_cell",
  "rustix 1.1.7",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -4401,7 +4427,7 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 [[package]]
 name = "typeset"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=f7e9532d0dfa24f26a53e5d0185696ddf9474beb#f7e9532d0dfa24f26a53e5d0185696ddf9474beb"
+source = "git+https://github.com/fulfilium/prosopon?rev=842812ec119bddb7f1ba5ae8f05dd7295aee5691#842812ec119bddb7f1ba5ae8f05dd7295aee5691"
 dependencies = [
  "serde",
  "serde_json",
@@ -4995,7 +5021,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 [[package]]
 name = "viewtree"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=f7e9532d0dfa24f26a53e5d0185696ddf9474beb#f7e9532d0dfa24f26a53e5d0185696ddf9474beb"
+source = "git+https://github.com/fulfilium/prosopon?rev=842812ec119bddb7f1ba5ae8f05dd7295aee5691#842812ec119bddb7f1ba5ae8f05dd7295aee5691"
 dependencies = [
  "clocked",
  "prodrome-json",
@@ -5008,7 +5034,7 @@ dependencies = [
 [[package]]
 name = "viewtree-derive"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=f7e9532d0dfa24f26a53e5d0185696ddf9474beb#f7e9532d0dfa24f26a53e5d0185696ddf9474beb"
+source = "git+https://github.com/fulfilium/prosopon?rev=842812ec119bddb7f1ba5ae8f05dd7295aee5691#842812ec119bddb7f1ba5ae8f05dd7295aee5691"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -5276,7 +5302,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]

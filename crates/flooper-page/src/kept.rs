@@ -1,5 +1,5 @@
-//! The loop as a device keeps it. A set of the device has the pieces of the tapes, and last the [`Head`], which names them:
-//! a set without a head that finds its pieces was not written to its end, and holds no loop.
+//! The loop as a device keeps it: one root, a [`Head`], on the pieces of the tapes that it names. A keep replaces the root,
+//! so the device has a loop whole or not at all. Two tabs that keep at once can leave two roots, and the greater head holds.
 
 use std::collections::BTreeMap;
 
@@ -7,24 +7,18 @@ use flooper::log::{Log, Loop, Phase, Rate};
 use flooper::ring::Ring;
 use flooper::tape::pieces;
 use prodrome_json::FromJson;
-use prosopon::{Device, Named, Thing};
+use prosopon::{Name, Named, Root, Thing};
 use serde::Serialize;
 
-/// What is written last.
-#[derive(Clone, Serialize, FromJson)]
+/// What the pieces hang on.
+#[derive(Serialize, FromJson)]
 struct Head {
     /// Greater than that of every loop kept before.
     turn: u32,
     /// The decisions that the loop rests on, as [`Log::prints`] has them.
     events: Vec<String>,
     /// The names of the pieces, in the order of [`pieces`].
-    pieces: Vec<String>,
-}
-
-/// The name under which a set has `thing`.
-fn name(thing: &Thing) -> Option<String> {
-    let named = serde_json::to_value(Named::from(thing)).ok()?;
-    Some(named.get("name")?.as_str()?.to_owned())
+    pieces: Vec<Name>,
 }
 
 /// What the page's script hands to the device: the thing with its name, as JSON.
@@ -32,15 +26,15 @@ fn named(thing: &Thing) -> Option<String> {
     serde_json::to_string(&Named::from(thing)).ok()
 }
 
-/// A loop on its way to a set.
+/// A loop on its way to the device.
 #[derive(Clone, Default)]
 pub struct Copy {
     turn: u32,
-    pieces: Vec<String>,
+    pieces: Vec<Name>,
 }
 
 impl Copy {
-    /// The next loop to keep.
+    /// The next loop to keep, of which nothing is read yet.
     #[must_use]
     pub fn next(&self) -> Copy {
         Copy {
@@ -51,8 +45,14 @@ impl Copy {
 
     pub fn piece(&mut self, samples: Vec<u8>) -> Option<String> {
         let thing = Thing::from(samples);
-        self.pieces.push(name(&thing)?);
+        self.pieces.push(thing.name());
         named(&thing)
+    }
+
+    /// The names of the pieces, as JSON: a root may rest on what the device already holds.
+    #[must_use]
+    pub fn pieces(&self) -> Option<String> {
+        serde_json::to_string(&self.pieces).ok()
     }
 
     #[must_use]
@@ -66,14 +66,15 @@ impl Copy {
     }
 }
 
-/// What was kept last.
+/// What the things of a device hold.
 pub struct Found {
-    /// The sets that have a head, the last one last. What was cleared is forgotten in this order, for an older loop would be
-    /// found if the head that cleared the last one went before it.
-    pub sets: Vec<usize>,
-    /// The last one, which the next loop to keep has to come after, also when it was cleared.
+    /// The names of all heads, which the next keep replaces.
+    pub roots: Vec<Name>,
+    /// The greatest head, which the next loop to keep has to come after, also when it was cleared.
     pub copy: Copy,
-    /// The loop of the last one, unless it was cleared.
+    /// The greatest head whose pieces are all there, on them.
+    pub root: Option<Root>,
+    /// The loop of that root, unless it was cleared.
     pub held: Option<Held>,
 }
 
@@ -87,50 +88,43 @@ pub struct Held {
 }
 
 impl Found {
-    /// A set without a head that finds its pieces is not told of: another tab may be writing to it.
     #[must_use]
-    pub fn of(sets: &[Device]) -> Found {
-        let mut heads: Vec<(usize, Head, Vec<u8>)> = sets
-            .iter()
-            .enumerate()
-            .flat_map(|(set, device)| {
-                let things: BTreeMap<String, &Thing> = device
-                    .things()
-                    .iter()
-                    .filter_map(|thing| Some((name(thing)?, thing)))
-                    .collect();
-                let heads: Vec<(usize, Head, Vec<u8>)> = device
-                    .things()
-                    .iter()
-                    .filter_map(|thing| {
-                        let head: Head = prodrome_json::from_slice(thing.bytes()).ok()?;
-                        let pieces: Option<Vec<&[u8]>> = head
-                            .pieces
-                            .iter()
-                            .map(|name| things.get(name).map(|thing| thing.bytes()))
-                            .collect();
-                        Some((set, head, pieces?.concat()))
-                    })
-                    .collect();
-                heads
-            })
+    pub fn of(things: &[Thing]) -> Found {
+        let by_name: BTreeMap<Name, &Thing> =
+            things.iter().map(|thing| (thing.name(), thing)).collect();
+        let mut heads: Vec<(Head, &Thing)> = by_name
+            .values()
+            .filter_map(|&thing| Some((prodrome_json::from_slice(thing.bytes()).ok()?, thing)))
             .collect();
-        heads.sort_by_key(|(_, head, _)| (head.turn, head.events.len()));
-        let mut sets: Vec<usize> = heads.iter().map(|(set, ..)| *set).collect();
-        sets.dedup();
-        let (copy, held) = heads.pop().map_or_else(
-            || (Copy::default(), None),
-            |(
-                _,
-                Head {
-                    turn,
-                    events,
-                    pieces,
-                },
-                samples,
-            )| { (Copy { turn, pieces }, Held::of(&events, samples)) },
-        );
-        Found { sets, copy, held }
+        heads.sort_by_key(|(head, _): &(Head, _)| (head.turn, head.events.len()));
+        let roots = heads.iter().map(|(_, thing)| thing.name()).collect();
+        let copy = heads.last().map_or_else(Copy::default, |(head, _)| Copy {
+            turn: head.turn,
+            pieces: head.pieces.clone(),
+        });
+        let whole = heads.into_iter().rev().find_map(|(head, thing)| {
+            let rests: Option<Vec<Thing>> = head
+                .pieces
+                .iter()
+                .map(|name| by_name.get(name).map(|&piece| piece.clone()))
+                .collect();
+            let root = Root {
+                thing: thing.clone(),
+                rests: rests?,
+            };
+            Some((head.events, root))
+        });
+        let held = whole.as_ref().and_then(|(events, root)| {
+            let samples = root.rests.iter().flat_map(Thing::bytes).copied().collect();
+            Held::of(events, samples)
+        });
+        let root = whole.map(|(_, root)| root);
+        Found {
+            roots,
+            copy,
+            root,
+            held,
+        }
     }
 }
 
@@ -195,8 +189,8 @@ mod tests {
     }
 
     proptest! {
-        /// However far a write of the second loop came, and in whatever order the things are told, the device holds a whole
-        /// loop: the second when its head is there, else the first.
+        /// However many things of a second loop are beside those of the first, and in whatever order they are told, a whole
+        /// loop is found: the second when its head and pieces are there, else the first. An old set can hold such a part.
         #[test]
         fn a_loop_is_held_whole_or_the_one_before_is(done in 0_usize..6, turned in 0_usize..6) {
             let kept = |copy: &mut Copy, len: u64, fill: u8| -> Vec<Thing> {
@@ -215,18 +209,15 @@ mod tests {
             let whole = done >= 5;
             let turned = turned.min(second.len());
             second.rotate_left(turned);
-            let sets = [first, second].map(|things| Device::Clearable { things });
-            let found = Found::of(&sets);
-            let held = found.held.unwrap();
-            prop_assert_eq!(found.sets.last(), Some(&usize::from(whole)));
+            let held = Found::of(&[first, second].concat()).held.unwrap();
             prop_assert_eq!(held.looped.len.get(), if whole { 20_000 } else { 10_000 });
             let starts: Vec<u8> = held.samples.chunks(57_600).map(|piece| piece[0]).collect();
             prop_assert_eq!(starts, if whole { vec![5, 6, 7, 8] } else { vec![1, 2] });
         }
     }
 
-    /// The page can end before it forgets the loop before. A clear is then the last word on both, and the older goes first. A page
-    /// that is open forgets neither, and what it keeps next is the last word in its turn.
+    /// Where the head of a loop that was cleared stands beside the older one, the clear is the last word, and what is kept
+    /// next comes after it.
     #[test]
     fn a_loop_that_was_cleared_brings_back_no_older_one() {
         let kept = |copy: &mut Copy, session: &Session| -> Vec<Thing> {
@@ -240,29 +231,13 @@ mod tests {
         let _ = cleared.press(Sample(20_000), Press::Stop);
         let _ = cleared.press(Sample(30_000), Press::Clear);
         let second = kept(&mut one.next(), &cleared);
-        let on_its_way = vec![second[0].clone()];
-        let found = |sets: [&Vec<Thing>; 2]| {
-            Found::of(&sets.map(|things| Device::Clearable {
-                things: things.clone(),
-            }))
-        };
-        let forgets = |sets| {
-            let found = found(sets);
+        for things in [[&first, &second], [&second, &first]] {
+            let found = Found::of(&things.map(Vec::clone).concat());
             assert!(found.held.is_none());
-            found.sets
-        };
-        assert_eq!(forgets([&first, &second]), [0, 1]);
-        assert_eq!(forgets([&second, &first]), [1, 0]);
-        assert_eq!(forgets([&second, &on_its_way]), [0]);
-        assert_eq!(forgets([&on_its_way, &Vec::new()]), [0; 0]);
-
-        // A page that is open forgets neither, and what it keeps next is the last word in its turn.
-        let next = kept(
-            &mut found([&on_its_way, &second]).copy.next(),
-            &session(10_000),
-        );
-        let after = found([&next, &second]);
-        assert!(after.held.is_some());
-        assert_eq!(after.sets, [1, 0]);
+            assert_eq!(found.root.map(|root| root.thing), Some(second[1].clone()));
+            assert_eq!(found.roots.len(), 2);
+        }
+        let next = kept(&mut Found::of(&second).copy.next(), &session(10_000));
+        assert!(Found::of(&[second, next].concat()).held.is_some());
     }
 }

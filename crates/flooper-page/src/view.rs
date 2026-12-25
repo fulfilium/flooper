@@ -6,16 +6,18 @@
 //! Every part stands in every state, so nothing moves under a finger. The disc and "Stop" act when the finger comes
 //! down, and the rest when it leaves.
 
-use components::{Chosen, Disclosure, Go, button, choice};
+use components::{Chosen, Disclosure, Go, Tone, button, choice};
 use flooper::face::{Act, Face, Look, PRIVATE, Sign};
-use flooper::log::{Instrument, Last, Late, Loop, Phase, Press, Rate, Source};
+use flooper::log::{Instrument, Last, Late, Loop, Phase, Rate, Source};
 use viewtree::Attr::{AriaLabel, Data, Role};
+use viewtree::Shortcut::{Enter, Space};
 use viewtree::kit::para;
-use viewtree::{Moment, Node, When, view};
+use viewtree::node::{Handler, foreign};
+use viewtree::{Node, When, view};
 
 use crate::app::{
-    Browser, Clicks, Lack, Memory, Microphone, Midi, Model, Msg, Octave, Place, Quiet, Sounding,
-    Stage, Trouble,
+    Access, Browser, Clicks, Lack, Memory, Midi, Model, Msg, Octave, Place, Quiet, Sounding, Stage,
+    Trouble,
 };
 
 const KEPT: &str = "This device keeps your loop. No sound leaves it.";
@@ -26,6 +28,7 @@ type Page = Node<Msg>;
 struct Disc {
     /// Its look, and that of the ring: what is being kept, and what sounds.
     look: &'static str,
+    ring: Option<Page>,
     /// What a press does, as a shape.
     sign: &'static str,
     /// What is.
@@ -55,20 +58,6 @@ struct Strings {
     octave: Octave,
 }
 
-/// What a press sends, with its moment. The framework takes a plain function, which holds no press, so there is one for each.
-fn pressed(press: Press) -> fn(Moment) -> Msg {
-    match press {
-        Press::Record => |at| Msg::Press(Press::Record, at),
-        Press::Stop => |at| Msg::Press(Press::Stop, at),
-        Press::Overdub => |at| Msg::Press(Press::Overdub, at),
-        Press::Play => |at| Msg::Press(Press::Play, at),
-        Press::Clear => |at| Msg::Press(Press::Clear, at),
-        Press::Undo => |at| Msg::Press(Press::Undo, at),
-        Press::PutBack => |at| Msg::Press(Press::PutBack, at),
-        Press::Move => |at| Msg::Press(Press::Move, at),
-    }
-}
-
 fn chosen(plays: Instrument) -> Page {
     choice(
         "What you play",
@@ -84,6 +73,7 @@ fn chosen(plays: Instrument) -> Page {
 pub fn page(model: &Model) -> Page {
     let ready = |sign, word, press| Disc {
         look: "ready",
+        ring: None,
         sign,
         word,
         press,
@@ -125,6 +115,18 @@ fn sign(sign: Sign) -> &'static str {
     }
 }
 
+/// The ring, which the page's script draws at each frame. Where there is no loop, the style draws a line where the ring
+/// will be.
+fn ring(phase: Phase) -> Option<Page> {
+    match phase {
+        Phase::Empty(_) => None,
+        Phase::Recording { .. }
+        | Phase::Stopped(_)
+        | Phase::Playing { .. }
+        | Phase::Overdubbing { .. } => Some(foreign("ring", "ring", "")),
+    }
+}
+
 /// Before the sound. A loop that the device kept stands as it was, and any press asks for the microphone first.
 fn silent(phase: Phase, quiet: Quiet) -> Page {
     let face = Face::of(phase);
@@ -132,6 +134,7 @@ fn silent(phase: Phase, quiet: Quiet) -> Page {
     let begin = |Act { words, press }| button(words, Go::Act(Msg::Begin(press)));
     let disc = Disc {
         look: look(face.look),
+        ring: ring(phase),
         sign: sign(face.sign),
         word: face.word,
         press: Some((face.disc.words, Go::Act(Msg::Begin(face.disc.press)))),
@@ -238,11 +241,12 @@ fn notice([what, then]: [&str; 2]) -> Page {
 fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
     let Disc {
         look,
+        ring,
         sign,
         word,
         press,
     } = disc;
-    let press = press.map(|(words, go)| button(words, go));
+    let press = press.map(|(words, go)| Tone::Quiet.keyed(&[Space, Enter], words, go));
     let trouble = around.trouble.map(notice);
     let say = around.say.map(|words| para("say", words));
     let (plays, line, keys) = match around.strings {
@@ -255,7 +259,7 @@ fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
     view! { Div "looper" {Role => "main", Data("look") => look, Data("plays") => plays} [
         view! { Div "corner" [around.corner] },
         view! { Div "face" [
-            view! { Div "ring" },
+            view! { Div "ring" [ring] },
             view! { Div "disc" [
                 view! { Span "sign" {Data("sign") => sign} },
                 view! { H1 "word" {Role => "status"} [word] },
@@ -315,8 +319,14 @@ fn keys(octave: Octave) -> Page {
         .collect();
     // They act as the finger comes down, as every finger does then: another one may hold a key. At the end of the octaves they
     // stay, or the key that pressed one would press the disc next.
-    let lower = button("Lower", Go::Press(When::Down, |_| Msg::Lower));
-    let higher = button("Higher", Go::Press(When::Down, |_| Msg::Higher));
+    let lower = button(
+        "Lower",
+        Go::Press(When::Down, Handler::new((), |(), _| Msg::Lower)),
+    );
+    let higher = button(
+        "Higher",
+        Go::Press(When::Down, Handler::new((), |(), _| Msg::Higher)),
+    );
     view! { Div "hands" [
         view! { Div "octaves" [lower, higher] },
         view! { Div "keys" {Role => "group", AriaLabel => "Keys"} [
@@ -357,12 +367,12 @@ fn strings(sounding: &Sounding) -> Strings {
         ),
         Midi::Heard(names) => (view! { P [heard(names)] }, None),
     };
-    let line = match (sounding.browser, sounding.microphone) {
+    let line = match (sounding.browser, sounding.access) {
         (Browser::Holds, _) => view! { P ["The sound sleeps. Touch a key to wake it."] },
-        (Browser::Runs, Microphone::Asked) => {
+        (Browser::Runs, Access::Asked) => {
             view! { P ["The browser asks for the microphone. The strings play until you allow it."] }
         }
-        (Browser::Runs, Microphone::NotAsked | Microphone::There | Microphone::Gone) => line,
+        (Browser::Runs, Access::NotAsked | Access::There | Access::Gone) => line,
     };
     Strings {
         line,
@@ -387,7 +397,7 @@ fn heard(names: &[String]) -> String {
 }
 
 fn act(when: When, Act { words, press }: Act) -> Page {
-    button(words, Go::Press(when, pressed(press)))
+    button(words, Go::Press(when, Handler::new(press, Msg::Press)))
 }
 
 fn looping(model: &Model, sounding: &Sounding) -> Page {
@@ -400,13 +410,20 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
     };
     let disc = Disc {
         look: look(face.look),
+        ring: ring(phase),
         sign: sign(face.sign),
         word: face.word,
-        press: Some((face.disc.words, Go::Press(when, pressed(face.disc.press)))),
+        press: Some((
+            face.disc.words,
+            Go::Press(when, Handler::new(face.disc.press, Msg::Press)),
+        )),
     };
     let fold = |looped, clicks| {
-        Disclosure::new("Do layers sound late?", model.late, "late")
-            .drawn("", Msg::Late, || late(sounding, looped, clicks))
+        Disclosure::new("Do layers sound late?", model.late, "late").drawn(
+            "late",
+            Msg::Late,
+            || vec![late(sounding, looped, clicks)],
+        )
     };
     let plays = sounding.session.plays();
     let fold = match phase {
@@ -476,8 +493,7 @@ fn lacks(phase: Phase, place: Place) -> Option<[&'static str; 2]> {
 
 /// What went wrong, and one thing to do.
 fn said(sounding: &Sounding, phase: Phase) -> Option<[&'static str; 2]> {
-    if (sounding.session.plays(), sounding.microphone) == (Instrument::Microphone, Microphone::Gone)
-    {
+    if (sounding.session.plays(), sounding.access) == (Instrument::Microphone, Access::Gone) {
         return Some(unplugged(phase, sounding.place));
     }
     match sounding.trouble {
@@ -526,7 +542,7 @@ fn unplugged(phase: Phase, place: Place) -> [&'static str; 2] {
 
 /// The measurement of the device.
 fn clicks(sounding: &Sounding) -> Vec<Page> {
-    let clicks = || button("Play five clicks", Go::Act(Msg::Click));
+    let clicks = || view! { Div "place" [button("Play five clicks", Go::Act(Msg::Click))] };
     let (words, again) = match sounding.clicks {
         Clicks::NotPlayed => (
             "Sound takes a moment to go out and come back in. The page can measure it: hold the microphone close to the speaker or the headphones, and turn the sound up.".to_owned(),
@@ -559,7 +575,7 @@ fn moves(rate: Rate, late: Late) -> Vec<Page> {
     let step = rate.hertz() / STEP;
     let to = |words, samples: u32| {
         let to = Late::clamped(samples);
-        (to != late).then(|| button(words, Go::Act(Msg::Move(to))))
+        (to != late).then(|| button(words, Go::Press(When::Release, Handler::new(to, Msg::Move))))
     };
     let earlier = to("Earlier", late.samples() + step);
     let later = to("Later", late.samples().saturating_sub(step));
@@ -574,7 +590,7 @@ fn moves(rate: Rate, late: Late) -> Vec<Page> {
 }
 
 /// How the device is set, and what the audio thread said at the last press.
-fn late(sounding: &Sounding, looped: Loop, clicks: Vec<Page>) -> Vec<Page> {
+fn late(sounding: &Sounding, looped: Loop, clicks: Vec<Page>) -> Page {
     let rate = sounding.session.rate();
     let moves = match (looped.last, looped.source) {
         (Last::Layer, Source::Microphone(late)) => moves(rate, late),
@@ -613,12 +629,8 @@ fn late(sounding: &Sounding, looped: Loop, clicks: Vec<Page>) -> Vec<Page> {
         .into_iter()
         .map(|line| para("measure", line.as_str()))
         .collect();
-    moves
-        .into_iter()
-        .chain(clicks)
-        .chain(memory.map(|words| para("words", words)))
-        .chain([view! { Div [lines] }])
-        .collect()
+    let memory = memory.map(|words| para("words", words));
+    view! { Div "answers" [moves, clicks, memory, view! { Div [lines] }] }
 }
 
 fn seconds(rate: Rate, late: Late) -> String {

@@ -2,7 +2,9 @@
 
 use std::f64::consts::PI;
 
-use crate::bank::{Group, sum, trim, turn};
+use clocked::{Clock, Lanes, Machine, Reset, Tick};
+
+use crate::bank::{Mode, trim};
 use crate::math::{LANES, Lane, lanes, rotation};
 use crate::scale::scatter;
 
@@ -28,9 +30,8 @@ const ALONG: f64 = 0.2;
 /// So that the hard performance stays under full scale. One note struck hard has an eighth of it.
 const LEVEL: f64 = 0.15;
 
-#[derive(Clone, Copy)]
-struct Heard {
-    mode: Group,
+struct Heard<C> {
+    mode: Mode<C, Lanes>,
     /// What a force on the bridge does, and a force that is further to the treble side.
     push: Lane,
     lean: Lane,
@@ -39,9 +40,8 @@ struct Heard {
     right: [Lane; 2],
 }
 
-#[derive(Clone)]
-pub struct Body {
-    groups: Vec<Heard>,
+pub struct Body<C> {
+    groups: Vec<Heard<C>>,
 }
 
 fn width(at: f64) -> f64 {
@@ -62,7 +62,7 @@ fn heights(rate: f64) -> Vec<f64> {
         .collect()
 }
 
-impl Body {
+impl<C: Clock> Body<C> {
     pub fn new(rate: f64) -> Self {
         let heights = heights(rate);
         let groups = (0..heights.len().div_ceil(LANES)).map(|group| {
@@ -93,11 +93,7 @@ impl Body {
                 &of(&|_, at| loss(at) / rate),
             );
             Heard {
-                mode: Group {
-                    cos,
-                    sin,
-                    ..Group::NONE
-                },
+                mode: Mode::new((Lanes(cos), Lanes(sin)), Lanes::default(), Lanes::default()),
                 push: of(&|_, at| gain(at)),
                 lean: of(&|n, at| gain(at) * ALONG * either(n, 3)),
                 left: ear(4),
@@ -110,9 +106,7 @@ impl Body {
     }
 
     pub fn silence(&mut self) {
-        self.groups
-            .iter_mut()
-            .for_each(|group| group.mode.silence());
+        self.groups.iter_mut().for_each(|group| group.mode.reset());
     }
 
     /// Makes what is far below hearing zero, and answers the greatest `|v|` or `|s|`.
@@ -126,18 +120,18 @@ impl Body {
     /// long a sample is.
     #[inline]
     #[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
-    pub fn step(&mut self, force: f32, lean: f32) -> [f32; 2] {
+    pub fn step(&mut self, tick: Tick<C>, force: f32, lean: f32) -> [f32; 2] {
         let (mut left, mut right) = ([0.0; LANES], [0.0; LANES]);
         for group in &mut self.groups {
             for i in 0..LANES {
                 let push = group.push[i] * force + group.lean[i] * lean;
-                let (v, s) = (group.mode.v[i] + 0.5 * push, group.mode.s[i]);
+                let (v, s) = (group.mode.v.0[i] + 0.5 * push, group.mode.s.0[i]);
                 left[i] += v * group.left[0][i] + s * group.left[1][i];
                 right[i] += v * group.right[0][i] + s * group.right[1][i];
-                group.mode.v[i] += push;
+                group.mode.v.0[i] += push;
             }
-            turn(std::slice::from_mut(&mut group.mode), 0.0);
+            group.mode.step(tick, 0.0);
         }
-        [sum(&left), sum(&right)]
+        [left.iter().sum(), right.iter().sum()]
     }
 }

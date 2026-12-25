@@ -126,7 +126,7 @@ export namespace hands {
       },
       rest,
       ask: async () => {
-        if (navigator.requestMIDIAccess === undefined) return "missing"
+        if (navigator.requestMIDIAccess === undefined) return "Missing"
         const access = await navigator.requestMIDIAccess().catch(lack)
         if (typeof access === "string") return access
         access.onstatechange = ({ port }) => {

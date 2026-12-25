@@ -19,9 +19,7 @@ mod scale;
 #[cfg(test)]
 mod tests;
 
-use std::marker::PhantomData;
-
-use clocked::{Clock, Machine, Prev, Readout, Reset, Runner, Tick};
+use clocked::{Clock, Machine, Prev, Readout, Reset, Runner, Tick, Timed};
 
 pub use bank::Mode;
 pub use event::{Bend, Event, Finger, Hammer, Key, Place, Share, Speed};
@@ -66,7 +64,7 @@ const STILL: f32 = 1.0e-7;
 /// The instrument, on the clock of the sound. Its input at a sample is what the hands do there, in order.
 pub struct Strings<C> {
     second: f64,
-    bank: Bank,
+    bank: Bank<C>,
     keys: Vec<Unison>,
     /// The keys whose strings are computed. The others are silent.
     awake: Places,
@@ -75,8 +73,7 @@ pub struct Strings<C> {
     /// What the strings did to the bridge at the last sample.
     force: Prev<f32>,
     board: Board,
-    body: Body,
-    clock: PhantomData<fn() -> C>,
+    body: Body<C>,
 }
 
 /// What the instrument shows.
@@ -88,11 +85,11 @@ pub struct Reading {
     pub energy: f64,
 }
 
-impl<C> Strings<C> {
+impl<C: Clock> Strings<C> {
     #[must_use]
     pub fn new(rate: Rate) -> Self {
         let hertz = f64::from(rate.0);
-        let mut bank = Bank::default();
+        let mut bank = Bank::new();
         let keys = Key::all()
             .map(|key| Unison::new(key, &mut bank, hertz))
             .collect();
@@ -106,7 +103,6 @@ impl<C> Strings<C> {
             force: Prev::new(0.0),
             board: Board::Rests,
             body: Body::new(hertz),
-            clock: PhantomData,
         }
     }
 
@@ -199,7 +195,7 @@ impl<C: Clock> Machine for Strings<C> {
     type In<'t> = &'t [Event];
     type Out = [f32; 2];
 
-    fn step(&mut self, _: Tick<C>, events: &[Event]) -> [f32; 2] {
+    fn step(&mut self, tick: Tick<C>, events: &[Event]) -> [f32; 2] {
         for &event in events {
             self.hear(event);
         }
@@ -209,7 +205,7 @@ impl<C: Clock> Machine for Strings<C> {
         let (force, lean) = self.force.feed(|before| {
             let (mut force, mut lean) = (0.0, 0.0);
             for at in self.awake.places() {
-                let one = self.keys[at].step(&mut self.bank, before, self.second);
+                let one = self.keys[at].step(tick, &mut self.bank, before, self.second);
                 if self.keys[at].looked(&mut self.bank) == Some(Level::Quiet)
                     && rests(&self.keys, self.awake, at)
                 {
@@ -230,7 +226,7 @@ impl<C: Clock> Machine for Strings<C> {
             0 => Board::Rings(LOOK),
             left => Board::Rings(left),
         };
-        self.body.step(force, lean)
+        self.body.step(tick, force, lean)
     }
 }
 
@@ -244,7 +240,7 @@ impl<C: Clock> Readout for Strings<C> {
     }
 }
 
-impl<C> Reset for Strings<C> {
+impl<C: Clock> Reset for Strings<C> {
     fn reset(&mut self) {
         for strings in &mut self.keys {
             strings.reset(&mut self.bank);
@@ -281,40 +277,25 @@ pub struct Offline;
 impl Clock for Offline {}
 
 /// Steps a performance a block at a time.
-pub struct Player<'p> {
+pub struct Player {
     pub strings: Strings<Offline>,
     runner: Runner<Offline>,
-    at: usize,
-    left: &'p [(usize, Event)],
-    events: Vec<Event>,
+    events: Timed<Event>,
 }
 
-impl<'p> Player<'p> {
+impl Player {
     #[must_use]
-    pub fn new(rate: Rate, performance: &'p Performance) -> Self {
+    pub fn new(rate: Rate, performance: &Performance) -> Self {
+        let events = performance.0.iter();
         Self {
             strings: Strings::new(rate),
             runner: Runner::new(Offline),
-            at: 0,
-            left: &performance.0,
-            events: performance.0.iter().map(|&(_, event)| event).collect(),
+            events: events.map(|&(at, event)| (at as u64, event)).collect(),
         }
     }
 
     /// The next samples, as many as `out` holds.
     pub fn block(&mut self, out: &mut [[f32; 2]]) {
-        for out in out {
-            let here = self
-                .left
-                .iter()
-                .take_while(|&&(at, _)| at == self.at)
-                .count();
-            let from = self.events.len() - self.left.len();
-            *out = self
-                .runner
-                .step(&mut self.strings, &self.events[from..from + here]);
-            self.left = &self.left[here..];
-            self.at += 1;
-        }
+        self.runner.run_timed(&mut self.strings, &self.events, out);
     }
 }

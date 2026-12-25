@@ -8,17 +8,19 @@ pub mod watch;
 #[cfg(target_arch = "wasm32")]
 viewtree::export_element!(FlooperPage = app::Flooper);
 
-/// [`watch::Watch`] for the page's script. Moments are in milliseconds, and samples may lie between two.
+/// [`watch::Watch`] for the page's script. It takes the numbers that the browser gives, and here they become times.
 #[cfg(target_arch = "wasm32")]
 mod script {
+    use std::convert::Infallible;
     use std::num::NonZeroU32;
 
     use clocked::Crosses;
     use flooper::heard::Said;
     use flooper::keyboard::{Plugged, Told};
     use flooper::log::{Rate, Sample};
-    use flooper::ring::Ring;
-    use prosopon::Device;
+    use flooper::ring::{FILLS, Inks, Ring, WIDE};
+    use prosopon::{Never, Thing};
+    use scene::{Affine, Scene, Time};
     use wasm_bindgen::JsError;
     use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -33,16 +35,16 @@ mod script {
             Ok(Watch(crate::watch::Watch::new(Rate(rate), Ring::default())))
         }
 
-        /// The sample heard at `moment`, when the browser says that `heard` was at `said` and that it has made `made`.
+        /// The sample heard at `moment`, when the browser says that `heard` was at `said` and that the sound is made up to
+        /// `made`. The two of the sound are in seconds from its sample 0, and the two moments in milliseconds.
         // A sound of 2^53 samples lasts six thousand years.
         #[allow(clippy::cast_precision_loss)]
         pub fn at(&mut self, heard: f64, said: f64, made: f64, moment: f64) -> f64 {
             let said = Said {
-                heard,
-                moment: said,
-                made,
+                heard: (Time::ZERO + said / 1e3, Time::ZERO + heard),
+                made: Time::ZERO + made,
             };
-            self.0.0.at(said, moment).0 as f64
+            self.0.0.at(said, Time::ZERO + moment / 1e3).0 as f64
         }
 
         pub fn follow(&mut self, order: &[u8]) {
@@ -56,17 +58,30 @@ mod script {
                 .collect()
         }
 
-        /// The bars of the ring when `at` is heard: those of all the layers but the last, then those of the last.
+        /// The picture of the ring when `at` is heard, `wide` across, as [`Scene::fills`] writes it. The colours are those
+        /// of [`Inks`].
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        pub fn bars(&self, at: f64) -> Vec<f32> {
-            let (under, last) = self.0.0.ring().bars(Sample(at as u64));
-            under.into_iter().chain(last).collect()
-        }
-
-        /// How far round the hand is, from 0 to 1; nothing where nothing sounds.
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        pub fn hand(&self, at: f64) -> Option<f64> {
-            self.0.0.ring().hand(Sample(at as u64))
+        pub fn ring(
+            &self,
+            at: f64,
+            wide: f32,
+            bar: u32,
+            layer: u32,
+            ground: u32,
+            hand: u32,
+        ) -> Vec<u32> {
+            let mut scene = Scene::<Never, Infallible>::with_capacity(FILLS, 0);
+            let k = wide / WIDE;
+            let place = Affine::scale(k, k).then(Affine::translate(wide / 2.0, wide / 2.0));
+            let inks = Inks {
+                bar,
+                layer,
+                ground,
+                hand,
+            };
+            let at = Sample(at as u64);
+            self.0.0.ring().draw(&mut scene, place, inks, at);
+            scene.fills()
         }
     }
 
@@ -130,6 +145,10 @@ mod script {
             self.0.piece(samples)
         }
 
+        pub fn pieces(&self) -> Option<String> {
+            self.0.pieces()
+        }
+
         pub fn head(&self, events: Vec<String>) -> Option<String> {
             self.0.head(events)
         }
@@ -139,23 +158,28 @@ mod script {
     #[wasm_bindgen]
     pub struct Found(crate::kept::Found);
 
-    /// What `sets` hold, each as the device tells what it held.
+    /// What `things` hold, a list of them as the device tells them.
     #[wasm_bindgen]
-    pub fn found(sets: &str) -> Result<Found, JsError> {
-        let sets: Vec<Device> = prodrome_json::from_slice(sets.as_bytes())
+    pub fn found(things: &str) -> Result<Found, JsError> {
+        let things: Vec<Thing> = prodrome_json::from_slice(things.as_bytes())
             .map_err(|fault| JsError::new(&fault.to_string()))?;
-        Ok(Found(crate::kept::Found::of(&sets)))
+        Ok(Found(crate::kept::Found::of(&things)))
     }
 
     #[wasm_bindgen]
     impl Found {
-        #[wasm_bindgen(getter)]
-        pub fn sets(&self) -> Vec<usize> {
-            self.0.sets.clone()
+        /// The names of the roots, as JSON.
+        pub fn roots(&self) -> Option<String> {
+            serde_json::to_string(&self.0.roots).ok()
         }
 
         pub fn copy(&self) -> Copy {
             Copy(self.0.copy.clone())
+        }
+
+        /// The greatest whole head with its pieces, as JSON.
+        pub fn root(&self) -> Option<String> {
+            serde_json::to_string(self.0.root.as_ref()?).ok()
         }
 
         pub fn held(self) -> Option<Held> {

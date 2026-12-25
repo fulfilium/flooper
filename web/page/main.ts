@@ -1,91 +1,93 @@
-// The page: the framework's host over the program of `crates/flooper-page`, and the sound as what it posts to.
+// The page: the framework's host over the program of `crates/flooper-page`, and the sound as what performs its own effects.
 
+import canvas from "../prosopon/canvas"
 import effects from "../prosopon/effects"
 import plain from "../prosopon/plain"
+import sources from "../prosopon/sources"
 import type { Sub } from "../wire/generated/prosopon"
-import type { Answer, Handle } from "../wire/generated/viewtree"
-import init, { FlooperPage } from "./flooper.js"
+import type { Handle } from "../wire/generated/viewtree"
+import init, { type From, type News, type Own, FlooperPage } from "./flooper.js"
 import hands from "./hands"
 import keeping from "./keeping"
-import keys from "./keys"
-import ring from "./ring"
 import sound from "./sound"
 
-keys.listen()
 let playing: sound.Sound | null = null
-let news = (_: string): void => {}
+let news = (_: News): void => {}
 const kept = await init({ module_or_path: new URL("./flooper_bg.wasm", import.meta.url) }).then(() =>
   // A page that does not sound yet shows what is kept now.
-  keeping.open(() => (playing === null ? location.reload() : news(JSON.stringify({ type: "Elsewhere" })))),
+  keeping.open(() => (playing === null ? location.reload() : news({ type: "Elsewhere" }))),
 )
-const before = kept.held && { held: kept.held, watch: kept.held.watch() }
-const still = before === undefined ? null : { bars: before.watch.bars(0), hand: undefined }
+// The loop that was kept, whose ring stands until the sound begins.
+const before = kept.held && { held: kept.held, watch: kept.held.watch(), heard: () => 0 }
+
+const begin = (opened: sound.Sound): sound.Sound["begun"] => {
+  playing = opened
+  return opened.begun
+}
 
 const player = hands.listen(
   told => playing?.play(told),
   () => playing?.runs() ?? false,
-  names => news(JSON.stringify({ type: "Keyboards", names })),
+  names => news({ type: "Keyboards", names }),
 )
-
-// What a device or another answered; the program reads why there is none.
-const answered = (came: unknown): Answer => (came === "refused" || came === "missing" ? { type: "Refused", status: came === "refused" ? 403 : 404, words: came } : effects.done(came))
-
-const open = async (plays: hands.Plays): Promise<Answer> => {
-  const opened = await sound.open(plays, before)
-  if (typeof opened === "string") return answered(opened)
-  playing = opened
-  return effects.done(playing.begun)
-}
 
 // A browser gives back a sound that it held only in a press, of a finger or a letter.
 for (const press of ["pointerup", "click", "keydown"] as const) addEventListener(press, () => playing?.wake(), { capture: true })
 
-// The program reads these numbers.
-const NOT_KEPT = { Elsewhere: 409, Gone: 410, Barred: 403, NoRoom: 507 } as const
-
-const broke = (fault: unknown): Answer => ({ type: "Refused", status: 500, words: String(fault) })
-
-const post = (path: string, body: unknown): Promise<Answer> => {
-  if (path === "/microphone" || path === "/strings") return open(path === "/microphone" ? "Microphone" : "Strings").catch(broke)
-  if (playing === null) return Promise.resolve(plain.refused(path))
-  switch (path) {
-    case "/join":
-      return playing.join().then(answered, broke)
-    case "/plays":
-      player.choose(body as hands.Plays)
-      return Promise.resolve(effects.done(null))
-    case "/keyboards":
-      return player.ask().then(answered)
-    case "/heard":
-      // The framework tells a moment by the clock on the wall, and the sound is asked by the page's.
-      return Promise.resolve(effects.done(playing.heard(performance.now() - (Date.now() - (body as number)))))
-    case "/now":
-      return Promise.resolve(effects.done(playing.heard(performance.now())))
-    case "/sound":
-      return playing.send(Uint8Array.from(body as readonly number[])).then(effects.done)
-    case "/keep":
-      return kept.keep(body as keeping.Loop, playing.piece).then(came => (came === "Kept" ? effects.done(null) : { type: "Refused", status: NOT_KEPT[came], words: came }))
-    case "/late":
-      return Promise.resolve(playing.keep(body as number) ? effects.done(null) : broke("the browser keeps nothing for this page"))
-    default:
-      return Promise.resolve(plain.refused(path))
-  }
+// What the program asks of this script. It asks for the sound first, so `playing` is there for the rest.
+const own: effects.Own<Own<Handle>> = {
+  Microphone: async () => {
+    const opened = await sound.open(sound.microphone, before)
+    if (typeof opened === "string") return { type: "Lacks", lack: opened }
+    return { type: "Began", begun: begin(opened) }
+  },
+  Strings: async () => begin(await sound.open<never>(async () => null, before)),
+  Join: async () => {
+    const late = await playing!.join()
+    return typeof late === "string" ? { type: "Lacks", lack: late } : { type: "There", late }
+  },
+  Plays: async ({ plays }) => {
+    player.choose(plays)
+    return null
+  },
+  Keyboards: async () => {
+    const names = await player.ask()
+    return typeof names === "string" ? { type: "Lacks", lack: names } : { type: "Heard", names }
+  },
+  // The framework tells a moment by the clock on the wall, and the sound is asked by the page's.
+  Heard: async ({ moment }) => playing!.heard(performance.now() - (Date.now() - moment)),
+  Now: async () => playing!.heard(performance.now()),
+  Order: ({ order }) => playing!.send(Uint8Array.from(order)),
+  Late: async ({ samples }) => (playing!.keep(samples) ? "Kept" : "Barred"),
+  Loop: loop => kept.keep(loop, playing!.piece),
 }
 
-plain.mount<never, Sub<never, never>>({
+plain.mount<never, Sub<never, never, From>, never, Own<Handle>>({
   page: "flooper",
   make: flags => new FlooperPage(flags),
   flags: () => JSON.stringify(kept.held?.events() ?? []),
-  ports: { post },
+  own,
+  parts: canvas.parts({
+    // The ring says where the loop is, so it is a reading.
+    ring: {
+      reading: ({ wide, ink }) => {
+        // The program draws a ring only of a loop, which was kept or sounds.
+        const { watch, heard } = (playing ?? before)!
+        return watch.ring(heard(performance.now()), wide, ink("--bar"), ink("--layer"), ink("--ground"), ink("--ink"))
+      },
+    },
+  }),
   // The program listens from when the sound begins until it ends, so there is nothing to stop.
-  listen: (ask: Handle, _source, send) => {
-    news = frame => send({ type: "Heard", ask, id: "", frame, at: null })
-    playing?.tell(frame => {
+  listen: (ask: Handle, source, send) => {
+    if (source.type !== "Stream") return () => {}
+    const say = sources.says(source.from, ask, send)
+    // Only what five clicks say answers a press on this page, so only that is the person's.
+    news = told => say(told, told.type === "Late" || told.type === "Unheard" ? "Person" : "Outside")
+    playing?.tell(told => {
       if (!playing?.runs()) player.rest()
-      news(frame)
+      news(told)
     })
     void playing?.ended.then(() => send({ type: "Lost", ask }))
     return () => {}
   },
 })
-ring.run(() => playing?.shown() ?? still)

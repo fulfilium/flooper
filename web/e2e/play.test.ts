@@ -11,6 +11,9 @@ import { TAPPED, TAPS } from "./tap"
 const { address, page, scene } = await built("play")
 
 await page.beforeEveryDocument(TAPS)
+// A device with no room, for as long as the scene says so, from before the page's first script.
+await page.beforeEveryDocument(`
+  if (localStorage.getItem("full") && !location.pathname.endsWith("worklet.js")) IDBObjectStore.prototype.put = () => { throw new DOMException("no", "QuotaExceededError") }`)
 
 const says = (words: string): Promise<void> => page.waitFor(`document.body.innerText.includes(${JSON.stringify(words)})`)
 const press = (words: string): Promise<void> => page.clickText("button", words)
@@ -22,10 +25,14 @@ const PLACES = `JSON.stringify([".disc", ".place", ".place + .place", ".corner"]
   return [x, y + scrollY, width, height].map(Math.round)
 }))`
 let places: string | null = null
+// Two of the looper's rules name a class of the library's. Where one matches nothing, the browser says nothing.
+const RULED = `[...document.querySelectorAll(".disc button")].every(b => getComputedStyle(b, "::after").borderRadius === "50%") &&
+  [...document.querySelectorAll(".place button, .corner button")].every(b => getComputedStyle(b).borderTopWidth === "2px")`
 const picture = async (name: string): Promise<void> => {
   const now = await page.evaluate<string>(PLACES)
   places ??= now
   assert.equal(now, places, `${name}: a part has moved`)
+  assert.ok(await page.evaluate(RULED), `${name}: a rule for a button matches nothing`)
   await page.screenshot(join(SHOTS, `${name}.png`))
 }
 
@@ -114,7 +121,7 @@ const turnOf = (length: number): Promise<number[]> => page.evaluate(`(() => {${T
 // that is open cannot be.
 const fresh = async (): Promise<void> => {
   await page.navigate(`${address}worklet.js`)
-  await page.evaluate(`Promise.all(["kept flooper 0", "kept flooper 1"].map(name => new Promise((done, failed) => {
+  await page.evaluate(`Promise.all(["kept flooper", "kept flooper 0", "kept flooper 1"].map(name => new Promise((done, failed) => {
     const gone = indexedDB.deleteDatabase(name)
     gone.onsuccess = done
     gone.onerror = failed
@@ -232,15 +239,14 @@ const tab = async (words: string, presses = true): Promise<void> => {
   })(document.querySelector("iframe").contentWindow)`)
 }
 
-// Holds the questions for pieces from when the first piece is on the device until they are released.
+// Holds the questions for pieces after the first, until they are released. What is kept of a loop is then still to be read.
 const HOLDS = `void (() => {
-  const [post, put] = [MessagePort.prototype.postMessage, IDBObjectStore.prototype.put]
-  let written = false
+  const post = MessagePort.prototype.postMessage
+  let asked = 0
   window.held = []
-  window.released = () => { MessagePort.prototype.postMessage = post; IDBObjectStore.prototype.put = put; held.forEach(send => send()) }
-  IDBObjectStore.prototype.put = function (...value) { written ||= this.name === "things"; return put.apply(this, value) }
+  window.released = () => { MessagePort.prototype.postMessage = post; held.forEach(send => send()) }
   MessagePort.prototype.postMessage = function (...message) {
-    if (typeof message[0] !== "number" || !written) return post.apply(this, message)
+    if (typeof message[0] !== "number" || asked++ === 0) return post.apply(this, message)
     held.push(() => post.apply(this, message))
   }
 })()`
@@ -293,23 +299,46 @@ scene("what the page says of a microphone that went away follows from where the 
   await picture("unplugged-cleared")
 })
 
+const KEPT = "This device keeps your loop."
+const PRIVATE = "No sound leaves this device."
+
+// Two turns of a loop as two clocks counted them: one begins somewhere in the other, and goes on as it does.
+const same = (one: readonly number[], other: readonly number[]): boolean => {
+  const at = (n: number): number | undefined => other[n % other.length]
+  return other.some((_, from) => one.every((x, n) => x === at(from + n)))
+}
+const nextTurnOf = async (length: number, rate: number): Promise<number[]> => {
+  await pass((1_000 * length) / rate + 500)
+  return turnOf(length)
+}
+// The first turn that is heard after an opening, from where its fade is over.
+const firstTurnOf = async (length: number, rate: number): Promise<number[]> => {
+  await pass((1_000 * length) / rate + 500)
+  return page.evaluate(`(() => {${TAPPED}
+    const first = out.findIndex(x => x !== 0) + RAMP
+    return [...out.slice(first, first + ${length})]
+  })()`)
+}
+const DB = `const got = request => new Promise((done, failed) => { request.onsuccess = () => done(request.result); request.onerror = failed })`
+// How many things the database of this name has, which is there. A thing's first piece is at place 0. The other keys are its
+// next pieces, and whose it is.
+const thingsIn = (name: string): Promise<number> => page.evaluate(`(async () => {
+  ${DB}
+  const keys = await got((await got(indexedDB.open(${JSON.stringify(name)}))).transaction("things").objectStore("things").getAllKeys())
+  return keys.filter(([, , place]) => place === 0).length
+})()`)
+
 scene("a loop is there again after the page was closed", async () => {
-  const KEPT = "This device keeps your loop."
   const again = async (words: string): Promise<void> => {
     await page.navigate(address)
     await says("Your loop is still here.")
     await press(words)
   }
-  // Two turns of a loop as two clocks counted them: one begins somewhere in the other, and goes on as it does.
-  const same = (one: readonly number[], other: readonly number[]): boolean => {
-    const at = (n: number): number | undefined => other[n % other.length]
-    return other.some((_, from) => one.every((x, n) => x === at(from + n)))
-  }
   await fresh()
   await press("Press to record")
   await says("Recording")
   await pass(1_000)
-  // The first piece is on the device, and the others wait until another tab has opened.
+  // The first piece is read, and the others wait until another tab has opened.
   await page.evaluate(HOLDS)
   await press("Press to loop")
   await says("Playing")
@@ -322,24 +351,9 @@ scene("a loop is there again after the page was closed", async () => {
   await pass(3_500)
   const { length, rate, wrong } = await page.evaluate<Heard>(LISTEN)
   assert.equal(wrong, 0)
-  const turn = async (): Promise<number[]> => {
-    await pass((1_000 * length) / rate + 500)
-    return turnOf(length)
-  }
-  // The first turn that is heard after an opening, from where its fade is over.
-  const firstTurn = async (): Promise<number[]> => {
-    await pass((1_000 * length) / rate + 500)
-    return page.evaluate(`(() => {${TAPPED}
-      const first = out.findIndex(x => x !== 0) + RAMP
-      return [...out.slice(first, first + ${length})]
-    })()`)
-  }
-  const things = (): Promise<number> => page.evaluate(`(async () => {
-    const got = request => new Promise((done, failed) => { request.onsuccess = () => done(request.result); request.onerror = failed })
-    // A thing's first piece is at place 0. The other keys are its next pieces, and whose it is.
-    const count = async name => (await got((await got(indexedDB.open(name))).transaction("things").objectStore("things").getAllKeys())).filter(([, , place]) => place === 0).length
-    return await count("kept flooper 0") + await count("kept flooper 1")
-  })()`)
+  const turn = (): Promise<number[]> => nextTurnOf(length, rate)
+  const firstTurn = (): Promise<number[]> => firstTurnOf(length, rate)
+  const things = (): Promise<number> => thingsIn("kept flooper")
   const bare = await turn()
   assert.ok(new Set(bare).size > length / 2, "the loop is noise")
   await again("Press to play")
@@ -621,4 +635,108 @@ scene("a recording that nobody ends loops after a minute, and the page says so w
   await page.navigate(address)
   await page.waitFor(`document.body.innerText.includes("Your loop is still here.")`, { timeout: 30_000 })
   console.log(`and is there ${Date.now() - closed} ms after the page is opened`)
+})
+
+// What the set of now holds, written as the pages before this one wrote it, under `name`: the same things, under its one
+// mark. The set of now is then gone, or empty as on a device that has opened it, or stays as where a page ended after it kept
+// the root and before it emptied the old one.
+const writtenBefore = async (name: string, now_: "Gone" | "Empty" | "Stays" = "Gone"): Promise<void> => {
+  await page.navigate(`${address}worklet.js`)
+  await page.evaluate(`(async () => {
+    ${DB}
+    const now = await got(indexedDB.open("kept flooper"))
+    const read = now.transaction(["things", "mark"])
+    const [mark, keys, values] = await Promise.all([got(read.objectStore("mark").get("set")), got(read.objectStore("things").getAllKeys()), got(read.objectStore("things").getAll())])
+    if (${JSON.stringify(now_)} === "Empty") {
+      const emptied = now.transaction(["things", "mark"], "readwrite")
+      emptied.objectStore("things").clear()
+      emptied.objectStore("mark").delete(IDBKeyRange.bound([], [[]]))
+      await new Promise(done => (emptied.oncomplete = done))
+    }
+    now.close()
+    const request = indexedDB.open(${JSON.stringify(name)})
+    request.onupgradeneeded = () => ["things", "mark"].forEach(store => request.result.createObjectStore(store))
+    const before = await got(request)
+    const write = before.transaction(["things", "mark"], "readwrite")
+    write.objectStore("mark").put(mark, "mark")
+    keys.forEach((key, n) => write.objectStore("things").put(values[n], key))
+    await new Promise(done => (write.oncomplete = done))
+    before.close()
+    if (${JSON.stringify(now_)} === "Gone") await got(indexedDB.deleteDatabase("kept flooper"))
+  })()`)
+  await page.navigate(address)
+}
+
+scene("a loop in a set of before is heard, becomes the root once, and nothing of it is lost", async () => {
+  await fresh()
+  await press("Press to record")
+  await says("Recording")
+  await pass(1_000)
+  await press("Press to loop")
+  await says("Playing")
+  await pass(3_000)
+  const { length, rate } = await page.evaluate<Heard>(LISTEN)
+  await press("Press to add")
+  await says("Adding")
+  await pass(500)
+  await press("Press to finish")
+  await says("Playing")
+  await says(KEPT)
+  const layered = await nextTurnOf(length, rate)
+  const kept = await thingsIn("kept flooper")
+  const heardAgain = async (): Promise<void> => {
+    await says("Your loop is still here.")
+    await press("Press to play")
+    await says("Playing")
+    assert.ok(same(layered, await firstTurnOf(length, rate)), "the loop is the one that was kept, with its layer")
+  }
+  const carriedTo = async (before: string, inRoot = kept): Promise<void> => {
+    await page.waitFor(`(async () => {
+      ${DB}
+      const keys = async name => (await got((await got(indexedDB.open(name))).transaction("things").objectStore("things").getAllKeys())).filter(([, , place]) => place === 0).length
+      return (await keys(${JSON.stringify(before)})) === 0
+    })()`)
+    if (inRoot > 0) assert.equal(await thingsIn("kept flooper"), inRoot, "the root has all of the loop")
+  }
+
+  // Only the second set is there. Keys play it, as they play any loop.
+  await writtenBefore("kept flooper 1")
+  await says("Your loop is still here.")
+  await carriedTo("kept flooper 1")
+  await picture("old-loop")
+  await page.press(" ")
+  await says("Playing")
+  await picture("old-loop-after-a-key")
+  assert.ok(same(layered, await firstTurnOf(length, rate)), "the loop is the one that was kept, with its layer")
+
+  // The device has no room, to open a set or to keep in one: the loop is heard, and stays where it was until there is.
+  for (const now of ["Gone", "Empty"] as const) {
+    await page.evaluate('void localStorage.setItem("full", "full")')
+    await writtenBefore("kept flooper 0", now)
+    await heardAgain()
+    assert.equal(await thingsIn("kept flooper 0"), kept, "nothing is taken from the old set")
+    await page.evaluate('void localStorage.removeItem("full")')
+    await page.navigate(address)
+    await carriedTo("kept flooper 0")
+    await heardAgain()
+  }
+
+  // The page ended between the root and the emptying.
+  await writtenBefore("kept flooper 1", "Stays")
+  await carriedTo("kept flooper 1")
+  await heardAgain()
+
+  // Cleared, and nothing comes back.
+  await press("Stop")
+  await says("Stopped")
+  await press("Clear")
+  await says("The loop is cleared.")
+  await says(PRIVATE)
+  await pass(500)
+  // It needs no room to be forgotten, also where it was cleared the old way.
+  await page.evaluate('void localStorage.setItem("full", "full")')
+  await writtenBefore("kept flooper 0")
+  await says("press again to hear it come round")
+  await carriedTo("kept flooper 0", 0)
+  await page.evaluate('void localStorage.removeItem("full")')
 })

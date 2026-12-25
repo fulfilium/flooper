@@ -84,7 +84,7 @@ const lit = (): Promise<readonly number[]> => page.evaluate(`[...document.queryS
 
 const strings = async (): Promise<void> => {
   await page.navigate(`${address}worklet.js`)
-  await page.evaluate(`Promise.all(["kept flooper 0", "kept flooper 1"].map(name => new Promise(done => (indexedDB.deleteDatabase(name).onsuccess = done)))).then(() => {})`)
+  await page.evaluate(`new Promise(done => (indexedDB.deleteDatabase("kept flooper").onsuccess = () => done()))`)
   await page.navigate(address)
   await choose("Strings")
   await says("Touch the keys.")

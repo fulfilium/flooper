@@ -80,7 +80,7 @@ in one place, below.
 | `Queue<Press, 64>` carries no time | "The same presses" is not yet a value. `Sound` stamps a press with the tick at which it takes it out, so the output depends on when a message arrived, and therefore on the driver. The trial gave each press at the same block on both sides. The entry must hold the sample: `Queue<(Sample, Press)>`. |
 | `Write<A, K>` and `Read<B, K>` share an `Arc` | The two ends of a buffer must be in one memory. The page and the worklet are two instances of a module with a memory each. Shared memory would need two response headers that `serve.mjs` does not send, and a standard library built with atomics: the linker refuses the stable one ("`--shared-memory` is disallowed by std"). |
 | `Deadlines::timed` calls `Instant::now` | It is the driver's own code, and that call panics in a browser. The worklet has no `performance` either, so a block cannot time itself there. The browser counts for us, in `AudioContext.playbackStats`, where it exists. |
-| `scene::Time` names no clock | A frame's time and the audio clock's time are one type. The Linux window mixed them: it sampled a reading stamped from the start of the sound with a time counted from the start of the window. |
+| `scene::Time` named no clock, until Prosopon #163 | A frame's time and the audio clock's time were one type. The Linux window mixed them: it sampled a reading stamped from the start of the sound with a time counted from the start of the window. |
 | `Item` is a rectangle, a layer or a group | The canvas fits as one more `Canvas`. A ring did not: a bar at an angle was a `Group`, which is a box on the heap for each bar and each frame. "The window", below, gives a fill a place of its own. |
 | `hear` adds the microphone to the output | On a phone's speaker this howls. In the browser the output is the loop, and the strings that the looper makes itself. This is the one change of meaning in `sound.rs`, and a person hears their own guitar without us. |
 
@@ -121,9 +121,9 @@ the ring: a behaviour, sampled at each frame  ◀── Latest ── a reading,
    move the map, when a person puts on wireless headphones for example. The map never goes back: a later moment never gets an
    earlier sample. If it did, a "Stop" could stand before its "Record". And no sample is heard before it is made: when a phone
    holds the sound, the page's clock goes on, and a map without this bound puts the next press that much in the future. The
-   samples are the looper's own: its sample 0 is the first that it made, and the browser's clock runs for some 40 ms before
+   samples are the looper's own: its sample 0 is the browser's at the moment when the worklet made it, and the browser's clock runs for some 40 ms before
    that. The worklet says at which of the browser's samples it began, and the map takes that off. Chromium may leave out
-   some blocks just after, and its clock goes on. The looper makes those blocks for nobody, with a silent microphone, so its samples stay the browser's. Where a browser gives no
+   some blocks just after, and its clock goes on. The worklet says the browser's sample before each block too, and `Runner::catch_up` makes the blocks between for nobody, with a silent microphone, so the looper's samples stay the browser's. Where a browser gives no
    `getOutputTimestamp`, the sample is the context's `currentTime` less its `outputLatency`, asked at the moment of the press.
 
 **The one general piece is a buffer across a port.** `clocked` has the buffers and a browser has message ports. A port keeps
@@ -213,26 +213,30 @@ layer that is moved lies as many samples further as the number is less, and the 
 
 ### What is kept on the device
 
-**What is kept is the loop as it stands, and not its history.** A set of Prosopon's `device` only grows, and all of it is read when the page
-opens. A looper makes up to 23 MB with each layer and throws most of it away, so one set for all would grow without limit. There are two
-sets, and one loop in one of them.
+**What is kept is the loop as it stands, and not its history.** A looper makes up to 23 MB with each layer and throws most of it away. So the page keeps
+one *root* in one set of Prosopon's `device`: the *head*, on the pieces of the two tapes that it names, 14,400 samples each, of which a tape has a
+whole number. The head is the decisions of the log from the last "Record" on, the names of the pieces, and a number that is greater than that of every
+loop before. The device holds a thing while a root names it.
 
-**A set holds a loop when it holds its last thing.** The things of a set are the pieces of the two tapes, 14,400 samples each, of which a tape
-has a whole number, and then the *head*: the decisions of the log from the last "Record" on, the names of the pieces, and a number that is greater than
-that of every loop before. The head is asked for last. A set without it is a write that did not end, and is nothing. So a page that is
-closed in the middle comes back with the loop before.
+**A loop is there whole or not at all.** A keep replaces the root in one write: the old loop is taken away and the new one added, or neither. So a
+page that is closed in the middle comes back with the loop before, and no rule about a write that did not end is needed.
 
 **When.** A recording or a layer is kept when the last of it has come in. The page asks for one piece after another, and the audio thread gives
 one only while its tapes lie still. With each it says how many recordings have begun, which is the name of what is on the tapes: if another one
-began meanwhile, that copy is given up, and the next one has all of it. When the browser has the loop, the other set is
-forgotten. "Undo", "Put it back", "Clear", "Earlier" and "Later" change no sample, so they add one small thing to the set.
+began meanwhile, that copy is given up, and the next one has all of it. "Undo", "Put it back", "Clear", "Earlier" and "Later" change no sample, so
+they replace the head alone, on the pieces that the device already has.
 
 **Coming back.** The first picture has the ring and "Stopped", because the program opens with the log that the device held. Any press asks for the
 microphone as always, opens the clock at the rate of the loop, gives the tapes to the audio thread, and then does what it says: it plays, undoes or
 clears. A recording at one rate cannot sound right at another, so the loop says the rate and not the browser. The log opens a new run, and
-the fold of it is the loop, stopped. A loop that was cleared is forgotten when the page opens again, and an older one before it. A page
-forgets it at no other time, for an open page can still put it back. A set without a head is left alone, for another tab may be writing its first loop
-there; whoever writes to it next empties it before.
+the fold of it is the loop, stopped. A loop that was cleared is forgotten when the page opens again. A page forgets it at no other time, for an open
+page can still put it back.
+
+**A loop that was kept before there were roots.** Such a device has the loop in one of two sets, `flooper 0` and `flooper 1`, each thing by itself.
+When the page opens, the head that holds is the greatest of everything that the device has, in the old sets and in the new one. It is kept as the root,
+its bytes unchanged, and only when the device has it is what was read taken from the old sets. Keeping a root twice is keeping it once, so a page that ends at any
+point does it all again. The old sets are read as they lie, with no write (`web/page/carry.ts`): a device that is full still gives its loop, and keeps it
+where it was until there is room. The page does not wait for any of this.
 
 **"Clear" beside another tab.** Who clears the loop in front of them does not mean the loop of another tab. So "Clear" in a tab whose loop is not the
 kept one asks nothing of the device. "Put it back" does, as any other press: the loop in front of the person is then the one to keep.
@@ -241,19 +245,22 @@ kept one asks nothing of the device. "Put it back" does, as any other press: the
 has no time, so without the press the log of a full tape would fold to nothing.
 
 **What can go wrong**, a line for each. *No room*, *the browser keeps nothing*, and *another tab took the place*: the words are in the table
-of the states below. In each, the next press tries again. Two tabs take the place from each other, and the last one used has it.
+of the states below. In each, the next press tries again. Two tabs take the place from each other, and the last one to keep has it. Where two keep at
+once, both roots are there, and the greater head holds.
 
 **An answer names the ask that it answers.** An undo while the layer is on its way asks again, and the device answers both. The place is what it
 said to the last one (`the_place_is_what_the_last_ask_was_answered`).
 
 **The laws.** A session that is closed and opened gives the samples and the loop that it had, and goes on from them
-(`a_session_opens_again_on_the_loop_it_had`). However far a write came, the device holds a whole loop, that one or the one before
-(`a_loop_is_held_whole_or_the_one_before_is`). The scene "a loop is there again after the page was closed" compares every sample of a turn.
+(`a_session_opens_again_on_the_loop_it_had`). Whatever is beside a whole loop, the one that is found is whole, the greater or the one before
+(`a_loop_is_held_whole_or_the_one_before_is`). The scene "a loop is there again after the page was closed" compares every sample of a turn, and
+"a loop in a set of before is heard, becomes the root once, and nothing of it is lost" does the same for a loop that was kept the old way.
 
-**The five questions.** *Meaning:* a value that outlives the page. *Already there:* `device`, for the bytes and the answer; the log, for
-the state. *Law:* open after close is the identity. *By construction:* only the head makes a set a loop. *What goes:* nothing.
+**The five questions.** *Meaning:* a value that outlives the page, the loop of one root. *Already there:* `device`, for the roots, the bytes and the
+answer; the log, for the state. *Law:* open after close is the identity. *By construction:* a root and its pieces are written together.
+*What goes:* the second set, the order of forgetting and the set without a head.
 The number of the device, how late it is, stays in `localStorage`. It belongs to the device and not to a loop: it is there before the first loop,
-and a "Clear" leaves it. In the sets it would have to be copied from each to the other, and in a set of its own each change of it would stay for good.
+and a "Clear" leaves it. Among the roots, each change of it would be a root of its own to replace.
 
 **What was planned otherwise.** The note before the build gave a permission for each piece. The page asks for one at a time and waits, which is the same
 with less. It had the number in the set too.
@@ -460,7 +467,7 @@ press  = face(phase) at a place       so one place gives one press in both
 |---|---|
 | "Waiting" and its microphone, "Silent" | They are no function of the phase: the browser is asked, or the sound broke. They stay in the page. |
 | The fold "Do layers sound late?" | It is a function of the phase and of measurements that the window does not make. It stays in the page. |
-| Where a thing stands, and its shape | The page says it in CSS and `ring.ts`, the window in points and Typst. The words are one, and the colours, the signs' outlines and the measures of the ring are written twice. "The same scene on a canvas", below, would remove the ring's. |
+| Where a thing stands, and its shape | The page says it in CSS, the window in points and Typst. The words and the ring are one, and the colours and the signs' outlines are written twice. |
 
 **How the window draws.** What stands still is typeset: the dotted line, the disc with its sign and words, the three buttons, the lines under them and the foot, seven places. A layer
 is named by what it says, the theme and the width of the window in pixels, so a night or another screen is a new name and nothing is marked dirty. Typst runs on a thread of its own, which
@@ -518,15 +525,16 @@ where there were three. More code in one place: the canvas draws a round corner 
 
 ### The same scene on a canvas
 
-**Can the page's ring be this scene, painted on a canvas of the browser? Yes.** Nothing in the ring is typeset: it is 180 to 360 bars and the three fills of the hand, and each is now an `Item::Fill`. It is not built.
+The page's ring is this scene too, painted on a canvas of the browser. `Ring::draw` in `crates/flooper/src/ring.rs` is the one description of it: the 180 to 360 bars and the three fills of the hand, in a measure
+of its own. The window places it among its other fills, and the page gives it a canvas.
 
-*What it would take.* `ring` in `panel.rs` moves to the core or beside it, with the measures that `ring.ts` has a second time. In the module, a `Canvas` that writes each fill as twelve numbers into an
-array: six for the place, four for the rectangle, the corners and the colour. In the script, a loop of about fifteen lines over that array: `setTransform`, then `fillRect`, or `roundRect` where the corners are round.
-Of `ring.ts` there remain the canvas, its size, and that loop: `high`, `spoke`, `stroke`, `draw` and the two radii go. The colours have to reach the module, or the script goes on reading them from the style and the fill
-names one. The second is less, but then a fill's colour is a name in one host and a number in the other. That is the one type in the way: `rgba: u32`. The core would get a dependency on `scene`, or the ring's drawing a crate of its own.
+The view names the ring as a part of the page's own, and `canvas.parts` of Prosopon keeps the canvas, its size and the frames. In each frame the script asks the module for the ring at the sample that is heard now, with the
+four colours that the style gives, and paints the numbers that come back: twelve for each fill. So a fill's colour is a number in both hosts, and the names of the colours stay in the page's style.
 
-*What it would cost in each frame.* A trial outside this repository drew one ring of 346 bars and the hand both ways, 732 pixels wide, in headless Chromium 154 without a graphics card: 3.3 ms as the lines of `ring.ts`, and 2.3 ms
-as fills, each in the middle of 300 frames. The array is 17 kilobytes in each frame. On a phone nobody has measured it. So it costs no more to draw, and what it saves is one description of the ring in two languages.
+The hand says where the loop is and the bars grow with what is heard, so the ring goes on also for a person who asked for less motion: the page says that it is a reading, in `web/page/main.ts`.
+
+*What it costs in each frame.* The script of one frame took 0.4 ms in the middle and 0.5 ms for the slowest twentieth when `ring.ts` drew it. It takes 0.6 ms and 0.8 to 0.9 ms now. That is headless Chromium without a
+graphics card, over 12 seconds of play with a layer, twice each. A frame has 16.7 ms, and 720 were drawn in the 12 seconds both times. On a phone nobody has measured it.
 
 ### What came out otherwise
 

@@ -6,10 +6,11 @@ use clocked::laws::{self, Counting};
 use clocked::{Crosses, Readout};
 use mpe::Parser;
 use proptest::prelude::*;
+use scene::Time;
 use strings::Rate as Strung;
 
 use crate::clicks::Found;
-use crate::heard::{Heard, Said};
+use crate::heard::{Frame, Heard, Said};
 use crate::keyboard::{Line, Told, What};
 use crate::leak::Room;
 use crate::log::{
@@ -215,7 +216,7 @@ proptest! {
     #[test]
     fn the_fold_of_the_log_is_the_state_of_the_audio_thread(taps in taps(0..1)) {
         let mut session = Session::open(Log::default(), opened(RATE), Late::NONE);
-        let mut driver = Driver::new(STRUNG);
+        let mut driver = Driver::new(STRUNG, 0);
         let (mut at, mut due) = (0, 0);
         let mut taps = taps.iter().peekable();
         while taps.peek().is_some() {
@@ -249,7 +250,7 @@ proptest! {
             driver.block(&[0.25; 128], &mut [0.0; 128]);
         };
         played(&mut first, 0);
-        let mut again = Driver::new(STRUNG);
+        let mut again = Driver::new(STRUNG, 0);
         for n in pieces(looped.len) {
             again.sound.tape_mut().piece(n).copy_from_slice(first.sound.tape_mut().piece(n));
         }
@@ -283,7 +284,7 @@ proptest! {
     #[test]
     fn the_audio_thread_allocates_nothing(taps in taps(0..PAST), late in lates()) {
         let sent = decided(&taps, late);
-        let mut driver = Driver::new(STRUNG);
+        let mut driver = Driver::new(STRUNG, 0);
         let (mut sent, tune) = (sent.iter().peekable(), tune(128_000));
         let mut tune = tune.iter().peekable();
         let mut taken = 0;
@@ -326,20 +327,20 @@ proptest! {
     /// A later moment never gets an earlier sample, whatever the driver says in between, a moment asked again gets the
     /// answer it got, and no answer is a sample that is not made yet.
     #[test]
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     fn what_is_heard_never_goes_back(
-        asks in proptest::collection::vec((0.0..900.0_f64, 0.0..90_000.0_f64, 0.0..900.0_f64, 0.0..3_000.0_f64), 1..60),
+        asks in proptest::collection::vec((0.0..0.9_f64, -0.1..1.9_f64, 0.0..0.9_f64, 0.0..0.06_f64), 1..60),
     ) {
-        let mut made = 0.0;
+        let mut made = Time::ZERO;
         let mut map = Heard::new(RATE);
-        let mut answers: Vec<(f64, Sample)> = Vec::new();
+        let mut answers: Vec<(Time<Frame>, Sample)> = Vec::new();
         for (moment, heard, said, more) in asks {
-            made += more;
-            let sample = map.at(Said { heard, moment: said, made }, moment);
-            prop_assert!(sample <= Sample(made as u64));
+            made = made + more;
+            let [moment, said] = [moment, said].map(|seconds| Time::ZERO + seconds);
+            let sample = map.at(Said { heard: (said, Time::ZERO + heard), made }, moment);
+            prop_assert!(sample <= RATE.sample(made));
             for &(other, was) in &answers {
-                prop_assert!(if other < moment { was <= sample } else { sample <= was }, "{} {}", other, moment);
-                prop_assert!(other.total_cmp(&moment).is_ne() || was == sample);
+                prop_assert!(if other < moment { was <= sample } else { sample <= was }, "{:?} {:?}", other, moment);
+                prop_assert!(other != moment || was == sample);
             }
             answers.push((moment, sample));
         }
@@ -586,7 +587,7 @@ fn a_move_is_about_the_microphone() {
 
 /// What the microphone of a device gives, when it is late, quiet and in a noisy room.
 fn room(late: usize, loud: f32, noise: f32, orders: &[(usize, Order)], len: usize) -> Reading {
-    let mut driver = Driver::new(STRUNG);
+    let mut driver = Driver::new(STRUNG, 0);
     let mut out = vec![0.0; len];
     let mut orders = orders.iter().peekable();
     for at in (0..len).step_by(128) {

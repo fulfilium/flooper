@@ -1,10 +1,10 @@
-//! The bank: the product of all modes, held in columns, eight to a group.
+//! The bank: the product of all modes, eight to a group.
 
 use std::f64::consts::PI;
 use std::marker::PhantomData;
 use std::ops::Range;
 
-use clocked::{Clock, Machine, Reset, Tick};
+use clocked::{Clock, Lanes, Machine, Reset, Scalar, Tick, Together};
 
 use crate::math::{LANES, Lane, lanes, power, rotation, sin_cos};
 use crate::scale::Strung;
@@ -12,19 +12,19 @@ use crate::scale::Strung;
 /// What a mode is: a pair that turns and shrinks, and that the bridge kicks before each turn. `½(v² + s²)` is its energy
 /// in joules. Its input is the kick, and its output its displacement `s`.
 ///
-/// The bank is the product of these. A test and `examples/measure.rs` step them one at a time.
+/// The bank is the product of these: at `f32` this is one mode, and at `Lanes` a group, which is eight.
 #[derive(Clone, Copy, Debug)]
-pub struct Mode<C> {
-    pub v: f32,
-    pub s: f32,
+pub struct Mode<C, X = f32> {
+    pub v: X,
+    pub s: X,
     /// `d cos ω` and `d sin ω`.
-    pub turn: (f32, f32),
+    pub turn: (X, X),
     clock: PhantomData<fn() -> C>,
 }
 
-impl<C> Mode<C> {
+impl<C, X> Mode<C, X> {
     #[must_use]
-    pub fn new(turn: (f32, f32), v: f32, s: f32) -> Self {
+    pub fn new(turn: (X, X), v: X, s: X) -> Self {
         Self {
             v,
             s,
@@ -34,45 +34,22 @@ impl<C> Mode<C> {
     }
 }
 
-impl<C: Clock> Machine for Mode<C> {
+impl<C: Clock, X: Scalar> Machine for Mode<C, X> {
     type Clock = C;
     type In<'t> = f32;
-    type Out = f32;
-    fn step(&mut self, _: Tick<C>, kick: f32) -> f32 {
+    type Out = X;
+    #[inline]
+    fn step(&mut self, _: Tick<C>, kick: f32) -> X {
         let (cos, sin) = self.turn;
-        let s = self.s - kick;
+        let s = self.s - X::from(kick);
         (self.v, self.s) = (self.v * cos - s * sin, self.v * sin + s * cos);
         self.s
     }
 }
 
-impl<C> Reset for Mode<C> {
+impl<C, X: Scalar> Reset for Mode<C, X> {
     fn reset(&mut self) {
-        (self.v, self.s) = (0.0, 0.0);
-    }
-}
-
-/// Eight modes, as the loop of each sample reads and writes them: two lines of the cache.
-#[derive(Clone, Copy)]
-#[repr(C, align(64))]
-pub struct Group {
-    pub v: Lane,
-    pub s: Lane,
-    pub cos: Lane,
-    pub sin: Lane,
-}
-
-impl Group {
-    /// Eight modes that do not move.
-    pub const NONE: Self = Self {
-        v: [0.0; LANES],
-        s: [0.0; LANES],
-        cos: [0.0; LANES],
-        sin: [0.0; LANES],
-    };
-
-    pub fn silence(&mut self) {
-        (self.v, self.s) = ([0.0; LANES], [0.0; LANES]);
+        (self.v, self.s) = (X::from(0.0), X::from(0.0));
     }
 }
 
@@ -132,17 +109,25 @@ pub struct Course {
     touch: f64,
 }
 
-#[derive(Default, Clone)]
-pub struct Bank {
-    groups: Vec<Group>,
+pub struct Bank<C> {
+    groups: Vec<Mode<C, Lanes>>,
     natures: Vec<Nature>,
     /// How far `cos` and `sin` go in one sample while they move.
-    slopes: Vec<[Lane; 2]>,
+    slopes: Vec<(Lanes, Lanes)>,
     /// What an impulse of a finger adds to `v`, and what `v` adds to the string's speed at the finger.
     touches: Vec<Lane>,
 }
 
-impl Bank {
+impl<C: Clock> Bank<C> {
+    pub fn new() -> Self {
+        Self {
+            groups: Vec::new(),
+            natures: Vec::new(),
+            slopes: Vec::new(),
+            touches: Vec::new(),
+        }
+    }
+
     /// Adds the strings of one key.
     pub fn add(&mut self, strung: &Strung, rate: f64) -> Vec<Course> {
         strung
@@ -181,9 +166,13 @@ impl Bank {
                         exists: of(&|_| 1.0),
                         end: [[0.0; LANES]; 2],
                     });
-                    self.slopes.push([[0.0; LANES]; 2]);
+                    self.slopes.push(Default::default());
                     self.touches.push([0.0; LANES]);
-                    self.groups.push(Group::NONE);
+                    self.groups.push(Mode::new(
+                        Default::default(),
+                        Lanes::default(),
+                        Lanes::default(),
+                    ));
                 }
                 Course {
                     groups: from..self.groups.len(),
@@ -198,23 +187,23 @@ impl Bank {
     /// One sample of one string: the bridge's kick, a turn, and the sum of the displacements after it.
     #[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
     #[inline]
-    pub fn turn(&mut self, groups: Range<usize>, kick: f32, factors: Factors) -> f32 {
-        let turned = match factors {
-            Factors::Still => turn(&mut self.groups[groups], kick),
+    pub fn turn(
+        &mut self,
+        tick: Tick<C>,
+        groups: Range<usize>,
+        kick: f32,
+        factors: Factors,
+    ) -> f32 {
+        let modes = &mut self.groups[groups.clone()];
+        match factors {
+            Factors::Still => {}
             Factors::Moving => {
-                for (group, [cos, sin]) in self.groups[groups.clone()]
-                    .iter_mut()
-                    .zip(&self.slopes[groups.clone()])
-                {
-                    for i in 0..LANES {
-                        group.cos[i] += cos[i];
-                        group.sin[i] += sin[i];
-                    }
+                for (mode, &(cos, sin)) in modes.iter_mut().zip(&self.slopes[groups]) {
+                    mode.turn = (mode.turn.0 + cos, mode.turn.1 + sin);
                 }
-                turn(&mut self.groups[groups], kick)
             }
-        };
-        sum(&turned)
+        }
+        Together(modes).step(tick, kick)
     }
 
     /// Sends the factors towards what `pose` makes them, to arrive in [`PIECE`] samples. A straight line between two rotations
@@ -243,7 +232,10 @@ impl Bank {
                 sin[i] *= nature.exists[i];
             }
             let slope = |to: &Lane, at: &Lane| lanes(|i| (to[i] - at[i]) / PIECE as f32);
-            *slopes = [slope(&cos, &group.cos), slope(&sin, &group.sin)];
+            *slopes = (
+                Lanes(slope(&cos, &group.turn.0.0)),
+                Lanes(slope(&sin, &group.turn.1.0)),
+            );
             nature.end = [cos, sin];
         }
     }
@@ -254,7 +246,8 @@ impl Bank {
             .iter_mut()
             .zip(&self.natures[groups])
         {
-            [group.cos, group.sin] = nature.end;
+            let [cos, sin] = nature.end;
+            group.turn = (Lanes(cos), Lanes(sin));
         }
     }
 
@@ -288,16 +281,12 @@ impl Bank {
     /// The speed of the string at the finger, in metres a second.
     #[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
     pub fn speed(&self, groups: Range<usize>) -> f64 {
-        let mut total = [0.0; LANES];
-        for (group, touch) in self.groups[groups.clone()]
+        let total: f32 = self.groups[groups.clone()]
             .iter()
             .zip(&self.touches[groups])
-        {
-            for i in 0..LANES {
-                total[i] += touch[i] * group.v[i];
-            }
-        }
-        f64::from(sum(&total))
+            .map(|(group, &touch)| Lanes(touch) * group.v)
+            .sum();
+        f64::from(total)
     }
 
     /// Gives the string an impulse at the finger, in newton seconds.
@@ -308,7 +297,7 @@ impl Bank {
             .iter_mut()
             .zip(&self.touches[groups])
         {
-            for (v, touch) in group.v.iter_mut().zip(touch) {
+            for (v, touch) in group.v.0.iter_mut().zip(touch) {
                 *v += touch * impulse;
             }
         }
@@ -320,7 +309,7 @@ impl Bank {
     }
 
     pub fn silence(&mut self, groups: Range<usize>) {
-        self.groups[groups].iter_mut().for_each(Group::silence);
+        self.groups[groups].iter_mut().for_each(Reset::reset);
     }
 
     /// In joules.
@@ -328,40 +317,18 @@ impl Bank {
         let square = |x: &Lane| x.iter().map(|&x| f64::from(x) * f64::from(x)).sum::<f64>();
         self.groups
             .iter()
-            .map(|group| square(&group.v) + square(&group.s))
+            .map(|group| square(&group.v.0) + square(&group.s.0))
             .sum::<f64>()
             * 0.5
     }
 }
 
-/// The product of the modes of `groups`: each takes the same kick. Answers the sum of what they put out, by lanes.
-///
-/// This is the loop that all the time goes into. `docs/strings.md` shows its machine code.
-#[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
-#[inline]
-pub fn turn(groups: &mut [Group], kick: f32) -> Lane {
-    let mut total = [0.0; LANES];
-    for group in groups {
-        let (mut v, mut s) = ([0.0; LANES], [0.0; LANES]);
-        for i in 0..LANES {
-            let at = group.s[i] - kick;
-            v[i] = group.v[i] * group.cos[i] - at * group.sin[i];
-            s[i] = group.v[i] * group.sin[i] + at * group.cos[i];
-        }
-        (group.v, group.s) = (v, s);
-        for i in 0..LANES {
-            total[i] += s[i];
-        }
-    }
-    total
-}
-
 /// Makes what is smaller than [`FLOOR`] zero, and answers the greatest `|v|` or `|s|`.
 #[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
-pub fn trim<'a>(groups: impl IntoIterator<Item = &'a mut Group>) -> f32 {
+pub fn trim<'a, C: 'a>(groups: impl IntoIterator<Item = &'a mut Mode<C, Lanes>>) -> f32 {
     let mut most = [0.0_f32; LANES];
     for group in groups {
-        for lane in [&mut group.v, &mut group.s] {
+        for lane in [&mut group.v.0, &mut group.s.0] {
             for i in 0..LANES {
                 let size = lane[i].abs();
                 lane[i] = if size < FLOOR { 0.0 } else { lane[i] };
@@ -370,9 +337,4 @@ pub fn trim<'a>(groups: impl IntoIterator<Item = &'a mut Group>) -> f32 {
         }
     }
     most.into_iter().fold(0.0, f32::max)
-}
-
-/// The lanes in their order.
-pub fn sum(lane: &Lane) -> f32 {
-    lane.iter().sum()
 }

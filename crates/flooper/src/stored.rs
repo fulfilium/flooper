@@ -13,7 +13,7 @@ use prodrome::event::Actor;
 use prodrome::fold::sole::{One, Only, Whole};
 use prodrome::literal::codec::{Constructor, Fields, Literal, no_arm};
 use prodrome::literal::{Datetime, ProdromeError, Value};
-use prodrome::schema::headed::{Body, Event};
+use prodrome::schema::headed::{self, Body, Event};
 
 use crate::log::{Decision, Late, Opened, Press, Pressed, Rate, Sample, Source, Wall};
 
@@ -106,13 +106,15 @@ impl Body for Numbered {
     type Registers<'a> = One<'a, Whole<Stored>>;
     type Refusal = Infallible;
 
-    const NAME: &'static str = "Decision";
-
-    const EVENTS: &'static [Constructor] = &EVENTS;
-
     fn writes(&self) -> impl Iterator<Item = Only> {
         [Only].into_iter()
     }
+}
+
+impl headed::Stored for Numbered {
+    const NAME: &'static str = "Decision";
+
+    const EVENTS: &'static [Constructor] = &EVENTS;
 
     fn fields(&self) -> (Constructor, Vec<Value>) {
         let (constructor, own) = match self.decision {
@@ -131,7 +133,7 @@ impl Body for Numbered {
         (constructor, leading.into_iter().chain(own).collect())
     }
 
-    fn parse(fields: &mut Fields) -> Result<Stored, ProdromeError> {
+    fn parse(fields: &mut Fields) -> Result<(String, Self), ProdromeError> {
         let decision = match fields.name() {
             "Open" => Decision::Opened(Opened {
                 rate: NonZeroU32::new(fields.get("rate")?)
@@ -153,10 +155,8 @@ impl Body for Numbered {
                 Decision::Pressed(Pressed { at, press, source })
             }
         };
-        Ok(Event::of(
+        Ok((
             fields.get("session")?,
-            fields.get("at")?,
-            fields.get("actor")?,
             Numbered {
                 number: fields.get("number")?,
                 decision,

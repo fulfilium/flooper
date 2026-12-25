@@ -7,13 +7,13 @@ use clocked::{Latest, Machine, Queue, Read, Tick, Write};
 use flooper::face::{Face, Look, PRIVATE, Spot};
 use flooper::heard::Said;
 use flooper::log::{Log, Phase, Press, Pressed, Sample, Session};
-use flooper::ring::{BARS, Ring};
+use flooper::ring::{FILLS, Inks, Ring};
 use flooper::sound::{Order, PRESSES, Reading};
 use flooper::watch::{Fault, Watch};
 use scene::{Affine, Canvas, Item, Memo, Place, Point, Rect, Scene, Time};
 use typeset::Pixels;
 
-use crate::clocks::Frame;
+use crate::clocks::{Frame, RATE};
 use crate::paper::{Paper, SIZE, mixed};
 use crate::still::{ASKS, BUTTON, DISC, DOTS, FOOT, LINES, Part, Still, Typst, U};
 
@@ -54,40 +54,7 @@ const FOOT_AT: Point = Point {
     y: SIZE.1 - 16.0 - FOOT,
 };
 
-/// How far from the middle a bar begins, and how far the hand reaches, in the measure of `web/page/ring.ts`.
-const INNER: f32 = 136.0;
-const HAND: f32 = 190.0;
-
-/// How far from the middle the bar of all the layers but the last ends.
-fn end(level: f32) -> f32 {
-    INNER + 4.0 + 30.0 * high(level)
-}
-
-/// A sound half as loud is a bar much more than half as high, as it is to the ear.
-fn high(level: f32) -> f32 {
-    level.min(1.0).sqrt()
-}
-
-/// A fill that stands out from the middle of the ring, `turns` round it.
-fn spoke(turns: f32, from: f32, to: f32, wide: f32, round: f32, rgba: u32) -> Item<Spot, Still> {
-    Item::Fill {
-        to: Affine::turn(turns)
-            .then(Affine::scale(U, U))
-            .then(Affine::translate(MIDDLE.x, MIDDLE.y)),
-        rect: Rect {
-            x: -wide / 2.0,
-            y: -to,
-            w: wide,
-            h: to - from,
-        },
-        round,
-        rgba,
-    }
-}
-
-/// The ring at `now`, as `web/page/ring.ts` draws it.
-// A bar's number is small, and a hand is where a pixel is.
-#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+/// The ring at `now`.
 fn ring(scene: &mut Scene<Spot, Still>, ring: &Ring, look: Look, paper: Paper, now: Sample) {
     let colours = paper.light.colours();
     let (bar, layer) = match look {
@@ -99,31 +66,14 @@ fn ring(scene: &mut Scene<Spot, Still>, ring: &Ring, look: Look, paper: Paper, n
         ),
         Look::Recording | Look::Playing | Look::Adding => (colours.ink, colours.add),
     };
-    let (under, last) = ring.bars(now);
-    for (n, (&under, &last)) in under.iter().zip(&last).enumerate() {
-        let turns = (n as f32 + 0.5) / BARS as f32;
-        let to = end(under);
-        scene.items.push(spoke(turns, INNER, to, 2.6, 0.0, bar));
-        if last > 0.0 {
-            let from = to + 3.0;
-            let to = from + 2.0 + 20.0 * high(last);
-            scene.items.push(spoke(turns, from, to, 2.6, 0.0, layer));
-        }
-    }
-    let Some(turns) = ring.hand(now) else {
-        return;
+    let inks = Inks {
+        bar,
+        layer,
+        ground: colours.ground,
+        hand: colours.ink,
     };
-    let line = |wide: f32, rgba| {
-        let round = wide / 2.0;
-        let (from, to) = (INNER - 8.0 - round, HAND + round);
-        spoke(turns as f32, from, to, wide, round, rgba)
-    };
-    scene.items.extend([
-        // A gap around the hand, so that it is seen among the bars.
-        line(12.0, colours.ground),
-        line(5.0, colours.ink),
-        spoke(turns as f32, HAND - 8.0, HAND + 8.0, 16.0, 8.0, colours.ink),
-    ]);
+    let place = Affine::scale(U, U).then(Affine::translate(MIDDLE.x, MIDDLE.y));
+    ring.draw(scene, place, inks, now);
 }
 
 /// The whole picture at `now`, drawn into `scene` in place. The disc lies on the ring.
@@ -237,7 +187,7 @@ pub enum Touch {
 /// What the window gives a frame.
 #[derive(Clone, Copy, Debug)]
 pub struct Given {
-    pub now: Time,
+    pub now: Time<Frame>,
     pub touch: Option<Touch>,
     pub paper: Paper,
     /// How many blocks missed their deadline.
@@ -273,7 +223,7 @@ impl Panel {
             shown,
             face: Face::of(session.phase(Sample(0))),
             session,
-            scene: Scene::with_capacity(2 * BARS + 3 + PLACES, usize::from(ROWS) + 3),
+            scene: Scene::with_capacity(FILLS + PLACES, usize::from(ROWS) + 3),
             stills,
         }
     }
@@ -323,16 +273,12 @@ impl Machine for Panel {
     type Out = Sent;
     fn step(&mut self, t: Tick<Frame>, given: Given) -> Sent {
         let reading = self.shown.read(t);
-        let moment = given.now.seconds() * 1e3;
-        // A sound of 2^53 samples lasts six thousand years.
-        #[allow(clippy::cast_precision_loss)]
-        let heard = reading.at.0 as f64;
+        let made = Time::ZERO + RATE.lasts(reading.at.0) / 1e3;
         let said = Said {
-            heard,
-            moment,
-            made: heard,
+            heard: (given.now, made),
+            made,
         };
-        let now = self.watch.at(said, moment);
+        let now = self.watch.at(said, given.now);
         let faults = self.watch.hear(reading, Some(given.missed));
         self.fault = faults.last().or(self.fault);
 

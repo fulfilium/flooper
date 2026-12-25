@@ -9,7 +9,9 @@ use prodrome::event::{Envelope, Hash, canonical, canonical_envelope, parse_event
 use prodrome::genesis::mk_genesis;
 use prodrome::schema::headed::Constructors;
 use prodrome::store::{MemoryStore, Replica as _, Sender};
+use scene::Time;
 
+use crate::heard::Speaker;
 use crate::stored::{Numbered, SESSION, Stored, stored};
 
 /// A time, counted in samples of the audio clock of one run.
@@ -40,6 +42,14 @@ impl Rate {
     #[must_use]
     pub fn lasts(self, samples: u64) -> f64 {
         samples as f64 * 1e3 / f64::from(self.hertz())
+    }
+
+    /// The sample nearest to `time`, and sample 0 before the sound began.
+    // The cast takes what is below 0 to 0.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    #[must_use]
+    pub fn sample(self, time: Time<Speaker>) -> Sample {
+        Sample(((time - Time::ZERO) * f64::from(self.hertz())).round() as u64)
     }
 }
 

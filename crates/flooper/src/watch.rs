@@ -1,7 +1,9 @@
 //! What a host that draws keeps of the sound from one frame to the next: which sample is heard, how the ring stands, and
 //! what went wrong since the last reading.
 
-use crate::heard::{Heard, Moment, Said};
+use scene::Time;
+
+use crate::heard::{Frame, Heard, Said};
 use crate::leak::Room;
 use crate::log::{Pressed, Rate, Sample};
 use crate::ring::Ring;
@@ -63,7 +65,7 @@ impl Watch {
         }
     }
 
-    pub fn at(&mut self, said: Said, moment: Moment) -> Sample {
+    pub fn at(&mut self, said: Said, moment: Time<Frame>) -> Sample {
         self.map.at(said, moment)
     }
 

@@ -12,6 +12,7 @@ chrono.workspace = true
 clocked.workspace = true
 mpe.workspace = true
 prodrome.workspace = true
+scene.workspace = true
 strings.workspace = true
 
 [dev-dependencies]
