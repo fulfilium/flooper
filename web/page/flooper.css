@@ -66,10 +66,13 @@ body { margin: 0; }
   --s-with: 0px;
   --fill: transparent;
   --act: var(--on);
-  --t-strong: 400 calc(20 * var(--u)) / 1.6 system-ui, sans-serif;
 }
-/* The look has no property for a press that is larger than its button: docs/what-was-missing.md, 42. */
+/* The look has no property for the size of a button's words, or for a press that is larger than its button:
+   docs/what-was-missing.md, 42. */
 .disc .prosopon-button {
+  font: var(--t-control);
+  font-size: calc(20 * var(--u));
+  line-height: 1.6;
   &::after { content: ""; position: absolute; inset: calc(-5 * var(--u)); border-radius: 50%; }
   &:focus-visible { outline: none; }
   &:focus-visible::after { outline: 3px solid var(--focus); outline-offset: 2px; }

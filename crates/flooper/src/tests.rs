@@ -216,7 +216,7 @@ proptest! {
     #[test]
     fn the_fold_of_the_log_is_the_state_of_the_audio_thread(taps in taps(0..1)) {
         let mut session = Session::open(Log::default(), opened(RATE), Late::NONE);
-        let mut driver = Driver::new(STRUNG);
+        let mut driver = Driver::new(STRUNG, 0);
         let (mut at, mut due) = (0, 0);
         let mut taps = taps.iter().peekable();
         while taps.peek().is_some() {
@@ -250,7 +250,7 @@ proptest! {
             driver.block(&[0.25; 128], &mut [0.0; 128]);
         };
         played(&mut first, 0);
-        let mut again = Driver::new(STRUNG);
+        let mut again = Driver::new(STRUNG, 0);
         for n in pieces(looped.len) {
             again.sound.tape_mut().piece(n).copy_from_slice(first.sound.tape_mut().piece(n));
         }
@@ -284,7 +284,7 @@ proptest! {
     #[test]
     fn the_audio_thread_allocates_nothing(taps in taps(0..PAST), late in lates()) {
         let sent = decided(&taps, late);
-        let mut driver = Driver::new(STRUNG);
+        let mut driver = Driver::new(STRUNG, 0);
         let (mut sent, tune) = (sent.iter().peekable(), tune(128_000));
         let mut tune = tune.iter().peekable();
         let mut taken = 0;
@@ -587,7 +587,7 @@ fn a_move_is_about_the_microphone() {
 
 /// What the microphone of a device gives, when it is late, quiet and in a noisy room.
 fn room(late: usize, loud: f32, noise: f32, orders: &[(usize, Order)], len: usize) -> Reading {
-    let mut driver = Driver::new(STRUNG);
+    let mut driver = Driver::new(STRUNG, 0);
     let mut out = vec![0.0; len];
     let mut orders = orders.iter().peekable();
     for at in (0..len).step_by(128) {

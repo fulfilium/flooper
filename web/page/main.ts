@@ -82,7 +82,7 @@ plain.mount<never, Sub<never, never, From>, never, Own<Handle>>({
   listen: (ask: Handle, source, send) => {
     if (source.type !== "Stream") return () => {}
     const say = sources.says(source.from, ask, send)
-    // Five clicks were asked for by the person, who waits for what they say. Everything else comes by itself.
+    // Only what five clicks say answers a press on this page, so only that is the person's.
     news = told => say(told, told.type === "Late" || told.type === "Unheard" ? "Person" : "Outside")
     playing?.tell(news)
     void playing?.ended.then(() => send({ type: "Lost", ask }))

@@ -35,7 +35,7 @@ impl Looper {
     #[must_use]
     pub fn new(rate: Rate, at: u64) -> Self {
         Self {
-            driver: Driver::starting(rate, at),
+            driver: Driver::new(rate, at),
             samples: [0.0; BLOCK],
             message: [0; MESSAGE],
         }

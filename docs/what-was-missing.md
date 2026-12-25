@@ -302,14 +302,15 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Did:** `moving` in `web/page/main.ts` changes the part's props at each frame, through `host.Parts`.
 - **Would serve:** a picture that says that it is a reading, and is drawn at each frame for every person.
 
-### 42. A button's target is its own box
+### 42. A button's target is its own box, and its words have the look's size
 
 - **Wanted:** the disc as one button: a press anywhere on it, and the keyboard's ring around it, while its words are one line inside it.
 - **Looked:** `components.css` at Prosopon #164. A button's box is its words with `--tap` and `--s-with`; no property makes the target larger.
-- **Did:** one rule names `.prosopon-button`: its `::after` covers the disc, and the ring is drawn on that (`flooper.css`). A scene looks whether
+  Its words are set by `--t-strong`, a whole font, so a page cannot change their size and keep the look's face.
+- **Did:** one rule names `.prosopon-button`: it sets the size of the words, its `::after` covers the disc, and the ring is drawn on that (`flooper.css`). A scene looks whether
   the rule still matches. Drawing the ring and the target on an element around the button would not press the button.
 - **Would serve:** a part for a button whose target and ring are those of an element the page draws, or a property for how far a button's target
-  reaches past its box, and its corner.
+  reaches past its box, and its corner. And a property for the size of a button's words alone.
 
 ### 43. A button has no edge
 
@@ -417,7 +418,7 @@ A few lines each, once it was known.
 ### 20. Section 14 of the machines note, corrected by the looper
 
 - **"The machine's sample at a context time is `time * sampleRate - began`"** holds only while the browser asks for every block. Chromium leaves some
-  out just after the first, and the machine is then behind for good. The sentence needed 19, and Prosopon #161 gave it both.
+  out just after the first, and the machine is then behind for good. The sentence needed 19, which Prosopon #161 serves.
 - **"It needs what it replaced"** is one way of two. The looper did that with floats. Now it keeps the last second of its input alone, and its tape in
   whole numbers, which take back what they added. That is smaller, and it let undo be exact as well.
 

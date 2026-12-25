@@ -273,7 +273,7 @@ impl Machine for Panel {
     type Out = Sent;
     fn step(&mut self, t: Tick<Frame>, given: Given) -> Sent {
         let reading = self.shown.read(t);
-        let made = RATE.time(reading.at);
+        let made = Time::ZERO + RATE.lasts(reading.at.0) / 1e3;
         let said = Said {
             heard: (given.now, made),
             made,

@@ -51,14 +51,15 @@ impl Heard {
 
     /// The sample heard at `moment`, when the driver says `said`.
     pub fn at(&mut self, said: Said, moment: Time<Frame>) -> Sample {
-        let now = earlier(later(moment.across(said.heard), Time::ZERO), said.made);
+        let line = moment.across(said.heard);
+        let now = if said.made < line { said.made } else { line };
         let after = self.knots.partition_point(|&(at, _)| at < moment);
         let heard = match (
             after.checked_sub(1).map(|n| self.knots[n]),
             self.knots.get(after),
         ) {
             (before, None) => {
-                let heard = before.map_or(now, |(_, last)| later(now, last));
+                let heard = before.map_or(now, |(_, last)| if now < last { last } else { now });
                 self.knots.push_back((moment, heard));
                 while self.knots.get(1).is_some_and(|&(at, _)| moment - at > KEPT) {
                     self.knots.pop_front();
@@ -70,12 +71,4 @@ impl Heard {
         };
         self.rate.sample(heard)
     }
-}
-
-fn earlier<C>(a: Time<C>, b: Time<C>) -> Time<C> {
-    if b < a { b } else { a }
-}
-
-fn later<C>(a: Time<C>, b: Time<C>) -> Time<C> {
-    if b > a { b } else { a }
 }

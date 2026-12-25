@@ -228,7 +228,7 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
         Disclosure::new("Do layers sound late?", model.late, "late").drawn(
             "late",
             Msg::Late,
-            || vec![view! { Div "answers" [late(sounding, looped, clicks)] }],
+            || vec![late(sounding, looped, clicks)],
         )
     };
     let fold = match phase {
@@ -383,7 +383,7 @@ fn moves(rate: Rate, late: Late) -> Vec<Page> {
 }
 
 /// How the device is set, and what the audio thread said at the last press.
-fn late(sounding: &Sounding, looped: Loop, clicks: Vec<Page>) -> Vec<Page> {
+fn late(sounding: &Sounding, looped: Loop, clicks: Vec<Page>) -> Page {
     let rate = sounding.session.rate();
     let moves = match (looped.last, looped.source) {
         (Last::Layer, Source::Microphone(late)) => moves(rate, late),
@@ -422,12 +422,8 @@ fn late(sounding: &Sounding, looped: Loop, clicks: Vec<Page>) -> Vec<Page> {
         .into_iter()
         .map(|line| para("measure", line.as_str()))
         .collect();
-    moves
-        .into_iter()
-        .chain(clicks)
-        .chain(memory.map(|words| para("words", words)))
-        .chain([view! { Div [lines] }])
-        .collect()
+    let memory = memory.map(|words| para("words", words));
+    view! { Div "answers" [moves, clicks, memory, view! { Div [lines] }] }
 }
 
 fn seconds(rate: Rate, late: Late) -> String {

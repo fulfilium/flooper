@@ -29,15 +29,9 @@ pub struct Driver {
 }
 
 impl Driver {
-    /// The looper at rest, whose sample 0 is the first that its device counts.
+    /// The looper at rest, whose sample 0 is the sample `at` of its device.
     #[must_use]
-    pub fn new(rate: Rate) -> Self {
-        Self::starting(rate, 0)
-    }
-
-    /// The looper at rest, whose sample 0 is the sample `at` of a device that began to count before.
-    #[must_use]
-    pub fn starting(rate: Rate, at: u64) -> Self {
+    pub fn new(rate: Rate, at: u64) -> Self {
         let (presses, presses_out) = queue();
         let (mic, mic_out) = queue();
         let (told, told_out) = queue();
@@ -139,7 +133,7 @@ pub fn play(
     sent: &[Sent],
     cuts: &[usize],
 ) -> (Vec<f32>, Driver) {
-    let mut driver = Driver::new(rate);
+    let mut driver = Driver::new(rate, 0);
     let mut out = vec![0.0; mic.len()];
     let (mut told, mut sent) = (told.iter().peekable(), sent.iter().peekable());
     let mut cuts = cuts.iter().cycle();
