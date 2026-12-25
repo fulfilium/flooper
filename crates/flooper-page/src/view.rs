@@ -4,12 +4,14 @@
 //! Every part stands in every state, so nothing moves under a finger. The disc and "Stop" act when the finger comes
 //! down, and the rest when it leaves.
 
-use components::{Disclosure, Go, button};
+use components::{Disclosure, Go, Tone, button};
 use flooper::face::{Act, Face, Look, PRIVATE, Sign};
-use flooper::log::{Last, Late, Loop, Phase, Press, Rate, Source};
+use flooper::log::{Last, Late, Loop, Phase, Rate, Source};
 use viewtree::Attr::{Data, Role};
+use viewtree::Shortcut::{Enter, Space};
 use viewtree::kit::para;
-use viewtree::{Moment, Node, When, view};
+use viewtree::node::Handler;
+use viewtree::{Node, When, view};
 
 use crate::app::{
     Browser, Clicks, Lack, Memory, Model, Msg, Place, Quiet, Sounding, Stage, Trouble,
@@ -40,20 +42,6 @@ struct Around {
     trouble: Option<[&'static str; 2]>,
     say: Option<&'static str>,
     fold: Option<Page>,
-}
-
-/// What a press sends, with its moment. The framework takes a plain function, which holds no press, so there is one for each.
-fn pressed(press: Press) -> fn(Moment) -> Msg {
-    match press {
-        Press::Record => |at| Msg::Press(Press::Record, at),
-        Press::Stop => |at| Msg::Press(Press::Stop, at),
-        Press::Overdub => |at| Msg::Press(Press::Overdub, at),
-        Press::Play => |at| Msg::Press(Press::Play, at),
-        Press::Clear => |at| Msg::Press(Press::Clear, at),
-        Press::Undo => |at| Msg::Press(Press::Undo, at),
-        Press::PutBack => |at| Msg::Press(Press::PutBack, at),
-        Press::Move => |at| Msg::Press(Press::Move, at),
-    }
 }
 
 pub fn page(model: &Model) -> Page {
@@ -175,7 +163,7 @@ fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
         word,
         press,
     } = disc;
-    let press = press.map(|(words, go)| button(words, go));
+    let press = press.map(|(words, go)| Tone::Quiet.keyed(&[Space, Enter], words, go));
     let trouble = around
         .trouble
         .map(|[what, then]| view! { P [view! { Strong [what] }, then] });
@@ -199,7 +187,7 @@ fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
 }
 
 fn act(when: When, Act { words, press }: Act) -> Page {
-    button(words, Go::Press(when, pressed(press)))
+    button(words, Go::Press(when, Handler::new(press, Msg::Press)))
 }
 
 fn looping(model: &Model, sounding: &Sounding) -> Page {
@@ -214,7 +202,10 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
         look: look(face.look),
         sign: sign(face.sign),
         word: face.word,
-        press: Some((face.disc.words, Go::Press(when, pressed(face.disc.press)))),
+        press: Some((
+            face.disc.words,
+            Go::Press(when, Handler::new(face.disc.press, Msg::Press)),
+        )),
     };
     let fold = |looped, clicks| {
         Disclosure::new("Do layers sound late?", model.late, "late")
@@ -357,7 +348,7 @@ fn moves(rate: Rate, late: Late) -> Vec<Page> {
     let step = rate.hertz() / STEP;
     let to = |words, samples: u32| {
         let to = Late::clamped(samples);
-        (to != late).then(|| button(words, Go::Act(Msg::Move(to))))
+        (to != late).then(|| button(words, Go::Press(When::Release, Handler::new(to, Msg::Move))))
     };
     let earlier = to("Earlier", late.samples() + step);
     let later = to("Later", late.samples().saturating_sub(step));

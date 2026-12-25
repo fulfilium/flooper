@@ -1,6 +1,6 @@
 // The browser's side of the sound: the microphone, the audio clock, and the port to the worklet.
 
-import { type Held, Watch } from "./flooper.js"
+import { type Held, type News, Watch } from "./flooper.js"
 import type keeping from "./keeping"
 import { type Lack, lack } from "./lack"
 import type ring from "./ring"
@@ -15,8 +15,8 @@ export namespace sound {
     readonly heard: (moment: number) => number
     /** Posts an order; the answer comes when the audio thread has taken it, and is the permission for another. */
     readonly send: (order: Uint8Array) => Promise<Report>
-    /** Gives what is news to `told`, each as the frame of a stream. */
-    readonly tell: (told: (frame: string) => void) => void
+    /** Gives what is news to `told`. */
+    readonly tell: (told: (news: News) => void) => void
     /** Keeps how many samples late this device is for the next time, and answers whether the browser did. */
     readonly keep: (late: number) => boolean
     /** What the ring shows now. Asks the audio thread how loud it is, too. */
@@ -114,7 +114,7 @@ export namespace sound {
       }
       const heard = (moment: number): number => watch.at(...said(), made(), moment)
 
-      let tell = (_frame: string): void => {}
+      let tell = (_: News): void => {}
       const waiting: ((report: Report) => void)[] = []
       let answered = 0
       let given = (_: Piece): void => {}
@@ -139,14 +139,14 @@ export namespace sound {
         const popped = data.popped >>> 0
         for (const answer of waiting.splice(0, (popped - answered) >>> 0)) answer({ popped, reading: [...data.reading], missed: missed ?? null })
         answered = popped
-        watch.hear(data.reading, missed).forEach(tell)
+        watch.hear(data.reading, missed).forEach(news => tell(JSON.parse(news) as News))
       }
       const now = heard(performance.now())
       const [track] = stream.getAudioTracks()
-      track?.addEventListener("ended", () => tell(JSON.stringify({ type: "Unplugged" })))
+      track?.addEventListener("ended", () => tell({ type: "Unplugged" }))
       context.addEventListener("statechange", () => {
         if (context.state === "suspended" || (context.state as string) === "interrupted")
-          tell(JSON.stringify({ type: "Held", at: heard(performance.now()) }))
+          tell({ type: "Held", at: heard(performance.now()) })
       })
       // Until it is measured, what the browser says: the way to the speaker, and the way from the microphone.
       const { latency = 0 }: MediaTrackSettings & { readonly latency?: number } = track?.getSettings() ?? {}

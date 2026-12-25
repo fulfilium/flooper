@@ -6,7 +6,7 @@ written, then what had to be looked up. A number is the name of an entry and not
 The entries 31 to 39 came later, with the picture of the Linux window, and stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Ten of the 39 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Nineteen of the 40 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -27,13 +27,11 @@ worklet, its build and its scene. A page has the counter to start from, and a pa
 
 Of what is still open, in this order:
 
-1. **A kept thing that is replaced**, with names that can be read and a `forget` that answers: 21, 22 and 25 are one change.
-2. **A runner that is told the device's sample**: 19.
-3. **Effects and inputs of the program's own**: 13 and 17 are one parameter.
-4. **A time that says whose it is**: 7.
-5. **A module and a script for a worklet, and a Linux program, from the flake**: 9 and 1.
-6. **A press that carries a value, and a button that names its key**: 26 and 28.
-7. **Columns for a product of many equal parts, and a run over a list of timed events**: 29 and 30, from the strings.
+1. **A runner that is told the device's sample**: 19.
+2. **A time that says whose it is**: 7.
+3. **A module and a script for a worklet, and a Linux program, from the flake**: 9 and 1.
+4. **The script's types of a program's own effects, written by the build**: 40.
+5. **Columns for a product of many equal parts, and a run over a list of timed events**: 29 and 30, from the strings.
 
 ## What a person would have heard, or lost
 
@@ -44,10 +42,10 @@ Each of these made a loop that was late, wrong or gone, and no law of the librar
 | 5 | Every press some 40 ms late, while every law was green. | Served |
 | 19 | Presses up to 29 ms late on a busy machine, found by CI. | Open |
 | 6 | A slow message made a longer loop. `Tape::turn`, which takes back what came late, is still the looper's. | Served |
-| 21 | `keeping.ts`, 132 lines, and a good part of `kept.rs`. Three faults came from there being two sets, and each was found by reading. | Open |
-| 24 | A loop of a minute was gone after closing. | Open |
+| 21 | `keeping.ts`, 132 lines, and a good part of `kept.rs`. Three faults came from there being two sets, and each was found by reading. | Served |
+| 24 | A loop of a minute was gone after closing. | Served |
 | 7 | The hand of the Linux window stood still, and the log compared samples of two clocks. | Open |
-| 25 | A page that said "not kept yet" for good. | Open |
+| 25 | A page that said "not kept yet" for good. | Served |
 
 ### 5. No document says how a page meets a clock that is not its own
 
@@ -95,6 +93,8 @@ Each of these made a loop that was late, wrong or gone, and no law of the librar
   that of another tab. The handlers of `Effect::Keep` know one set, so it goes by a `Post`.
 - **Would serve:** `keep(things)` with a thing that names the others, and a sweep of what no such thing names: a root, as a store of objects has. "The
   greatest root holds, and what it does not reach may go" is one more law on the same set, and it is atomic in the one transaction that writes it.
+- **Served** by Prosopon #145: roots, and a keep that replaces them in one write. The two sets are gone, and `keeping.ts` keeps one root. `carry.ts`
+  reads what a device kept in them.
 
 ### 24. A state that only the time changed is lost with its clock
 
@@ -104,6 +104,7 @@ Each of these made a loop that was late, wrong or gone, and no law of the librar
   that keeps such a loop found it.
 - **Did:** the page presses "Play" when the tape is full.
 - **Would serve:** a sentence in section 14 of the machines note: what a log's fold takes from the time has to be written down before the clock ends.
+- **Served** by Prosopon #145: the sentence is in section 14 of the machines note. The press stays, for it is what the sentence asks of a program.
 
 ### 7. A time does not say whose it is
 
@@ -124,6 +125,7 @@ Each of these made a loop that was late, wrong or gone, and no law of the librar
   calls `restart` when it failed, as when it did it. The page waited for an answer that never came, and said "not kept yet" from then on.
 - **Did:** caught it in `keeping.ts`, and told a full device from the rest by the name of the exception, as `device.ts` does inside.
 - **Would serve:** `forget: () => Promise<Keeping>`, with the same three answers.
+- **Served** by Prosopon #145: `forget` answers with a `Keeping`. The looper calls it no more, since a keep takes away what it replaces.
 
 ## What had to be written by hand
 
@@ -138,10 +140,10 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 | 30 | A loop over the events beside `run`. | Open |
 | 9 | The build of the module, and a script of 67 lines that nothing checks. | Open |
 | 1 | The build of the Linux program, and `crane` as an input. | Open |
-| 13 | Paths and status numbers in place of types, on both sides. | Open |
-| 17 | The same for what comes in. | Open |
-| 28 | `keys.ts`, 16 lines. | Open |
-| 26 | One function for each of eight presses. | Open |
+| 13 | Paths and status numbers in place of types, on both sides. | Served |
+| 17 | The same for what comes in. | Served |
+| 28 | `keys.ts`, 16 lines. | Served |
+| 26 | One function for each of eight presses. | Served |
 | 16 | A canvas that is looked for at each frame. | Open |
 
 ### 29. A product of many equal parts has one representation
@@ -230,6 +232,8 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
   misspelt path is found when it runs. "The person said no" is the number 403, as if a server had said it.
 - **Would serve:** one more parameter: `Effect<Ask, Parcel, Never, Own>`, performed by a `perform` that `plain.mount` takes and that
   is typed by the wire, as the readings are.
+- **Served** by Prosopon #149: the program names its effects, `Effect::Other`, each with what it waits for. The addresses and the status numbers are
+  gone. The types that the script reads are written by hand, which is 40.
 
 ### 17. What a page's own source tells is a text
 
@@ -238,6 +242,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Did:** the page's Rust writes each piece of news as JSON, the script passes it on, and the program's Rust reads it again.
   Both ends are one module.
 - **Would serve:** the parameter of entry 13, for inputs: `Input<…, Own>`.
+- **Served** by Prosopon #149: a source of the program's own, `prosopon::says`, whose news the program reads as its own `News`.
 
 ### 28. A key has to find the button that has the focus
 
@@ -245,6 +250,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Looked:** `press.ts` hears keys on the button. `prosopon::keys` hears them on the page, and has no moment.
 - **Did:** `web/page/keys.ts`: a click on the disc with the moment of the key.
 - **Would serve:** a button that names its key, as `aria-keyshortcuts` does, and is pressed by it with the same moment.
+- **Served** by Prosopon #154: `components::Tone::keyed`. The disc names Space and Enter, and `keys.ts` is gone.
 
 ### 26. A press takes a function that can hold nothing
 
@@ -254,6 +260,8 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
   list, so they send no moment, and the script is asked for the sample that is heard now. For those two it does not matter.
 - **Would serve:** `Go::Press(When, A, fn(A, Moment) -> B)`, or a message that is given its moment by the host beside it: a value and a function that
   holds nothing can both be compared.
+- **Served** by Prosopon #151: `Go::Press` holds a value beside its function. One button serves the eight presses, and "Earlier" and "Later" send
+  their moment too.
 
 ### 16. A plain page has no part that the program does not draw
 
@@ -263,6 +271,15 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Did:** the program draws an empty `Div "ring"`, and the page's script puts a canvas in it, looked for again at each frame in case
   the part was made anew. It works because the framework leaves the children of an empty part alone, which nothing promises.
 - **Would serve:** `plain.mount({ parts: { ring: element => stop } })`, as the larger host takes them.
+
+### 40. The script's side of a program's own effects is written by hand
+
+- **Wanted:** the TypeScript of the program's effects and of its news, from the Rust that declares them.
+- **Looked:** `plain.mount`'s `own`, `prosopon::Waits` and `scripts/wire.sh` of Prosopon. The script of Prosopon writes the types of its own examples. `pageOf`
+  compiles an outside page against the framework's types alone.
+- **Did:** wrote `Own`, `Microphone`, `News` and `From` in `flooper.d.ts`. A case that Rust has and the script's type lacks is found when it runs.
+- **Would serve:** `wasmOf` writing the types that the crate exports with `ts-rs` beside its module, so that `tsc` holds the script to them.
+  With it, `#[derive(Asks)]`: `Own::map` in `app.rs` is some 40 lines that name each case and field again, to change the asks.
 
 ## What cost a look into the source
 
@@ -284,6 +301,7 @@ A few lines each, once it was known.
 - **Looked:** `Named`. It makes the name, and its fields are private. `Device` gives the things back without names, in no order.
 - **Did:** wrote a `Named` as JSON and read the name out of that; at opening, once for each thing, which makes the hash and the text again.
 - **Would serve:** `Thing::name(&self) -> &Name`, and the names in `Device`.
+- **Served** by Prosopon #145: `Thing::name()`. The looper's own function is gone.
 
 ### 15. A program that holds a store cannot be a program
 
@@ -438,7 +456,7 @@ A few lines each, once it was known.
 
 - **Its 12, a press has no time.** The looper needed two things of a press that its page was not told: when the finger came down, and to act then and not
   at the click, which comes when the finger leaves. A script of 52 lines did both beside the framework. Every instrument, game and drawing needs this.
-  **Served** by Prosopon #117, as `Go::Press(When, fn(Moment) -> Msg)`, and the script is deleted. 26 to 28 say what is left.
+  **Served** by Prosopon #117, as `Go::Press(When, fn(Moment) -> Msg)`, and the script is deleted. 27 says what is left.
 - **Its 20, the list of files for a scene.** `web/harness/` serves it. This repository copies one directory and names no file.
 - **Its 8, a button that is quiet.** The looper has one act that is large and two that are beside it. All three are
   equally strong with `components::button`, so `flooper.css` takes the look of each away and gives another, by where it stands.

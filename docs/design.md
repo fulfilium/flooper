@@ -213,26 +213,30 @@ layer that is moved lies as many samples further as the number is less, and the 
 
 ### What is kept on the device
 
-**What is kept is the loop as it stands, and not its history.** A set of Prosopon's `device` only grows, and all of it is read when the page
-opens. A looper makes up to 23 MB with each layer and throws most of it away, so one set for all would grow without limit. There are two
-sets, and one loop in one of them.
+**What is kept is the loop as it stands, and not its history.** A looper makes up to 23 MB with each layer and throws most of it away. So the page keeps
+one *root* in one set of Prosopon's `device`: the *head*, on the pieces of the two tapes that it names, 14,400 samples each, of which a tape has a
+whole number. The head is the decisions of the log from the last "Record" on, the names of the pieces, and a number that is greater than that of every
+loop before. The device holds a thing while a root names it.
 
-**A set holds a loop when it holds its last thing.** The things of a set are the pieces of the two tapes, 14,400 samples each, of which a tape
-has a whole number, and then the *head*: the decisions of the log from the last "Record" on, the names of the pieces, and a number that is greater than
-that of every loop before. The head is asked for last. A set without it is a write that did not end, and is nothing. So a page that is
-closed in the middle comes back with the loop before.
+**A loop is there whole or not at all.** A keep replaces the root in one write: the old loop is taken away and the new one added, or neither. So a
+page that is closed in the middle comes back with the loop before, and no rule about a write that did not end is needed.
 
 **When.** A recording or a layer is kept when the last of it has come in. The page asks for one piece after another, and the audio thread gives
 one only while its tapes lie still. With each it says how many recordings have begun, which is the name of what is on the tapes: if another one
-began meanwhile, that copy is given up, and the next one has all of it. When the browser has the loop, the other set is
-forgotten. "Undo", "Put it back", "Clear", "Earlier" and "Later" change no sample, so they add one small thing to the set.
+began meanwhile, that copy is given up, and the next one has all of it. "Undo", "Put it back", "Clear", "Earlier" and "Later" change no sample, so
+they replace the head alone, on the pieces that the device already has.
 
 **Coming back.** The first picture has the ring and "Stopped", because the program opens with the log that the device held. Any press asks for the
 microphone as always, opens the clock at the rate of the loop, gives the tapes to the audio thread, and then does what it says: it plays, undoes or
 clears. A recording at one rate cannot sound right at another, so the loop says the rate and not the browser. The log opens a new run, and
-the fold of it is the loop, stopped. A loop that was cleared is forgotten when the page opens again, and an older one before it. A page
-forgets it at no other time, for an open page can still put it back. A set without a head is left alone, for another tab may be writing its first loop
-there; whoever writes to it next empties it before.
+the fold of it is the loop, stopped. A loop that was cleared is forgotten when the page opens again. A page forgets it at no other time, for an open
+page can still put it back.
+
+**A loop that was kept before there were roots.** Such a device has the loop in one of two sets, `flooper 0` and `flooper 1`, each thing by itself.
+When the page opens, the head that holds is the greatest of everything that the device has, in the old sets and in the new one. It is kept as the root,
+its bytes unchanged, and only when the device has it is what was read taken from the old sets. Keeping a root twice is keeping it once, so a page that ends at any
+point does it all again. The old sets are read as they lie, with no write (`web/page/carry.ts`): a device that is full still gives its loop, and keeps it
+where it was until there is room. The page does not wait for any of this.
 
 **"Clear" beside another tab.** Who clears the loop in front of them does not mean the loop of another tab. So "Clear" in a tab whose loop is not the
 kept one asks nothing of the device. "Put it back" does, as any other press: the loop in front of the person is then the one to keep.
@@ -241,19 +245,22 @@ kept one asks nothing of the device. "Put it back" does, as any other press: the
 has no time, so without the press the log of a full tape would fold to nothing.
 
 **What can go wrong**, a line for each. *No room*, *the browser keeps nothing*, and *another tab took the place*: the words are in the table
-of the states below. In each, the next press tries again. Two tabs take the place from each other, and the last one used has it.
+of the states below. In each, the next press tries again. Two tabs take the place from each other, and the last one to keep has it. Where two keep at
+once, both roots are there, and the greater head holds.
 
 **An answer names the ask that it answers.** An undo while the layer is on its way asks again, and the device answers both. The place is what it
 said to the last one (`the_place_is_what_the_last_ask_was_answered`).
 
 **The laws.** A session that is closed and opened gives the samples and the loop that it had, and goes on from them
-(`a_session_opens_again_on_the_loop_it_had`). However far a write came, the device holds a whole loop, that one or the one before
-(`a_loop_is_held_whole_or_the_one_before_is`). The scene "a loop is there again after the page was closed" compares every sample of a turn.
+(`a_session_opens_again_on_the_loop_it_had`). Whatever is beside a whole loop, the one that is found is whole, the greater or the one before
+(`a_loop_is_held_whole_or_the_one_before_is`). The scene "a loop is there again after the page was closed" compares every sample of a turn, and
+"a loop in a set of before is heard, becomes the root once, and nothing of it is lost" does the same for a loop that was kept the old way.
 
-**The five questions.** *Meaning:* a value that outlives the page. *Already there:* `device`, for the bytes and the answer; the log, for
-the state. *Law:* open after close is the identity. *By construction:* only the head makes a set a loop. *What goes:* nothing.
+**The five questions.** *Meaning:* a value that outlives the page, the loop of one root. *Already there:* `device`, for the roots, the bytes and the
+answer; the log, for the state. *Law:* open after close is the identity. *By construction:* a root and its pieces are written together.
+*What goes:* the second set, the order of forgetting and the set without a head.
 The number of the device, how late it is, stays in `localStorage`. It belongs to the device and not to a loop: it is there before the first loop,
-and a "Clear" leaves it. In the sets it would have to be copied from each to the other, and in a set of its own each change of it would stay for good.
+and a "Clear" leaves it. Among the roots, each change of it would be a root of its own to replace.
 
 **What was planned otherwise.** The note before the build gave a permission for each piece. The page asks for one at a time and waits, which is the same
 with less. It had the number in the set too.

@@ -1,68 +1,54 @@
-// The page: the framework's host over the program of `crates/flooper-page`, and the sound as what it posts to.
+// The page: the framework's host over the program of `crates/flooper-page`, and the sound as what performs its own effects.
 
 import effects from "../prosopon/effects"
 import plain from "../prosopon/plain"
+import sources from "../prosopon/sources"
 import type { Sub } from "../wire/generated/prosopon"
-import type { Answer, Handle } from "../wire/generated/viewtree"
-import init, { FlooperPage } from "./flooper.js"
+import type { Handle } from "../wire/generated/viewtree"
+import init, { type From, type Microphone, type News, type Own, FlooperPage } from "./flooper.js"
 import keeping from "./keeping"
-import keys from "./keys"
 import ring from "./ring"
 import sound from "./sound"
 
-keys.listen()
 let playing: sound.Sound | null = null
-let news = (_: string): void => {}
+let news = (_: News): void => {}
 const kept = await init({ module_or_path: new URL("./flooper_bg.wasm", import.meta.url) }).then(() =>
   // A page that does not sound yet shows what is kept now.
-  keeping.open(() => (playing === null ? location.reload() : news(JSON.stringify({ type: "Elsewhere" })))),
+  keeping.open(() => (playing === null ? location.reload() : news({ type: "Elsewhere" }))),
 )
 const before = kept.held && { held: kept.held, watch: kept.held.watch() }
 const still = before === undefined ? null : { bars: before.watch.bars(0), hand: undefined }
 
-const microphone = async (): Promise<Answer> => {
-  const opened = await sound.open(before)
-  if (typeof opened === "string") return { type: "Refused", status: opened === "refused" ? 403 : 404, words: opened }
-  playing = opened
-  return effects.done(playing.begun)
-}
-
 // A browser gives back a sound that it held only in a press.
 addEventListener("click", () => playing?.wake(), { capture: true })
 
-// The program reads these numbers.
-const NOT_KEPT = { Elsewhere: 409, Gone: 410, Barred: 403, NoRoom: 507 } as const
-
-const broke = (fault: unknown): Answer => ({ type: "Refused", status: 500, words: String(fault) })
-
-const post = (path: string, body: unknown): Promise<Answer> => {
-  if (path === "/microphone") return microphone().catch(broke)
-  if (playing === null) return Promise.resolve(plain.refused(path))
-  switch (path) {
-    case "/heard":
-      // The framework tells a moment by the clock on the wall, and the sound is asked by the page's.
-      return Promise.resolve(effects.done(playing.heard(performance.now() - (Date.now() - (body as number)))))
-    case "/now":
-      return Promise.resolve(effects.done(playing.heard(performance.now())))
-    case "/sound":
-      return playing.send(Uint8Array.from(body as readonly number[])).then(effects.done)
-    case "/keep":
-      return kept.keep(body as keeping.Loop, playing.piece).then(came => (came === "Kept" ? effects.done(null) : { type: "Refused", status: NOT_KEPT[came], words: came }))
-    case "/late":
-      return Promise.resolve(playing.keep(body as number) ? effects.done(null) : broke("the browser keeps nothing for this page"))
-    default:
-      return Promise.resolve(plain.refused(path))
-  }
+const microphone = async (): Promise<Microphone> => {
+  const opened = await sound.open(before)
+  if (typeof opened === "string") return { type: "Lacks", lack: opened === "refused" ? "Refused" : "Missing" }
+  playing = opened
+  return { type: "Began", begun: playing.begun }
 }
 
-plain.mount<never, Sub<never, never>>({
+// What the program asks of this script. It asks for the sound first, so `playing` is there for the rest.
+const own: effects.Own<Own<Handle>> = {
+  Microphone: microphone,
+  // The framework tells a moment by the clock on the wall, and the sound is asked by the page's.
+  Heard: async ({ moment }) => playing!.heard(performance.now() - (Date.now() - moment)),
+  Now: async () => playing!.heard(performance.now()),
+  Order: ({ order }) => playing!.send(Uint8Array.from(order)),
+  Late: async ({ samples }) => (playing!.keep(samples) ? "Kept" : "Barred"),
+  Loop: loop => kept.keep(loop, playing!.piece),
+}
+
+plain.mount<never, Sub<never, never, From>, never, Own<Handle>>({
   page: "flooper",
   make: flags => new FlooperPage(flags),
   flags: () => JSON.stringify(kept.held?.events() ?? []),
-  ports: { post },
+  own,
   // The program listens from when the sound begins until it ends, so there is nothing to stop.
-  listen: (ask: Handle, _source, send) => {
-    news = frame => send({ type: "Heard", ask, id: "", frame, at: null })
+  listen: (ask: Handle, source, send) => {
+    if (source.type !== "Stream") return () => {}
+    news = sources.says(source.from, ask, send)
     playing?.tell(news)
     void playing?.ended.then(() => send({ type: "Lost", ask }))
     return () => {}
