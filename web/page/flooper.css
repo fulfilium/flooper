@@ -86,9 +86,8 @@ body { margin: 0; }
   --fill: transparent;
   --act: var(--ink);
   --s-with: var(--s-apart);
+  --control-edge: var(--edge);
 }
-/* The look has no property for the edge of a button: docs/what-was-missing.md, 43. */
-.place .prosopon-button, .corner .prosopon-button { border: 2px solid var(--edge); }
 
 /* A finger that plays does not scroll, zoom or select. */
 .places, .disc { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
