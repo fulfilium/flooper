@@ -2,6 +2,7 @@
 
 import type { Program } from "../prosopon/program"
 import type keeping from "./keeping"
+import type { Lack } from "./lack"
 import type sound from "./sound"
 
 export default function init(input: { readonly module_or_path: URL | string }): Promise<unknown>
@@ -18,15 +19,17 @@ export class Watch {
   ring(at: number, wide: number, bar: number, layer: number, ground: number, hand: number): Uint32Array
 }
 
-/** The MIDI keyboards, each by the name of its port. What it answers is what they say, as bytes for the audio thread; nothing when
+/** The keyboards, the page's own keys among them, each by the name of its port. What it answers is what they say, as bytes for the audio thread; nothing when
  * it is not for the strings. */
 export class Keyboards {
   constructor()
-  /** Listens to a port. A fifth keyboard is not heard, and neither are the ports of an Osmose where its keys are not. */
-  plug(port: string, name: string): void
+  /** Listens to a port, and answers whether it does from now on. A fifth keyboard is not heard, and neither are the ports of an Osmose where its keys are not. */
+  plug(port: string, name: string): boolean
   read(port: string, bytes: Uint8Array): Uint8Array
   /** The port is gone, and its notes end. */
   unplug(port: string): Uint8Array
+  /** All notes end, and the keyboards stay as they were set. */
+  let_go(): Uint8Array
 }
 
 /** A loop on its way to the device. What it answers is a thing with its name, as JSON. */
@@ -74,19 +77,24 @@ type Waits<A, T> = A & { readonly waits?: (told: T) => void }
 /** What the program asks of this script: `app::Own`. */
 export type Own<A> =
   | { readonly type: "Microphone"; readonly ask: Waits<A, Microphone> }
+  | { readonly type: "Strings"; readonly ask: Waits<A, sound.Sound["begun"]> }
+  | { readonly type: "Join"; readonly ask: Waits<A, Joined> }
+  | { readonly type: "Keyboards"; readonly ask: Waits<A, Plugged> }
   | { readonly type: "Heard"; readonly ask: Waits<A, number>; readonly moment: number }
   | { readonly type: "Now"; readonly ask: Waits<A, number> }
   | { readonly type: "Order"; readonly ask: Waits<A, sound.Report>; readonly order: readonly number[] }
   | { readonly type: "Late"; readonly ask: Waits<A, "Kept" | "Barred">; readonly samples: number }
   | ({ readonly type: "Loop"; readonly ask: Waits<A, keeping.Came> } & keeping.Loop)
 
-export type Microphone =
-  | { readonly type: "Began"; readonly begun: sound.Sound["begun"] }
-  | { readonly type: "Lacks"; readonly lack: "Refused" | "Missing" }
+type Lacks = { readonly type: "Lacks"; readonly lack: Lack }
+export type Microphone = { readonly type: "Began"; readonly begun: sound.Sound["begun"] } | Lacks
+export type Joined = { readonly type: "There"; readonly late: number } | Lacks
+export type Plugged = { readonly type: "Heard"; readonly names: readonly string[] } | Lacks
 
 /** What the program is told between its own acts: `watch::News`. */
 export type News =
-  | { readonly type: "Gap" | "Leaks" | "Unheard" | "Unplugged" | "Elsewhere" }
+  | { readonly type: "Gap" | "Leaks" | "Apart" | "Unheard" | "Runs" | "Unplugged" | "Elsewhere" }
+  | { readonly type: "Keyboards"; readonly names: readonly string[] }
   | { readonly type: "Late"; readonly samples: number }
   | { readonly type: "Held"; readonly at: number }
 

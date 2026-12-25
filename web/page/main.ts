@@ -6,7 +6,8 @@ import plain from "../prosopon/plain"
 import sources from "../prosopon/sources"
 import type { Sub } from "../wire/generated/prosopon"
 import type { Handle } from "../wire/generated/viewtree"
-import init, { type From, type Microphone, type News, type Own, FlooperPage } from "./flooper.js"
+import init, { type From, type News, type Own, FlooperPage } from "./flooper.js"
+import hands from "./hands"
 import keeping from "./keeping"
 import sound from "./sound"
 
@@ -19,19 +20,36 @@ const kept = await init({ module_or_path: new URL("./flooper_bg.wasm", import.me
 // The loop that was kept, whose ring stands until the sound begins.
 const before = kept.held && { held: kept.held, watch: kept.held.watch(), heard: () => 0 }
 
-// A browser gives back a sound that it held only in a press.
-addEventListener("click", () => playing?.wake(), { capture: true })
-
-const microphone = async (): Promise<Microphone> => {
-  const opened = await sound.open(before)
-  if (typeof opened === "string") return { type: "Lacks", lack: opened === "refused" ? "Refused" : "Missing" }
+const begin = (opened: sound.Sound): sound.Sound["begun"] => {
   playing = opened
-  return { type: "Began", begun: playing.begun }
+  return opened.begun
 }
+
+const player = hands.listen(
+  told => playing?.play(told),
+  () => playing?.runs() ?? false,
+  names => news({ type: "Keyboards", names }),
+)
+
+// A browser gives back a sound that it held only in a press, of a finger or a letter.
+for (const press of ["pointerup", "click", "keydown"] as const) addEventListener(press, () => playing?.wake(), { capture: true })
 
 // What the program asks of this script. It asks for the sound first, so `playing` is there for the rest.
 const own: effects.Own<Own<Handle>> = {
-  Microphone: microphone,
+  Microphone: async () => {
+    const opened = await sound.open(sound.microphone, before)
+    if (typeof opened === "string") return { type: "Lacks", lack: opened }
+    return { type: "Began", begun: begin(opened) }
+  },
+  Strings: async () => begin(await sound.open<never>(async () => null, before)),
+  Join: async () => {
+    const late = await playing!.join()
+    return typeof late === "string" ? { type: "Lacks", lack: late } : { type: "There", late }
+  },
+  Keyboards: async () => {
+    const names = await player.ask()
+    return typeof names === "string" ? { type: "Lacks", lack: names } : { type: "Heard", names }
+  },
   // The framework tells a moment by the clock on the wall, and the sound is asked by the page's.
   Heard: async ({ moment }) => playing!.heard(performance.now() - (Date.now() - moment)),
   Now: async () => playing!.heard(performance.now()),
@@ -61,7 +79,10 @@ plain.mount<never, Sub<never, never, From>, never, Own<Handle>>({
     const say = sources.says(source.from, ask, send)
     // Only what five clicks say answers a press on this page, so only that is the person's.
     news = told => say(told, told.type === "Late" || told.type === "Unheard" ? "Person" : "Outside")
-    playing?.tell(news)
+    playing?.tell(told => {
+      if (!playing?.runs()) player.rest()
+      news(told)
+    })
     void playing?.ended.then(() => send({ type: "Lost", ask }))
     return () => {}
   },

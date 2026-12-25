@@ -195,7 +195,9 @@ fn main() -> io::Result<()> {
     let strung = Strung::new(RATE).expect("a rate");
     let (out, _) = play(strung, &microphone, &told, &sent, &[256, 37, 1_000]);
 
-    let mut messages: BTreeMap<usize, Vec<String>> = BTreeMap::new();
+    // The stepped driver hears the keyboards from the first sample on.
+    let plays = bytes(&Order::Plays(STRINGS));
+    let mut messages = BTreeMap::from([(0, vec![format!("{plays:?}")])]);
     for sent in &sent {
         let order = bytes(&Order::Decided(sent.pressed));
         let arrives = messages.entry(sent.arrives).or_default();

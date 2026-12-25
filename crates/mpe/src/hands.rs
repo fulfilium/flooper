@@ -238,6 +238,17 @@ impl Mpe {
     /// The keyboard is gone. The next one begins as every keyboard does.
     pub fn leave(&mut self, to: &mut impl FnMut(Event)) {
         *self = Self::default();
+        self.rest(to);
+    }
+
+    /// All hands and feet leave the keyboard. How it was set, its zones and how far its wheels reach, stays.
+    pub fn rest(&mut self, to: &mut impl FnMut(Event)) {
+        for said in &mut self.said {
+            *said = Said {
+                reach: said.reach,
+                ..Said::rest(Role::Alone)
+            };
+        }
         Channel::all().for_each(|channel| to(Event::LetGo(channel)));
         self.tell_all(to);
     }
@@ -359,7 +370,8 @@ impl Mpe {
         self.tell_all(to);
     }
 
-    fn tell_all(&self, to: &mut impl FnMut(Event)) {
+    /// Tells what each hand and each zone is now, to whoever has not heard it.
+    pub fn tell_all(&self, to: &mut impl FnMut(Event)) {
         for channel in Channel::all() {
             to(Event::Hand {
                 channel,

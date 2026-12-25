@@ -84,7 +84,7 @@ impl Late {
 }
 
 /// What a person plays to the loop.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Instrument {
     /// Whatever the microphone hears.
     Microphone,
@@ -303,6 +303,15 @@ impl Phase {
             (Press::Move, _) => now.looped().and_then(moved),
         };
         after.unwrap_or(now)
+    }
+
+    /// Whether something is recorded.
+    #[must_use]
+    pub fn records(self) -> bool {
+        match self {
+            Phase::Recording { .. } | Phase::Overdubbing { .. } => true,
+            Phase::Empty(_) | Phase::Stopped(_) | Phase::Playing { .. } => false,
+        }
     }
 
     /// The loop this phase holds, if it holds one.
@@ -574,6 +583,11 @@ impl Session {
     /// From the next decision on, the person plays this.
     pub fn choose(&mut self, plays: Instrument) {
         self.plays = plays;
+    }
+
+    #[must_use]
+    pub fn plays(&self) -> Instrument {
+        self.plays
     }
 
     /// From the next decision on, the microphone is late by `late`.

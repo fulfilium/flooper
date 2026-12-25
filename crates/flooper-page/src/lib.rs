@@ -16,7 +16,7 @@ mod script {
 
     use clocked::Crosses;
     use flooper::heard::Said;
-    use flooper::keyboard::Told;
+    use flooper::keyboard::{Plugged, Told};
     use flooper::log::{Rate, Sample};
     use flooper::ring::{FILLS, Inks, Ring, WIDE};
     use prosopon::{Never, Thing};
@@ -107,8 +107,9 @@ mod script {
             Keyboards::default()
         }
 
-        pub fn plug(&mut self, port: String, name: &str) {
-            self.0.plug(port, name);
+        /// Whether what `port` says is heard from now on, and was not before.
+        pub fn plug(&mut self, port: String, name: &str) -> bool {
+            self.0.plug(port, name) == Plugged::Plays
         }
 
         pub fn read(&mut self, port: &str, bytes: &[u8]) -> Vec<u8> {
@@ -117,6 +118,10 @@ mod script {
 
         pub fn unplug(&mut self, port: &str) -> Vec<u8> {
             crossing(self.0.unplug(&port.to_owned()).into_iter())
+        }
+
+        pub fn let_go(&self) -> Vec<u8> {
+            crossing(self.0.let_go())
         }
     }
 

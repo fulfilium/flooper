@@ -18,12 +18,13 @@ use winit::window::{Window, WindowId};
 
 use crate::canvas::Screen;
 use crate::clocks::{Deadlines, Frame};
+use crate::keyboards::{Ends, Midi, listen};
 use crate::light;
-use crate::panel::{Given, Panel, Touch};
+use crate::panel::{Given, Microphone, Panel, Target, Touch};
 use crate::paper::{Light, Paper, SIZE};
 use crate::still::{Typesetter, beside};
 use flooper::face::Spot;
-use flooper::log::Run;
+use flooper::log::{Instrument, Run};
 
 /// The frame the window draws at least this often.
 const FRAME: Duration = Duration::from_millis(16);
@@ -31,19 +32,30 @@ const FRAME: Duration = Duration::from_millis(16);
 /// What a key means, parsed once where it arrives.
 #[derive(Clone, Copy)]
 enum Command {
-    Press(Spot),
+    Press(Target),
     Quit,
 }
 
 fn command(key: &Key) -> Option<Command> {
+    let press = |spot| Some(Command::Press(Target::Act(spot)));
+    let choose = |plays| Some(Command::Press(Target::Choose(plays)));
     match key.as_ref() {
-        Key::Named(NamedKey::Space | NamedKey::Enter) => Some(Command::Press(Spot::Disc)),
-        Key::Character("s" | "S") => Some(Command::Press(Spot::Stop)),
-        Key::Character("u" | "U") => Some(Command::Press(Spot::Layer)),
-        Key::Character("c" | "C") => Some(Command::Press(Spot::Corner)),
+        Key::Named(NamedKey::Space | NamedKey::Enter) => press(Spot::Disc),
+        Key::Character("s" | "S") => press(Spot::Stop),
+        Key::Character("u" | "U") => press(Spot::Layer),
+        Key::Character("c" | "C") => press(Spot::Corner),
+        Key::Named(NamedKey::ArrowLeft) => choose(Instrument::Microphone),
+        Key::Named(NamedKey::ArrowRight) => choose(Instrument::Strings),
         Key::Named(NamedKey::Escape) => Some(Command::Quit),
         _ => None,
     }
+}
+
+/// What the other threads tell the window.
+#[derive(Clone, Copy)]
+enum Told {
+    Light(Light),
+    Keyboards(Midi),
 }
 
 /// The window, its surface and what it keeps between events.
@@ -77,6 +89,8 @@ struct App {
     /// Wakes the typesetter.
     typeset: SyncSender<()>,
     light: Light,
+    microphone: Microphone,
+    keyboards: Midi,
     frames: Runner<Frame>,
     deadlines: Arc<Deadlines>,
     start: Instant,
@@ -98,6 +112,8 @@ impl App {
             ),
             touch,
             paper,
+            microphone: self.microphone,
+            keyboards: self.keyboards,
             missed: self.deadlines.missed(),
         };
         self.frames.step(&mut self.panel, given);
@@ -124,16 +140,19 @@ impl App {
 
     fn pressed(&mut self, event: &ActiveEventLoop, key: &Key) {
         match command(key) {
-            Some(Command::Press(spot)) => self.frame(Some(Touch::Key(spot))),
+            Some(Command::Press(target)) => self.frame(Some(Touch::Key(target))),
             Some(Command::Quit) => event.exit(),
             None => {}
         }
     }
 }
 
-impl ApplicationHandler<Light> for App {
-    fn user_event(&mut self, _: &ActiveEventLoop, light: Light) {
-        self.light = light;
+impl ApplicationHandler<Told> for App {
+    fn user_event(&mut self, _: &ActiveEventLoop, told: Told) {
+        match told {
+            Told::Light(light) => self.light = light,
+            Told::Keyboards(keyboards) => self.keyboards = keyboards,
+        }
     }
 
     fn resumed(&mut self, event: &ActiveEventLoop) {
@@ -218,23 +237,30 @@ impl ApplicationHandler<Light> for App {
     }
 }
 
-/// Opens the window and runs it until it is closed; the sound card's callbacks run beside it. Answers what was
-/// decided.
+/// Opens the window and runs it until it is closed; the sound card's callbacks run beside it, and what the keyboards say goes
+/// into `hands`. Answers what was decided.
 pub fn run(
     panel: Panel,
     typesetter: Typesetter,
+    microphone: Microphone,
+    hands: Ends,
     deadlines: Arc<Deadlines>,
 ) -> Result<Vec<Run>, winit::error::EventLoopError> {
     let events = EventLoop::with_user_event().build()?;
-    let desktop = events.create_proxy();
+    let [desktop, keyboards] = [events.create_proxy(), events.create_proxy()];
+    // A window that is closed has no use for either.
     light::follow(move |light| {
-        // A window that is closed has no use for it.
-        let _ = desktop.send_event(light);
+        let _ = desktop.send_event(Told::Light(light));
+    });
+    listen(hands, move |midi| {
+        let _ = keyboards.send_event(Told::Keyboards(midi));
     });
     let mut app = App {
         panel,
         typeset: beside(typesetter),
         light: Light::Day,
+        microphone,
+        keyboards: Midi::of(&[]),
         frames: Runner::new(Frame),
         deadlines,
         start: Instant::now(),

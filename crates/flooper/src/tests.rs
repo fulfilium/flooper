@@ -285,6 +285,7 @@ proptest! {
     fn the_audio_thread_allocates_nothing(taps in taps(0..PAST), late in lates()) {
         let sent = decided(&taps, late);
         let mut driver = Driver::new(STRUNG, 0);
+        driver.send(Order::Plays(Instrument::Strings)).expect("room");
         let (mut sent, tune) = (sent.iter().peekable(), tune(128_000));
         let mut tune = tune.iter().peekable();
         let mut taken = 0;
@@ -314,7 +315,9 @@ proptest! {
             let order = Order::Decided(pressed);
             prop_assert_eq!(cross(&order), (Some(order), None));
         }
-        prop_assert_eq!(cross(&Order::Click), (Some(Order::Click), None));
+        for order in [Order::Click, Order::Plays(Instrument::Microphone), Order::Plays(Instrument::Strings)] {
+            prop_assert_eq!(cross(&order), (Some(order), None));
+        }
         let found = if heard { Found::Heard(late) } else { Found::Unheard };
         let clicked = Clicked { times, found };
         let room = if leaks { Room::Leaks } else { Room::Apart };

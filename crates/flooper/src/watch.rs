@@ -5,7 +5,7 @@ use scene::Time;
 
 use crate::heard::{Frame, Heard, Said};
 use crate::leak::Room;
-use crate::log::{Pressed, Rate, Sample};
+use crate::log::{Instrument, Pressed, Rate, Sample};
 use crate::ring::Ring;
 use crate::sound::Reading;
 
@@ -23,6 +23,15 @@ pub enum Fault {
 }
 
 impl Fault {
+    /// What is wrong with this room for a person who plays this. No layer of the strings brings the old ones with it.
+    #[must_use]
+    pub fn of(room: Room, plays: Instrument) -> Option<Fault> {
+        match (room, plays) {
+            (Room::Leaks, Instrument::Microphone) => Some(Fault::Leaks),
+            (Room::Leaks, Instrument::Strings) | (Room::Apart, _) => None,
+        }
+    }
+
     /// What went wrong, and one thing to do.
     #[must_use]
     pub fn says(self) -> [&'static str; 2] {
@@ -84,26 +93,26 @@ impl Watch {
         self.ring.follow(pressed);
     }
 
-    /// Takes a reading, and how often the device had no sound ready, where it counts that. Answers what went wrong since the
-    /// reading before.
+    /// Takes a reading, and how often the device had no sound ready, where it counts that. Answers how the microphone and the
+    /// loudspeaker stand to each other when that is another way than at the reading before, and what went wrong since then.
     pub fn hear(
         &mut self,
         reading: Reading,
         missed: Option<u32>,
-    ) -> impl Iterator<Item = Fault> + use<> {
+    ) -> (Option<Room>, impl Iterator<Item = Fault> + use<>) {
         self.ring.hear(reading);
         let before = std::mem::replace(&mut self.told, reading);
         let missed_before = std::mem::replace(&mut self.missed, missed);
         // A device that starts its sound misses a time or two, and nobody hears it.
         let sounds = self.ring.hand(reading.at).is_some();
         let gap = missed_before.is_some_and(|before| missed.is_some_and(|now| now > before));
-        let leaks = (before.room, reading.room) == (Room::Apart, Room::Leaks);
-        [
+        let room = (before.room != reading.room).then_some(reading.room);
+        let faults = [
             (gap && sounds).then_some(Fault::Gap),
-            leaks.then_some(Fault::Leaks),
             reading.fell_behind(before).then_some(Fault::Behind),
         ]
         .into_iter()
-        .flatten()
+        .flatten();
+        (room, faults)
     }
 }

@@ -3,6 +3,7 @@
 
 import assert from "node:assert/strict"
 import { built } from "./built"
+import { ORDER } from "./order"
 
 const { address, page, scene } = await built("strings")
 
@@ -65,16 +66,6 @@ scene("the strings make the same samples in the browser", async () => {
   console.log(`through Pool, a mode takes ${pooled.toFixed(2)} ns for a sample`)
 })
 
-const ORDER = `
-    const order = (at, press) => {
-      const bytes = new DataView(new ArrayBuffer(13))
-      bytes.setBigUint64(0, BigInt(at), true)
-      bytes.setUint8(8, press)
-      bytes.setUint32(9, 0xffffffff, true)
-      return new Uint8Array(bytes.buffer)
-    }
-    const [RECORD, OVERDUB, PLAY] = [0, 2, 3]`
-
 type Together = { readonly times: readonly number[]; readonly loud: number }
 
 // The module of the audio thread, on the page's own thread, for a page cannot measure the other. A loop of two seconds is recorded from the
@@ -92,6 +83,8 @@ scene("the looper and the strings together", async () => {
       if (looper.open(48000, 0n) === 0) throw new Error("no such rate")
       const samples = new Float32Array(looper.memory.buffer, looper.samples(), 128)
       const message = new Uint8Array(looper.memory.buffer, looper.message(), 13)
+      message.set(order(0, STRINGS))
+      looper.arrive()
       const [times, loud] = [[], []]
       for (let block = 0; block < 16 * 375; block++) {
         const [told, press] = [blocks.get(block) ?? [], orders.get(block - 38)]
@@ -146,6 +139,7 @@ scene("the looper and the strings in time", async () => {
     const started = await origin
     const now = () => Math.round(context.currentTime * 48000) - started
     const press = number => looper.port.postMessage(order(now(), number))
+    press(STRINGS)
     const orders = [[1, RECORD], [3, PLAY], [3.2, OVERDUB]]
     const [began, before] = [context.currentTime + 0.1, context.playbackStats?.underrunEvents]
     for (let at = 0; at < said.length; await new Promise(passed => setTimeout(passed, 4))) {

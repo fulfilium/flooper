@@ -6,59 +6,11 @@ import assert from "node:assert/strict"
 import { join } from "node:path"
 import { SHOTS } from "../harness/harness"
 import { built } from "./built"
+import { TAPPED, TAPS } from "./tap"
 
 const { address, page, scene } = await built("play")
 
-// Beside the looper, on the same clock: what goes into it and what comes out, block by block.
-const TAP = `registerProcessor("tap", class extends AudioWorkletProcessor {
-  process([[microphone], [out]]) {
-    const block = x => x === undefined ? new Float32Array(128) : x.slice()
-    if (this.next === undefined) this.port.postMessage(this.next = currentFrame)
-    // A block that the browser left out.
-    for (; this.next < currentFrame; this.next += 128) this.port.postMessage([block(), block()])
-    this.next += 128
-    this.port.postMessage([block(microphone), block(out)])
-    return true
-  }
-})`
-await page.beforeEveryDocument(`
-  const added = AudioWorklet.prototype.addModule
-  AudioWorklet.prototype.addModule = async function (url) {
-    await added.call(this, URL.createObjectURL(new Blob([${JSON.stringify(TAP)}], { type: "text/javascript" })))
-    return added.call(this, url)
-  }
-  // The sample that is heard when the finger comes down, as the browser's clock counts them.
-  addEventListener("pointerdown", e => {
-    if (window.sounding === undefined) return
-    const { contextTime, performanceTime } = sounding.getOutputTimestamp()
-    window.pressed = (contextTime + (e.timeStamp - performanceTime) / 1000) * sounding.sampleRate
-  }, true)
-  const Clock = AudioContext
-  window.AudioContext = class extends Clock {
-    constructor(...options) {
-      super(...options)
-      window.sounding = this
-      this.addEventListener("statechange", e => window.unsaid && e.stopImmediatePropagation())
-    }
-  }
-  const connect = AudioNode.prototype.connect
-  AudioNode.prototype.connect = function (to, ...rest) {
-    if (this instanceof MediaStreamAudioSourceNode) {
-      window.track = this.mediaStream.getAudioTracks()[0]
-      window.tapped = []
-      window.tap = new AudioWorkletNode(this.context, "tap", { numberOfInputs: 2, numberOfOutputs: 0, channelCount: 1, channelCountMode: "explicit" })
-      window.tap.port.onmessage = first => {
-        window.tapBegan = first.data
-        window.tap.port.onmessage = e => window.tapped.push(e.data)
-      }
-      connect.call(this, window.tap, 0, 0)
-    }
-    if (to instanceof AudioDestinationNode) {
-      connect.call(this, window.tap, 0, 1)
-      if (window.air !== undefined) connect.call(this, window.air)
-    }
-    return connect.call(this, to, ...rest)
-  }`)
+await page.beforeEveryDocument(TAPS)
 // A device with no room, for as long as the scene says so, from before the page's first script.
 await page.beforeEveryDocument(`
   if (localStorage.getItem("full") && !location.pathname.endsWith("worklet.js")) IDBObjectStore.prototype.put = () => { throw new DOMException("no", "QuotaExceededError") }`)
@@ -109,11 +61,6 @@ type Heard = {
   readonly wrong: number
 }
 
-const TAPPED = `
-  const join = side => { const all = new Float32Array(128 * tapped.length); tapped.forEach((pair, n) => all.set(pair[side], 128 * n)); return all }
-  // The tape keeps the microphone in steps of 24 bits.
-  const [microphone, out] = [join(0).map(x => Math.trunc(x * 2 ** 23) / 2 ** 23), join(1)]
-  const RAMP = 256`
 
 // A loop of a length, on a device that is late, gives at sample n of its k-th turn what the microphone gave k lengths
 // before, and so much after. The noise never repeats, so both can be read off the first turn and the second. In the first
@@ -260,6 +207,8 @@ scene("a person records, hears it come round exactly, adds to it, stops, clears 
   await press("Do layers sound late?")
   await says(`The loop: ${(heard.length / heard.rate).toFixed(3)} s`)
   assert.ok(Math.abs((await read(LATE)) - heard.late / heard.rate) < 0.001, "the page says how late it takes the microphone to be")
+  // The fold opens slowly.
+  await pass(500)
   await picture("timing")
   await press("Do layers sound late?")
 
@@ -517,8 +466,6 @@ scene("a button acts when the finger comes down, and what stands under the finge
   await page.pointer("Down", stop, "Finger")
   await says("Stopped")
   await page.pointer("Up", stop, "Finger")
-  // With no button in focus, the keys press the disc.
-  await page.evaluate("document.activeElement.blur()")
   await page.press(" ")
   await says("Playing")
 })
@@ -573,6 +520,12 @@ scene("the microphone hears the loop, and the clicks find how late it does", asy
   await press("Press to loop")
   await says("The microphone hears the loop.")
   await picture("speaker-leaks")
+  // The strings bring no old layers with them.
+  await page.clickText("[role=option]", "Strings")
+  await says("Use a MIDI keyboard")
+  assert.ok(!(await page.evaluate<boolean>('document.body.innerText.includes("hears the loop")')), "the warning stands beside the strings")
+  await page.clickText("[role=option]", "Microphone")
+  await says("The microphone hears the loop.")
   await press("Stop")
   await says("Stopped")
   await page.evaluate("person.stop()")
@@ -581,6 +534,7 @@ scene("the microphone hears the loop, and the clicks find how late it does", asy
   await page.evaluate("void (tapped.length = 0)")
   await press("Play five clicks")
   await says("Listening for five clicks.")
+  assert.equal(await page.evaluate("document.querySelector('[role=option]')"), null, "the strings can be chosen among the clicks")
   await says("The clicks came back after")
   await picture("timing-heard")
   const [found, was] = [
