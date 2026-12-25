@@ -13,7 +13,7 @@ use flooper::watch::{Fault, Watch};
 use scene::{Affine, Canvas, Item, Memo, Place, Point, Rect, Scene, Time};
 use typeset::Pixels;
 
-use crate::clocks::Frame;
+use crate::clocks::{Frame, RATE};
 use crate::paper::{Paper, SIZE, mixed};
 use crate::still::{ASKS, BUTTON, DISC, DOTS, FOOT, LINES, Part, Still, Typst, U};
 
@@ -273,16 +273,12 @@ impl Machine for Panel {
     type Out = Sent;
     fn step(&mut self, t: Tick<Frame>, given: Given) -> Sent {
         let reading = self.shown.read(t);
-        let moment = (given.now - Time::ZERO) * 1e3;
-        // A sound of 2^53 samples lasts six thousand years.
-        #[allow(clippy::cast_precision_loss)]
-        let heard = reading.at.0 as f64;
+        let made = RATE.time(reading.at);
         let said = Said {
-            heard,
-            moment,
-            made: heard,
+            heard: (given.now, made),
+            made,
         };
-        let now = self.watch.at(said, moment);
+        let now = self.watch.at(said, given.now);
         let faults = self.watch.hear(reading, Some(given.missed));
         self.fault = faults.last().or(self.fault);
 

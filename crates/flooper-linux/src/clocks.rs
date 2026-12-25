@@ -6,11 +6,8 @@ use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use clocked::{Clock, Periodic};
+pub use flooper::heard::Frame;
 use flooper::log::Rate;
-
-/// The window's clock: a tick at each frame, and at each key or click.
-pub struct Frame;
-impl Clock for Frame {}
 
 /// The typesetter's clock: a tick each time it may typeset one layer.
 pub struct Typing;

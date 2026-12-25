@@ -3,23 +3,30 @@
 
 use std::collections::VecDeque;
 
+use clocked::Clock;
+use scene::Time;
+
 use crate::log::{Rate, Sample};
 
-/// A moment of the clock that draws, in milliseconds.
-pub type Moment = f64;
+/// The clock of the thread that draws: a tick at each frame, and at each key or click.
+pub struct Frame;
+impl Clock for Frame {}
 
-/// What a driver says of its clock: at `moment`, the sample `heard` left the speaker, and it has made `made` samples.
-/// Either may lie between two samples. A clock that is held up makes none, while the moments go on.
+/// The clock of the sound that a run makes. It begins at the run's sample 0, and stands still while the driver is held up.
+pub struct Speaker;
+impl Clock for Speaker {}
+
+/// What a driver says of its clock: a moment with the time of the sound that left the speaker then, and how far the sound
+/// is made.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Said {
-    pub heard: f64,
-    pub moment: Moment,
-    pub made: f64,
+    pub heard: (Time<Frame>, Time<Speaker>),
+    pub made: Time<Speaker>,
 }
 
 /// How far back a moment may lie and still be mapped as it was when it was the latest: an event is told of after it
-/// happened.
-const KEPT: Moment = 1_000.0;
+/// happened. In seconds.
+const KEPT: f64 = 1.0;
 
 /// Room for the moments of [`KEPT`], for a host that asks up to a thousand times in a second. It allocates nothing then.
 const ROOM: usize = 1_024;
@@ -30,7 +37,7 @@ const ROOM: usize = 1_024;
 pub struct Heard {
     rate: Rate,
     /// The moments asked so far, in order, each with its answer. The map is the line between two of them.
-    knots: VecDeque<(Moment, f64)>,
+    knots: VecDeque<(Time<Frame>, Time<Speaker>)>,
 }
 
 impl Heard {
@@ -43,29 +50,32 @@ impl Heard {
     }
 
     /// The sample heard at `moment`, when the driver says `said`.
-    // Never below 0, and a sound of 2^53 samples lasts six thousand years.
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    pub fn at(&mut self, said: Said, moment: Moment) -> Sample {
-        let line = |(at, heard): (Moment, f64)| {
-            (heard + (moment - at) * f64::from(self.rate.hertz()) / 1e3).max(0.0)
-        };
-        let now = line((said.moment, said.heard)).min(said.made);
+    pub fn at(&mut self, said: Said, moment: Time<Frame>) -> Sample {
+        let now = earlier(later(moment.across(said.heard), Time::ZERO), said.made);
         let after = self.knots.partition_point(|&(at, _)| at < moment);
         let heard = match (
             after.checked_sub(1).map(|n| self.knots[n]),
             self.knots.get(after),
         ) {
             (before, None) => {
-                let heard = before.map_or(now, |(_, last)| now.max(last));
+                let heard = before.map_or(now, |(_, last)| later(now, last));
                 self.knots.push_back((moment, heard));
-                while self.knots.get(1).is_some_and(|&(at, _)| at < moment - KEPT) {
+                while self.knots.get(1).is_some_and(|&(at, _)| moment - at > KEPT) {
                     self.knots.pop_front();
                 }
                 heard
             }
-            (None, Some(&first)) => line(first),
+            (None, Some(&first)) => moment.across(first),
             (Some((a, x)), Some(&(b, y))) => x + (y - x) * ((moment - a) / (b - a)),
         };
-        Sample(heard as u64)
+        self.rate.sample(heard)
     }
+}
+
+fn earlier<C>(a: Time<C>, b: Time<C>) -> Time<C> {
+    if b < a { b } else { a }
+}
+
+fn later<C>(a: Time<C>, b: Time<C>) -> Time<C> {
+    if b > a { b } else { a }
 }

@@ -102,14 +102,14 @@ export namespace sound {
       })
 
       const watch = kept?.watch ?? new Watch(rate)
-      // The sample that left the speaker, and when. Where the browser does not say, it is the one made now, less the time
+      // The time of the sound that left the speaker, and when. Where the browser does not say, it is what is made now, less the time
       // that the way to the speaker takes.
-      const sample = (time: number): number => time * rate - origin
-      const made = (): number => sample(context.currentTime)
+      const since = (time: number): number => time - origin / rate
+      const made = (): number => since(context.currentTime)
       const said = (): readonly [number, number] => {
         const { contextTime = 0, performanceTime = 0 } = context.getOutputTimestamp()
-        if (performanceTime > 0) return [sample(contextTime), performanceTime]
-        return [made() - (context.outputLatency || context.baseLatency || 0) * rate, performance.now()]
+        if (performanceTime > 0) return [since(contextTime), performanceTime]
+        return [made() - (context.outputLatency || context.baseLatency || 0), performance.now()]
       }
       const heard = (moment: number): number => watch.at(...said(), made(), moment)
 
@@ -156,9 +156,9 @@ export namespace sound {
       })
       // Until it is measured, what the browser says: the way to the speaker, and the way from the microphone.
       const { latency = 0 }: MediaTrackSettings & { readonly latency?: number } = track?.getSettings() ?? {}
-      const late = remembered() ?? (made() - now) / rate + latency
+      const late = remembered() ?? made() - now / rate + latency
       return {
-        begun: { rate, began: Math.round(Date.now() - (made() / rate) * 1000), heard: now, late: Math.round(late * rate) },
+        begun: { rate, began: Math.round(Date.now() - made() * 1000), heard: now, late: Math.round(late * rate) },
         heard,
         send: order => {
           watch.follow(order)

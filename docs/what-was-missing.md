@@ -6,7 +6,7 @@ written, then what had to be looked up. A number is the name of an entry and not
 The entries 31 to 39 came later, with the picture of the Linux window, and stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Twenty-seven of the 41 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Twenty-eight of the 41 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -27,10 +27,9 @@ worklet, its build and its scene. A page has the counter to start from, and a pa
 
 Of what is still open, in this order:
 
-1. **A time that says whose it is**: 7.
-2. **The types of a worklet**: 9.
-3. **The script's types of a program's own effects, written by the build**: 40.
-4. **A picture that is drawn at each frame for every person**: 41.
+1. **The types of a worklet**: 9.
+2. **The script's types of a program's own effects, written by the build**: 40.
+3. **A picture that is drawn at each frame for every person**: 41.
 
 ## What a person would have heard, or lost
 
@@ -43,7 +42,7 @@ Each of these made a loop that was late, wrong or gone, and no law of the librar
 | 6 | A slow message made a longer loop. `Tape::turn`, which takes back what came late, is still the looper's. | Served |
 | 21 | `keeping.ts`, 132 lines, and a good part of `kept.rs`. Three faults came from there being two sets, and each was found by reading. | Served |
 | 24 | A loop of a minute was gone after closing. | Served |
-| 7 | The hand of the Linux window stood still, and the log compared samples of two clocks. | Open |
+| 7 | The hand of the Linux window stood still, and the log compared samples of two clocks. | Served |
 | 25 | A page that said "not kept yet" for good. | Served |
 
 ### 5. No document says how a page meets a clock that is not its own
@@ -118,6 +117,9 @@ Each of these made a loop that was late, wrong or gone, and no law of the librar
   still between two readings when the window began later.
 - **Would serve:** `Time<C>`, made from a tick of `C`, and one way from `Time<A>` to `Time<B>`: a pair of readings of both
   clocks at one moment, which is what a browser's `getOutputTimestamp` gives.
+- **Served** by Prosopon #163: `Time<C>` and `Time::across`. `heard.rs` names two clocks, `Frame` and `Speaker`, and its own line through
+  a reading went. What stays there is this looper's: the map never goes back, it remembers a second, and it passes no sample that is
+  not made. Two runs still have one type, so a sample is still read only in its run.
 
 ### 25. A set that cannot be forgotten throws
 
