@@ -1,7 +1,7 @@
-//! What a person is told and offered where the loop is, the same on every host. A host draws it, and a press on it is what
+//! What a person is told and offered where the loop is and by what they play, the same on every host. A host draws it, and a press on it is what
 //! stands at the place that was pressed.
 
-use crate::log::{Back, Last, Loop, Phase, Press};
+use crate::log::{Back, Instrument, Last, Loop, Phase, Press};
 
 /// What is true of every host.
 pub const PRIVATE: &str = "No sound leaves this device.";
@@ -52,10 +52,40 @@ pub struct Face {
     /// What is.
     pub word: &'static str,
     pub disc: Act,
+    /// What the person plays, to be chosen anew. A recording is made of one thing, so nothing stands here meanwhile.
+    pub choice: Option<Instrument>,
     pub corner: Option<Act>,
     pub layer: Option<Act>,
     pub stop: Option<Act>,
     pub say: Option<&'static str>,
+}
+
+impl Instrument {
+    pub const ALL: [Instrument; 2] = [Instrument::Microphone, Instrument::Strings];
+
+    /// Its name for a person who chooses.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Instrument::Microphone => "Microphone",
+            Instrument::Strings => "Strings",
+        }
+    }
+}
+
+/// Which keyboards play, of `most` at once, by the names that the system gives them.
+#[must_use]
+pub fn heard(names: &[String], most: usize) -> String {
+    let full = if names.len() == most {
+        " No more can play at once."
+    } else {
+        ""
+    };
+    match names {
+        [] => "Plug a MIDI keyboard in, and it plays.".to_owned(),
+        [name] => format!("{name} plays.{full}"),
+        [names @ .., last] => format!("{} and {last} play.{full}", names.join(", ")),
+    }
 }
 
 const PUT_BACK: Act = Act {
@@ -88,6 +118,7 @@ impl Face {
             sign,
             word,
             disc: Act { words, press },
+            choice: None,
             corner: None,
             layer: None,
             stop: None,
@@ -95,8 +126,10 @@ impl Face {
         }
     }
 
+    /// While the strings are played, who plays them is said in the place of `say`.
     #[must_use]
-    pub fn of(phase: Phase) -> Face {
+    pub fn of(phase: Phase, plays: Instrument) -> Face {
+        let choice = Some(plays);
         match phase {
             Phase::Empty(back) => {
                 let (corner, say) = match back {
@@ -107,8 +140,12 @@ impl Face {
                     Back::Cleared(_) => (Some(PUT_BACK), "The loop is cleared."),
                 };
                 Face {
+                    choice,
                     corner,
-                    say: Some(say),
+                    say: match plays {
+                        Instrument::Microphone => Some(say),
+                        Instrument::Strings => None,
+                    },
                     ..Face::bare(
                         Look::Ready,
                         Sign::Dot,
@@ -129,6 +166,7 @@ impl Face {
                 )
             },
             Phase::Playing { looped, .. } => Face {
+                choice,
                 layer: layer(looped),
                 stop: Some(STOP),
                 ..Face::bare(
@@ -150,6 +188,7 @@ impl Face {
                 )
             },
             Phase::Stopped(looped) => Face {
+                choice,
                 corner: Some(Act {
                     words: "Clear",
                     press: Press::Clear,

@@ -79,8 +79,8 @@ impl Watch {
         let faults = self.0.hear(reading, missed);
         let news = |fault| match fault {
             Fault::Gap => Some(News::Gap),
-            // `room` says the first, and its end. The program finds the others itself: one in the answer to an order, the
-            // other when it has no room for one.
+            // The program finds these itself: the first by what `room` says and what is played, one in the answer to an order, and
+            // the other when it has no room for one.
             Fault::Leaks | Fault::Behind | Fault::HeldUp => None,
         };
         faults.filter_map(news).chain(room).chain(clicked).collect()

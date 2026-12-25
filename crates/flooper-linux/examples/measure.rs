@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use clocked::laws::{self, Counting};
 use clocked::{Periodic, Queue, Runner, Write};
 use flooper::face::{Face, Spot};
-use flooper::log::{Late, Phase, Sample, Source};
+use flooper::log::{Instrument, Late, Phase, Sample, Source};
 use flooper::sound::{MIC, Sound};
 use flooper_linux::canvas::Screen;
 use flooper_linux::clocks::{Capture, Card, Deadlines, Frame};
@@ -215,7 +215,7 @@ fn frames(mut took: Vec<Duration>) {
 /// How long the disc takes to be typeset, for the first of all parts and for one after it.
 fn typeset(mut typst: Typst) {
     let mut took = |phase| {
-        let face = Face::of(phase);
+        let face = Face::of(phase, Instrument::Microphone);
         let part = Part::Disc {
             look: face.look,
             sign: face.sign,

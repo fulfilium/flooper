@@ -221,7 +221,7 @@ impl Panel {
             fault: None,
             presses,
             shown,
-            face: Face::of(session.phase(Sample(0))),
+            face: Face::of(session.phase(Sample(0)), session.plays()),
             session,
             scene: Scene::with_capacity(FILLS + PLACES, usize::from(ROWS) + 3),
             stills,
@@ -279,8 +279,12 @@ impl Machine for Panel {
             made,
         };
         let now = self.watch.at(said, given.now);
+        let room = self.watch.told().room;
         let faults = self.watch.hear(reading, Some(given.missed));
-        self.fault = faults.last().or(self.fault);
+        let leaks = (room != reading.room)
+            .then(|| Fault::of(reading.room, self.session.plays()))
+            .flatten();
+        self.fault = faults.last().or(leaks).or(self.fault);
 
         let spot = given.touch.and_then(|touch| match touch {
             Touch::Key(spot) => Some(spot),
@@ -290,7 +294,7 @@ impl Machine for Panel {
             None => Sent::Nothing,
             Some(act) => self.press(t, now, act.press),
         };
-        self.face = Face::of(self.session.phase(now));
+        self.face = Face::of(self.session.phase(now), self.session.plays());
         draw(
             &mut self.scene,
             self.face,

@@ -5,7 +5,7 @@ use scene::Time;
 
 use crate::heard::{Frame, Heard, Said};
 use crate::leak::Room;
-use crate::log::{Pressed, Rate, Sample};
+use crate::log::{Instrument, Pressed, Rate, Sample};
 use crate::ring::Ring;
 use crate::sound::Reading;
 
@@ -23,6 +23,15 @@ pub enum Fault {
 }
 
 impl Fault {
+    /// What is wrong with this room for a person who plays this. No layer of the strings brings the old ones with it.
+    #[must_use]
+    pub fn of(room: Room, plays: Instrument) -> Option<Fault> {
+        match (room, plays) {
+            (Room::Leaks, Instrument::Microphone) => Some(Fault::Leaks),
+            (Room::Leaks, Instrument::Strings) | (Room::Apart, _) => None,
+        }
+    }
+
     /// What went wrong, and one thing to do.
     #[must_use]
     pub fn says(self) -> [&'static str; 2] {
@@ -97,10 +106,8 @@ impl Watch {
         // A device that starts its sound misses a time or two, and nobody hears it.
         let sounds = self.ring.hand(reading.at).is_some();
         let gap = missed_before.is_some_and(|before| missed.is_some_and(|now| now > before));
-        let leaks = (before.room, reading.room) == (Room::Apart, Room::Leaks);
         [
             (gap && sounds).then_some(Fault::Gap),
-            leaks.then_some(Fault::Leaks),
             reading.fell_behind(before).then_some(Fault::Behind),
         ]
         .into_iter()

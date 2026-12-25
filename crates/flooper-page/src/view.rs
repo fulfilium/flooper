@@ -7,7 +7,7 @@
 //! down, and the rest when it leaves.
 
 use components::{Chosen, Disclosure, Go, Tone, button, choice};
-use flooper::face::{Act, Face, Look, PRIVATE, Sign};
+use flooper::face::{Act, Face, Look, PRIVATE, Sign, heard};
 use flooper::log::{Instrument, Last, Late, Loop, Phase, Rate, Source};
 use viewtree::Attr::{AriaLabel, Data, Role};
 use viewtree::Shortcut::{Enter, Space};
@@ -62,10 +62,7 @@ fn chosen(plays: Instrument) -> Page {
     choice(
         "What you play",
         &Chosen::Required(plays),
-        [
-            (Instrument::Microphone, "Microphone".into()),
-            (Instrument::Strings, "Strings".into()),
-        ],
+        Instrument::ALL.map(|plays| (plays, plays.name().into())),
         |plays| Go::Act(Msg::Choose(*plays)),
     )
 }
@@ -129,7 +126,7 @@ fn ring(phase: Phase) -> Option<Page> {
 
 /// Before the sound. A loop that the device kept stands as it was, and any press asks for the microphone first.
 fn silent(phase: Phase, quiet: Quiet) -> Page {
-    let face = Face::of(phase);
+    let face = Face::of(phase, Instrument::Microphone);
     let looped = phase.looped();
     let begin = |Act { words, press }| button(words, Go::Act(Msg::Begin(press)));
     let disc = Disc {
@@ -140,7 +137,7 @@ fn silent(phase: Phase, quiet: Quiet) -> Page {
         press: Some((face.disc.words, Go::Act(Msg::Begin(face.disc.press)))),
     };
     let around = Around {
-        choice: Some(chosen(Instrument::Microphone)),
+        choice: face.choice.map(chosen),
         corner: face.corner.map(begin),
         layer: face.layer.map(begin),
         ..Around::default()
@@ -365,7 +362,7 @@ fn strings(sounding: &Sounding) -> Strings {
             ]),
             None,
         ),
-        Midi::Heard(names) => (view! { P [heard(names)] }, None),
+        Midi::Heard(names) => (view! { P [heard(names, MOST)] }, None),
     };
     let line = match (sounding.browser, sounding.access) {
         (Browser::Holds, _) => view! { P ["The sound sleeps. Touch a key to wake it."] },
@@ -381,28 +378,14 @@ fn strings(sounding: &Sounding) -> Strings {
     }
 }
 
-fn heard(names: &[String]) -> String {
-    match names {
-        [] => "Plug a MIDI keyboard in, and it plays.".to_owned(),
-        [name] => format!("{name} plays."),
-        [names @ .., last] => {
-            let full = if names.len() + 1 == MOST {
-                " No more can play at once."
-            } else {
-                ""
-            };
-            format!("{} and {last} play.{full}", names.join(", "))
-        }
-    }
-}
-
 fn act(when: When, Act { words, press }: Act) -> Page {
     button(words, Go::Press(when, Handler::new(press, Msg::Press)))
 }
 
 fn looping(model: &Model, sounding: &Sounding) -> Page {
     let phase = sounding.phase();
-    let face = Face::of(phase);
+    let plays = sounding.session.plays();
+    let face = Face::of(phase, plays);
     // Where the browser holds the sound, a press gives it back, and that needs a whole press.
     let when = match sounding.browser {
         Browser::Holds => When::Release,
@@ -425,7 +408,6 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
             || vec![late(sounding, looped, clicks)],
         )
     };
-    let plays = sounding.session.plays();
     let fold = match phase {
         // It is about the microphone.
         _ if plays == Instrument::Strings => None,
@@ -439,21 +421,20 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
         | Phase::Playing { .. }
         | Phase::Overdubbing { .. } => None,
     };
-    // A recording is made of one thing, and the clicks are measured in silence.
-    let choice = (!phase.records() && sounding.clicks != Clicks::Playing).then(|| chosen(plays));
-    let (say, strings) = match plays {
-        Instrument::Microphone => (face.say, None),
-        Instrument::Strings => (None, Some(strings(sounding))),
-    };
+    // The clicks are measured in silence.
+    let choice = face.choice.filter(|_| sounding.clicks != Clicks::Playing);
     let around = Around {
-        choice,
+        choice: choice.map(chosen),
         corner: face.corner.map(|corner| act(When::Release, corner)),
         layer: face.layer.map(|layer| act(When::Release, layer)),
         stop: face.stop.map(|stop| act(when, stop)),
         trouble: said(sounding, phase).or_else(|| lacks(phase, sounding.place)),
-        say,
+        say: face.say,
         fold,
-        strings,
+        strings: match plays {
+            Instrument::Microphone => None,
+            Instrument::Strings => Some(strings(sounding)),
+        },
     };
     let foot = match phase {
         Phase::Stopped(_) | Phase::Playing { .. } if sounding.place == Place::Kept => KEPT,

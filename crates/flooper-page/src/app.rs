@@ -433,8 +433,8 @@ impl Sounding {
 
     /// Warns of a loop that comes back by the microphone, for a person who plays to it.
     fn leaks(&mut self) {
-        if (self.session.plays(), self.room) == (Instrument::Microphone, Room::Leaks) {
-            self.trouble = Trouble::Sound(Fault::Leaks);
+        if let Some(fault) = Fault::of(self.room, self.session.plays()) {
+            self.trouble = Trouble::Sound(fault);
         }
     }
 
