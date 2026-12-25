@@ -2,6 +2,8 @@
 
 use std::ops::Range;
 
+use clocked::{Clock, Tick};
+
 use crate::bank::{Bank, Course, Factors, LOOK, PIECE, Pose};
 use crate::contact::{Bow, Flight, Head};
 use crate::event::{Bend, Finger, Key, Place, Share, Speed};
@@ -116,7 +118,7 @@ pub struct Unison {
 }
 
 impl Unison {
-    pub fn new(key: Key, bank: &mut Bank, rate: f64) -> Self {
+    pub fn new<C: Clock>(key: Key, bank: &mut Bank<C>, rate: f64) -> Self {
         let strung = strung(key);
         let courses = bank.add(&strung, rate);
         let groups = courses[0].groups.start..courses[courses.len() - 1].groups.end;
@@ -154,7 +156,7 @@ impl Unison {
     }
 
     /// At rest, the strings silent and as they were made.
-    pub fn reset(&mut self, bank: &mut Bank) {
+    pub fn reset<C: Clock>(&mut self, bank: &mut Bank<C>) {
         self.held = Held::Free;
         self.bend = 0.0;
         self.hammer = Hammer::Rests;
@@ -167,7 +169,7 @@ impl Unison {
     }
 
     /// Puts the strings where they were asked to be, at once: nobody hears it.
-    fn place(&mut self, bank: &mut Bank) {
+    fn place<C: Clock>(&mut self, bank: &mut Bank<C>) {
         self.pose = self.asked;
         self.way = Way::There;
         bank.aim(self.groups.clone(), self.pose);
@@ -282,7 +284,7 @@ impl Unison {
     }
 
     /// The strings were left out and are not any more.
-    pub fn wake(&mut self, at: usize, bank: &mut Bank) {
+    pub fn wake<C: Clock>(&mut self, at: usize, bank: &mut Bank<C>) {
         self.level = Level::Sounds;
         // Not all on the same sample.
         self.look = LOOK - 5 * at as u32;
@@ -292,7 +294,7 @@ impl Unison {
     }
 
     /// The next piece of the way.
-    fn go(&mut self, bank: &mut Bank) {
+    fn go<C: Clock>(&mut self, bank: &mut Bank<C>) {
         let nearer = |at: f32, to: f32| {
             if (to - at).abs() < NEAR {
                 to
@@ -315,7 +317,13 @@ impl Unison {
 
     /// One sample: the bridge's `force` of the last one, a turn, and the hand. Answers the force on the bridge.
     #[inline]
-    pub fn step(&mut self, bank: &mut Bank, force: f32, second: f64) -> f32 {
+    pub fn step<C: Clock>(
+        &mut self,
+        tick: Tick<C>,
+        bank: &mut Bank<C>,
+        force: f32,
+        second: f64,
+    ) -> f32 {
         if matches!(self.way, Way::There) && self.pose != self.asked {
             self.go(bank);
         }
@@ -325,8 +333,8 @@ impl Unison {
         };
         let mut answer = 0.0;
         for course in &self.courses {
-            answer +=
-                course.bridge * bank.turn(course.groups.clone(), course.bridge * force, factors);
+            answer += course.bridge
+                * bank.turn(tick, course.groups.clone(), course.bridge * force, factors);
         }
         if let Way::Going(left) = self.way {
             self.way = if left == 1 {
@@ -351,7 +359,7 @@ impl Unison {
 
     /// Counts a sample, and at the last one before the next look answers what the strings are.
     #[inline]
-    pub fn looked(&mut self, bank: &mut Bank) -> Option<Level> {
+    pub fn looked<C: Clock>(&mut self, bank: &mut Bank<C>) -> Option<Level> {
         self.look -= 1;
         if self.look > 0 {
             return None;
@@ -363,7 +371,7 @@ impl Unison {
     }
 
     /// Left out until something can be heard again.
-    pub fn sleep(&mut self, bank: &mut Bank) {
+    pub fn sleep<C: Clock>(&mut self, bank: &mut Bank<C>) {
         bank.silence(self.groups.clone());
     }
 }

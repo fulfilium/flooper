@@ -19,8 +19,6 @@ mod scale;
 #[cfg(test)]
 mod tests;
 
-use std::marker::PhantomData;
-
 use clocked::{Clock, Machine, Prev, Readout, Reset, Runner, Tick};
 
 pub use bank::Mode;
@@ -66,7 +64,7 @@ const STILL: f32 = 1.0e-7;
 /// The instrument, on the clock of the sound. Its input at a sample is what the hands do there, in order.
 pub struct Strings<C> {
     second: f64,
-    bank: Bank,
+    bank: Bank<C>,
     keys: Vec<Unison>,
     /// The keys whose strings are computed. The others are silent.
     awake: Places,
@@ -75,8 +73,7 @@ pub struct Strings<C> {
     /// What the strings did to the bridge at the last sample.
     force: Prev<f32>,
     board: Board,
-    body: Body,
-    clock: PhantomData<fn() -> C>,
+    body: Body<C>,
 }
 
 /// What the instrument shows.
@@ -88,11 +85,11 @@ pub struct Reading {
     pub energy: f64,
 }
 
-impl<C> Strings<C> {
+impl<C: Clock> Strings<C> {
     #[must_use]
     pub fn new(rate: Rate) -> Self {
         let hertz = f64::from(rate.0);
-        let mut bank = Bank::default();
+        let mut bank = Bank::new();
         let keys = Key::all()
             .map(|key| Unison::new(key, &mut bank, hertz))
             .collect();
@@ -106,7 +103,6 @@ impl<C> Strings<C> {
             force: Prev::new(0.0),
             board: Board::Rests,
             body: Body::new(hertz),
-            clock: PhantomData,
         }
     }
 
@@ -199,7 +195,7 @@ impl<C: Clock> Machine for Strings<C> {
     type In<'t> = &'t [Event];
     type Out = [f32; 2];
 
-    fn step(&mut self, _: Tick<C>, events: &[Event]) -> [f32; 2] {
+    fn step(&mut self, tick: Tick<C>, events: &[Event]) -> [f32; 2] {
         for &event in events {
             self.hear(event);
         }
@@ -209,7 +205,7 @@ impl<C: Clock> Machine for Strings<C> {
         let (force, lean) = self.force.feed(|before| {
             let (mut force, mut lean) = (0.0, 0.0);
             for at in self.awake.places() {
-                let one = self.keys[at].step(&mut self.bank, before, self.second);
+                let one = self.keys[at].step(tick, &mut self.bank, before, self.second);
                 if self.keys[at].looked(&mut self.bank) == Some(Level::Quiet)
                     && rests(&self.keys, self.awake, at)
                 {
@@ -230,7 +226,7 @@ impl<C: Clock> Machine for Strings<C> {
             0 => Board::Rings(LOOK),
             left => Board::Rings(left),
         };
-        self.body.step(force, lean)
+        self.body.step(tick, force, lean)
     }
 }
 
@@ -244,7 +240,7 @@ impl<C: Clock> Readout for Strings<C> {
     }
 }
 
-impl<C> Reset for Strings<C> {
+impl<C: Clock> Reset for Strings<C> {
     fn reset(&mut self) {
         for strings in &mut self.keys {
             strings.reset(&mut self.bank);

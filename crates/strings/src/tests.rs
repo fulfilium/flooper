@@ -1,13 +1,13 @@
 //! The laws that `docs/strings.md` names, on the whole keyboard at 48 kHz.
 
-use clocked::laws::{self, Counting, Shape};
-use clocked::{Machine, Readout, Runner, Tick};
+use clocked::laws::{self, Counting};
+use clocked::{Readout, Runner};
 use proptest::prelude::*;
 
-use crate::bank::{Bank, Factors, Group, Mode, Pose, sum};
+use crate::bank::{Bank, Factors, Pose};
 use crate::contact::{Bow, Flight, Head};
 use crate::key::Unison;
-use crate::math::{LANES, exp, lanes, ln, sin_cos};
+use crate::math::{exp, ln, sin_cos};
 use crate::scale::strung;
 use crate::{
     Bend, Event, Finger, Hammer, Key, Offline, Performance, Place, Player, Rate, Share, Speed,
@@ -86,71 +86,8 @@ fn seen(strings: &Made) -> (usize, u64) {
     (reading.modes, reading.energy.to_bits())
 }
 
-/// Modes one at a time, and what they put out added by lanes as the bank adds it.
-struct Product(Vec<Mode<Offline>>);
-
-impl Machine for Product {
-    type Clock = Offline;
-    type In<'t> = f32;
-    type Out = f32;
-    fn step(&mut self, tick: Tick<Offline>, kick: f32) -> f32 {
-        let mut total = [0.0; LANES];
-        for (n, mode) in self.0.iter_mut().enumerate() {
-            total[n % LANES] += mode.step(tick, kick);
-        }
-        sum(&total)
-    }
-}
-
-/// The same modes in the columns of the bank.
-struct Columns(Vec<Group>);
-
-impl Machine for Columns {
-    type Clock = Offline;
-    type In<'t> = f32;
-    type Out = f32;
-    fn step(&mut self, _: Tick<Offline>, kick: f32) -> f32 {
-        sum(&crate::bank::turn(&mut self.0, kick))
-    }
-}
-
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(64))]
-
-    #[test]
-    fn the_bank_is_the_product_of_its_modes(
-        modes in prop::collection::vec((-1.0_f32..1.0, -1.0_f32..1.0, 0.0_f64..3.1, 0.9_f32..1.0), LANES * 5),
-        kicks in prop::collection::vec(-1.0_f32..1.0, 200),
-    ) {
-        let product = Product(modes.iter().map(|&(v, s, angle, shrink)| {
-            let (sin, cos) = sin_cos(angle);
-            Mode::new((shrink * cos as f32, shrink * sin as f32), v, s)
-        }).collect());
-        let columns = Columns(product.0.chunks(LANES).map(|modes| Group {
-            v: lanes(|i| modes[i].v),
-            s: lanes(|i| modes[i].s),
-            cos: lanes(|i| modes[i].turn.0),
-            sin: lanes(|i| modes[i].turn.1),
-        }).collect());
-        laws::agree(
-            Shape {
-                machine: product,
-                input: |kick| kick,
-                output: f32::to_bits,
-                observe: |product: &Product| product.0.iter().map(|mode| (mode.v.to_bits(), mode.s.to_bits())).collect::<Vec<_>>(),
-            },
-            Shape {
-                machine: columns,
-                input: |kick| kick,
-                output: f32::to_bits,
-                observe: |columns: &Columns| {
-                    let pair = |group: &Group, i: usize| (group.v[i].to_bits(), group.s[i].to_bits());
-                    columns.0.iter().flat_map(|group| (0..LANES).map(move |i| pair(group, i))).collect::<Vec<_>>()
-                },
-            },
-            &kicks,
-        );
-    }
 
     #[test]
     fn a_bow_pulls_the_string_towards_its_own_speed_and_not_past_it(
@@ -259,7 +196,7 @@ fn a_hammer_stays_on_the_string_as_long_as_was_measured() {
     ] {
         let strung = strung(key(number));
         let contact = |speed| {
-            let mut bank = Bank::default();
+            let (mut bank, mut runner) = (Bank::new(), Runner::new(Offline));
             let courses = bank.add(&strung, 48_000.0);
             let groups = courses[0].groups.start..courses[courses.len() - 1].groups.end;
             let pose = Pose {
@@ -277,8 +214,9 @@ fn a_hammer_stays_on_the_string_as_long_as_was_measured() {
                 (impulse, flies) =
                     flight.step(&head, bank.speed(groups.clone()), give, 1.0 / 48_000.0);
                 bank.push(groups.clone(), impulse);
+                let tick = runner.tick();
                 for course in &courses {
-                    bank.turn(course.groups.clone(), 0.0, Factors::Still);
+                    bank.turn(tick, course.groups.clone(), 0.0, Factors::Still);
                 }
                 at += 1;
                 if impulse > 0.0 {

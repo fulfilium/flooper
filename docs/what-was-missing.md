@@ -6,7 +6,7 @@ written, then what had to be looked up. A number is the name of an entry and not
 The entries 31 to 39 came later, with the picture of the Linux window, and stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Twenty-four of the 41 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Twenty-five of the 41 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -31,7 +31,7 @@ Of what is still open, in this order:
 2. **A time that says whose it is**: 7.
 3. **The types of a worklet**: 9.
 4. **The script's types of a program's own effects, written by the build**: 40.
-5. **Columns for a product of many equal parts, and a run over a list of timed events**: 29 and 30, from the strings.
+5. **A run over a list of timed events**: 30, from the strings.
 
 ## What a person would have heard, or lost
 
@@ -133,7 +133,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 
 | | What it cost | |
 |---|---|---|
-| 29 | The strings' bank in columns, 378 lines. Without them no block is in time in a browser. | Open |
+| 29 | The strings' bank in columns, 378 lines. Without them no block is in time in a browser. | Served |
 | 4 | A crate of 215 lines, written in part 2 and deleted in part 4. | Served |
 | 11 | A part of that crate: a type beside each end, and a value that waited in two places. | Served |
 | 10 | `ring.ts`, 74 lines. | Served |
@@ -158,8 +158,9 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Did:** `crates/strings/src/bank.rs`: groups of eight, and one loop over them.
 - **Would serve:** `Columns<M>`, where `M` says what its fields are in lanes (`trait Lanes { type Group; }`, which the derive can write, since `M` is a product of scalars), and a step that lends one input to all and folds what
   they put out: `step_all(tick, input, fold)`. It is an instance of what the array is one of: a function `i ↦ Mᵢ` over a finite set, where only the memory differs (a representable functor, tabulated two ways).
-- **Its law:** `to_modes(step_all(columns, x)) = to_modes(columns).map(|m| m.step(x))`, bit for bit, at each tick, for the states and for the outputs. `laws::agree` states it already, and `the_bank_is_the_product_of_its_modes` is written with it.
+- **Its law:** `to_modes(step_all(columns, x)) = to_modes(columns).map(|m| m.step(x))`, bit for bit, at each tick, for the states and for the outputs. `laws::agree` states it already, and `the_bank_is_the_product_of_its_modes` was written with it.
   The fold needs one more word than "sum": the order. Lanes first and then the eight is what a machine can do at once, and the order must be part of the meaning, or two targets disagree.
+- **Served** by Prosopon #153: `clocked::Scalar`, `Lanes` and `Together`, and the law `columns_are_the_product_of_their_machines`. The looper's loop over the groups is gone. `Mode` is still written here, as is the body's own loop over its lanes, which feeds each mode and hears it in one pass.
 
 ### 4. A buffer ends where the memory ends
 
