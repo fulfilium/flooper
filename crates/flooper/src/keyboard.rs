@@ -20,8 +20,10 @@ enum Deeper {
 const SLIDE: u8 = 74;
 
 /// One keyboard's bytes, read into messages that say the same whatever its maker chose: pressure is a key pressed deeper.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 struct Keyboard {
+    /// What the system calls it.
+    name: String,
     parser: Parser,
     deeper: Deeper,
 }
@@ -46,11 +48,11 @@ impl Keyboard {
     /// The keyboard whose port the system calls `name`, which its maker's may stand before, unless the port is one
     /// beside its keys. An Osmose sends its "aftertouch" as controller 74 (its manual, page 52).
     fn named(name: &str) -> Option<Self> {
-        let name = name.to_ascii_lowercase();
-        let mut words = name
+        let lower = name.to_ascii_lowercase();
+        let mut words = lower
             .split(|c: char| !c.is_alphanumeric())
             .filter(|word| !word.is_empty());
-        let deeper = if !name.contains("osmose") {
+        let deeper = if !lower.contains("osmose") {
             Deeper::Pressure
         } else if words.clone().any(|word| word.starts_with(NOT_FIRST))
             || words.next_back().is_some_and(|last| BESIDE.contains(&last))
@@ -60,6 +62,7 @@ impl Keyboard {
             Deeper::Slide
         };
         Some(Self {
+            name: name.to_owned(),
             parser: Parser::default(),
             deeper,
         })
@@ -151,6 +154,13 @@ impl<P: PartialEq> Keyboards<P> {
 
     pub fn has(&mut self, port: &P) -> bool {
         self.line(port).is_some()
+    }
+
+    /// The words for a person, of each that is listened to.
+    #[must_use]
+    pub fn names(&self) -> Vec<String> {
+        let plugged = self.0.iter().flatten();
+        plugged.map(|(_, keyboard)| keyboard.name.clone()).collect()
     }
 
     /// Listens to `port`, whose words for a person are `name`.

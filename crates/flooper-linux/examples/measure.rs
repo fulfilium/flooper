@@ -11,11 +11,13 @@ use std::time::{Duration, Instant};
 use clocked::laws::{self, Counting};
 use clocked::{Periodic, Queue, Runner, Write};
 use flooper::face::{Face, Spot};
+use flooper::keyboard::Keyboards;
 use flooper::log::{Instrument, Late, Phase, Sample, Source};
 use flooper::sound::{MIC, Sound};
 use flooper_linux::canvas::Screen;
 use flooper_linux::clocks::{Capture, Card, Deadlines, Frame};
-use flooper_linux::panel::{Given, Panel, Touch};
+use flooper_linux::keyboards::Midi;
+use flooper_linux::panel::{Given, Panel, Target, Touch};
 use flooper_linux::paper::{Light, Paper};
 use flooper_linux::still::{Part, Still, Typesetter, Typst, beside};
 use flooper_linux::wire::{Wired, wired};
@@ -81,6 +83,7 @@ fn window_side(
         light: Light::Day,
         wide: WIDE,
     };
+    let keyboards = Midi::of(&Keyboards::default());
     let (mut pressed, mut took) = (Vec::new(), Vec::new());
     let (mut next_press, mut frame) = (0_u32, 0_u32);
     sleep_until(pace.start);
@@ -89,7 +92,7 @@ fn window_side(
         let frame_due = at(pace.start, f64::from(frame) / 60.0);
         let (due, touch) = if press_due < frame_due {
             let spot = SCRIPT[usize::try_from(next_press).unwrap_or(0) % SCRIPT.len()];
-            (press_due, Some(Touch::Key(spot)))
+            (press_due, Some(Touch::Key(Target::Act(spot))))
         } else {
             (frame_due, None)
         };
@@ -105,6 +108,7 @@ fn window_side(
             now,
             touch,
             paper,
+            keyboards,
             missed: 0,
         };
         frames.step(&mut panel, given);
@@ -248,6 +252,7 @@ fn main() {
         panel,
         typesetter,
         mic,
+        ..
     } = wired::<Card>(Typst::of_desktop().expect("the desktop has a font"));
     typeset(Typst::of_desktop().expect("the desktop has a font"));
     let start = Instant::now() + Duration::from_millis(200);

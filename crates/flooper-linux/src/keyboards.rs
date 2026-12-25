@@ -1,6 +1,7 @@
 //! The MIDI keyboards, by the sequencer of ALSA: those that are there and those that are plugged in later. Another program's
 //! port reaches the looper when a person joins the two (`aconnect`).
 
+use std::convert::Infallible;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -10,6 +11,7 @@ use alsa::seq::{
 };
 use alsa::{Direction, Result};
 use clocked::{Full, Latest, Queue, Read, Runner, Write};
+use flooper::face;
 use flooper::keyboard::{Keyboards, Line, Plugged, Sent, Told, WAITING};
 use flooper::log::Sample;
 
@@ -26,13 +28,15 @@ pub struct Beat {
 }
 
 impl Beat {
-    /// Before the first block.
+    /// A block of `long` samples begins now, and `next` is the first sample after it.
+    // A card's block has far fewer samples than a `u32` counts.
+    #[allow(clippy::cast_possible_truncation)]
     #[must_use]
-    pub fn start() -> Self {
+    pub fn now(next: Sample, long: usize) -> Self {
         Self {
             moment: Instant::now(),
-            next: Sample(0),
-            long: 0,
+            next,
+            long: long as u32,
         }
     }
 
@@ -48,6 +52,22 @@ impl Beat {
     }
 }
 
+/// How the window and the MIDI keyboards stand.
+#[derive(Clone, Copy, Debug)]
+pub enum Midi {
+    /// The system has no way to them.
+    Missing,
+    /// Which play, in words for a person. They stay for as long as the program runs, since what is typeset has to be `Copy`.
+    Heard(&'static str),
+}
+
+impl Midi {
+    #[must_use]
+    pub fn of(keyboards: &Keyboards<Addr>) -> Self {
+        Midi::Heard(face::heard(&keyboards.names(), Line::COUNT).leak())
+    }
+}
+
 /// How long to wait when the audio thread takes no messages, before trying again. None may be lost: it could be the end of a note.
 const AGAIN: Duration = Duration::from_millis(1);
 
@@ -58,7 +78,7 @@ pub struct Ends {
 }
 
 impl Ends {
-    fn send(&mut self, clock: &mut Runner<Hands>, moment: Instant, told: Told) {
+    pub(crate) fn send(&mut self, clock: &mut Runner<Hands>, moment: Instant, told: Told) {
         let at = self.beat.read(clock.tick()).sample(moment);
         let mut sent = Sent { at, told };
         while let Err(Full(back)) = self.sent.push(clock.tick(), sent) {
@@ -77,34 +97,38 @@ fn join(keyboards: &mut Keyboards<Addr>, seq: &Seq, port: Addr, ours: Addr) -> R
     }
     let name = name(seq, port);
     match keyboards.plug(port, &name) {
-        Plugged::Plays => {
-            println!("a keyboard: {name}");
-            match subscribe(seq, port, ours) {
-                // It is joined already, by a person or by us.
-                Err(error) if error.errno() == libc::EBUSY => Ok(()),
-                Err(error) => {
-                    // It has said nothing yet.
-                    keyboards.unplug(&port);
-                    Err(error)
-                }
-                Ok(()) => Ok(()),
+        Plugged::Plays => match subscribe(seq, port, ours) {
+            // It is joined already, by a person or by us.
+            Err(error) if error.errno() == libc::EBUSY => Ok(()),
+            Err(error) => {
+                // It has said nothing yet.
+                keyboards.unplug(&port);
+                Err(error)
             }
-        }
-        Plugged::TooMany => {
-            println!("{name} is not heard: {} keyboards play", Line::COUNT);
-            Ok(())
-        }
-        Plugged::Known | Plugged::Beside => Ok(()),
+            Ok(()) => Ok(()),
+        },
+        Plugged::Known | Plugged::Beside | Plugged::TooMany => Ok(()),
     }
 }
 
-/// Listens to all that are there.
-fn join_all(keyboards: &mut Keyboards<Addr>, seq: &Seq, ours: Addr) {
+/// Listens to all that are there and that `may` be listened to.
+fn join_all(keyboards: &mut Keyboards<Addr>, seq: &Seq, ours: Addr, may: impl Fn(Addr) -> bool) {
     for client in ClientIter::new(seq) {
-        for port in PortIter::new(seq, client.get_client()) {
-            report(join(keyboards, seq, port.addr(), ours));
+        let ports = PortIter::new(seq, client.get_client()).map(|port| port.addr());
+        for port in ports.filter(|&port| may(port)) {
+            report(join(keyboards, seq, port, ours));
         }
     }
+}
+
+/// `port` is gone, or parted from us. Where as many played as can, another one has room now.
+fn part(keyboards: &mut Keyboards<Addr>, seq: &Seq, port: Addr, ours: Addr) -> Option<Told> {
+    let full = keyboards.names().len() == Line::COUNT;
+    let told = keyboards.unplug(&port)?;
+    if full {
+        join_all(keyboards, seq, ours, |other| other != port);
+    }
+    Some(told)
 }
 
 fn subscribe(seq: &Seq, sender: Addr, dest: Addr) -> Result<()> {
@@ -114,8 +138,8 @@ fn subscribe(seq: &Seq, sender: Addr, dest: Addr) -> Result<()> {
     seq.subscribe_port(&joined)
 }
 
-/// Listens to the keyboards on a thread of its own, until the program ends.
-pub fn listen(mut ends: Ends) -> Result<()> {
+/// Our place in the sequencer, which tells it of the ports that come and go.
+fn open() -> Result<(Seq, Addr)> {
     let seq = Seq::open(None, Some(Direction::Capture), false)?;
     seq.set_client_name(c"flooper")?;
     let port = seq.create_simple_port(
@@ -129,13 +153,18 @@ pub fn listen(mut ends: Ends) -> Result<()> {
     };
     // Before the ports are listed, so that none is missed between the two.
     subscribe(&seq, Addr::system_announce(), ours)?;
+    Ok((seq, ours))
+}
+
+/// Listens to the keyboards on a thread of its own, until the program ends. `stands` is told how they stand, now and at each change.
+pub fn listen(mut ends: Ends, stands: impl Fn(Midi) + Send + 'static) {
     thread::spawn(move || {
         let mut clock = Runner::new(Hands);
-        report(hear(&seq, ours, |moment, told| {
-            ends.send(&mut clock, moment, told);
-        }));
+        let tell = |moment, told| ends.send(&mut clock, moment, told);
+        let Err(error) = open().and_then(|(seq, ours)| hear(&seq, ours, &stands, tell));
+        eprintln!("the keyboards: {error}");
+        stands(Midi::Missing);
     });
-    Ok(())
 }
 
 /// What goes wrong with one keyboard does not end the others.
@@ -146,11 +175,17 @@ fn report(result: Result<()>) {
 }
 
 /// Gives what each keyboard says to `tell`, with the moment at which it came. It ends with the sequencer.
-fn hear(seq: &Seq, ours: Addr, mut tell: impl FnMut(Instant, Told)) -> Result<()> {
+fn hear(
+    seq: &Seq,
+    ours: Addr,
+    stands: &impl Fn(Midi),
+    mut tell: impl FnMut(Instant, Told),
+) -> Result<Infallible> {
     let decoder = MidiEvent::new(0)?;
     decoder.enable_running_status(false);
     let mut keyboards = Keyboards::default();
-    join_all(&mut keyboards, seq, ours);
+    join_all(&mut keyboards, seq, ours, |_| true);
+    stands(Midi::of(&keyboards));
     let mut input = seq.input();
     loop {
         let mut event = match input.event_input() {
@@ -160,7 +195,8 @@ fn hear(seq: &Seq, ours: Addr, mut tell: impl FnMut(Instant, Told)) -> Result<()
                 keyboards.clear().for_each(|told| tell(now, told));
                 // The sequencer had no room for some events. One may have been the end of a note, or a keyboard that came or went.
                 if error.errno() == libc::ENOSPC {
-                    join_all(&mut keyboards, seq, ours);
+                    join_all(&mut keyboards, seq, ours, |_| true);
+                    stands(Midi::of(&keyboards));
                     continue;
                 }
                 return Err(error);
@@ -174,7 +210,8 @@ fn hear(seq: &Seq, ours: Addr, mut tell: impl FnMut(Instant, Told)) -> Result<()
                 }
             }
             EventType::PortExit => {
-                let gone = event.get_data().and_then(|port| keyboards.unplug(&port));
+                let gone = event.get_data();
+                let gone = gone.and_then(|port| part(&mut keyboards, seq, port, ours));
                 if let Some(told) = gone {
                     tell(now, told);
                 }
@@ -184,7 +221,7 @@ fn hear(seq: &Seq, ours: Addr, mut tell: impl FnMut(Instant, Told)) -> Result<()
                 let parted = event
                     .get_data()
                     .filter(|joined: &Connect| joined.dest == ours);
-                let gone = parted.and_then(|joined| keyboards.unplug(&joined.sender));
+                let gone = parted.and_then(|joined| part(&mut keyboards, seq, joined.sender, ours));
                 if let Some(told) = gone {
                     tell(now, told);
                 }
@@ -199,24 +236,29 @@ fn hear(seq: &Seq, ours: Addr, mut tell: impl FnMut(Instant, Told)) -> Result<()
                 // A person joined it.
                 if !keyboards.has(&port) {
                     keyboards.plug(port, &name(seq, port));
+                    stands(Midi::of(&keyboards));
                 }
                 keyboards
                     .read(&port, &bytes[..len])
                     .for_each(|told| tell(now, told));
+                continue;
             }
         }
+        stands(Midi::of(&keyboards));
     }
 }
 
-/// The names of a port and of its device; none when it has gone already.
+/// The name of a port, after that of its device unless it begins with it; none when it has gone already.
 fn name(seq: &Seq, port: Addr) -> String {
     let client = seq.get_any_client_info(port.client);
     let device = client.and_then(|client| client.get_name().map(str::to_owned));
+    let device = device.unwrap_or_default();
     let info = seq.get_any_port_info(port);
     let port = info.and_then(|info| info.get_name().map(str::to_owned));
-    format!(
-        "{} {}",
-        device.unwrap_or_default(),
-        port.unwrap_or_default()
-    )
+    let port = port.unwrap_or_default();
+    if port.starts_with(&device) {
+        port
+    } else {
+        format!("{device} {port}")
+    }
 }

@@ -67,12 +67,6 @@ nix develop --command cargo run --release -p flooper --example wav target/string
 writes four files to listen to: single notes, a slow chord, what fingers do to a string, and the performance that the strings are measured with. `-p strings --example measure`
 prints what it costs, `--example sound docs/strings` measures how it sounds, and `scripts/scene.sh strings` plays it in Chromium.
 
-```
-nix develop --command cargo run --release -p flooper-linux --example strings
-```
-
-plays the strings on Linux from the MIDI keyboards that are plugged in, or will be. Enter ends it.
-
 ## Check it
 
 ```
