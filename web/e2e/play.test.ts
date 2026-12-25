@@ -64,7 +64,10 @@ await page.beforeEveryDocument(`
   if (localStorage.getItem("full") && !location.pathname.endsWith("worklet.js")) IDBObjectStore.prototype.put = () => { throw new DOMException("no", "QuotaExceededError") }`)
 
 const says = (words: string): Promise<void> => page.waitFor(`document.body.innerText.includes(${JSON.stringify(words)})`)
-const press = (words: string): Promise<void> => page.clickText("button", words)
+// A button by what names it: the disc is a picture, and its name says what a press does.
+const NAMED = `button => (button.ariaLabel ?? button.textContent.trim())`
+const press = (words: string): Promise<void> =>
+  page.clickNode(`[...document.querySelectorAll("button")].find(button => (${NAMED})(button) === ${JSON.stringify(words)})`)
 const pass = (ms: number): Promise<void> => page.evaluate(`new Promise(passed => setTimeout(passed, ${ms}))`)
 
 // Where the disc and the places stand, which is the same in every state, so that no finger finds another button.
@@ -73,10 +76,11 @@ const PLACES = `JSON.stringify([".disc", ".place", ".place + .place", ".corner"]
   return [x, y + scrollY, width, height].map(Math.round)
 }))`
 let places: string | null = null
-// Two of the looper's rules name a class of the library's. Where one matches nothing, the browser says nothing.
-const RULED = `[...document.querySelectorAll(".disc button")].every(b => getComputedStyle(b, "::after").borderRadius === "50%") &&
-  [...document.querySelectorAll(".place button, .corner button")].every(b => getComputedStyle(b).borderTopWidth === "2px")`
+// A rule of the looper's names a class of the library's. Where it matches nothing, the browser says nothing.
+const RULED = `[...document.querySelectorAll(".place button, .corner button")].every(b => getComputedStyle(b).borderTopWidth === "2px")`
 const picture = async (name: string): Promise<void> => {
+  // A press draws the disc in, and it takes a moment to come back.
+  await page.evaluate(`Promise.all(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished.catch(() => {})))`)
   const now = await page.evaluate<string>(PLACES)
   places ??= now
   assert.equal(now, places, `${name}: a part has moved`)
@@ -281,11 +285,11 @@ scene("a person records, hears it come round exactly, adds to it, stops, clears 
 // Another tab of the same device.
 const TAB = `void document.body.append(Object.assign(document.createElement("iframe"), { src: location.href, allow: "microphone", hidden: true }))`
 const tab = async (words: string, presses = true): Promise<void> => {
-  await page.waitFor(`[...document.querySelector("iframe").contentDocument.querySelectorAll("button")].some(button => button.textContent.trim() === ${JSON.stringify(words)})`)
+  await page.waitFor(`[...document.querySelector("iframe").contentDocument.querySelectorAll("button")].some(button => (${NAMED})(button) === ${JSON.stringify(words)})`)
   if (!presses) return
   await page.evaluate(`(tab => {
-    const button = [...tab.document.querySelectorAll("button")].find(button => button.textContent.trim() === ${JSON.stringify(words)})
-    if (button.closest(".disc, .place + .place") && button.textContent !== "Press to play") button.dispatchEvent(new tab.PointerEvent("pointerdown", { bubbles: true, isPrimary: true }))
+    const button = [...tab.document.querySelectorAll("button")].find(button => (${NAMED})(button) === ${JSON.stringify(words)})
+    if (button.closest(".press, .place + .place") && (${NAMED})(button) !== "Press to play") button.dispatchEvent(new tab.PointerEvent("pointerdown", { bubbles: true, isPrimary: true }))
     else button.click()
   })(document.querySelector("iframe").contentWindow)`)
 }

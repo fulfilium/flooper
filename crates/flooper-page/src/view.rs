@@ -4,7 +4,7 @@
 //! Every part stands in every state, so nothing moves under a finger. The disc and "Stop" act when the finger comes
 //! down, and the rest when it leaves.
 
-use components::{Disclosure, Go, Tone, button};
+use components::{Disclosure, Go, Shows, Tone, button};
 use flooper::face::{Act, Face, Look, PRIVATE, Sign};
 use flooper::log::{Last, Late, Loop, Phase, Rate, Source};
 use viewtree::Attr::{Data, Role};
@@ -178,7 +178,14 @@ fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
         word,
         press,
     } = disc;
-    let press = press.map(|(words, go)| Tone::Quiet.keyed(&[Space, Enter], words, go));
+    let disc = match press {
+        Some((words, go)) => Tone::Quiet.keyed(
+            &[Space, Enter],
+            Shows::drawn(words, vec![picture(sign, word, Some(words))]),
+            go,
+        ),
+        None => picture(sign, word, None),
+    };
     let trouble = around
         .trouble
         .map(|[what, then]| view! { P [view! { Strong [what] }, then] });
@@ -187,17 +194,23 @@ fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
         view! { Div "corner" [around.corner] },
         view! { Div "face" [
             view! { Div "ring" [ring] },
-            view! { Div "disc" [
-                view! { Span "sign" {Data("sign") => sign} },
-                view! { H1 "word" {Role => "status"} [word] },
-                view! { Div "presses" [press] },
-            ] },
+            view! { H1 "heard" {Role => "status"} [word] },
+            view! { Div "press" [disc] },
         ] },
         view! { Div "places" [view! { Div "place" [around.layer] }, view! { Div "place" [around.stop] }] },
         view! { Div "trouble" {Role => "status"} [trouble] },
         say,
         around.fold,
         view! { P "foot" [foot] },
+    ] }
+}
+
+/// The disc: all of it is the button, where it is one. The status beside it says the word, so here the style draws it.
+fn picture<M>(sign: &str, word: &str, words: Option<&str>) -> viewtree::Node<M> {
+    view! { Span "disc" [
+        view! { Span "sign" {Data("sign") => sign} },
+        view! { Span "word" {Data("word") => word} },
+        view! { Span "presses" [words] },
     ] }
 }
 

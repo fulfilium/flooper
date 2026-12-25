@@ -29,15 +29,15 @@ body { margin: 0; }
 .corner { align-self: stretch; display: flex; justify-content: start; min-height: 48px; }
 
 .face { display: grid; width: var(--face); height: var(--face); }
-.ring, .disc { grid-area: 1 / 1; }
+.ring, .heard, .press { grid-area: 1 / 1; }
+.heard { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.press { position: relative; place-self: center; display: grid; --r-control: var(--r-round); }
 
 /* A filled disc means that what you play is being kept. */
 .disc {
   --inside: var(--ground);
   --on: var(--ink);
   --edge: var(--ink);
-  place-self: center;
-  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -49,7 +49,6 @@ body { margin: 0; }
   border-radius: 50%;
   background: var(--inside);
   color: var(--on);
-  --focus: var(--act);
 }
 [data-look="recording"] .disc { --inside: var(--keep); --edge: var(--keep); --on: var(--on-keep); }
 [data-look="adding"] .disc { --inside: var(--add); --edge: var(--add); --on: var(--on-add); }
@@ -58,26 +57,12 @@ body { margin: 0; }
 [data-look="ready"] .ring { box-sizing: border-box; margin: calc(62 * var(--u)); border: 2px dotted var(--edge); border-radius: 50%; }
 [data-look="stopped"] { --bar: color-mix(in srgb, var(--ink) 40%, var(--ground)); --layer: color-mix(in srgb, var(--add) 50%, var(--ground)); }
 
-.word { margin: calc(10 * var(--u)) 0 0; font-size: calc(38 * var(--u)); line-height: 1.15; }
+.word { margin-top: calc(10 * var(--u)); font-size: calc(38 * var(--u)); font-weight: 700; line-height: 1.15; }
+/* The empty words after the slash keep it from a screen reader, which hears it from the status: docs/what-was-missing.md, 47.
+   A browser that does not know them takes the first line. */
+.word::before { content: attr(data-word); content: attr(data-word) / ""; }
 
-/* The button is the whole disc, and its words are a line in it. */
-.presses {
-  --tap: 0px;
-  --s-with: 0px;
-  --s-near: 0px;
-  --fill: transparent;
-  --act: var(--on);
-}
-/* The look has no property for the size of a button's words, or for a press that is larger than its button:
-   docs/what-was-missing.md, 42. */
-.disc .prosopon-button {
-  font: var(--t-control);
-  font-size: calc(20 * var(--u));
-  line-height: 1.6;
-  &::after { content: ""; position: absolute; inset: calc(-5 * var(--u)); border-radius: 50%; }
-  &:focus-visible { outline: none; }
-  &:focus-visible::after { outline: 3px solid var(--focus); outline-offset: 2px; }
-}
+.presses { font: var(--t-control); font-size: calc(20 * var(--u)); line-height: 1.6; }
 
 /* What a press does, as a shape. */
 .sign { width: calc(48 * var(--u)); height: calc(48 * var(--u)); background: currentColor; }
