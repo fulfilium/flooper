@@ -8,9 +8,10 @@ registerProcessor(
   class extends AudioWorkletProcessor {
     constructor({ processorOptions: { module, kept } }) {
       super()
+      const began = currentFrame
       const looper = new WebAssembly.Instance(module, {}).exports
       this.looper = looper
-      if (!looper.open(sampleRate)) throw new Error(`no sound card has ${sampleRate} samples a second`)
+      if (!looper.open(sampleRate, BigInt(began))) throw new Error(`no sound card has ${sampleRate} samples a second`)
       // The memory grows with the looper’s tape; a view of the memory before that is of none.
       const [samples, message] = [looper.samples(), looper.message()]
       this.samples = new Float32Array(looper.memory.buffer, samples, 128)
@@ -24,8 +25,6 @@ registerProcessor(
         this.message.set(kept.looped)
         this.taken = looper.reopen() !== 0
       }
-      // The browser's sample at which the next block should begin.
-      this.next = undefined
       this.asked = false
       this.popped = 0
       this.port.onmessage = ({ data }) => {
@@ -45,18 +44,14 @@ registerProcessor(
         this.message.set(data)
         this.taken &&= looper.arrive() !== 0
       }
+      this.port.postMessage(began)
     }
 
     // What is thrown here ends the sound, and the page is told.
     process([[microphone]], [[out]]) {
-      if (this.next === undefined) {
-        this.next = currentFrame
-        this.port.postMessage(currentFrame)
-      }
-      // Chromium may leave out some blocks after the first, and its clock goes on. It may also say the last block's sample
+      // Chromium may leave out some blocks, most often just after the first, and its clock goes on. It may also say the last block's sample
       // again, and be right at the next one.
-      for (; this.next < currentFrame; this.next += 128) this.looper.miss()
-      this.next += 128
+      this.looper.catch_up(BigInt(currentFrame))
       // After the blocks that nobody hears, so that nobody misses how a note begins.
       while (this.told.length > 0 && this.looper.room() !== 0) {
         this.message.set(this.told.shift())

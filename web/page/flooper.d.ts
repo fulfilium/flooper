@@ -6,10 +6,10 @@ import type sound from "./sound"
 
 export default function init(input: { readonly module_or_path: URL | string }): Promise<unknown>
 
-/** What a frame and a press ask of the sound. Moments are in milliseconds, and samples may lie between two. */
+/** What a frame and a press ask of the sound. Moments are in milliseconds, and the sound's times in seconds from its sample 0. */
 export class Watch {
   constructor(rate: number)
-  /** The sample heard at `moment`, when the browser says that `heard` was at `said` and that it has made `made`. */
+  /** The sample heard at `moment`, when the browser says that `heard` was at `said` and that the sound is made up to `made`. */
   at(heard: number, said: number, made: number, moment: number): number
   follow(order: Uint8Array): void
   /** What is news, each a `News` as JSON. */

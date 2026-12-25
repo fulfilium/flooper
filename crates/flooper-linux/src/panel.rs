@@ -13,7 +13,7 @@ use flooper::watch::{Fault, Watch};
 use scene::{Affine, Canvas, Item, Memo, Place, Point, Rect, Scene, Time};
 use typeset::Pixels;
 
-use crate::clocks::Frame;
+use crate::clocks::{Frame, RATE};
 use crate::paper::{Paper, SIZE, mixed};
 use crate::still::{ASKS, BUTTON, DISC, DOTS, FOOT, LINES, Part, Still, Typst, U};
 
@@ -187,7 +187,7 @@ pub enum Touch {
 /// What the window gives a frame.
 #[derive(Clone, Copy, Debug)]
 pub struct Given {
-    pub now: Time,
+    pub now: Time<Frame>,
     pub touch: Option<Touch>,
     pub paper: Paper,
     /// How many blocks missed their deadline.
@@ -273,16 +273,12 @@ impl Machine for Panel {
     type Out = Sent;
     fn step(&mut self, t: Tick<Frame>, given: Given) -> Sent {
         let reading = self.shown.read(t);
-        let moment = given.now.seconds() * 1e3;
-        // A sound of 2^53 samples lasts six thousand years.
-        #[allow(clippy::cast_precision_loss)]
-        let heard = reading.at.0 as f64;
+        let made = Time::ZERO + RATE.lasts(reading.at.0) / 1e3;
         let said = Said {
-            heard,
-            moment,
-            made: heard,
+            heard: (given.now, made),
+            made,
         };
-        let now = self.watch.at(said, moment);
+        let now = self.watch.at(said, given.now);
         let faults = self.watch.hear(reading, Some(given.missed));
         self.fault = faults.last().or(self.fault);
 

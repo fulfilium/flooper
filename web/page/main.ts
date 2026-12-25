@@ -81,7 +81,9 @@ plain.mount<never, Sub<never, never, From>, never, Own<Handle>>({
   // The program listens from when the sound begins until it ends, so there is nothing to stop.
   listen: (ask: Handle, source, send) => {
     if (source.type !== "Stream") return () => {}
-    news = sources.says(source.from, ask, send)
+    const say = sources.says(source.from, ask, send)
+    // Only what five clicks say answers a press on this page, so only that is the person's.
+    news = told => say(told, told.type === "Late" || told.type === "Unheard" ? "Person" : "Outside")
     playing?.tell(news)
     void playing?.ended.then(() => send({ type: "Lost", ask }))
     return () => {}

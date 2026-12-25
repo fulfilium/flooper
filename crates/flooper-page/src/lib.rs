@@ -8,7 +8,7 @@ pub mod watch;
 #[cfg(target_arch = "wasm32")]
 viewtree::export_element!(FlooperPage = app::Flooper);
 
-/// [`watch::Watch`] for the page's script. Moments are in milliseconds, and samples may lie between two.
+/// [`watch::Watch`] for the page's script. It takes the numbers that the browser gives, and here they become times.
 #[cfg(target_arch = "wasm32")]
 mod script {
     use std::convert::Infallible;
@@ -20,7 +20,7 @@ mod script {
     use flooper::log::{Rate, Sample};
     use flooper::ring::{FILLS, Inks, Ring, WIDE};
     use prosopon::{Never, Thing};
-    use scene::{Affine, Scene};
+    use scene::{Affine, Scene, Time};
     use wasm_bindgen::JsError;
     use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -35,16 +35,16 @@ mod script {
             Ok(Watch(crate::watch::Watch::new(Rate(rate), Ring::default())))
         }
 
-        /// The sample heard at `moment`, when the browser says that `heard` was at `said` and that it has made `made`.
+        /// The sample heard at `moment`, when the browser says that `heard` was at `said` and that the sound is made up to
+        /// `made`. The two of the sound are in seconds from its sample 0, and the two moments in milliseconds.
         // A sound of 2^53 samples lasts six thousand years.
         #[allow(clippy::cast_precision_loss)]
         pub fn at(&mut self, heard: f64, said: f64, made: f64, moment: f64) -> f64 {
             let said = Said {
-                heard,
-                moment: said,
-                made,
+                heard: (Time::ZERO + said / 1e3, Time::ZERO + heard),
+                made: Time::ZERO + made,
             };
-            self.0.0.at(said, moment).0 as f64
+            self.0.0.at(said, Time::ZERO + moment / 1e3).0 as f64
         }
 
         pub fn follow(&mut self, order: &[u8]) {

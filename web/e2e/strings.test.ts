@@ -89,7 +89,7 @@ scene("the looper and the strings together", async () => {
     const orders = new Map([[100, RECORD], [850, PLAY], [900, OVERDUB]])
     const run = async () => {
       const { exports: looper } = await WebAssembly.instantiate(module)
-      if (looper.open(48000) === 0) throw new Error("no such rate")
+      if (looper.open(48000, 0n) === 0) throw new Error("no such rate")
       const samples = new Float32Array(looper.memory.buffer, looper.samples(), 128)
       const message = new Uint8Array(looper.memory.buffer, looper.message(), 13)
       const [times, loud] = [[], []]

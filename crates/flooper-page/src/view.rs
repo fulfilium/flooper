@@ -225,8 +225,11 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
         )),
     };
     let fold = |looped, clicks| {
-        Disclosure::new("Do layers sound late?", model.late, "late")
-            .drawn("", Msg::Late, || late(sounding, looped, clicks))
+        Disclosure::new("Do layers sound late?", model.late, "late").drawn(
+            "late",
+            Msg::Late,
+            || vec![late(sounding, looped, clicks)],
+        )
     };
     let fold = match phase {
         Phase::Stopped(looped) => Some(fold(looped, clicks(sounding))),
@@ -332,7 +335,7 @@ fn unplugged(phase: Phase, place: Place) -> [&'static str; 2] {
 
 /// The measurement of the device.
 fn clicks(sounding: &Sounding) -> Vec<Page> {
-    let clicks = || button("Play five clicks", Go::Act(Msg::Click));
+    let clicks = || view! { Div "place" [button("Play five clicks", Go::Act(Msg::Click))] };
     let (words, again) = match sounding.clicks {
         Clicks::NotPlayed => (
             "Sound takes a moment to go out and come back in. The page can measure it: hold the microphone close to the speaker or the headphones, and turn the sound up.".to_owned(),
@@ -380,7 +383,7 @@ fn moves(rate: Rate, late: Late) -> Vec<Page> {
 }
 
 /// How the device is set, and what the audio thread said at the last press.
-fn late(sounding: &Sounding, looped: Loop, clicks: Vec<Page>) -> Vec<Page> {
+fn late(sounding: &Sounding, looped: Loop, clicks: Vec<Page>) -> Page {
     let rate = sounding.session.rate();
     let moves = match (looped.last, looped.source) {
         (Last::Layer, Source::Microphone(late)) => moves(rate, late),
@@ -419,12 +422,8 @@ fn late(sounding: &Sounding, looped: Loop, clicks: Vec<Page>) -> Vec<Page> {
         .into_iter()
         .map(|line| para("measure", line.as_str()))
         .collect();
-    moves
-        .into_iter()
-        .chain(clicks)
-        .chain(memory.map(|words| para("words", words)))
-        .chain([view! { Div [lines] }])
-        .collect()
+    let memory = memory.map(|words| para("words", words));
+    view! { Div "answers" [moves, clicks, memory, view! { Div [lines] }] }
 }
 
 fn seconds(rate: Rate, late: Late) -> String {

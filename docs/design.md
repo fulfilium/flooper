@@ -80,7 +80,7 @@ in one place, below.
 | `Queue<Press, 64>` carries no time | "The same presses" is not yet a value. `Sound` stamps a press with the tick at which it takes it out, so the output depends on when a message arrived, and therefore on the driver. The trial gave each press at the same block on both sides. The entry must hold the sample: `Queue<(Sample, Press)>`. |
 | `Write<A, K>` and `Read<B, K>` share an `Arc` | The two ends of a buffer must be in one memory. The page and the worklet are two instances of a module with a memory each. Shared memory would need two response headers that `serve.mjs` does not send, and a standard library built with atomics: the linker refuses the stable one ("`--shared-memory` is disallowed by std"). |
 | `Deadlines::timed` calls `Instant::now` | It is the driver's own code, and that call panics in a browser. The worklet has no `performance` either, so a block cannot time itself there. The browser counts for us, in `AudioContext.playbackStats`, where it exists. |
-| `scene::Time` names no clock | A frame's time and the audio clock's time are one type. The Linux window mixed them: it sampled a reading stamped from the start of the sound with a time counted from the start of the window. |
+| `scene::Time` named no clock, until Prosopon #163 | A frame's time and the audio clock's time were one type. The Linux window mixed them: it sampled a reading stamped from the start of the sound with a time counted from the start of the window. |
 | `Item` is a rectangle, a layer or a group | The canvas fits as one more `Canvas`. A ring did not: a bar at an angle was a `Group`, which is a box on the heap for each bar and each frame. "The window", below, gives a fill a place of its own. |
 | `hear` adds the microphone to the output | On a phone's speaker this howls. In the browser the output is the loop, and the strings that the looper makes itself. This is the one change of meaning in `sound.rs`, and a person hears their own guitar without us. |
 
@@ -121,9 +121,9 @@ the ring: a behaviour, sampled at each frame  ◀── Latest ── a reading,
    move the map, when a person puts on wireless headphones for example. The map never goes back: a later moment never gets an
    earlier sample. If it did, a "Stop" could stand before its "Record". And no sample is heard before it is made: when a phone
    holds the sound, the page's clock goes on, and a map without this bound puts the next press that much in the future. The
-   samples are the looper's own: its sample 0 is the first that it made, and the browser's clock runs for some 40 ms before
+   samples are the looper's own: its sample 0 is the browser's at the moment when the worklet made it, and the browser's clock runs for some 40 ms before
    that. The worklet says at which of the browser's samples it began, and the map takes that off. Chromium may leave out
-   some blocks just after, and its clock goes on. The looper makes those blocks for nobody, with a silent microphone, so its samples stay the browser's. Where a browser gives no
+   some blocks just after, and its clock goes on. The worklet says the browser's sample before each block too, and `Runner::catch_up` makes the blocks between for nobody, with a silent microphone, so the looper's samples stay the browser's. Where a browser gives no
    `getOutputTimestamp`, the sample is the context's `currentTime` less its `outputLatency`, asked at the moment of the press.
 
 **The one general piece is a buffer across a port.** `clocked` has the buffers and a browser has message ports. A port keeps

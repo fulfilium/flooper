@@ -49,6 +49,7 @@ body { margin: 0; }
   border-radius: 50%;
   background: var(--inside);
   color: var(--on);
+  --focus: var(--act);
 }
 [data-look="recording"] .disc { --inside: var(--keep); --edge: var(--keep); --on: var(--on-keep); }
 [data-look="adding"] .disc { --inside: var(--add); --edge: var(--add); --on: var(--on-add); }
@@ -60,19 +61,22 @@ body { margin: 0; }
 .word { margin: calc(10 * var(--u)) 0 0; font-size: calc(38 * var(--u)); line-height: 1.15; }
 
 /* The button is the whole disc, and its words are a line in it. */
-.disc .button {
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
+.presses {
+  --tap: 0px;
+  --s-with: 0px;
+  --fill: transparent;
+  --act: var(--on);
+}
+/* The look has no property for the size of a button's words, or for a press that is larger than its button:
+   docs/what-was-missing.md, 42. */
+.disc .prosopon-button {
   font: var(--t-control);
   font-size: calc(20 * var(--u));
   line-height: 1.6;
+  &::after { content: ""; position: absolute; inset: calc(-5 * var(--u)); border-radius: 50%; }
+  &:focus-visible { outline: none; }
+  &:focus-visible::after { outline: 3px solid var(--focus); outline-offset: 2px; }
 }
-.disc .button::after { content: ""; position: absolute; inset: calc(-5 * var(--u)); border-radius: 50%; }
-.disc .button:focus-visible { outline: none; }
-.disc .button:focus-visible::after { outline: 3px solid var(--act); outline-offset: 2px; }
 
 /* What a press does, as a shape. */
 .sign { width: calc(48 * var(--u)); height: calc(48 * var(--u)); background: currentColor; }
@@ -91,24 +95,24 @@ body { margin: 0; }
 .places { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-apart); width: min(100%, 22rem); height: 60px; margin-top: var(--s-with); }
 .place { display: grid; }
 .moves { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-apart); width: 100%; min-height: 48px; }
-.place .button, .corner .button, .fold-body .button {
-  border: 2px solid var(--edge);
-  border-radius: var(--r-round);
-  background: none;
-  color: var(--ink);
-  font: var(--t-strong);
-  padding: 0 var(--s-apart);
+.place, .corner {
+  --r-control: var(--r-round);
+  --fill: transparent;
+  --act: var(--ink);
+  --s-with: var(--s-apart);
 }
+/* The look has no property for the edge of a button: docs/what-was-missing.md, 43. */
+.place .prosopon-button, .corner .prosopon-button { border: 2px solid var(--edge); }
 
 /* A finger that plays does not scroll, zoom or select. */
 .places, .disc { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 
-.trouble, .say, .disclosure { width: min(100%, 22rem); margin-top: var(--s-apart); box-sizing: border-box; font-size: 17px; }
+.trouble, .say, .late { width: min(100%, 22rem); margin-top: var(--s-apart); box-sizing: border-box; font-size: 17px; }
 .trouble:empty { display: none; }
 .trouble { padding: var(--s-with) var(--s-apart); border: 2px solid var(--ink); border-radius: var(--r-control); }
 .trouble strong { display: block; }
 .looper .say { margin-top: var(--s-apart); text-align: center; font-size: 18px; }
-.fold-body { display: grid; justify-items: start; gap: var(--s-apart); }
+.answers { display: grid; justify-items: start; gap: var(--s-apart); }
 .measure { color: var(--note); font: var(--t-note); }
 
 .looper .foot { margin-top: auto; padding-top: var(--s-apart); max-width: 24rem; color: var(--note); font: var(--t-note); text-align: center; }
