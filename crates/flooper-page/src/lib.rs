@@ -157,6 +157,11 @@ mod script {
             Copy(self.0.copy.clone())
         }
 
+        /// The greatest whole head with its pieces, as JSON.
+        pub fn root(&self) -> Option<String> {
+            serde_json::to_string(self.0.root.as_ref()?).ok()
+        }
+
         pub fn held(self) -> Option<Held> {
             self.0.held.map(Held)
         }

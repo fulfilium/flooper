@@ -2,7 +2,8 @@
 // device has the loop as it was or as it is, and never a part. `crates/flooper-page/src/kept.rs` says what a root is.
 
 import device from "../prosopon/device"
-import type { Name, Named } from "../wire/generated/prosopon"
+import type { Name, Named, Root } from "../wire/generated/prosopon"
+import carry from "./carry"
 import { type Held, found } from "./flooper.js"
 
 export namespace keeping {
@@ -22,8 +23,10 @@ export namespace keeping {
 
   /** `elsewhere` is told when another tab has kept a loop of its own. */
   export const open = async (elsewhere: () => void): Promise<T> => {
+    // Read first: a tab that carries at the same time has then kept the root before it emptied them.
+    const old = await carry.old()
     const set = await device.open("flooper")
-    const last = found(JSON.stringify(set.held.type === "Barred" ? [] : set.held.things))
+    const last = found(JSON.stringify([...(set.held.type === "Barred" ? [] : set.held.things), ...old.things]))
     // What the next keep replaces, and what this page has seen or brought.
     let roots = JSON.parse(last.roots()!) as Name[]
     const ours = new Set(roots)
@@ -31,8 +34,7 @@ export namespace keeping {
     let copy = last.copy()
     let begun: number | undefined = 0
 
-    const replace = async (head: string, rests: readonly (Named | Name)[]) => {
-      const thing = JSON.parse(head) as Named
+    const replace = async (thing: Named, rests: readonly (Named | Name)[]) => {
       ours.add(thing.name)
       const came = await set.keep([{ thing, rests }], "Person", roots)
       if (came === "Kept") roots = [thing.name]
@@ -51,7 +53,7 @@ export namespace keeping {
     const move = async (loop: Loop, piece: Piece): Promise<Came> => {
       const events = [...loop.events]
       if (begun === loop.begun) {
-        const came = await replace(copy.head(events)!, JSON.parse(copy.pieces()!) as Name[])
+        const came = await replace(JSON.parse(copy.head(events)!) as Named, JSON.parse(copy.pieces()!) as Name[])
         if (came !== "Lacks") return came
       }
       const next = copy.next()
@@ -61,19 +63,31 @@ export namespace keeping {
         if (samples === null) return "Gone"
         rests.push(JSON.parse(next.piece(samples)!) as Named)
       }
-      const came = await replace(next.head(events)!, rests)
+      const came = await replace(JSON.parse(next.head(events)!) as Named, rests)
       if (came === "Kept") [copy, begun] = [next, loop.begun]
       // Everything was brought, so nothing lacks.
       return came as Came
     }
 
-    // What was cleared is forgotten here and at no other time, for a page that is open can still put it back.
+    const root = last.root()
     const held = last.held()
-    if (held === undefined) await set.keep([], "Person", roots)
+    // The page does not wait for this. A loop of the old sets becomes a root before they are emptied, and a page that ends
+    // on the way does it all again at the next opening. What was cleared is forgotten here and at no other time, for a page
+    // that is open can still put it back.
+    const carried = async (): Promise<void> => {
+      if (old.things.length > 0) {
+        if (root !== undefined) {
+          const { thing, rests } = JSON.parse(root) as Root
+          if ((await replace(thing, rests)) !== "Kept") return
+        }
+        await old.forget()
+      }
+      if (held === undefined) await set.keep([], "Person", roots)
+    }
 
     let wanted: Loop | undefined
     // What is being done, one after the other.
-    let done: Promise<unknown> = Promise.resolve()
+    let done: Promise<unknown> = carried()
     return {
       held,
       keep: (loop, piece) => {

@@ -61,6 +61,8 @@ export class Found {
   roots(): string | undefined
   /** What the next loop to keep comes after. */
   copy(): Copy
+  /** The head that holds, with its pieces, as JSON. */
+  root(): string | undefined
   /** Gives the loop, once; nothing when there is none, or when it was cleared. */
   held(): Held | undefined
 }
