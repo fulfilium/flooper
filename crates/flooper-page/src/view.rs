@@ -4,13 +4,13 @@
 //! Every part stands in every state, so nothing moves under a finger. The disc and "Stop" act when the finger comes
 //! down, and the rest when it leaves.
 
-use components::{Disclosure, Go, Shows, Tone, button};
+use components::{Disclosure, Go, Shows, Tone, button, heard_news, seen_only};
 use flooper::face::{Act, Face, Look, PRIVATE, Sign};
 use flooper::log::{Last, Late, Loop, Phase, Rate, Source};
-use viewtree::Attr::{Data, Role};
+use viewtree::Attr::{Class, Data, Role};
 use viewtree::Shortcut::{Enter, Space};
-use viewtree::node::{Handler, foreign};
-use viewtree::{Node, When, view};
+use viewtree::node::{Handler, el, foreign};
+use viewtree::{Node, Tag, When, view};
 
 use crate::app::{
     Browser, Clicks, Lack, Memory, Model, Msg, Place, Quiet, Sounding, Stage, Trouble,
@@ -194,7 +194,7 @@ fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
         view! { Div "corner" [around.corner] },
         view! { Div "face" [
             view! { Div "ring" [ring] },
-            view! { H1 "heard" {Role => "status"} [word] },
+            heard_news(word),
             view! { Div "press" [disc] },
         ] },
         view! { Div "places" [view! { Div "place" [around.layer] }, view! { Div "place" [around.stop] }] },
@@ -205,11 +205,11 @@ fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
     ] }
 }
 
-/// The disc: all of it is the button, where it is one. The status beside it says the word, so here the style draws it.
-fn picture<M>(sign: &str, word: &str, words: Option<&str>) -> viewtree::Node<M> {
+/// The disc: all of it is the button, where it is one. The line of news beside it says the word, so here it is only seen.
+fn picture<M: 'static>(sign: &str, word: &str, words: Option<&str>) -> viewtree::Node<M> {
     view! { Span "disc" [
         view! { Span "sign" {Data("sign") => sign} },
-        view! { Span "word" {Data("word") => word} },
+        seen_only(el(Tag::Span).set(Class, "word").child(word)),
         view! { Span "presses" [words] },
     ] }
 }
