@@ -341,7 +341,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
   Chromium. 2px from the disc's black edge, it reads as a second edge.
 - **Did:** one rule, `.press :focus-visible`, draws it 3px wide in `--act`.
 - **Would serve:** the ring of a button in `--act`, as a field's is, or a property for its colour.
-- **Served** by Prosopon #184: one rule of `components.css` draws the keyboard's ring in `--act` on every part. It is 2px wide, where ours was 3px, and
+- **Served** by Prosopon #184: one rule of `components.css` draws the keyboard's ring in `--act`, on a drawn button too. It is 2px wide, where ours was 3px, and
   the looper's rule is gone.
 
 ## What cost a look into the source
