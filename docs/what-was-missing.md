@@ -279,6 +279,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
   compiles an outside page against the framework's types alone.
 - **Did:** wrote `Own`, `Microphone`, `News` and `From` in `flooper.d.ts`. A case that Rust has and the script's type lacks is found when it runs.
 - **Would serve:** `wasmOf` writing the types that the crate exports with `ts-rs` beside its module, so that `tsc` holds the script to them.
+  With it, `#[derive(Asks)]`: `Own::map` in `app.rs` is some 40 lines that name each case and field again, to change the asks.
 
 ## What cost a look into the source
 
