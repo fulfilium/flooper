@@ -445,7 +445,7 @@ The Linux window shows the page's picture. This part was written before its code
 **What it means.** A looper is seen as two functions, and neither knows its host.
 
 ```text
-face  : Phase → Face                  the word, the sign, the look, and what stands in each of the four places to press
+face  : (Phase, Instrument) → Face    the word, the sign, the look, and what stands in each of the four places to press
 ring  : (decisions, readings) → bars and a hand, at a sample
 page   = HTML   ∘ (face, ring)        window = Scene ∘ (face, ring)
 press  = face(phase) at a place       so one place gives one press in both
@@ -453,7 +453,7 @@ press  = face(phase) at a place       so one place gives one press in both
 
 **The types**, all in `crates/flooper`, which knows no browser and no window:
 
-- `Face { look: Look, sign: Sign, word, say: Option<…>, disc: Act, corner, layer, stop: Option<Act> }` and `Act { words, press }`. `Face::of(phase)` is the one match
+- `Face { look: Look, sign: Sign, word, say: Option<…>, disc: Act, choice: Option<Instrument>, corner, layer, stop: Option<Act> }` and `Act { words, press }`. `Face::of(phase, plays)` is the one match
   on the phase that says the state and what a press does. The places are fields, so a place cannot be given twice; `None` is a place with nothing in it, which the page draws too.
 - `Spot::{Disc, Corner, Layer, Stop}` names a place, and `Face::at(spot)` is what stands there. A finger, the mouse and a key all name a spot.
 - `Fault::{HeldUp, Behind, Gap, Leaks}`: what can go wrong with the sound on any host, with its words. What only a browser can say stays in the page.
@@ -469,7 +469,7 @@ press  = face(phase) at a place       so one place gives one press in both
 | The fold "Do layers sound late?" | It is a function of the phase and of measurements that the window does not make. It stays in the page. |
 | Where a thing stands, and its shape | The page says it in CSS, the window in points and Typst. The words and the ring are one, and the colours and the signs' outlines are written twice. |
 
-**How the window draws.** What stands still is typeset: the dotted line, the disc with its sign and words, the three buttons, the lines under them and the foot, seven places. A layer
+**How the window draws.** What stands still is typeset: the dotted line, the disc with its sign and words, the three buttons, the choice, the lines under it and the foot, eight places. A layer
 is named by what it says, the theme and the width of the window in pixels, so a night or another screen is a new name and nothing is marked dirty. Typst runs on a thread of its own, which
 a frame wakes and never waits for. The bars and the hand are fills at an angle. The canvas writes the pixels of the window itself and has no path, no mask and no
 second buffer, so a frame allocates nothing.
@@ -489,21 +489,20 @@ Law: a key and a pointer on one spot are one press. By construction: a press com
 
 ### What the person sees in the window
 
-The window is the page at 390 by 680 points, without what is the browser's. At the left of each picture is the page at that size, and at the right the window. The loop and the
-moment are not the same, so the bars and the hand differ.
+The window is the page at 390 by 680 points, without what is the browser's. The ring and the buttons stand 20 points higher than there, which makes room for the choice and one thing under it. The states of the strings are in [`instrument.md`](instrument.md).
 
 | | By day | By night |
 |---|---|---|
-| **First open** | <img src="window/day-first-open.png" width="360"> | <img src="window/night-first-open.png" width="360"> |
-| **Recording** | <img src="window/day-recording.png" width="360"> | <img src="window/night-recording.png" width="360"> |
-| **Playing** | <img src="window/day-playing.png" width="360"> | <img src="window/night-playing.png" width="360"> |
-| **Adding** | <img src="window/day-adding.png" width="360"> | <img src="window/night-adding.png" width="360"> |
-| **Playing, with a layer** | <img src="window/day-playing-with-a-layer.png" width="360"> | <img src="window/night-playing-with-a-layer.png" width="360"> |
-| **The layer is undone** | <img src="window/day-layer-undone.png" width="360"> | <img src="window/night-layer-undone.png" width="360"> |
-| **Stopped** | <img src="window/day-stopped.png" width="360"> | <img src="window/night-stopped.png" width="360"> |
-| **Cleared** | <img src="window/day-cleared.png" width="360"> | <img src="window/night-cleared.png" width="360"> |
-| **The sound takes no more presses**, the window alone | <img src="window/day-held-up.png" width="180"> | <img src="window/night-held-up.png" width="180"> |
-| **A deadline was missed**, the window alone | <img src="window/day-missed.png" width="180"> | <img src="window/night-missed.png" width="180"> |
+| **First open** | <img src="window/day-first-open.png" width="180"> | <img src="window/night-first-open.png" width="180"> |
+| **Recording** | <img src="window/day-recording.png" width="180"> | <img src="window/night-recording.png" width="180"> |
+| **Playing** | <img src="window/day-playing.png" width="180"> | <img src="window/night-playing.png" width="180"> |
+| **Adding** | <img src="window/day-adding.png" width="180"> | <img src="window/night-adding.png" width="180"> |
+| **Playing, with a layer** | <img src="window/day-playing-with-a-layer.png" width="180"> | <img src="window/night-playing-with-a-layer.png" width="180"> |
+| **The layer is undone** | <img src="window/day-layer-undone.png" width="180"> | <img src="window/night-layer-undone.png" width="180"> |
+| **Stopped** | <img src="window/day-stopped.png" width="180"> | <img src="window/night-stopped.png" width="180"> |
+| **Cleared** | <img src="window/day-cleared.png" width="180"> | <img src="window/night-cleared.png" width="180"> |
+| **The sound takes no more presses** | <img src="window/day-held-up.png" width="180"> | <img src="window/night-held-up.png" width="180"> |
+| **A deadline was missed** | <img src="window/day-missed.png" width="180"> | <img src="window/night-missed.png" width="180"> |
 
 | State | What the person sees |
 |---|---|
@@ -518,7 +517,7 @@ moment are not the same, so the bars and the hand differ.
 | Undone | "Undo" and "Put it back", where the page has them. |
 | At night | The dark colours, when the desktop says so, also while the window is open. |
 
-Keys: the space bar and Enter press the disc, as on the page. `S` presses "Stop", `U` the place at the left and `C` the corner. A key presses what stands in its place, and nothing where nothing stands. Escape quits.
+Keys: the space bar and Enter press the disc, as on the page. `S` presses "Stop", `U` the place at the left and `C` the corner. The arrows to the left and to the right choose what is played. A key presses what stands in its place, and nothing where nothing stands. Escape quits.
 
 **Two simplicities.** *Behaviour:* one large button in the place of four, and one meaning for a press, wherever it is made. "Record" can no longer throw away a loop that plays. *Code:* one match with words
 where there were three. More code in one place: the canvas draws a round corner at an angle by itself, where it called a library that allocates.

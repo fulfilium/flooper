@@ -38,9 +38,9 @@ Only the last layer can be undone. It is tried in Chromium 154 only.
 nix run .#linux
 ```
 
-opens a window with the page's picture, and a press in it does what the same press does on the page. It has no strings yet. It is dark when the desktop is.
-The space bar and Enter press the disc, `S` presses "Stop", `U` the button at the left and `C` the one in the corner; escape quits. A loop
-is at most a minute long, and is gone when the window closes. The window does not know how late your sound card is, so a layer comes round late by as much. The program takes the default sound card, which must give 32-bit floats at 48 kHz in and out. When it closes, it prints how many decisions its log has and the blocks that missed their deadline.
+opens a window with the page's picture, and a press in it does what the same press does on the page. Choose "Strings" to play them from the MIDI keyboards that are plugged in, or will be; the window has no keys of its own. It is dark when the desktop is.
+The space bar and Enter press the disc, `S` presses "Stop", `U` the button at the left and `C` the one in the corner, and the arrows to the left and to the right choose what you play; escape quits. A loop
+is at most a minute long, and is gone when the window closes. The window does not know how late your sound card is, so a layer comes round late by as much. The program takes the default sound card, which must give 32-bit floats at 48 kHz. Without a microphone there it plays the strings alone. When it closes, it prints how many decisions its log has and the blocks that missed their deadline.
 
 ## Measure it
 
@@ -58,7 +58,7 @@ nix develop --command cargo run --release -p flooper-linux --example measure 60
 ```
 
 runs a minute of play on the Linux program's driver, with no sound card, and prints the blocks that missed their deadline, the delay from a
-press to its sound, how long the frames took, and what the audio blocks allocated. `-p flooper --example log_cost` prints what the log costs.
+press to its sound, how long the frames took, and what the audio blocks allocated. Then it says how long a block takes while a layer is recorded over a full tape, of the microphone and of all 88 strings. `-p flooper --example log_cost` prints what the log costs.
 
 ```
 nix develop --command cargo run --release -p flooper --example wav target/strings
@@ -80,7 +80,7 @@ the scenes in a browser.
 FLOOPER_SHOTS="$PWD/pictures" nix develop --command cargo test -p flooper-linux each_state
 ```
 
-draws ten states of the Linux window into `pictures`, without a display, by day and by night. `FLOOPER_WIDE=780` draws them for a screen with two pixels for
+draws twenty states of the Linux window into `pictures`, without a display, by day and by night. `FLOOPER_WIDE=780` draws them for a screen with two pixels for
 a point.
 
 ## What it does not do, and will not
@@ -94,16 +94,16 @@ No metronome, no effects, no several tracks, no tempo, no sharing, no export and
 | `crates/flooper` | The log of what the player decided, the audio thread's machines, the ring, and what the looper says and offers in each state. No driver is in it. |
 | `crates/flooper-page` | The page's program: what stands, what it does with the browser, and the looper's picture as HTML. |
 | `crates/flooper-worklet` | The looper as the module of the browser's audio thread. |
-| `crates/strings` | Struck strings, computed: events in, two channels of samples out. An example plays them from a keyboard. The looper's audio thread plays them and records them. |
+| `crates/strings` | Struck strings, computed: events in, two channels of samples out. The looper's audio thread plays them and records them. |
 | `crates/mpe` | What the hands on a MIDI keyboard do, with MPE: bytes in, events out. |
 | `web/page` | The page's script: the microphone, the audio clock and the worklet, the hands on its keys and on MIDI keyboards, and what the device keeps. |
 | `web/e2e` | The scenes that a browser plays; `scripts/scene.sh` runs them. |
-| `crates/flooper-linux` | The Linux program: the window, which shows the page's picture, and the sound card. |
+| `crates/flooper-linux` | The Linux program: the window, which shows the page's picture, the sound card and the MIDI keyboards. |
 | `nix run .#check` | Runs what CI runs. |
 | [`docs/design.md`](docs/design.md) | What a looper means, and what a person sees. |
 | [`docs/strings.md`](docs/strings.md) | What the strings mean, why they are a bank of modes, and what was measured. |
 | [`docs/keyboards.md`](docs/keyboards.md) | How a MIDI keyboard plays the strings, in the browser and on Linux. |
-| [`docs/instrument.md`](docs/instrument.md) | How the strings get into the loop, and what a person will see of them. |
+| [`docs/instrument.md`](docs/instrument.md) | How the strings get into the loop, and what a person sees of them, on the page and in the Linux window. |
 | [`docs/what-was-missing.md`](docs/what-was-missing.md) | What the two libraries did not serve. |
 
 It is the third application on [Prosopon](https://github.com/fulfilium/prosopon), the page framework, and the

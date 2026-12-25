@@ -3,10 +3,10 @@
 This is the list of places where writing this looper needed a guess, a look into a library's source, a piece written by hand that looks general, or a
 way around something. It was kept from the first hour, and is now in the order of cost: first what a person would have heard, then what had to be
 written, then what had to be looked up. A number is the name of an entry and not its place, because the libraries' own pull requests name them.
-The entries 31 to 39 came later, with the picture of the Linux window, and 44 to 46 with the strings on the page. They stand together near the end.
+The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, and 47 with those in the window. They stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Twenty-nine of the 46 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Twenty-nine of the 47 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -492,6 +492,13 @@ A few lines each, once it was known.
 - **Looked:** `winit`. `Window::theme` answers what the program itself chose, on Wayland, and nothing on X11.
 - **Did:** `light.rs` asks the settings portal over D-Bus and listens for changes. A desktop without a portal is taken as light, which is a guess.
 - **Would serve:** nothing in the two libraries. It is a hint for the next window.
+
+### 47. What is typeset has to be `Copy`
+
+- **Wanted:** the name of a keyboard in the window, which the program learns while it runs.
+- **Looked:** `scene::Typeset`: `type Content: Copy + Hash + Send`. A `String` or an `Arc<str>` is not `Copy`. All other words of the window are written in the program.
+- **Did:** `Midi::of` leaks the sentence, some tens of bytes each time that a keyboard comes or goes.
+- **Would serve:** `Clone` in the place of `Copy`. The memo knows a layer by the hash of its content, and an `Arc<str>` clones without a piece of the heap, so a frame still allocates nothing.
 
 ## The keys that play the strings
 

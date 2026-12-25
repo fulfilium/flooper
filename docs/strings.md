@@ -229,7 +229,7 @@ The volume belongs to the place where the instrument meets the loudspeaker, and 
 Above full it turns both ears down together, at once and by as much as it takes, and comes back by 10 dB in a second. So nothing clips but the top of the first wave that is too loud. *Laws* (`cargo test -p flooper loud`): nothing that comes out is above 1, and what has room is multiplied and nothing else.
 It does not look ahead: that would take away the last cut, and cost the player a delay on every note.
 
-The example that writes the files, `cargo run --release -p flooper --example wav`, and the one that plays from a keyboard go through it with the same factor. The factor is a guess until somebody has played: nobody has listened to it yet.
+The example that writes the files, `cargo run --release -p flooper --example wav`, goes through it with the same factor. The factor is a guess until somebody has played: nobody has listened to it yet.
 
 ## What the person sees
 

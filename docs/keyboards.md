@@ -1,11 +1,7 @@
 # The keyboards
 
 How a MIDI keyboard plays the strings of [`strings.md`](strings.md): what its bytes mean, where they are read, and at which sample they act.
-The page asks for them when a person presses "Use a MIDI keyboard". The Linux window does not play one yet. An example plays the strings from the keyboards of a Linux machine:
-
-```
-nix develop --command cargo run --release -p flooper-linux --example strings
-```
+The page asks for them when a person presses "Use a MIDI keyboard". The Linux program hears those that are plugged in, or will be, for as long as "Strings" is chosen in its window.
 
 ## What it means
 
@@ -16,7 +12,7 @@ A keyboard is a function from time to what sixteen hands do: each hand bends, pr
   what changed. *Law:* whoever keeps the last thing told knows the state (`what_was_told_is_what_is`).
 - `flooper::keyboard::Keyboards` is what a driver holds: up to four ports, each with a parser of its own and the number of its line.
 - `flooper::keyboard::Hands` has an `Mpe` for each line, and says their events in the words of a string.
-- `flooper::keyboard::Played` is the machine on the audio clock: a queue of what the lines say, each with its sample, then `Hands`, then the strings.
+- `flooper::keyboard::Played` is the machine on the audio clock: a queue of what the lines say, each with its sample, then `Hands`, then the strings. Its input is what the person plays: while that is the microphone, what the lines say is nothing, and where it begins to be, all hands let go. *Law:* the strings are those of a person who never chose the microphone, whose keyboards said only what they said meanwhile, and let go at each end (`the_hands_are_heard_with_the_strings_alone`).
 - `flooper::loud::Loud` stands between the strings and the loudspeaker (see `strings.md`).
 
 **What crosses to the audio thread is the message** with the number of its keyboard, that the keyboard leaves, or that all hands leave it, and not the events. One message to a manager changes sixteen hands. And it crosses the browser's port in four bytes, by the kit's `Crosses`.
@@ -52,13 +48,13 @@ It has to stand in its configuration "mpe" with the two assignments as they are 
 sees its name, so its channel pressure bows every note that is held.
 
 **Several keyboards** play at once, up to four, each with sixteen fingers of its own. Two on the same channels share nothing but the strings: a key is held while any finger holds it. All zones share the one pedal, where the deepest counts, and the one lever, where they add: there is one instrument.
-A fifth keyboard is not heard, and the example says so.
+A fifth keyboard is not heard until one of the four goes, and the words say that no more can play. On the page its own keys are one of the four.
 
 **A keyboard that is gone** may have held a note, and may have set its zones and its bends. Its line leaves: its fingers let go, and all that it set is forgotten. The others play on. The same is said when its port is parted from ours, and of all keyboards when the sequencer had to drop events; then the ports are listed again.
 
 **The sample.** What is said is stamped when it arrives, and acts one block after its moment, wherever in the block the moment was. So what is played evenly sounds evenly while the blocks come evenly, and the cost is one block of delay, 5.3 ms at 256 samples. What comes later than its sample acts at once. When the card
 stands still, a key that is struck meanwhile sounds in the second block after it at the latest.
-On Linux `Beat` is that map. In the browser a message acts at the first sample that is made after it has arrived ([`instrument.md`](instrument.md)).
+On Linux `Beat` is that map. The card's callback says it for each block, on a clock that has a tick for a block. In the browser a message acts at the first sample that is made after it has arrived ([`instrument.md`](instrument.md)).
 
 **ALSA's sequencer and not its raw ports:** several programs can listen to one keyboard, the sequencer tells of one that is plugged in, and another program can be joined to the looper with `aconnect`. Only devices are joined without being asked.
 
@@ -69,7 +65,7 @@ A finger strikes harder the nearer to the bottom of a key it lands. A slide of t
 
 On the page: [`instrument.md`](instrument.md) has each state of the question for the keyboards, and what each says.
 
-The example prints each keyboard that it finds, also one that is plugged in later, and at the end how many blocks were late. Without a sound card or a sequencer it says so and ends.
+In the window it is the same line, under the choice, by the name that ALSA gives the port. A system without a sequencer says "No way to a MIDI keyboard here."
 
 *Behaviour:* a keyboard plays when it is plugged in; there is nothing to set. *Code:* one crate without dependencies, one module in the looper, and a listener for each of the two systems.
 
@@ -78,7 +74,7 @@ The example prints each keyboard that it finds, also one that is plugged in late
 - `cargo test -p mpe`: the specification's examples, and three laws over any bytes.
 - `cargo test -p flooper keyboard`: what is played through the queue is, bit for bit, the list of its events played by `strings::Player`, for blocks of 1, 128, 77 and 700 samples, and nothing is allocated. Four keyboards on the same channels do not touch each other's hands.
 - `scripts/scene.sh hands`: fingers, letters and a MIDI keyboard on the built page, in Chromium. The touches are the browser's own, the keyboard's messages come from a port that the scene makes. No real keyboard has been tried in a browser.
-- ALSA: this machine has no sound system, so I ran the example in an emulated one (QEMU, Linux 6.18) with a USB MIDI device that Linux makes itself, named "Osmose", and an emulated sound card that writes a file. The program was running when the device was
+- ALSA: this machine has no sound system, so I ran an example that the program has replaced in an emulated one (QEMU, Linux 6.18) with a USB MIDI device that Linux makes itself, named "Osmose", and an emulated sound card that writes a file. The program was running when the device was
   plugged in, and joined it. A strike sounded at −17 dB and died away. `aconnect -d` in the middle of the note ended it: 20 dB softer after a quarter of a second, nearly 60 after half a second. Joined again by hand, it played again; controller 74 raised a string that died away from −28 to −25 dB; and when the device was taken out
   while the key was down, the sound was 45 dB softer after half a second. The emulation is too slow to say anything of late blocks: the card ran dry all the time. This was done once, by hand; CI does not do it.
 
@@ -89,9 +85,9 @@ The example prints each keyboard that it finds, also one that is plugged in late
 **`Mpe`.** *Meaning:* what the hands and the zones of a keyboard do now, as a fold over its messages. *Already there:* no. *Law:* what was told is what is. *By construction:* a channel's role is a function of two numbers, so no channel is in two zones. *What goes:* a mode without MPE.
 
 **`Keyboards`.** *Meaning:* a finite map from ports to lines, each with its parser. *Already there:* no; `clocked`'s `Pool` holds machines and not the state of a driver's thread. *Law:* a port that has no line says nothing. *By construction:* a line has one port, and the maker's choice is gone after it. *What goes:* a setting for it in the instrument, and two copies of the
-list of ports in the two drivers.
+list of ports in the two drivers. It keeps the words for each port too, for the line in the window.
 
-**`Played`.** *Meaning:* the strings after the hands, over a list of what the lines say on the clock. *Already there:* the queue and the machine are the kit's; `Sound` follows its presses in the same way. *Law:* it is `Player` on the same list. *What goes:* nothing.
+**`Played`.** *Meaning:* the strings after the hands, over a list of what the lines say on the clock. *Already there:* the queue and the machine are the kit's; `Sound` follows its presses in the same way. *Law:* it is `Player` on the same list. *What goes:* the rule in the page's script that kept the keyboards quiet.
 
 **`Beat`.** *Meaning:* the line from moments to samples, as of the last block. *Already there:* `Heard` maps a moment to the sample that is *heard* then, for a press on what sounds; this one is for what will sound, and lies one block ahead. *What goes:* nothing.
 

@@ -1,6 +1,6 @@
 # The instrument in the looper
 
-How the strings of [`strings.md`](strings.md) get into the loop, and what a person sees of them. This note was written before the code. The sound's way into the loop came first, and then the page.
+How the strings of [`strings.md`](strings.md) get into the loop, and what a person sees of them. This note was written before the code. The sound's way into the loop came first, then the page, and then the window on Linux.
 
 ## What the person sees
 
@@ -24,7 +24,7 @@ The disc, "Undo", "Stop" and "Clear" do to a layer of strings what they do to an
 
 **The choice is not there** while something is recorded, for a recording is made of one thing; while the clicks are played, for the strings would be heard among them; and while the browser asks for the microphone at the first press on the disc, which is answered first. Its room stays, so that nothing moves.
 
-**A keyboard that is plugged in while "Microphone" is chosen** does nothing. The audio thread adds the strings to what goes out whatever is chosen, so the page tells it nothing then. What a keyboard had set before, its zones and how far its bends reach, stays. What it sets meanwhile is not heard.
+**A keyboard that is plugged in while "Microphone" is chosen** does nothing. The audio thread is told what is chosen, and drops what the keyboards say then. What a keyboard had set before, its zones and how far its bends reach, stays. What it sets meanwhile is not heard.
 
 **While the browser holds the sound**, as a phone does when it is locked, all fingers let go and nothing is told. When it runs again, what is pressed from then on sounds. A key that is touched wakes it, and is not heard itself.
 
@@ -37,7 +37,7 @@ A finger that slides to a side bends its note, and one that slides up bows it. T
 
 **Which behaviour gets simpler:** the instrument works with no permission at all, and there is no volume, no mix and no "monitor" to set. **Which gets more complicated:** there is one more choice, and the page is another one when it is made.
 
-**The window on Linux** draws the page's picture of before. It does not get the choice yet: it records the microphone. The next pull request brings it there, with the keyboards that ALSA already gives.
+**The window on Linux** has the choice too, with the same words: "The window", below.
 
 ## What it means
 
@@ -66,7 +66,8 @@ A tape with two ears is 23 MB more and doubles what a device keeps. That is a ch
 - **Stored:** the field `late` of a press is the number, or `None` for the strings. Every print that a device holds still reads as what it was, and nothing is migrated.
 - `Both<T> { microphone, strings }`: the two things that can be recorded. The tape keeps the last second of both, since a decision that says which one comes late; and a reading says how loud both are, since the ring draws the one that is recorded.
 - `Sound` has the instrument in it: `Played`, then `Loud`, as they were built. It adds the strings to its output and hands both samples to the tape.
-- `Session::choose(Instrument)` says what the next recording is made of, beside `set_late`.
+- `Session::choose(Instrument)` says what the next recording is made of, beside `set_late`. `Order::Plays` tells the audio thread, by the queue of the presses, and so by the same permission.
+- `Face::of(phase, plays)` says in each state whether the choice is there, for the page and for the window.
 
 **Rates.** A browser counts at the rate of its loudspeaker: 16,000 samples a second in some headsets, and 384,000 in some cards. The strings refused all below 32,000 and above 192,000. The law that needs a bound is that the bridge gives no energy, `|u|² ≤ 2`; at 8,000 it is 0.23. So the strings take 8,000 to 768,000, and the page needs no state "no strings on this device". Two limits stay: at 8,000 the highest keys are silent, since none of their partials fits, and at 384,000 a block of the hard performance takes longer than it lasts.
 
@@ -93,7 +94,7 @@ On Linux `Beat` spends one block to make them even.
 
 ## The page
 
-- `web/page/hands.ts` hears the fingers, the letters and the MIDI keyboards, and tells the audio thread. The page's own keys are one keyboard more, so there is no second way into the instrument. It alone keeps the strings quiet while "Microphone" is chosen.
+- `web/page/hands.ts` hears the fingers, the letters and the MIDI keyboards, and tells the audio thread. The page's own keys are one keyboard more, so there is no second way into the instrument. The audio thread, and not this script, keeps the strings quiet while "Microphone" is chosen.
 - `web/page/sound.ts` opens with or without a microphone. One that is allowed later joins the sound that runs, and no loop is lost.
 - The program in `crates/flooper-page` knows what is chosen, what was answered and which octave is shown. It does not know which finger is down: a key lights in the script, at once.
 
@@ -119,3 +120,46 @@ The scene of the warning that the microphone hears the loop is in `web/e2e/play.
 | **Refused there** | <img src="page/strings-microphone-refused-beside-light.png" width="220"> | <img src="page/strings-microphone-refused-beside-dark.png" width="220"> |
 | **Allowed** | <img src="page/strings-microphone-again-light.png" width="220"> | <img src="page/strings-microphone-again-dark.png" width="220"> |
 | **In a low window, on a small phone, and on its side** | <img src="page/strings-low.png" width="180"> <img src="page/strings-small.png" width="150"> | <img src="page/strings-side.png" width="360"> |
+
+## The window
+
+The Linux window has one size, that of a phone, and all its states have one layout. The choice stands under "Undo" and "Stop", and one thing at a time under the choice: the sentence of the first visit, or which keyboards play, or a warning.
+
+| State | What the person reads |
+|---|---|
+| Opened | "Microphone" is chosen |
+| "Strings", and nothing plugged in | "Plug a MIDI keyboard in, and it plays." |
+| A keyboard, plugged in before or now | "Osmose MIDI 1 plays.", by the name that ALSA gives the port |
+| Four of them | Their names, and "No more can play at once." |
+| Recorded, added, come round, undone, stopped, cleared | As with the microphone. While something is recorded the choice is gone and its room stays, and the line of the keyboards stands |
+| Back to "Microphone" | The hands let go, and the strings die away |
+| The sound is held up | "The sound is held up, and this press was not taken." "Wait until it plays, then press again." What was chosen stays |
+| The system has no sequencer | "No way to a MIDI keyboard here." "Load the kernel’s module snd-seq, then start flooper again." |
+| No microphone answers | "No microphone answers." "Plug one in and start flooper again, or choose “Strings”." It stands while "Microphone" is chosen |
+
+Linux asks for no permission, so there is no state for one, and `Midi` of the window has no case for it.
+
+**The window has no keys to click, and no letters that play.** Letters would share the board with `S`, `U` and `C`, so one press would mean two things by what is chosen. A key to click plays one note at one strength. The window is for a person with a keyboard, and its line says the one thing to do. The arrows to the left and to the right choose, since every other thing in the window can be pressed from the board too.
+
+**What it costs.** `--example measure` records a layer of ten seconds over a loop that fills the tape, in blocks of 256 samples, which last 5,333 µs. All 88 strings are struck in the first block and ring in the pedal; then fifteen fingers bend and bow them; then the pedal comes up. On the machine of the table above, in µs for a block, each block at its best of three runs:
+
+| A layer of | middle | 99.9th | longest |
+|---|---|---|---|
+| the microphone, as before | 12 | 637 | 642 |
+| the strings | 1249 | 2196 | 3624 |
+
+The longest is the first, in which 88 hammers strike at one sample. The machine does other things too: in six single runs the longest of the strings was between 3576 and 7622 µs, and the one of 7622 would have been a gap. Nothing in a block allocates (`the_audio_thread_allocates_nothing`).
+
+| | By day | By night |
+|---|---|---|
+| **Opened** | <img src="window/day-first-open.png" width="220"> | <img src="window/night-first-open.png" width="220"> |
+| **Nothing plugged in** | <img src="window/day-strings-no-keyboard.png" width="220"> | <img src="window/night-strings-no-keyboard.png" width="220"> |
+| **With a keyboard** | <img src="window/day-strings-with-a-keyboard.png" width="220"> | <img src="window/night-strings-with-a-keyboard.png" width="220"> |
+| **Recorded into the loop** | <img src="window/day-strings-recording.png" width="220"> | <img src="window/night-strings-recording.png" width="220"> |
+| **A layer of strings on it** | <img src="window/day-strings-adding.png" width="220"> | <img src="window/night-strings-adding.png" width="220"> |
+| **It comes round** | <img src="window/day-strings-with-a-layer.png" width="220"> | <img src="window/night-strings-with-a-layer.png" width="220"> |
+| **Undone** | <img src="window/day-strings-undone.png" width="220"> | <img src="window/night-strings-undone.png" width="220"> |
+| **Four keyboards** | <img src="window/day-strings-as-many-as-can.png" width="220"> | <img src="window/night-strings-as-many-as-can.png" width="220"> |
+| **Back to "Microphone"** | <img src="window/day-strings-microphone-again.png" width="220"> | <img src="window/night-strings-microphone-again.png" width="220"> |
+| **The system has no sequencer** | <img src="window/day-strings-no-way.png" width="220"> | <img src="window/night-strings-no-way.png" width="220"> |
+| **No microphone answers** | <img src="window/day-no-microphone.png" width="220"> | <img src="window/night-no-microphone.png" width="220"> |
