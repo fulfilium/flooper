@@ -6,7 +6,7 @@ written, then what had to be looked up. A number is the name of an entry and not
 The entries 31 to 39 came later, with the picture of the Linux window, and stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Twenty-eight of the 41 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Twenty-eight of the 43 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -30,6 +30,7 @@ Of what is still open, in this order:
 1. **The types of a worklet**: 9.
 2. **The script's types of a program's own effects, written by the build**: 40.
 3. **A picture that is drawn at each frame for every person**: 41.
+4. **A button with an edge, and one whose target is larger than its box**: 42 and 43.
 
 ## What a person would have heard, or lost
 
@@ -148,6 +149,8 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 | 28 | `keys.ts`, 16 lines. | Served |
 | 26 | One function for each of eight presses. | Served |
 | 16 | A canvas that is looked for at each frame. | Served |
+| 42 | A rule that names the library's class for a button, to make its target the whole disc. | Open |
+| 43 | The same, to give the other buttons an edge. | Open |
 | 41 | Some 20 lines that keep the ring moving. | Open |
 
 ### 29. A product of many equal parts has one representation
@@ -298,6 +301,23 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
   That is right for decoration. A looper's hand is the only thing that says where the loop is, and while it records the bars are the only thing that says that it hears.
 - **Did:** `moving` in `web/page/main.ts` changes the part's props at each frame, through `host.Parts`.
 - **Would serve:** a picture that says that it is a reading, and is drawn at each frame for every person.
+
+### 42. A button's target is its own box
+
+- **Wanted:** the disc as one button: a press anywhere on it, and the keyboard's ring around it, while its words are one line inside it.
+- **Looked:** `components.css` at Prosopon #164. A button's box is its words with `--tap` and `--s-with`; no property makes the target larger.
+- **Did:** one rule names `.prosopon-button`: its `::after` covers the disc, and the ring is drawn on that (`flooper.css`). A scene looks whether
+  the rule still matches. Drawing the ring and the target on an element around the button would not press the button.
+- **Would serve:** a part for a button whose target and ring are those of an element the page draws, or a property for how far a button's target
+  reaches past its box, and its corner.
+
+### 43. A button has no edge
+
+- **Wanted:** "Stop", "Undo", "Clear" and their like as outlined pills.
+- **Looked:** `components.css`. A button has `border: 0`, and `--field-edge` is for fields.
+- **Did:** one rule names `.prosopon-button` and sets its border. The rest is the look's properties on an element of ours around it: `--r-control`,
+  `--fill`, `--act` and `--s-with`. The border on that element would not scale with a press, and the keyboard's ring would stand inside it.
+- **Would serve:** a property for the edge of a button, as `--field-edge` is for a field.
 
 ## What cost a look into the source
 

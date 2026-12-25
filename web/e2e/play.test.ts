@@ -73,10 +73,14 @@ const PLACES = `JSON.stringify([".disc", ".place", ".place + .place", ".corner"]
   return [x, y + scrollY, width, height].map(Math.round)
 }))`
 let places: string | null = null
+// Two of the looper's rules name a class of the library's. Where one matches nothing, the browser says nothing.
+const RULED = `[...document.querySelectorAll(".disc button")].every(b => getComputedStyle(b, "::after").borderRadius === "50%") &&
+  [...document.querySelectorAll(".place button, .corner button")].every(b => getComputedStyle(b).borderTopWidth === "2px")`
 const picture = async (name: string): Promise<void> => {
   const now = await page.evaluate<string>(PLACES)
   places ??= now
   assert.equal(now, places, `${name}: a part has moved`)
+  assert.ok(await page.evaluate(RULED), `${name}: a rule for a button matches nothing`)
   await page.screenshot(join(SHOTS, `${name}.png`))
 }
 
