@@ -9,7 +9,6 @@ use flooper::face::{Act, Face, Look, PRIVATE, Sign};
 use flooper::log::{Last, Late, Loop, Phase, Rate, Source};
 use viewtree::Attr::{Data, Role};
 use viewtree::Shortcut::{Enter, Space};
-use viewtree::kit::para;
 use viewtree::node::{Handler, foreign};
 use viewtree::{Node, When, view};
 
@@ -183,7 +182,7 @@ fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
     let trouble = around
         .trouble
         .map(|[what, then]| view! { P [view! { Strong [what] }, then] });
-    let say = around.say.map(|words| para("say", words));
+    let say = around.say.map(|words| view! { P "say" [words] });
     view! { Div "looper" {Role => "main", Data("look") => look} [
         view! { Div "corner" [around.corner] },
         view! { Div "face" [
@@ -198,7 +197,7 @@ fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
         view! { Div "trouble" {Role => "status"} [trouble] },
         say,
         around.fold,
-        para("foot", foot),
+        view! { P "foot" [foot] },
     ] }
 }
 
@@ -354,7 +353,7 @@ fn clicks(sounding: &Sounding) -> Vec<Page> {
             Some(clicks()),
         ),
     };
-    [para("words", words.as_str())]
+    [view! { P "words" [words.as_str()] }]
         .into_iter()
         .chain(again)
         .collect()
@@ -373,12 +372,9 @@ fn moves(rate: Rate, late: Late) -> Vec<Page> {
     let earlier = to("Earlier", late.samples() + step);
     let later = to("Later", late.samples().saturating_sub(step));
     vec![
-        para(
-            "words",
-            "Move your last layer until it is in time. Your next layers are set the same.",
-        ),
+        view! { P "words" ["Move your last layer until it is in time. Your next layers are set the same."] },
         view! { Div "moves" [view! { Div "place" [earlier] }, view! { Div "place" [later] }] },
-        para("words", format!("Set to {}.", seconds(rate, late)).as_str()),
+        view! { P "words" [format!("Set to {}.", seconds(rate, late))] },
     ]
 }
 
@@ -420,9 +416,9 @@ fn late(sounding: &Sounding, looped: Loop, clicks: Vec<Page>) -> Page {
     ];
     let lines: Vec<Page> = lines
         .into_iter()
-        .map(|line| para("measure", line.as_str()))
+        .map(|line| view! { P "measure" [line.as_str()] })
         .collect();
-    let memory = memory.map(|words| para("words", words));
+    let memory = memory.map(|words| view! { P "words" [words] });
     view! { Div "answers" [moves, clicks, memory, view! { Div [lines] }] }
 }
 
