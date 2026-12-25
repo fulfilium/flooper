@@ -1,7 +1,8 @@
 //! A minute of play with no sound card, its blocks paced as a card paces them, and the window's side on a thread of its
 //! own: keys pressed at times unrelated to the blocks, and frames painted at 60 Hz. Prints how many blocks missed their
 //! deadline, how long a press takes to reach the first block that sounds it, and how many allocations the audio blocks
-//! made.
+//! made. Then it makes the blocks of a full tape that plays while a layer is recorded, as fast as it can: of the microphone,
+//! and of the strings with all 88 ringing.
 //!
 //! `cargo run --release -p flooper-linux --example measure [seconds]`
 
@@ -12,10 +13,11 @@ use clocked::laws::{self, Counting};
 use clocked::{Periodic, Queue, Runner, Write};
 use flooper::face::{Face, Spot};
 use flooper::keyboard::Keyboards;
-use flooper::log::{Instrument, Late, Phase, Sample, Source};
-use flooper::sound::{MIC, Sound};
+use flooper::log::{Instrument, Late, Phase, Press, Pressed, Sample, Source, TAPE};
+use flooper::sound::{MIC, Order, Sound};
+use flooper::stepped::Driver;
 use flooper_linux::canvas::Screen;
-use flooper_linux::clocks::{Capture, Card, Deadlines, Frame};
+use flooper_linux::clocks::{Capture, Card, Deadlines, Frame, STRUNG};
 use flooper_linux::keyboards::Midi;
 use flooper_linux::panel::{Given, Microphone, Panel, Target, Touch};
 use flooper_linux::paper::{Light, Paper};
@@ -217,6 +219,88 @@ fn frames(mut took: Vec<Duration>) {
     );
 }
 
+/// The blocks of a layer, ten seconds long, that `plays` gives over a loop as long as the tape, and how long each took. All strings are
+/// struck as it begins and ring in the pedal. After three seconds fifteen fingers bend and bow them, each a hundred times a second and more, and after
+/// eight the pedal comes up and all dampers fall. With the microphone nobody hears it.
+fn layer(plays: Instrument) -> Vec<Duration> {
+    const BLOCKS: u16 = 1_875;
+    let mut driver = Driver::new(STRUNG, 0);
+    let (mic, mut out) = ([0.25; BLOCK], [0.0; BLOCK]);
+    let source = match plays {
+        Instrument::Microphone => Source::Microphone(Late::NONE),
+        Instrument::Strings => Source::Strings,
+    };
+    let decided = |at, press| {
+        let at = Sample(at);
+        Order::Decided(Pressed { at, press, source })
+    };
+    for order in [Order::Plays(plays), decided(0, Press::Record)] {
+        driver.send(order).expect("the queue is empty");
+    }
+    for _ in 0..=TAPE / BLOCK {
+        driver.block(&mic, &mut out);
+    }
+    let now = driver.reading().at.0 + 1;
+    driver.send(decided(now, Press::Overdub)).expect("room");
+
+    let mut keyboards = Keyboards::default();
+    keyboards.plug((), "a keyboard");
+    let mut took = Vec::new();
+    for block in 0..BLOCKS {
+        let bytes: Vec<u8> = match block {
+            0 => [0xB0, 64, 127]
+                .into_iter()
+                .chain((21..109).flat_map(|note| [0x91 + note % 15, note, 127]))
+                .collect(),
+            // The keys are up, and the pedal holds the strings.
+            10 => (21..109)
+                .flat_map(|note| [0x81 + note % 15, note, 64])
+                .collect(),
+            560..1_500 => {
+                let way = u8::try_from(block * 7 % 128).expect("below 128");
+                (0..15)
+                    .flat_map(|finger| [0xE1 + finger, way, 60 + way % 8, 0xD1 + finger, way])
+                    .collect()
+            }
+            1_500 => vec![0xB0, 64, 0],
+            _ => Vec::new(),
+        };
+        for told in keyboards.read(&(), &bytes) {
+            driver.hear(told).expect("room");
+        }
+        let before = Instant::now();
+        driver.block(&mic, &mut out);
+        took.push(before.elapsed());
+    }
+    took
+}
+
+/// Prints how long the blocks of a [`layer`] took, in three runs, and with each block at its best of them. What else the machine did is
+/// not in all three.
+fn layers(plays: Instrument) {
+    let runs = [(); 3].map(|()| layer(plays));
+    let best: Vec<Duration> = (0..runs[0].len())
+        .filter_map(|n| runs.iter().map(|run| run[n]).min())
+        .collect();
+    println!(
+        "a layer of the {} over {} s of loop:",
+        plays.name().to_lowercase(),
+        TAPE / Card::RATE as usize
+    );
+    let runs = runs.iter().map(|run| ("one run", run));
+    for (name, took) in runs.chain([("each block at its best of the three", &best)]) {
+        let mut sorted: Vec<(Duration, usize)> = took.iter().copied().zip(0..).collect();
+        sorted.sort_unstable();
+        let (worst, block) = sorted[sorted.len() - 1];
+        println!(
+            "  {name}: {} µs in the middle, {} µs for 999 of 1000, {} µs the longest, which was block {block}",
+            sorted[sorted.len() / 2].0.as_micros(),
+            sorted[(sorted.len() - 1) * 999 / 1_000].0.as_micros(),
+            worst.as_micros(),
+        );
+    }
+}
+
 /// How long the disc takes to be typeset, for the first of all parts and for one after it.
 fn typeset(mut typst: Typst) {
     let mut took = |phase| {
@@ -268,4 +352,7 @@ fn main() {
         frames(took);
         delays(&pressed, &sounded);
     });
+    for plays in Instrument::ALL {
+        layers(plays);
+    }
 }
