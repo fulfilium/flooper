@@ -29,8 +29,12 @@ Three things that one would want do not hold.
    `f` is a function of the list of what was told, and not of the set. "Record" at 1,000, "Stop" at 7,000 and "Play" at 10,000 make a loop of 6,000 samples that plays. When "Play" is told of before "Stop", the loop has
    9,000 and stands still. When "Play" at 9,000 is told of before "Record" at 1,000, "Play" means nothing and is not logged, and the recording does not end. The audio thread agrees with the log in each case, which the first law
    checks with presses that change places. The window cannot do this: one thread makes the samples of its presses, and they never go back
-   (`what_is_heard_never_goes_back`). The page can. "Undo", "Clear" and "Put it back" act when the finger leaves, with the moment at which it came down (`When::Release` in `view.rs`). Who holds "Undo", presses
-   the disc with another finger to add a layer, and then lets go, made the "Undo" first and it is told of second. It then means nothing, because a layer is being added. I read this in the code and did not play it in a browser.
+   (`what_is_heard_never_goes_back`). The page can, in two ways.
+   - **A button that acts when the finger leaves says when it came down.** "Undo", "Clear", "Put it back", "Earlier" and "Later" are `When::Release` in `view.rs`. Who holds "Undo", presses the disc with another finger to add a
+     layer, and then lets go, made the "Undo" second and it says that it was first. The moment is wrong here, and not the order: a finger that slides off takes the press back, so the person decides when the finger
+     leaves. The page should say that moment. Then the "Undo" stands after the layer began and means nothing, as it does today, and nothing is out of order. I read this in the code and did not play it in a browser.
+   - **Two devices have two delays.** A key and a finger each reach the browser by a way of their own, and the page hears them in the order in which they arrive. A key that went down some milliseconds before a finger can be
+     told of after it. No moment that the page chooses can mend that, and it stays when the first way is gone. The second one told of then stands at the sample of the first.
 2. **More is counted than is lost.** `lost.forgotten` counts from the decision's sample. But a microphone that is `late` begins to be written `late` samples
    after it, so a layer has a horizon of `PAST + late`. The table is for one press that comes too late.
 
@@ -114,5 +118,8 @@ In this order, each by itself. The engine is not changed here, because 13 and 18
 2. Give the limit and the greatest lateness in `Reading`, and show both in the line of the page that shows the last lateness.
 3. Measure on a phone one press that is `PAST` late, and ten. If a block misses its time there, decide between a shorter `PAST` and a `change` that is spread over some blocks.
 
-I would leave the wrong order as it is, and say so in `log.rs`. A person presses what the picture offers, and the picture is that of the decisions told of so far. To put a press before one of them, the session would have to keep the presses that meant
+4. Let a press that acts when the finger leaves carry that moment. `view.rs` cannot choose it: Prosopon's `When` says that the time is that of the finger going down for `Release` as for `Down`, and `press.ts` takes it so. The shape I want is
+   that `Release` carries the time of the click, which is when it acts. The time that a finger rests on "Undo" is then no longer shown as the lateness of the press either.
+
+What two devices still bring out of order I would leave as it is, and say so in `log.rs`. A person presses what the picture offers, and the picture is that of the decisions told of so far. To put a press before one of them, the session would have to keep the presses that meant
 nothing, and the tape would have to take back whole layers.
