@@ -106,10 +106,10 @@ the ring: a behaviour, sampled at each frame  ◀── Latest ── a reading,
    the sound was 31 to 42 ms ahead of that sample, and the difference changed from press to press. A stamp by arrival
    puts this change into the length of the loop.
 3. **When a message arrives does not matter.** The audio thread keeps the last second of the microphone and of the strings. When a decision comes 40 ms late,
-   what was written since its sample is taken back, bit for bit, and written again as the decision says. The law: for any delay below that second, the tapes are the same.
+   what was written since its sample is taken back, bit for bit, and written again as the decision says. The law: for any delay up to that second, the tapes are the same.
    A decision that comes before its sample waits for it. The second is 48,000 samples.
    **Above that second** the start of what was played is lost, and no rule can bring it back. The tape goes back as far as it
-   can, the log keeps the true sample, and the audio thread counts the samples it could not keep. The person sees one line:
+   can, the log keeps the true sample, and the audio thread counts the samples it could not keep, and some that make no difference ([`late.md`](late.md)). The person sees one line:
    "The sound fell behind, and a piece of what you played is missing. Record it again."
 4. **The loop enters where it should be by now.** `(n − from) mod len` is already right when `from` is in the past. The
    first turn begins some milliseconds inside the loop, and every later one is whole.
