@@ -48,15 +48,24 @@ pub enum Lack {
     Missing,
 }
 
-/// How the page and the microphone stand while the sound runs. The person plays to the microphone only when it was there.
+/// How the page and the microphone stand while the sound runs. One that went away can be asked for as if it never was.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Access {
     NotAsked,
     /// The browser asks the person for it.
-    Asked,
+    Asked(Wish),
     There,
-    /// It went away. This lasts.
-    Gone,
+}
+
+/// What is done when the microphone is there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wish {
+    /// Nothing: the person did something else meanwhile.
+    Nothing,
+    /// It is what the person plays from then on, and nothing more.
+    Plays,
+    Press(Press),
+    Clicks,
 }
 
 /// How the page and the MIDI keyboards stand.
@@ -157,8 +166,10 @@ pub enum Trouble {
     Sound(Fault),
     /// The browser held the sound, and the loop was stopped.
     Held,
-    /// The microphone was asked for beside the strings, and there is none.
+    /// The microphone was asked for while the sound runs, and there is none.
     Without(Lack),
+    /// The microphone went away while it was what the person plays.
+    Unplugged,
 }
 
 /// Whether the browser lets the sound run. Where it holds it, only a whole press gives it back.
@@ -203,8 +214,8 @@ pub enum Msg {
     Began(Begun),
     Lacks(Lack),
     Choose(Instrument),
-    /// The microphone is there while the sound runs, and it is this late.
-    Joined(Late),
+    /// The microphone is there while the sound runs, when this sample is heard, and it is this late.
+    Joined(Sample, Late),
     NotJoined(Lack),
     Lower,
     Higher,
@@ -346,11 +357,11 @@ pub enum Microphone {
     Lacks { lack: Lack },
 }
 
-/// What came of asking for it while the sound runs, with how many samples late it is.
+/// What came of asking for it while the sound runs, with the sample that was heard then, and how many samples late it is.
 #[derive(FromJson)]
 #[serde(tag = "type")]
 pub enum Joined {
-    There { late: u32 },
+    There { heard: u64, late: u32 },
     Lacks { lack: Lack },
 }
 
@@ -440,28 +451,79 @@ impl Sounding {
 
     fn choose(&mut self, plays: Instrument) -> Vec<Effect> {
         match (plays, self.access) {
-            (Instrument::Strings, _) | (Instrument::Microphone, Access::There | Access::Gone) => {
+            (Instrument::Strings, _) | (Instrument::Microphone, Access::There) => {
+                self.withdraw();
                 self.play(plays)
             }
-            (Instrument::Microphone, Access::NotAsked) => {
-                self.access = Access::Asked;
-                self.trouble = Trouble::Nothing;
-                vec![Effect::Other(Own::Join {
-                    ask: Waits::with(Ask::Join, ()),
-                })]
+            (Instrument::Microphone, Access::NotAsked | Access::Asked(_)) => self.ask(Wish::Plays),
+        }
+    }
+
+    /// Asks for the microphone, to do this when it is there.
+    fn ask(&mut self, wish: Wish) -> Vec<Effect> {
+        self.trouble = Trouble::Nothing;
+        match std::mem::replace(&mut self.access, Access::Asked(wish)) {
+            Access::Asked(_) => Vec::new(),
+            Access::NotAsked | Access::There => vec![Effect::Other(Own::Join {
+                ask: Waits::with(Ask::Join, ()),
+            })],
+        }
+    }
+
+    /// Who does something else while the browser asks no longer waits for what the disc or the clicks were to do.
+    fn withdraw(&mut self) {
+        self.access = match self.access {
+            Access::Asked(Wish::Press(_) | Wish::Clicks) => Access::Asked(Wish::Nothing),
+            Access::Asked(Wish::Nothing | Wish::Plays) | Access::NotAsked | Access::There => {
+                self.access
             }
-            (Instrument::Microphone, Access::Asked) => Vec::new(),
+        };
+    }
+
+    /// Whether what the person plays can be heard.
+    fn listens(&self) -> bool {
+        match self.session.plays() {
+            Instrument::Strings => true,
+            Instrument::Microphone => self.access == Access::There,
         }
     }
 
     /// The microphone is there. What is being recorded of the strings goes on.
-    fn joined(&mut self, late: Late) -> Vec<Effect> {
-        self.access = Access::There;
+    fn joined(&mut self, now: Sample, late: Late) -> Vec<Effect> {
+        let Access::Asked(wish) = std::mem::replace(&mut self.access, Access::There) else {
+            return Vec::new();
+        };
         self.session.set_late(late);
         if self.phase().records() {
-            Vec::new()
+            return Vec::new();
+        }
+        match wish {
+            Wish::Nothing => Vec::new(),
+            Wish::Plays => self.play(Instrument::Microphone),
+            Wish::Press(press) => self.decide(press, now),
+            Wish::Clicks => self.click(),
+        }
+    }
+
+    /// Whether this press waits for a microphone that is not there, because it records.
+    #[must_use]
+    pub fn asks(&self, press: Press) -> bool {
+        match press {
+            Press::Record | Press::Overdub => !self.listens(),
+            Press::Stop
+            | Press::Play
+            | Press::Clear
+            | Press::Undo
+            | Press::PutBack
+            | Press::Move => false,
+        }
+    }
+
+    fn press(&mut self, press: Press, at: Sample) -> Vec<Effect> {
+        if self.asks(press) {
+            self.ask(Wish::Press(press))
         } else {
-            self.play(Instrument::Microphone)
+            self.decide(press, at)
         }
     }
 
@@ -482,6 +544,7 @@ impl Sounding {
             return Vec::new();
         };
         let sent = sent(room, &Order::Decided(pressed));
+        self.withdraw();
         let keeps = self.keeps(before);
         let full = match self.phase() {
             Phase::Recording { from, .. } => Some(self.fills(from)),
@@ -564,6 +627,9 @@ impl Sounding {
     }
 
     fn click(&mut self) -> Vec<Effect> {
+        if !self.listens() {
+            return self.ask(Wish::Clicks);
+        }
         let Some(room) = self.sends.reserve() else {
             self.trouble = Trouble::Sound(Fault::HeldUp);
             return Vec::new();
@@ -590,7 +656,12 @@ impl Sounding {
                 self.leaks();
             }
             News::Apart => self.room = Room::Apart,
-            News::Unplugged => self.access = Access::Gone,
+            News::Unplugged => {
+                self.access = Access::NotAsked;
+                if !self.listens() {
+                    self.trouble = Trouble::Unplugged;
+                }
+            }
             News::Keyboards { names } => self.midi = Midi::Heard(names),
             News::Runs => self.browser = Browser::Runs,
             News::Elsewhere => self.place = Place::Elsewhere,
@@ -608,6 +679,7 @@ impl Sounding {
                     }
                 };
                 let effects = self.decide(Press::Stop, Sample(at));
+                self.withdraw();
                 self.trouble = stopped;
                 self.browser = Browser::Holds;
                 return effects;
@@ -661,7 +733,7 @@ impl Program for Flooper {
                 Vec::new()
             }),
             Msg::Choose(plays) => model.choose(plays),
-            Msg::Joined(late) => model.sounding(|sounding| sounding.joined(late)),
+            Msg::Joined(now, late) => model.sounding(|sounding| sounding.joined(now, late)),
             Msg::NotJoined(lack) => model.sounding(|sounding| {
                 sounding.access = Access::NotAsked;
                 sounding.trouble = Trouble::Without(lack);
@@ -689,7 +761,7 @@ impl Program for Flooper {
                 ask: Waits::with(Ask::Heard, press),
                 moment,
             })],
-            Msg::Decide(press, at) => model.sounding(|sounding| sounding.decide(press, at)),
+            Msg::Decide(press, at) => model.sounding(|sounding| sounding.press(press, at)),
             Msg::Told(report) => model.sounding(|sounding| {
                 sounding.hear(report);
                 Vec::new()
@@ -863,7 +935,9 @@ fn heard(input: Input<viewtree::Text>) -> Option<Msg> {
             Ask::Strings(ask) => ask.answered(answer).1.map_or(Msg::Broke, Msg::Began),
             // The sound runs, whatever keeps the microphone from it.
             Ask::Join(ask) => match ask.answered(answer).1 {
-                Ok(Joined::There { late }) => Msg::Joined(Late::clamped(late)),
+                Ok(Joined::There { heard, late }) => {
+                    Msg::Joined(Sample(heard), Late::clamped(late))
+                }
                 Ok(Joined::Lacks { lack }) => Msg::NotJoined(lack),
                 Err(_) => Msg::NotJoined(Lack::Missing),
             },

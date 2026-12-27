@@ -22,7 +22,7 @@ The disc, "Undo", "Stop" and "Clear" do to a layer of strings what they do to an
 | The browser holds the sound | "The sound sleeps. Touch a key to wake it." |
 | Back to "Microphone" | The fingers let go, and the strings die away as strings do. The first time, the browser asks for the microphone; the strings play until it is allowed, and stay when it is not. When strings are recorded at that moment they stay too, and "Microphone" is chosen by one more press |
 
-**The choice is not there** while something is recorded, for a recording is made of one thing; while the clicks are played, for the strings would be heard among them; and while the browser asks for the microphone at the first press on the disc, which is answered first. Its room stays, so that nothing moves.
+**The choice is not there** while something is recorded, for a recording is made of one thing; while the clicks are played, for the strings would be heard among them; and while a press on the disc waits for the microphone that the browser asks for, which is answered first. Its room stays, so that nothing moves.
 
 **A keyboard that is plugged in while "Microphone" is chosen** does nothing. The audio thread is told what is chosen, and the strings hear no hand then. What a keyboard sets counts all the same, before and meanwhile: its zones, how far its bends reach, and a pedal that is down when "Strings" is chosen. A key that was struck meanwhile sounds when it is struck again.
 
@@ -110,7 +110,7 @@ On Linux `Beat` spends one block to make them even.
 ## The page
 
 - `web/page/hands.ts` hears the fingers, the letters and the MIDI keyboards, and tells the audio thread. The page's own keys are one keyboard more, so there is no second way into the instrument. The audio thread, and not this script, keeps the strings quiet while "Microphone" is chosen.
-- `web/page/sound.ts` opens with or without a microphone. One that is allowed later joins the sound that runs, and no loop is lost.
+- `web/page/sound.ts` opens with or without a microphone. One that is allowed later, or that comes back after it went away, joins the sound that runs, and no loop is lost.
 - The program in `crates/flooper-page` knows what is chosen, what was answered and which octave is shown. It does not know which finger is down: a key lights in the script, at once.
 
 `scripts/scene.sh hands` plays the states on the built page of a phone. It takes the pictures below, and asserts that nothing that is pressed stands elsewhere from one to the next. It judges the sound by its samples.

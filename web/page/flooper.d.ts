@@ -90,7 +90,7 @@ export type Own<A> =
 
 type Lacks = { readonly type: "Lacks"; readonly lack: Lack }
 export type Microphone = { readonly type: "Began"; readonly begun: sound.Sound["begun"] } | Lacks
-export type Joined = { readonly type: "There"; readonly late: number } | Lacks
+export type Joined = { readonly type: "There"; readonly heard: number; readonly late: number } | Lacks
 export type Plugged = { readonly type: "Heard"; readonly names: readonly string[] } | Lacks
 
 /** What the program is told between its own acts: `watch::News`. */

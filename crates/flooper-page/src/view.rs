@@ -16,7 +16,7 @@ use viewtree::{Node, Tag, When, view};
 
 use crate::app::{
     Access, Browser, Clicks, Lack, Memory, Midi, Model, Msg, Octave, Place, Quiet, Sounding, Stage,
-    Trouble,
+    Trouble, Wish,
 };
 
 const KEPT: &str = "This device keeps your loop. No sound leaves it.";
@@ -158,19 +158,13 @@ fn silent(phase: Phase, quiet: Quiet) -> Page {
             let say = if looped.is_some() {
                 "The browser asks for the microphone. Your loop plays when you allow it."
             } else {
-                "The browser asks for the microphone. Recording starts when you allow it."
-            };
-            let disc = Disc {
-                sign: "microphone",
-                word: "Waiting",
-                press: None,
-                ..disc
+                RECORDS
             };
             let around = Around {
                 say: Some(say),
                 ..Around::default()
             };
-            (disc, around, PRIVATE)
+            (waiting(disc), around, PRIVATE)
         }
         Quiet::Without(lack) => {
             let around = Around {
@@ -196,6 +190,29 @@ fn silent(phase: Phase, quiet: Quiet) -> Page {
         }
     };
     drawn(disc, around, foot)
+}
+
+const RECORDS: &str = "The browser asks for the microphone. Recording starts when you allow it.";
+
+/// While the browser asks for the microphone, there is nothing to press on the disc.
+fn waiting(disc: Disc) -> Disc {
+    Disc {
+        sign: "microphone",
+        word: "Waiting",
+        press: None,
+        ..disc
+    }
+}
+
+/// What the person waits for while the browser asks, in words; nothing where the disc need not wait.
+fn waits(access: Access) -> Option<&'static str> {
+    match access {
+        Access::NotAsked | Access::There | Access::Asked(Wish::Nothing | Wish::Plays) => None,
+        Access::Asked(Wish::Press(_)) => Some(RECORDS),
+        Access::Asked(Wish::Clicks) => {
+            Some("The browser asks for the microphone. The clicks play when you allow it.")
+        }
+    }
 }
 
 const NO_WAY: &str = "The browser does not let this page use the microphone.";
@@ -377,10 +394,15 @@ fn strings(sounding: &Sounding) -> Strings {
     };
     let line = match (sounding.browser, sounding.access) {
         (Browser::Holds, _) => view! { P ["The sound sleeps. Touch a key to wake it."] },
-        (Browser::Runs, Access::Asked) => {
+        (Browser::Runs, Access::Asked(Wish::Plays)) => {
             view! { P ["The browser asks for the microphone. The strings play until you allow it."] }
         }
-        (Browser::Runs, Access::NotAsked | Access::There | Access::Gone) => line,
+        (
+            Browser::Runs,
+            Access::NotAsked
+            | Access::There
+            | Access::Asked(Wish::Nothing | Wish::Press(_) | Wish::Clicks),
+        ) => line,
     };
     Strings {
         line,
@@ -402,6 +424,13 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
         Browser::Holds => When::Release,
         Browser::Runs => When::Down,
     };
+    let waits = waits(sounding.access);
+    // So does one that asks for the microphone.
+    let disc_when = if sounding.asks(face.disc.press) {
+        When::Release
+    } else {
+        when
+    };
     let disc = Disc {
         look: look(face.look),
         ring: ring(phase),
@@ -409,9 +438,10 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
         word: face.word,
         press: Some((
             face.disc.words,
-            Go::Press(when, Handler::new(face.disc.press, Msg::Press)),
+            Go::Press(disc_when, Handler::new(face.disc.press, Msg::Press)),
         )),
     };
+    let disc = if waits.is_some() { waiting(disc) } else { disc };
     let fold = |looped, clicks| {
         Disclosure::new("Do layers sound late?", model.late, "late").drawn(
             "late",
@@ -433,14 +463,16 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
         | Phase::Overdubbing { .. } => None,
     };
     // The clicks are measured in silence.
-    let choice = face.choice.filter(|_| sounding.clicks != Clicks::Playing);
+    let choice = face
+        .choice
+        .filter(|_| sounding.clicks != Clicks::Playing && waits.is_none());
     let around = Around {
         choice: choice.map(chosen),
         corner: face.corner.map(|corner| act(When::Release, corner)),
         layer: face.layer.map(|layer| act(When::Release, layer)),
         stop: face.stop.map(|stop| act(when, stop)),
         trouble: said(sounding, phase).or_else(|| lacks(phase, sounding.place)),
-        say: face.say,
+        say: waits.or(face.say),
         fold,
         strings: match plays {
             Instrument::Microphone => None,
@@ -485,9 +517,6 @@ fn lacks(phase: Phase, place: Place) -> Option<[&'static str; 2]> {
 
 /// What went wrong, and one thing to do.
 fn said(sounding: &Sounding, phase: Phase) -> Option<[&'static str; 2]> {
-    if (sounding.session.plays(), sounding.access) == (Instrument::Microphone, Access::Gone) {
-        return Some(unplugged(phase, sounding.place));
-    }
     match sounding.trouble {
         Trouble::Nothing => None,
         Trouble::Sound(fault) => Some(fault.says()),
@@ -495,40 +524,19 @@ fn said(sounding: &Sounding, phase: Phase) -> Option<[&'static str; 2]> {
             "The sound was stopped while this page was away.",
             "Press to play.",
         ]),
-        Trouble::Without(lack) => Some(deaf_beside(lack)),
-    }
-}
-
-/// This stands for as long as the microphone is chosen, so it says where the loop is too. Only a page that is opened anew asks for the
-/// microphone again, and that costs a loop that is not kept.
-fn unplugged(phase: Phase, place: Place) -> [&'static str; 2] {
-    const AWAY: &str = "The microphone went away.";
-    match phase {
-        Phase::Empty(_) => [AWAY, "To record, plug it in and open this page anew."],
-        Phase::Recording { .. } | Phase::Overdubbing { .. } => {
-            [AWAY, "Press to end what you are recording."]
-        }
-        Phase::Stopped(_) | Phase::Playing { .. } => match place {
-            Place::Kept => [
-                AWAY,
-                "Your loop is kept. To record again, plug the microphone in and open this page anew.",
-            ],
-            Place::Here | Place::Leaving(_) => {
-                [AWAY, "Your loop is not kept yet. Leave this page open."]
-            }
-            Place::NoRoom => [
-                "The microphone went away, and this device has no room to keep your loop.",
-                "Free some space and press again. Leave this page open until then, or your last recording is gone.",
-            ],
-            Place::Barred => [
-                "The microphone went away, and your browser does not keep your loop.",
-                "Play it for as long as this page is open. To record again you have to open the page anew, and that loses the loop.",
-            ],
-            Place::Elsewhere => [
-                "The microphone went away, and another tab changed what this device keeps.",
-                "Press again to keep this one instead. Leave this page open until then.",
-            ],
-        },
+        Trouble::Without(lack) => Some(match sounding.session.plays() {
+            Instrument::Microphone => deaf(lack),
+            Instrument::Strings => deaf_beside(lack),
+        }),
+        // A loop that is not kept is worse to lose, and a press that needs the microphone says that it is gone.
+        Trouble::Unplugged => lacks(phase, sounding.place).or(Some([
+            "The microphone went away.",
+            if phase.records() {
+                "End what you are recording, and plug it in before you record again."
+            } else {
+                "Plug it in before you record again."
+            },
+        ])),
     }
 }
 

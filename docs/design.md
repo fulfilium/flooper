@@ -368,13 +368,6 @@ you pressed now: it closes up as you play, and at the press nothing jumps.
 | **The person said no.**  | <img src="drawings/refused.png" width="220"> | <img src="page/refused.png" width="220"> |
 | **The speaker leaks into the microphone.**  | <img src="drawings/speaker-leaks.png" width="220"> | <img src="page/speaker-leaks.png" width="220"> |
 | **A deadline was missed.**  | <img src="drawings/missed.png" width="220"> | <img src="page/missed.png" width="220"> |
-| **The microphone went away while it records.** The press still ends the recording. |  | <img src="page/unplugged-recording.png" width="220"> |
-| **The microphone went away before the loop is kept.** Leave the page open for a moment. |  | <img src="page/unplugged-on-its-way.png" width="220"> |
-| **The microphone went away and the loop is kept.** Opening the page anew costs nothing. |  | <img src="page/unplugged-kept.png" width="220"> |
-| **The microphone went away and there is no room.** Free some space and press, and do not close the page. |  | <img src="page/unplugged-no-room.png" width="220"> |
-| **The microphone went away and the browser keeps nothing.** Opening the page anew loses the loop, and the box says so. |  | <img src="page/unplugged-not-kept.png" width="220"> |
-| **The microphone went away and another tab changed what is kept.** A press keeps this loop instead. |  | <img src="page/unplugged-another-tab.png" width="220"> |
-| **The microphone went away and the loop was cleared.** The box speaks of no loop. |  | <img src="page/unplugged-cleared.png" width="220"> |
 | **The phone put the page away.** Going away is a "Stop", so the loop waits. Where nothing sounded and nothing was recorded, nothing was stopped, and no line says so. | <img src="drawings/was-away.png" width="220"> | <img src="page/was-away.png" width="220"> |
 | **The sound takes no more presses.** The press changed nothing, and the line says so. |  | <img src="page/held-up.png" width="220"> |
 | **A press came more than a second late.**  |  | <img src="page/behind.png" width="220"> |
@@ -388,6 +381,17 @@ you pressed now: it closes up as you play, and at the press nothing jumps.
 | **At night.** | <img src="drawings/dark-adding.png" width="220"> | <img src="page/dark.png" width="220"> |
 | **Wide.** | <img src="drawings/wide-playing.png" width="360"> | <img src="page/wide.png" width="360"> |
 | **On its side, and on a small phone.** | | <img src="page/side.png" width="360"> <img src="page/small.png" width="180"> |
+
+**A microphone that goes away while the sound runs** costs no loop, and the page need not be opened anew. The press that records asks for it again, and is done when it is there. What records nothing, "Press to play", "Stop" or "Undo", needs none. Who does something else while the browser asks, as a "Stop", no longer waits to record.
+
+| | By day | By night |
+|---|---|---|
+| **It went away.** The loop plays on. | <img src="page/lost-playing-light.png" width="220"> | <img src="page/lost-playing-dark.png" width="220"> |
+| **A press on the disc, and the browser asks.** It is the same picture from the press until the answer. A browser that was told to remember does not ask, and then it stands for a moment. The loop plays on, and "Stop" stands. | <img src="page/lost-asked-light.png" width="220"> | <img src="page/lost-asked-dark.png" width="220"> |
+| **Given again.** The press is done now, as if it was made at this moment. | <img src="page/lost-given-light.png" width="220"> | <img src="page/lost-given-dark.png" width="220"> |
+| **The person said no.** Each press asks again. | <img src="page/lost-refused-light.png" width="220"> | <img src="page/lost-refused-dark.png" width="220"> |
+| **There is none.** | <img src="page/lost-missing-light.png" width="220"> | <img src="page/lost-missing-dark.png" width="220"> |
+| **It went away while it records**, the first time or again. The press still ends the recording. | <img src="page/lost-recording-light.png" width="220"> | <img src="page/lost-recording-dark.png" width="220"> |
 
 **The sign: what is, or what a press does?** The upper row is the drawings, where the sign shows what is. The lower is the page, where it shows
 what a press does. Seen this small, the upper row has a triangle over "Press to add" and a square on a loop

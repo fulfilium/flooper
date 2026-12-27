@@ -9,7 +9,7 @@ import { built } from "./built"
 import { NAMED, named } from "./named"
 import { TAPPED, TAPS } from "./tap"
 
-const { address, page, scene } = await built("play")
+const { address, microphone, page, scene } = await built("play")
 
 await page.beforeEveryDocument(TAPS)
 // A device with no room, for as long as the scene says so, from before the page's first script.
@@ -253,49 +253,88 @@ const REFUSES = (name: string): string =>
   `void (window.put ??= IDBObjectStore.prototype.put, IDBObjectStore.prototype.put = () => { throw new DOMException("no", "${name}") })`
 const TAKES = "void (IDBObjectStore.prototype.put = put)"
 
-scene("what the page says of a microphone that went away follows from where the loop is", async () => {
-  const KEPT = "This device keeps your loop."
+scene("a microphone that went away is asked for again by the press that needs it, and the loop goes on", async () => {
+  const lost = async (name: string): Promise<void> => {
+    await picture(`lost-${name}-light`)
+    await page.colorScheme("dark")
+    await picture(`lost-${name}-dark`)
+    await page.colorScheme(null)
+  }
+  const unplug = async (): Promise<void> => {
+    await page.evaluate('void track.dispatchEvent(new Event("ended"))')
+    await says("The microphone went away.")
+  }
+  const ASKS = "new Promise((answer, no) => (window.answer = answer, window.no = no))"
+  const REAL = "delete navigator.mediaDevices.getUserMedia"
   await fresh()
   await press("Press to record")
   await says("Recording")
-  await pass(500)
-  await page.evaluate('void track.dispatchEvent(new Event("ended"))')
-  await says("Press to end what you are recording.")
-  await picture("unplugged-recording")
-  await page.evaluate(HOLDS)
+  await pass(1_000)
   await press("Press to loop")
-  await says("Your loop is not kept yet.")
-  await page.waitFor("held.length > 0")
-  await picture("unplugged-on-its-way")
-  await page.evaluate("released()")
-  await says("Your loop is kept.")
-  await says(KEPT)
-  await picture("unplugged-kept")
-  await page.evaluate(REFUSES("QuotaExceededError"))
+  await says("This device keeps your loop.")
+  await unplug()
+  await lost("playing")
+  await microphone(ASKS)
   await press("Press to add")
+  await says("Recording starts when you allow it.")
+  await lost("asked")
+  await page.evaluate('no(new DOMException("no", "NotAllowedError"))')
+  await says("then press again")
+  await says("Playing")
+  await lost("refused")
+  await microphone('Promise.reject(new DOMException("no", "NotFoundError"))')
+  await press("Press to add")
+  await says("No microphone answers.")
+  await lost("missing")
+  // Who stops while the browser asks does not record when it is allowed, and who then chooses the strings keeps them.
+  await microphone(ASKS)
+  await press("Press to add")
+  await says("Waiting")
+  await press("Stop")
+  await says("Stopped")
+  await page.clickText("[role=option]", "Strings")
+  await page.waitFor("document.querySelector('.keys') !== null")
+  await page.evaluate("void (window.before = track)")
+  await page.evaluate(`(${REAL}, navigator.mediaDevices.getUserMedia({ audio: true }).then(answer))`)
+  await page.waitFor("track !== before")
   await pass(300)
-  await press("Press to finish")
-  await says("this device has no room to keep your loop.")
-  await picture("unplugged-no-room")
-  await page.evaluate(REFUSES("InvalidStateError"))
-  await press("Stop")
-  await says("your browser does not keep your loop.")
-  await picture("unplugged-not-kept")
-  await page.evaluate(TAKES)
+  await says("Stopped")
+  assert.ok(await page.evaluate("document.querySelector('.keys') !== null"), "the strings stay")
+  await page.clickText("[role=option]", "Microphone")
+  await page.waitFor("document.querySelector('.keys') === null")
+  // What records nothing needs no microphone.
+  await unplug()
+  await microphone(ASKS)
   await press("Press to play")
-  await says(KEPT)
-  await page.evaluate(TAB)
-  await tab("Press to play")
-  await tab("Press to add")
+  await says("Playing")
+  await page.evaluate(REAL)
+  await page.evaluate("void (window.before = track)")
+  await press("Press to add")
+  await says("Adding")
+  assert.ok(await page.evaluate("track !== before && track.readyState === 'live'"), "another microphone is heard")
   await pass(500)
-  await tab("Press to finish")
-  await says("another tab changed what this device keeps.")
-  await picture("unplugged-another-tab")
+  await lost("given")
+  // A loop that is not kept is worse to lose than the microphone.
+  await page.evaluate(REFUSES("QuotaExceededError"))
+  await press("Press to finish")
+  await says("This device has no room to keep your loop.")
+  await page.evaluate('void track.dispatchEvent(new Event("ended"))')
+  await pass(300)
+  await says("This device has no room to keep your loop.")
+  await page.evaluate(TAKES)
   await press("Stop")
-  await says(KEPT)
+  await says("Stopped")
   await press("Clear")
-  await says("To record, plug it in and open this page anew.")
-  await picture("unplugged-cleared")
+  await says("Put it back")
+  await unplug()
+  await press("Press to record")
+  await says("Recording")
+  await pass(500)
+  await unplug()
+  await says("End what you are recording")
+  await lost("recording")
+  await press("Press to loop")
+  await says("Playing")
 })
 
 const KEPT = "This device keeps your loop."
@@ -472,8 +511,6 @@ scene("a button acts when the finger comes down, and what stands under the finge
   await page.press(" ")
   await says("Playing")
 })
-
-const microphone = (answer: string): Promise<void> => page.evaluate(`void (navigator.mediaDevices.getUserMedia = () => ${answer})`)
 
 scene("the browser asks, and there is no microphone", async () => {
   await fresh()

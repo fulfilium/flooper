@@ -10,7 +10,7 @@ import { named } from "./named"
 import { TAPPED, TAPS } from "./tap"
 
 // A finger is all that this browser believes to have.
-const { address, page, scene } = await built("hands", ["--blink-settings=primaryHoverType=1,availableHoverTypes=1,primaryPointerType=2,availablePointerTypes=2"])
+const { address, microphone, page, scene } = await built("hands", ["--blink-settings=primaryHoverType=1,availableHoverTypes=1,primaryPointerType=2,availablePointerTypes=2"])
 
 await page.beforeEveryDocument(TAPS)
 await page.beforeEveryDocument(`
@@ -41,7 +41,6 @@ const choose = (words: string): Promise<void> => page.clickText("[role=option]",
 const pass = (ms: number): Promise<void> => page.evaluate(`new Promise(passed => setTimeout(passed, ${ms}))`)
 const said = (): Promise<(readonly number[])[]> => page.evaluate("said.splice(0)")
 const midi = (answer: string): Promise<void> => page.evaluate(`void Object.defineProperty(navigator, "requestMIDIAccess", { configurable: true, value: ${answer} })`)
-const microphone = (answer: string): Promise<void> => page.evaluate(`void (navigator.mediaDevices.getUserMedia = () => ${answer})`)
 
 // Where all that is pressed under the ring stands, which is the same in every state of the strings.
 const PLACED = `JSON.stringify([".places", ".plays", ".hands"].map(part => {

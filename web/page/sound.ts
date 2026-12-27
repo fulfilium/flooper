@@ -21,8 +21,8 @@ export namespace sound {
     /** The ring that follows the sound. */
     readonly watch: Watch
     readonly piece: keeping.Piece
-    /** Joins a microphone to the sound that runs, and answers how many samples late it is. */
-    readonly join: () => Promise<number | Lack>
+    /** Joins a microphone to the sound that runs, and answers which sample is heard then, and how many samples late it is. */
+    readonly join: () => Promise<{ readonly heard: number; readonly late: number } | Lack>
     /** Gives the strings what the hands say. */
     readonly play: (told: Uint8Array) => void
     /** Whether the browser lets the sound run. */
@@ -40,9 +40,12 @@ export namespace sound {
   type Told = { readonly popped: number; readonly asked: boolean; readonly reading: Uint8Array }
   type Piece = { readonly begun: number; readonly samples: Uint8Array | null }
 
-  // How late this device is, in seconds, from one visit to the next. A browser may keep nothing for a page, and throws then.
+  // How late this device is, in seconds, from one visit to the next. A browser may keep nothing for a page, and throws then:
+  // it holds until the page is closed.
   const LATE = "flooper-late"
+  let measured: number | null = null
   const remembered = (): number | null => {
+    if (measured !== null) return measured
     try {
       const late = localStorage.getItem(LATE)
       return late === null ? null : Number(late)
@@ -52,6 +55,7 @@ export namespace sound {
   }
 
   const keep = (late: number): boolean => {
+    measured = late
     try {
       localStorage.setItem(LATE, String(late))
       return true
@@ -194,7 +198,7 @@ export namespace sound {
             stream.getTracks().forEach(track => track.stop())
             throw fault
           }
-          return late(stream)
+          return { heard: heard(performance.now()), late: late(stream) }
         },
         play: told => looper.port.postMessage({ told }),
         runs,
