@@ -651,6 +651,16 @@ version = "0.0.0"
 source = "git+https://github.com/fulfilium/prosopon?rev=fd409961b802eb21fd0193a1e2345f226b0ac649#fd409961b802eb21fd0193a1e2345f226b0ac649"
 
 [[package]]
+name = "clocked-derive"
+version = "0.0.0"
+source = "git+https://github.com/fulfilium/prosopon?rev=fd409961b802eb21fd0193a1e2345f226b0ac649#fd409961b802eb21fd0193a1e2345f226b0ac649"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "cobs"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1283,6 +1293,7 @@ version = "0.0.0"
 dependencies = [
  "chrono",
  "clocked",
+ "clocked-derive",
  "mpe",
  "proptest",
  "prosopon-prodrome",

@@ -10,6 +10,7 @@ publish = false
 [dependencies]
 chrono.workspace = true
 clocked.workspace = true
+clocked-derive.workspace = true
 mpe.workspace = true
 prodrome.workspace = true
 scene.workspace = true

@@ -17,6 +17,7 @@ components = { git = "https://github.com/fulfilium/prosopon", rev = "fd409961b80
 prosopon = { git = "https://github.com/fulfilium/prosopon", rev = "fd409961b802eb21fd0193a1e2345f226b0ac649" }
 viewtree = { git = "https://github.com/fulfilium/prosopon", rev = "fd409961b802eb21fd0193a1e2345f226b0ac649", features = ["host"] }
 clocked = { git = "https://github.com/fulfilium/prosopon", rev = "fd409961b802eb21fd0193a1e2345f226b0ac649" }
+clocked-derive = { git = "https://github.com/fulfilium/prosopon", rev = "fd409961b802eb21fd0193a1e2345f226b0ac649" }
 scene = { git = "https://github.com/fulfilium/prosopon", rev = "fd409961b802eb21fd0193a1e2345f226b0ac649" }
 typeset = { git = "https://github.com/fulfilium/prosopon", rev = "fd409961b802eb21fd0193a1e2345f226b0ac649" }
 prodrome = { package = "prosopon-prodrome", git = "https://github.com/fulfilium/prosopon", rev = "fd409961b802eb21fd0193a1e2345f226b0ac649" }
