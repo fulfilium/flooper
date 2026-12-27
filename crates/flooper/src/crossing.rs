@@ -148,6 +148,7 @@ impl Crosses for Reading {
 
 /// In the place of a message's first byte, which is 128 at least.
 const LEAVES: u8 = 0;
+const RESTS: u8 = 1;
 
 impl Crosses for Told {
     const LEN: usize = 4;
@@ -157,6 +158,7 @@ impl Crosses for Told {
         out[1..].copy_from_slice(&match self.what {
             What::Says(message) => message.bytes(),
             What::Leaves => [LEAVES; 3],
+            What::Rests => [RESTS; 3],
         });
     }
 
@@ -166,6 +168,8 @@ impl Crosses for Told {
         };
         let what = if said == [LEAVES; 3] {
             What::Leaves
+        } else if said == [RESTS; 3] {
+            What::Rests
         } else {
             let mut parser = Parser::default();
             let message: Message = said.iter().find_map(|&byte| parser.read(byte))?;

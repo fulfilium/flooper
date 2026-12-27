@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Plays the browser scenes of web/e2e/ on the built page, in the dev shell.
 #
-#   nix develop --command scripts/scene.sh            what CI plays: the laws of the same samples, the keyboards, and a loop the whole way
+#   nix develop --command scripts/scene.sh            what CI plays: the laws of the same samples, the strings under the hands, and a loop the whole way
 #   nix develop --command scripts/scene.sh minute     a minute of play, and what the page measured
 #
 # The harness is Prosopon's ($PROSOPON), of the revision that the page is built with. The scenes are checked and bundled
 # beside it, in a new directory. $PROSOPON_E2E_SHOTS names where the pictures go. The microphone is a file.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-(($#)) || set -- stepped strings keyboards play
+(($#)) || set -- stepped strings hands play
 
 tree="$(mktemp -d "${TMPDIR:-/tmp}/flooper-scene.XXXXXX")"
 mkdir "$tree/site"
@@ -26,8 +26,6 @@ mkdir "$tree/site/strings"
 cargo run --locked --quiet --release -p strings --example bits "$tree/site/strings/hard.bits"
 cargo build --locked --quiet --profile wasm-release --target wasm32-unknown-unknown -p strings --example browser
 cp target/wasm32-unknown-unknown/wasm-release/examples/browser.wasm "$tree/site/strings/"
-# The keyboards' part of the page's script. The page does not ask for them yet.
-esbuild web/page/keyboards.ts --bundle --format=esm --external:./flooper.js --log-level=warning --outfile="$tree/site/keyboards.js"
 export FLOOPER_SITE="$tree/site"
 
 scenes=("${@/#/$tree/e2e/}")

@@ -60,7 +60,16 @@ jobs:
             extra-substituters = file:///home/runner/nix-cache?trusted=1
       - name: ${{ matrix.name }}
         shell: nix develop --command bash -euo pipefail {0}
+        env:
+          PROSOPON_E2E_SHOTS: ${{ runner.temp }}/shots
         run: ${{ matrix.run }}
+      - name: Keep the pictures of the scenes that failed
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: shots of ${{ matrix.name }}
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
       - name: Gather the Nix builds to keep
         if: github.ref == 'refs/heads/main'
         env:

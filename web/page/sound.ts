@@ -1,4 +1,4 @@
-// The browser's side of the sound: the microphone, the audio clock, and the port to the worklet.
+// The browser's side of the sound: the audio clock, the port to the worklet, and the microphone where one is asked for.
 
 import { type Held, type News, Watch } from "./flooper.js"
 import type keeping from "./keeping"
@@ -21,6 +21,12 @@ export namespace sound {
     /** The ring that follows the sound. */
     readonly watch: Watch
     readonly piece: keeping.Piece
+    /** Joins a microphone to the sound that runs, and answers how many samples late it is. */
+    readonly join: () => Promise<number | Lack>
+    /** Gives the strings what the hands say. */
+    readonly play: (told: Uint8Array) => void
+    /** Whether the browser lets the sound run. */
+    readonly runs: () => boolean
     /** Goes on where the browser held the sound. */
     readonly wake: () => void
     /** Comes when the audio thread ends by itself, which may be at once. */
@@ -57,26 +63,28 @@ export namespace sound {
   // How long the page waits before it asks again for a piece of the tapes that are still written, in milliseconds.
   const AGAIN = 100
 
-  /** Asks for the microphone, and starts the audio thread with it, on the loop that was kept, whose ring is in `watch`. Call it in a press: a browser lets no page sound before. */
-  export const open = async (kept?: { readonly held: Held; readonly watch: Watch }): Promise<Sound | Lack> => {
+  /** Asks for the person's microphone, as it is: what makes a voice clear spoils an instrument. */
+  export const microphone = (): Promise<MediaStream | Lack> =>
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).catch(lack)
+
+  /** Starts the audio thread with what `listen` gives, `microphone` or nothing, on the loop that was kept, whose ring is in `watch`. Where `listen` lacks it, that is the answer. Call it in a press: a browser lets no page sound before. */
+  export const open = async <L extends Lack>(listen: () => Promise<MediaStream | L | null>, kept?: { readonly held: Held; readonly watch: Watch }): Promise<Sound | L> => {
     // The rate is that of the loop, which would sound higher or lower at another. For a new one it is the browser's own: not
     // every browser joins a microphone to a clock of another rate.
     const rated = kept === undefined ? {} : { sampleRate: kept.held.rate }
     const context: AudioContext & Counting = new AudioContext({ latencyHint: "interactive", ...rated })
     const { sampleRate: rate } = context
     const file = (name: string): URL => new URL(`./${name}`, import.meta.url)
-    // What is refused here is about the microphone, and nothing else is.
-    const microphone = navigator.mediaDevices
-      .getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
-      .catch(lack)
+    const first = listen()
+    const streams: Promise<MediaStream | Lack | null>[] = [first]
     // Nothing listens on after the sound has ended.
     const close = (): void => {
       void context.close()
-      void microphone.then(stream => typeof stream === "string" || stream.getTracks().forEach(track => track.stop()))
+      for (const stream of streams) void stream.then(stream => stream instanceof MediaStream && stream.getTracks().forEach(track => track.stop()))
     }
     try {
       const [stream, module] = await Promise.all([
-        microphone,
+        first,
         WebAssembly.compileStreaming(fetch(file("worklet.wasm"))),
         context.audioWorklet.addModule(file("worklet.js")),
         context.resume(),
@@ -94,7 +102,8 @@ export namespace sound {
       // Chromium 154 tells this handler, and tells no listener that is added.
       const ended = new Promise(end => (looper.onprocessorerror = end))
       void ended.then(close)
-      context.createMediaStreamSource(stream).connect(looper).connect(context.destination)
+      if (stream !== null) context.createMediaStreamSource(stream).connect(looper)
+      looper.connect(context.destination)
       // The looper's sample 0 is the first that it made, and the browser's clock ran before that.
       const origin = await new Promise<number>((began, never) => {
         looper.port.onmessage = ({ data }: MessageEvent<number>) => began(data)
@@ -147,18 +156,22 @@ export namespace sound {
         requestAnimationFrame(ask)
       }
       requestAnimationFrame(ask)
-      const now = heard(performance.now())
-      const [track] = stream.getAudioTracks()
-      track?.addEventListener("ended", () => tell({ type: "Unplugged" }))
       context.addEventListener("statechange", () => {
         if (context.state === "suspended" || (context.state as string) === "interrupted")
           tell({ type: "Held", at: heard(performance.now()) })
+        if (runs()) tell({ type: "Runs" })
       })
-      // Until it is measured, what the browser says: the way to the speaker, and the way from the microphone.
-      const { latency = 0 }: MediaTrackSettings & { readonly latency?: number } = track?.getSettings() ?? {}
-      const late = remembered() ?? made() - now / rate + latency
+      const runs = (): boolean => context.state === "running"
+      // How many samples late what comes in by `stream` is. Until it is measured, that is what the browser says: the way to the
+      // speaker, and the way from the microphone.
+      const late = (stream: MediaStream | null): number => {
+        const [track] = stream?.getAudioTracks() ?? []
+        track?.addEventListener("ended", () => tell({ type: "Unplugged" }))
+        const { latency = 0 }: MediaTrackSettings & { readonly latency?: number } = track?.getSettings() ?? {}
+        return Math.round((remembered() ?? made() - heard(performance.now()) / rate + latency) * rate)
+      }
       return {
-        begun: { rate, began: Math.round(Date.now() - made() * 1000), heard: now, late: Math.round(late * rate) },
+        begun: { rate, began: Math.round(Date.now() - made() * 1000), heard: heard(performance.now()), late: late(stream) },
         heard,
         send: order => {
           watch.follow(order)
@@ -169,8 +182,24 @@ export namespace sound {
         tell: told => (tell = told),
         keep: late => keep(late / rate),
         watch,
+        join: async () => {
+          const later = microphone()
+          streams.push(later)
+          const stream = await later
+          if (typeof stream === "string") return stream
+          try {
+            context.createMediaStreamSource(stream).connect(looper)
+          } catch (fault) {
+            // This browser does not join a microphone of another rate. Nobody listens to it.
+            stream.getTracks().forEach(track => track.stop())
+            throw fault
+          }
+          return late(stream)
+        },
+        play: told => looper.port.postMessage({ told }),
+        runs,
         wake: () => {
-          if (context.state !== "running") void context.resume()
+          if (!runs()) void context.resume()
         },
         ended,
       }

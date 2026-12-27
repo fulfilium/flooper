@@ -247,6 +247,21 @@ fn a_keyboard_that_is_gone_leaves_nothing_behind() {
     close(mpe.hand(channel(2)).bend, 48.0);
 }
 
+#[test]
+fn a_keyboard_at_rest_stays_as_it_was_set() {
+    let mut mpe = configured(&[(UPPER, 15)]);
+    let set_and_held = [
+        0xE1, 0, 9, 0xD1, 80, 0xB1, 74, 100, 101, 0, 100, 0, 6, 12, 0x91, 60, 9,
+    ];
+    hear(&mut mpe, &set_and_held);
+    let mut let_go = 0;
+    mpe.rest(&mut |event| let_go += usize::from(matches!(event, Event::LetGo(_))));
+    assert_eq!((let_go, mpe.hand(channel(2))), (16, Hand::REST));
+    assert_eq!(zone(&mpe, 16), members(1, 15));
+    hear(&mut mpe, &[0xE1, 127, 127]);
+    close(mpe.hand(channel(2)).bend, 12.0);
+}
+
 /// Appendix F, table 6: what the manager resets is reset for the zone.
 #[test]
 fn the_manager_resets_its_members() {

@@ -405,6 +405,8 @@ What changed between the drawings and the page: the sign, as above. "Clear" went
 says "Ready" and "Press to record" where it said "Record", so that the word is what is in every state. The fold got the numbers that the
 plain page of part 2 had under "More". That page is gone.
 
+Since then the choice of what is played stands under the buttons. The states of the strings are in [`instrument.md`](instrument.md).
+
 ### The states of pressing the one button
 
 | State | What the person sees |
