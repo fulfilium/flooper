@@ -178,7 +178,7 @@ loop. The program is told only of news.
 
 **The clicks and the leak are two matches.** *The clicks:* five, of alternating sign, added up over the half second after each, so
 that what is not a click cancels. The place of the best match is `late`; a match that does not stand out eight times over the rest
-is "not heard". *The leak:* each second, the output of the last half second against the microphone, at every shift. When three
+is "not heard". *The leak:* each second, what the loop gave in the last half second against the microphone, at every shift. The strings are not in it, which [`wiring.md`](wiring.md) shows. When three
 seconds in a row match at one shift, the microphone hears the loop. A person who plays the same note as the
 loop matches too, but not at one shift. Sixteen samples are averaged into one before the match, which leaves it 94 products for a sample.
 

@@ -104,6 +104,7 @@ No metronome, no effects, no several tracks, no tempo, no sharing, no export and
 | `nix run .#check` | Runs what CI runs. |
 | [`docs/design.md`](docs/design.md) | What a looper means, and what a person sees. |
 | [`docs/late.md`](docs/late.md) | What a press that arrives late means, how late it may come, and what is lost after that. |
+| [`docs/wiring.md`](docs/wiring.md) | How the parts of the sound are joined, what the root says of itself, and what that showed. |
 | [`docs/strings.md`](docs/strings.md) | What the strings mean, why they are a bank of modes, and what was measured. |
 | [`docs/keyboards.md`](docs/keyboards.md) | How a MIDI keyboard plays the strings, in the browser and on Linux. |
 | [`docs/instrument.md`](docs/instrument.md) | How the strings get into the loop, and what a person will see of them. |

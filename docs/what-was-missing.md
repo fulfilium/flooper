@@ -29,6 +29,7 @@ Of what is still open, in this order:
 
 1. **The types of a worklet**: 9.
 2. **The script's types of a program's own effects, written by the build**: 40.
+3. **A machine whose parts say what they hear, and its description**: 49.
 
 ## What a person would have heard, or lost
 
@@ -76,7 +77,7 @@ Each of these made a loop that was late, wrong or gone, and no law of the librar
   for flooper.
 - **Did:** in the trial, gave each press at the same block on both sides. In the crate as it is, a press takes effect when it
   is taken out of the queue, so a slow message makes a longer loop. Since part 2 a press carries its sample, and the looper
-  takes back what it did after that sample (`Tape::turn` in `sound.rs`).
+  takes back what it did after that sample (`Looped::turn` in `looped.rs`).
 - **Would serve:** `At<C, T>`: a value with the time of `C` at which it holds, and a queue whose reader takes each value as of
   its time. This is lalia's 12 on another clock: there a press has no instant, here it has no sample.
 - **Served** by Prosopon #115: `Read::pop_if`, with which a machine takes a value when it is due. What came late is still the application's to mend.
@@ -343,6 +344,17 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Would serve:** the ring of a button in `--act`, as a field's is, or a property for its colour.
 - **Served** by Prosopon #184: one rule of `components.css` draws the keyboard's ring in `--act`, on a drawn button too. It is 2px wide, where ours was 3px, and
   the looper's rule is gone.
+
+### 49. The wiring of a machine's parts can be written only as a step
+
+- **Wanted:** the sound's root as its parts and what each of them hears, stepped from that, and the same as a value that can be read before it runs.
+- **Looked:** `clocked`. `Pipe` joins two and `every_tick` sets several side by side. One wire to parts that differ, a wire that passes beside a part, a sum of parts that
+  differ and a function on a wire are missing, so a root with these is a step written by hand. Nothing describes a machine. A queue's reading end is no machine. `Timed` gives a
+  machine what happens at a tick as a slice, for a list that is known before, and `Played` and `Sound` each did it by hand out of a queue.
+- **Did:** all of it in a patched copy. The looper's root is written with it, and [`wiring.md`](wiring.md) says what it means and what came out.
+- **Would serve:** four things. In `#[derive(Part)]` with `every_tick`: `input(name: T)` and `out = |a, b| -> T { .. }` on the struct, and `from(a, |a, b| ..)` on a field, where a name is an input or a
+  field above. `Machine::wiring(&self) -> Wiring`, with a body for a small part, given by each joining piece of `clocked` and by the derive. `Arrivals`, a queue before a machine that takes a slice.
+  And `Read<C, Queue<T, N>>` as a machine. *Law:* `laws::delay_is_as_described`, for random wirings.
 
 ## What cost a look into the source
 
