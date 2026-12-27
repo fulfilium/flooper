@@ -43,8 +43,8 @@ const own: effects.Own<Own<Handle>> = {
   },
   Strings: async () => begin(await sound.open<never>(async () => null, before)),
   Join: async () => {
-    const late = await playing!.join()
-    return typeof late === "string" ? { type: "Lacks", lack: late } : { type: "There", late }
+    const joined = await playing!.join()
+    return typeof joined === "string" ? { type: "Lacks", lack: joined } : { type: "There", ...joined }
   },
   Keyboards: async () => {
     const names = await player.ask()
