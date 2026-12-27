@@ -37,7 +37,7 @@ export namespace keeping {
     const replace = async (thing: Named, rests: readonly (Named | Name)[]) => {
       ours.add(thing.name)
       const replaced = [...roots]
-      const came = await set.keep([{ thing, rests }], "Person", replaced)
+      const came = await set.keep([{ thing, whose: "Person", rests, instead: replaced }])
       // What another tab kept while this was written is still there, for the next keep to replace.
       if (came === "Kept") roots = [thing.name, ...roots.filter(name => !replaced.includes(name))]
       return came
@@ -71,15 +71,17 @@ export namespace keeping {
       return came as Came
     }
 
-    const root = last.root()
+    const [root, over] = [last.root(), last.over()]
     const held = last.held()
     // The page does not wait for this. A loop of the old sets becomes a root before it is taken from them, and a page that
     // ends on the way does it all again at the next opening. What was cleared is forgotten here and at no other time, for a
     // page that is open can still put it back.
     const carried = async (): Promise<void> => {
       if (held === undefined) {
-        // Nothing to carry. The roots go first, so that no older loop comes back.
-        if (set.held.type === "Barred" || (await set.keep([], "Person", roots)) === "Kept") await old.forget()
+        // Nothing to carry. A loop that was cleared goes from the roots first, so that no older loop comes back. A set with no root
+        // needs no word that it is over.
+        const rooted = set.held.type !== "Barred" && set.held.things.length > 0
+        if (!rooted || over === undefined || (await replace(JSON.parse(over) as Named, [])) === "Kept") await old.forget()
         return
       }
       if (old.things.length === 0) return

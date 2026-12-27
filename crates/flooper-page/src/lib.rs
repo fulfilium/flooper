@@ -177,6 +177,11 @@ mod script {
             serde_json::to_string(self.0.root.as_ref()?).ok()
         }
 
+        /// What takes the place of a loop that was cleared, as JSON.
+        pub fn over(&self) -> Option<String> {
+            self.0.over.clone()
+        }
+
         pub fn held(self) -> Option<Held> {
             self.0.held.map(Held)
         }
