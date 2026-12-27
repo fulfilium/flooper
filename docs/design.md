@@ -178,7 +178,7 @@ loop. The program is told only of news.
 
 **The clicks and the leak are two matches.** *The clicks:* five, of alternating sign, added up over the half second after each, so
 that what is not a click cancels. The place of the best match is `late`; a match that does not stand out eight times over the rest
-is "not heard". *The leak:* each second, the output of the last half second against the microphone, at every shift. When three
+is "not heard". *The leak:* each second, what the loop gave in the last half second against the microphone, at every shift. The strings are not in it, which [`wiring.md`](wiring.md) shows. When three
 seconds in a row match at one shift, the microphone hears the loop. A person who plays the same note as the
 loop matches too, but not at one shift. Sixteen samples are averaged into one before the match, which leaves it 94 products for a sample.
 
@@ -229,8 +229,8 @@ they replace the head alone, on the pieces that the device already has.
 **Coming back.** The first picture has the ring and "Stopped", because the program opens with the log that the device held. Any press asks for the
 microphone as always, opens the clock at the rate of the loop, gives the tapes to the audio thread, and then does what it says: it plays, undoes or
 clears. A recording at one rate cannot sound right at another, so the loop says the rate and not the browser. The log opens a new run, and
-the fold of it is the loop, stopped. A loop that was cleared is forgotten when the page opens again. A page forgets it at no other time, for an open
-page can still put it back.
+the fold of it is the loop, stopped. A loop that was cleared is forgotten when the page opens again: a head with no decisions and no pieces takes its place, a
+few bytes that say that it is over. A page forgets it at no other time, for an open page can still put it back.
 
 **A loop that was kept before there were roots.** Such a device has the loop in one of two sets, `flooper 0` and `flooper 1`, each thing by itself.
 When the page opens, the head that holds is the greatest of everything that the device has, in the old sets and in the new one. It is kept as the root,
@@ -382,7 +382,7 @@ you pressed now: it closes up as you play, and at the press nothing jumps.
 | **Kept.** The line at the foot says it, and nothing else changes. Until then it says only that no sound leaves this device. |  | <img src="page/kept.png" width="220"> |
 | **No room on the device.** The loop plays on. | <img src="drawings/not-kept.png" width="220"> | <img src="page/no-room.png" width="220"> |
 | **The browser keeps nothing**, as in some private windows. |  | <img src="page/not-kept.png" width="220"> |
-| **Forgotten.** Opened again after "Clear": the first page, and nothing is on the device. |  | <img src="page/forgotten.png" width="220"> |
+| **Forgotten.** Opened again after "Clear": the first page, and nothing of the loop is on the device. |  | <img src="page/forgotten.png" width="220"> |
 | **Another tab took the place.** |  | <img src="page/another-tab.png" width="220"> |
 | **Cleared beside a tab that keeps its own.** The loop of the other tab stays. |  | <img src="page/cleared-beside-another-tab.png" width="220"> |
 | **At night.** | <img src="drawings/dark-adding.png" width="220"> | <img src="page/dark.png" width="220"> |

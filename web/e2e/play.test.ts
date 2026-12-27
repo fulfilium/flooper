@@ -499,7 +499,11 @@ scene("a loop is there again after the page was closed", async () => {
   await page.navigate(address)
   await says("press again to hear it come round")
   await picture("forgotten")
-  assert.equal(await things(), 0, "nothing is kept of a loop that was cleared")
+  assert.equal(await things(), 1, "of a loop that was cleared the device has only that it is over")
+  await page.navigate(address)
+  await says("press again to hear it come round")
+  await pass(300)
+  assert.equal(await things(), 1, "and it says so once")
 })
 
 scene("a button acts when the finger comes down, and what stands under the finger then is not pressed", async () => {

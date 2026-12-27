@@ -58,7 +58,7 @@ The programs that printed these numbers are in a comment of the pull request tha
 
 | Place | The change | The horizon | What was heard |
 |---|---|---|---|
-| The phase: `Sound::turn`, `Phase::by` | None to make. The phase is a function of time, kept as its last decision, and a decision never comes before the last one. So `f(S ∪ {e})` is one more step from `f(S)`, and nothing is folded again. | No limit | |
+| The phase: `Looped::turn`, `Phase::by` | None to make. The phase is a function of time, kept as its last decision, and a decision never comes before the last one. So `f(S ∪ {e})` is one more step from `f(S)`, and nothing is folded again. | No limit | |
 | The order of the log: `Session::press` | None. A press that was made before the last one stands at the last one's sample. | None: it is 0 | |
 | The two tapes: `Tape::change` | By hand: the new contribution less the old one, for each sample of `[at, r)`. | By hand: `past`, `PAST`, and the count that `change` answers | |
 | The layers that end: `Tape::ending` | None. They wait for the microphone's samples that are still to come, which is the device's `late` and not a decision's. | | |
