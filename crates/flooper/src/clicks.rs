@@ -4,7 +4,8 @@
 
 use std::marker::PhantomData;
 
-use clocked::{Clock, Machine, Tick};
+use clocked::wiring::Answers;
+use clocked::{Clock, Delay, Machine, Tick, Wiring};
 
 use crate::log::Late;
 use crate::sound::{Clicked, Order, Reading};
@@ -150,5 +151,10 @@ impl<C: Clock> Machine for Clicks<C> {
             1 => -sign * LOUD,
             _ => 0.0,
         }
+    }
+
+    /// What the microphone gives is measured, and does not change the clicks.
+    fn wiring(&self) -> Wiring {
+        Wiring::part::<Self>(Answers::Each(vec![Delay::After(0), Delay::Never]))
     }
 }

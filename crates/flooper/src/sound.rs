@@ -5,7 +5,7 @@ use std::marker::PhantomData;
 use std::num::NonZeroUsize;
 
 use clocked::{
-    Arrivals, Clock, Latest, Machine, Pipe, Queue, Read, Readout, Reset, Tick, Ticks, Write,
+    Arrivals, Clock, Latest, Machine, Pipe, Queue, Read, Readout, Reset, Tick, Ticks, Wiring, Write,
 };
 use clocked_derive::Part;
 use strings::{Rate, Strings};
@@ -328,5 +328,9 @@ impl<C: Clock> Machine for Sound<C> {
             let reading = self.reading(t);
             self.shown.put(t, reading);
         }
+    }
+
+    fn wiring(&self) -> Wiring {
+        self.parts.wiring()
     }
 }

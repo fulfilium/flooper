@@ -4,9 +4,10 @@
 
 use std::marker::PhantomData;
 
-use clocked::{Clock, Machine, Tick};
+use clocked::wiring::Answers;
+use clocked::{Clock, Delay, Machine, Tick, Wiring};
 
-use crate::log::{Both, Loop, Phase, Pressed, Sample, TAPE};
+use crate::log::{Both, Loop, Phase, Pressed, Sample, Source, TAPE};
 use crate::sound::{Order, position};
 use crate::tape::{Layer, RAMP, Tape, float, part};
 
@@ -157,6 +158,36 @@ impl<C> Looped<C> {
         self.gate.sounds = after.by(now).sounds();
         self.late = now.since(at);
     }
+
+    /// How long what comes in is on its way to what sounds, by the decisions that have arrived: a turn, less what it came in
+    /// late by. What is not recorded never sounds. This leaves out both ends of a recording, where a late microphone is still
+    /// to come in.
+    fn turns(&self) -> Both<Delay> {
+        let (len, source) = match (self.phase, self.gate.sounds) {
+            (Phase::Recording { source, .. }, None) => (Phase::FULL, source),
+            (Phase::Overdubbing { len, source, .. }, _) => (len, source),
+            // A recording that sounds has filled the tape.
+            (Phase::Recording { .. }, Some(_))
+            | (Phase::Empty(_) | Phase::Stopped(_) | Phase::Playing { .. }, _) => {
+                return Both {
+                    microphone: Delay::Never,
+                    strings: Delay::Never,
+                };
+            }
+        };
+        let late = source.late().samples() as usize % len;
+        let turn = Delay::After((len.get() - late) as u64);
+        match source {
+            Source::Microphone(_) => Both {
+                microphone: turn,
+                strings: Delay::Never,
+            },
+            Source::Strings => Both {
+                microphone: Delay::Never,
+                strings: turn,
+            },
+        }
+    }
 }
 
 impl<C: Clock> Machine for Looped<C> {
@@ -184,5 +215,13 @@ impl<C: Clock> Machine for Looped<C> {
         };
         self.tape.write(at, heard);
         looped
+    }
+
+    fn wiring(&self) -> Wiring {
+        let Both {
+            microphone,
+            strings,
+        } = self.turns();
+        Wiring::part::<Self>(Answers::Each(vec![Delay::After(0), microphone, strings]))
     }
 }
