@@ -74,6 +74,21 @@ A tape with two ears is 23 MB more and doubles what a device keeps. That is a ch
 **When a note acts.** At the first sample that is made after it has arrived. The loop holds what was heard, so nothing is late against it; what a hand feels is the time from the key to the sound, and every wait would add to that. *The price:* notes are uneven by as much as the browser makes at once: a block, 2.7 ms at 48,000 samples a second, or more where a device asks for several.
 On Linux `Beat` spends one block to make them even.
 
+*From the key to the speaker*, for the 879 notes of the hard performance on the built page, in milliseconds. In each cell are the median and then the time that one note in twenty goes over, each from the lowest to the highest of three runs. The parts do not add up to the whole, since each has its own median.
+
+| Chromium 154 | key to page | page to audio thread | audio thread to speaker | all | times the sound was not ready |
+|---|---|---|---|---|---|
+| `"interactive"`, as the page asks | 0.2–0.5, 0.5–0.8 | 5.4–5.7, 10.4–10.7 | 28–35, 30–39 | 33–41, 39–48 | 0, 0, 0 |
+| The same, while a layer is recorded | 0.3, 0.5–0.6 | 4.2–5.6, 9.4–10.2 | 31, 32 | 36–37, 41–42 | 0, 0, 0 |
+| `0`, the least | 0.2–0.3, 0.6–1.0 | 1.4–1.6, 5.3–6.0 | 28–32, 32–41 | 30–35, 36–43 | 21, 11, 34 |
+| The same, while a layer is recorded | 0.3–0.5, 0.6–2.3 | 1.4–2.1, 5.6–6.6 | 25–27, 28–32 | 27–30, 30–34 | 31, 21, 11 |
+
+- **The page is not what takes the time.** It hands a note on in half a millisecond in the median, also while it draws the ring and records a layer. With `"interactive"`, the slowest note took 7 ms. The second part is the wait until the browser makes sound again. It makes 512 samples at once here, 10.7 ms, so notes are uneven by that much, and not by one block.
+- **The page goes on asking for `"interactive"`.** `0` makes 128 samples at once. The second part, which is timed and not told by the browser, gets 3 to 4 ms shorter. But the sound was not ready in each of the six runs, and in all three with a layer the page said "This device was too slow for a moment". `0.005` and `0.01` also make 512 samples here, so they win nothing. After the strings had come to the Linux window, two runs of each row gave the same picture: with `0` the sound was not ready once or twice in each, and never with `"interactive"`. A machine that is not shared may do it, and that was not tried.
+- **In Firefox 157**, with two runs for each setting, the first two parts are the same with `"interactive"` and with `0`: 0.3 ms, and 9 to 12 ms with 18 to 19 in the slowest twentieth. It does not count how often the sound was not ready. The time that it gives for the speaker cannot be right: some notes were heard before they were made. So its last part is not known.
+- **What this machine cannot say.** It is the one of `strings.md`, and has no sound card. The browsers played into a PulseAudio that throws the sound away. So the last part is the browser's word, and nothing of a card, a cable or a radio is in it. The notes came from a worker of the page in the place of a MIDI keyboard, so the keyboard's cable and driver are not in the first part. The scripts are not kept.
+- **The page does not say when the way to the speaker is long**, as it is with wireless headphones. Such a line was drawn and dropped. The page has room for it only where the warnings stand, or in the place of the words that say how to play. And who plays with such headphones hears that they are late.
+
 **What the audio thread cannot take at once.** A page that was held up sends all that waited. The script of the audio thread keeps what is over the 256 that fit, in order, and gives it before the next block: a lost release would be a note that never ends. A decision waits for a permission (`clocked::Sends`), and a note does not: with none left the page would have to hold it, and the wait would only move.
 
 **What goes:** the field `late` in four types.
