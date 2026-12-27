@@ -3,7 +3,8 @@
 use std::num::NonZeroU32;
 
 use clocked::laws::{self, Counting};
-use clocked::{Crosses, Readout};
+use clocked::wiring::{Inside, Wire};
+use clocked::{Crosses, Delay, Machine, Readout, Wiring};
 use mpe::Parser;
 use proptest::prelude::*;
 use scene::Time;
@@ -17,6 +18,7 @@ use crate::log::{
     Back, Both, Instrument, Last, Late, Log, Loop, Opened, Phase, Press, Pressed, Rate, SHORTEST,
     Sample, Session, Source, TAPE, Wall,
 };
+use crate::looped::Looped;
 use crate::sound::{Clicked, Lost, Meter, Order, Reading, position};
 use crate::stepped::{Driver, Sent, Stepped, play};
 use crate::tape::{PAST, RAMP, float, part, pieces, whole};
@@ -821,4 +823,116 @@ fn the_meter_keeps_the_laws_of_machines() {
     laws::reading_is_pure(M::new, 3, &mics);
     let (before, after) = mics.split_at(12_000);
     laws::reset_is_fresh(M::new, M::reading, before, after);
+}
+
+/// How long after the last decision nothing of a recording's ends is still coming in.
+const SETTLED: usize = Late::MOST as usize + RAMP as usize;
+
+/// Taps of which every second list ends with a layer that goes on, so that what comes in is recorded.
+fn taps_and_a_layer() -> impl Strategy<Value = Vec<Tap>> {
+    let plays = prop_oneof![Just(Instrument::Microphone), Just(Instrument::Strings)];
+    let layer = plays.prop_map(|plays| {
+        [Press::Record, Press::Overdub].map(|press| Tap {
+            gap: 9_000,
+            press,
+            plays,
+            delay: 0,
+        })
+    });
+    (taps(0_usize..3_000), proptest::option::of(layer)).prop_map(|(taps, layer)| {
+        taps.into_iter()
+            .chain(layer.into_iter().flatten())
+            .collect()
+    })
+}
+
+/// The parts of the sound, inside the piece that gives them the orders.
+fn parts(driver: &Driver) -> Wiring {
+    let Inside::Parts { parts, .. } = driver.sound.wiring().inside else {
+        panic!("the root is made of parts");
+    };
+    let machine = parts.into_iter().find(|part| part.name == "machine");
+    machine.expect("the parts").wiring
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(24))]
+
+    /// The description of the root says the delay that is measured, wherever the loop is: for one sample of the microphone, for an
+    /// order, and for the first sample that the strings give.
+    #[test]
+    fn the_wiring_of_the_sound_says_how_late_each_wire_is_heard(taps in taps_and_a_layer(), late in lates()) {
+        let sent = decided(&taps, late);
+        let at = sent.last().map_or(0, |sent| sent.arrives) + SETTLED;
+        let mics: Vec<f32> = (0..at).map(mic).collect();
+        let settled = || plays(&mics, &sent, &[128]).1;
+        let (whole, wiring) = { let driver = settled(); (driver.sound.wiring(), parts(&driver)) };
+        let delay = |name| wiring.delay(wiring.wire(name).expect("a part"));
+
+        let described = delay("microphone");
+        let len = match described {
+            Delay::After(ticks) => usize::try_from(ticks).expect("a short time") + 1,
+            Delay::Never => 200_000,
+        };
+        let after = |first: f32| {
+            let mut driver = settled();
+            let mics: Vec<f32> = [first].into_iter().chain((at + 1..at + len).map(mic)).collect();
+            let mut out = vec![0.0; len];
+            for (mics, out) in mics.chunks(1_000).zip(out.chunks_mut(1_000)) {
+                driver.block(mics, out);
+            }
+            out
+        };
+        let (was, is) = (after(mic(at)), after(mic(at) + 0.5));
+        let differs = (0..len).find(|&n| was[n].to_bits() != is[n].to_bits());
+        let measured = differs.map_or(Delay::Never, |n| Delay::After(n as u64));
+        prop_assert_eq!(measured, described);
+
+        // An order is heard at the sample at which it is due.
+        let next = |order: Option<Order>| {
+            let mut driver = settled();
+            if let Some(order) = order {
+                driver.send(order).expect("room");
+            }
+            let mut out = [0.0];
+            driver.block(&[0.0], &mut out);
+            bits(&out)
+        };
+        prop_assert_eq!(whole.delay(whole.wire("queue").expect("a part")), Delay::After(0));
+        prop_assert!(next(None) != next(Some(Order::Click)));
+
+        // The meter of the strings hears the wire.
+        let mut both = [settled(), settled()];
+        let (_, struck) = tune(200)[0];
+        both[1].hear(struck).expect("room");
+        let heard = (0..1_000).find_map(|_| {
+            let [was, is] = both.each_mut().map(|driver| {
+                let mut out = [0.0];
+                driver.block(&[0.0], &mut out);
+                (bits(&out), driver.reading().level.strings.to_bits())
+            });
+            (was.1 != is.1).then_some(was.0 != is.0)
+        });
+        prop_assert_eq!(delay("strings"), Delay::After(0));
+        prop_assert_eq!(heard, Some(true));
+    }
+
+    /// And that of the loop for each thing that it hears.
+    #[test]
+    fn the_loop_says_how_late_it_gives_what_it_hears(taps in taps_and_a_layer(), late in lates(), strings: bool) {
+        let sent = decided(&taps, late);
+        let at = sent.last().map_or(0, |sent| sent.arrives) + SETTLED;
+        let orders: Vec<Order> = sent.iter().map(|sent| Order::Decided(sent.pressed)).collect();
+        // All that are due act at one sample. One that comes early waits for its own.
+        let acts = |sent: &Sent| sent.arrives.max(usize::try_from(sent.pressed.at.0).expect("a short run"));
+        let mut input: Vec<(&[Order], f32, f32)> = (0..at + 200_000).map(|n| (&[][..], mic(n), mic(n + 7))).collect();
+        let mut first = 0;
+        for now in sent.chunk_by(|a, b| acts(a) == acts(b)) {
+            input[acts(&now[0])].0 = &orders[first..first + now.len()];
+            first += now.len();
+        }
+        let (none, microphone, string) = input[at];
+        let (from, changed) = if strings { (2, (none, microphone, string + 0.5)) } else { (1, (none, microphone + 0.5, string)) };
+        laws::delay_is_as_described(Looped::<Stepped>::default, &input, at, Wire::InputAt(from), changed);
+    }
 }
