@@ -29,7 +29,6 @@ Of what is still open, in this order:
 
 1. **The types of a worklet**: 9.
 2. **The script's types of a program's own effects, written by the build**: 40.
-3. **A machine whose parts say what they hear, and its description**: 49.
 
 ## What a person would have heard, or lost
 
@@ -355,6 +354,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Would serve:** four things. In `#[derive(Part)]` with `every_tick`: `input(name: T)` and `out = |a, b| -> T { .. }` on the struct, and `from(a, |a, b| ..)` on a field, where a name is an input or a
   field above. `Machine::wiring(&self) -> Wiring`, with a body for a small part, given by each joining piece of `clocked` and by the derive. `Arrivals`, a queue before a machine that takes a slice.
   And `Read<C, Queue<T, N>>` as a machine. *Law:* `laws::delay_is_as_described`, for random wirings.
+- **Served** by Prosopon #202, with all four. The patched copy is gone, and the root is unchanged.
 
 ## What cost a look into the source
 

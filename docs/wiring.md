@@ -2,7 +2,7 @@
 
 The looper's sound is one machine that steps many parts. Which part feeds which, on which clock and how many samples late, stood only in the code of `Sound::step`.
 This note says what a wiring means, which joining pieces are enough to write the sound's root with, and what was tried. The first sections were written before the code, and the last ones after
-it. **It stays: the root is read at a glance, the description showed a fault that nobody knew, and five kinds of wrong wiring do not compile.**
+it. **It stays: the root is read at a glance, the description showed a fault that nobody knew, and nine wrong wirings that were tried do not compile.**
 
 ## What a wiring means
 
@@ -41,6 +41,8 @@ wire in the description: who hears a part of it is taken to hear all of it. Ther
 
 An arrow in the sense of Hughes and Paterson needs four things: a small part, one part after another, a wire that passes beside a part, and a pure function on a wire.
 Feedback is a fifth, and it needs a delay to be well defined.
+
+The table is of `clocked` before this work. Prosopon #202 has what was missing.
 
 | Piece | In `clocked` | In the root |
 |---|---|---|
@@ -180,15 +182,16 @@ device's lateness, and not after a turn. From rest to a layer one number of the 
 
 - **The sound is the same.** I recorded what the old root puts out and compared it bit for bit with the new one: the scene of `examples/stepped.rs`, and 200 random schedules with 51,948,659 samples in all. They have 551 decisions that come early, 1,458
   that come late (up to 100,000 samples, so more than `PAST`), 179 at the sample of the one before, 1,177 orders for the clicks, keyboards, blocks of 1 to 999 samples, and samples that the device left out. The reading after each block, the phase and the whole tape at the end
-  are the same too. So are nine runs in which a recording fills the tape, its end told of before that or after, and three in which a looper is opened on the loop of another. The programs are in a comment of the pull request.
+  are the same too. So are nine runs in which a recording fills the tape, its end told of before that or after, and three in which a looper is opened on the loop of another. The programs are in a comment of the pull request. With the library as it landed I ran the scene and the 200 schedules again, and they are the same.
 - **The cost is the same.** The example that exists, `crates/flooper-linux/examples/measure.rs`, paces its blocks as a card does. Twelve runs of nine seconds each, in the order old, new, new, old, gave 80.5 ns a sample before (standard deviation 2.7) and 82.7 after
-  (6.2). It cannot tell them apart. The same blocks without the pauses are steadier. Over five pairs of runs the median was 40.4 to 41.3 ns a sample before and 39.9 to 40.5 after, and over three more with another compiler 39.4 to 40.1 and 39.4 to 40.0. No block allocates.
+  (6.2). It cannot tell them apart. The same blocks without the pauses are steadier. Over five pairs of runs the median was 40.4 to 41.3 ns a sample before and 39.9 to 40.5 after, and over three more with another compiler 39.4 to 40.1 and 39.4 to 40.0. With the library as it landed, five more pairs gave 40.4 to 41.1 and 40.0 to 41.4. No block allocates.
   The first form was 1.5 to 3 ns slower: the two meters no longer stood beside each other, and the code of a decision had come into the code of each sample. The order of the fields and `#[cold]` took that back.
-- **The law.** `laws::delay_is_as_described` holds for 2,000 random wirings of `Pipe`, of the derive and of arrays, with delays of 0 to 8 samples and parts that give nothing of what they hear. It holds for random `Together` and `Pool` too, and for one of each other piece: `Keyed`, and the derive's three other forms. In this repository
+- **The law.** `laws::delay_is_as_described` stands in Prosopon, in `crates/clocked-derive/tests/wiring.rs`. It draws delays of 0 to 8 samples, and parts that give nothing of what they hear, for the derive, `Pipe`, arrays, `Pool` and `Together`, and takes one case each of `Keyed` and of the derive's other forms.
+  The shapes there are fixed. For 2,000 random shapes of `Pipe`, the derive and arrays I ran it by hand, also on the library as it landed. In this repository
   `the_wiring_of_the_sound_says_how_late_each_wire_is_heard` changes one sample of the microphone after random presses, up to a full tape of 2,880,000 samples, and `the_loop_says_how_late_it_gives_what_it_hears` does it for the loop alone. Both fail
   when the loop says one sample too many.
-- **What does not compile.** A part that hears one below it or itself, a part that does not say what it hears, a part whose sound or an input that nobody hears, a function that uses a wire it does not name or reaches into the struct, and a part that
-  is given another type than it takes. I tried each. What does compile: two wires of one type that have changed places, and a part that hears the wrong one, as the leak does.
+- **What does not compile.** Nine: a part that hears one below it, or itself; a part that does not say what it hears, or says it twice; a sound that nobody hears, or an input; a function that uses a wire it does not name, or reaches into the struct; and a part that
+  is given another type than it takes. I tried each on the library as it landed. What does compile: two wires of one type that have changed places, and a part that hears the wrong one, as the leak does.
 
 ## What was given up
 
