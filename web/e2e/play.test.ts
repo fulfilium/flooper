@@ -6,6 +6,7 @@ import assert from "node:assert/strict"
 import { join } from "node:path"
 import { SHOTS } from "../harness/harness"
 import { built } from "./built"
+import { NAMED, named } from "./named"
 import { TAPPED, TAPS } from "./tap"
 
 const { address, page, scene } = await built("play")
@@ -16,7 +17,7 @@ await page.beforeEveryDocument(`
   if (localStorage.getItem("full") && !location.pathname.endsWith("worklet.js")) IDBObjectStore.prototype.put = () => { throw new DOMException("no", "QuotaExceededError") }`)
 
 const says = (words: string): Promise<void> => page.waitFor(`document.body.innerText.includes(${JSON.stringify(words)})`)
-const press = (words: string): Promise<void> => page.clickText("button", words)
+const press = (words: string): Promise<void> => page.clickNode(named(words))
 const pass = (ms: number): Promise<void> => page.evaluate(`new Promise(passed => setTimeout(passed, ${ms}))`)
 
 // Where the disc and the places stand, which is the same in every state, so that no finger finds another button.
@@ -25,14 +26,12 @@ const PLACES = `JSON.stringify([".disc", ".place", ".place + .place", ".corner"]
   return [x, y + scrollY, width, height].map(Math.round)
 }))`
 let places: string | null = null
-// Two of the looper's rules name a class of the library's. Where one matches nothing, the browser says nothing.
-const RULED = `[...document.querySelectorAll(".disc button")].every(b => getComputedStyle(b, "::after").borderRadius === "50%") &&
-  [...document.querySelectorAll(".place button, .corner button")].every(b => getComputedStyle(b).borderTopWidth === "2px")`
 const picture = async (name: string): Promise<void> => {
+  // A press draws the disc in, and it takes a moment to come back.
+  await page.evaluate(`Promise.all(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished.catch(() => {})))`)
   const now = await page.evaluate<string>(PLACES)
   places ??= now
   assert.equal(now, places, `${name}: a part has moved`)
-  assert.ok(await page.evaluate(RULED), `${name}: a rule for a button matches nothing`)
   await page.screenshot(join(SHOTS, `${name}.png`))
 }
 
@@ -230,11 +229,11 @@ scene("a person records, hears it come round exactly, adds to it, stops, clears 
 // Another tab of the same device.
 const TAB = `void document.body.append(Object.assign(document.createElement("iframe"), { src: location.href, allow: "microphone", hidden: true }))`
 const tab = async (words: string, presses = true): Promise<void> => {
-  await page.waitFor(`[...document.querySelector("iframe").contentDocument.querySelectorAll("button")].some(button => button.textContent.trim() === ${JSON.stringify(words)})`)
+  await page.waitFor(`[...document.querySelector("iframe").contentDocument.querySelectorAll("button")].some(button => (${NAMED})(button) === ${JSON.stringify(words)})`)
   if (!presses) return
   await page.evaluate(`(tab => {
-    const button = [...tab.document.querySelectorAll("button")].find(button => button.textContent.trim() === ${JSON.stringify(words)})
-    if (button.closest(".disc, .place + .place") && button.textContent !== "Press to play") button.dispatchEvent(new tab.PointerEvent("pointerdown", { bubbles: true, isPrimary: true }))
+    const button = [...tab.document.querySelectorAll("button")].find(button => (${NAMED})(button) === ${JSON.stringify(words)})
+    if (button.closest(".press, .place + .place") && (${NAMED})(button) !== "Press to play") button.dispatchEvent(new tab.PointerEvent("pointerdown", { bubbles: true, isPrimary: true }))
     else button.click()
   })(document.querySelector("iframe").contentWindow)`)
 }
@@ -447,7 +446,11 @@ scene("a loop is there again after the page was closed", async () => {
   await page.navigate(address)
   await says("press again to hear it come round")
   await picture("forgotten")
-  assert.equal(await things(), 0, "nothing is kept of a loop that was cleared")
+  assert.equal(await things(), 1, "of a loop that was cleared the device has only that it is over")
+  await page.navigate(address)
+  await says("press again to hear it come round")
+  await pass(300)
+  assert.equal(await things(), 1, "and it says so once")
 })
 
 scene("a button acts when the finger comes down, and what stands under the finger then is not pressed", async () => {
@@ -478,6 +481,7 @@ scene("the browser asks, and there is no microphone", async () => {
   await press("Press to record")
   await says("Recording starts when you allow it.")
   await picture("asking")
+  assert.deepEqual((await page.heard(".face")).filter(words => words === "Waiting"), ["Waiting"])
   await fresh()
   await microphone('Promise.reject(new DOMException("no", "NotAllowedError"))')
   await press("Press to record")

@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+ "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg width="1105pt" height="290pt"
+ viewBox="0.00 0.00 1105.00 290.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(4 286)">
+<polygon fill="white" stroke="none" points="-4,4 -4,-286 1101,-286 1101,4 -4,4"/>
+<g id="clust1" class="cluster">
+<title>clusterpart_1</title>
+<polygon fill="none" stroke="black" points="8,-44 8,-274 1089,-274 1089,-44 8,-44"/>
+<text xml:space="preserve" text-anchor="middle" x="548.5" y="-256.7" font-family="sans" font-size="14.00">machine</text>
+</g>
+<g id="clust2" class="cluster">
+<title>clusterpart_1_0</title>
+<polygon fill="none" stroke="black" points="308.62,-162 308.62,-240 585.25,-240 585.25,-162 308.62,-162"/>
+<text xml:space="preserve" text-anchor="middle" x="446.94" y="-222.7" font-family="sans" font-size="14.00">delivered</text>
+</g>
+<g id="clust3" class="cluster">
+<title>clusterpart_1_2</title>
+<polygon fill="none" stroke="black" points="142.75,-64 142.75,-142 570.25,-142 570.25,-64 142.75,-64"/>
+<text xml:space="preserve" text-anchor="middle" x="356.5" y="-124.7" font-family="sans" font-size="14.00">ears</text>
+</g>
+<!-- part_0 -->
+<g id="node1" class="node">
+<title>part_0</title>
+<polygon fill="none" stroke="black" points="113.75,-108 16,-108 16,-72 113.75,-72 113.75,-108"/>
+<text xml:space="preserve" text-anchor="middle" x="64.88" y="-85.7" font-family="sans" font-size="14.00">queue: Read</text>
+</g>
+<!-- part_1_1 -->
+<g id="node4" class="node">
+<title>part_1_1</title>
+<polygon fill="none" stroke="black" points="274,-108 150.75,-108 150.75,-72 274,-72 274,-108"/>
+<text xml:space="preserve" text-anchor="middle" x="212.38" y="-85.7" font-family="sans" font-size="14.00">chosen: Chosen</text>
+</g>
+<!-- part_0&#45;&gt;part_1_1 -->
+<g id="edge2" class="edge">
+<title>part_0&#45;&gt;part_1_1</title>
+<path fill="none" stroke="black" d="M113.92,-90C121.94,-90 130.42,-90 138.9,-90"/>
+<polygon fill="black" stroke="black" points="138.89,-93.5 148.89,-90 138.89,-86.5 138.89,-93.5"/>
+</g>
+<!-- part_1_5 -->
+<g id="node9" class="node">
+<title>part_1_5</title>
+<polygon fill="none" stroke="black" points="962,-157 844,-157 844,-121 962,-121 962,-157"/>
+<text xml:space="preserve" text-anchor="middle" x="903" y="-134.7" font-family="sans" font-size="14.00">looped: Looped</text>
+</g>
+<!-- part_0&#45;&gt;part_1_5 -->
+<g id="edge7" class="edge">
+<title>part_0&#45;&gt;part_1_5</title>
+<path fill="none" stroke="black" d="M84.63,-108.35C99.19,-121.36 120.58,-137.88 142.75,-146 171.46,-156.52 180.79,-151 211.38,-151 211.38,-151 211.38,-151 424,-151 569.23,-151 739.21,-145.4 832.28,-141.85"/>
+<polygon fill="black" stroke="black" points="832.14,-145.35 842,-141.47 831.87,-138.36 832.14,-145.35"/>
+</g>
+<!-- part_1_7 -->
+<g id="node11" class="node">
+<title>part_1_7</title>
+<polygon fill="none" stroke="black" points="954.88,-88 851.12,-88 851.12,-52 954.88,-52 954.88,-88"/>
+<text xml:space="preserve" text-anchor="middle" x="903" y="-65.7" font-family="sans" font-size="14.00">clicks: Clicks</text>
+</g>
+<!-- part_0&#45;&gt;part_1_7 -->
+<g id="edge12" class="edge">
+<title>part_0&#45;&gt;part_1_7</title>
+<path fill="none" stroke="black" d="M107.11,-71.55C118.46,-67.12 130.91,-62.86 142.75,-60 172.55,-52.81 180.72,-53 211.38,-53 211.38,-53 211.38,-53 685.88,-53 737.87,-53 796.69,-57.95 839.83,-62.51"/>
+<polygon fill="black" stroke="black" points="839.17,-65.96 849.49,-63.56 839.93,-59 839.17,-65.96"/>
+</g>
+<!-- part_1_0_0 -->
+<g id="node2" class="node">
+<title>part_1_0_0</title>
+<polygon fill="none" stroke="black" points="399.38,-206 316.62,-206 316.62,-170 399.38,-170 399.38,-206"/>
+<text xml:space="preserve" text-anchor="middle" x="358" y="-183.7" font-family="sans" font-size="14.00">first: Read</text>
+</g>
+<!-- part_1_0_1 -->
+<g id="node3" class="node">
+<title>part_1_0_1</title>
+<polygon fill="none" stroke="black" points="577.25,-206 442,-206 442,-170 577.25,-170 577.25,-206"/>
+<text xml:space="preserve" text-anchor="middle" x="509.62" y="-183.7" font-family="sans" font-size="14.00">second: Delivered</text>
+</g>
+<!-- part_1_0_0&#45;&gt;part_1_0_1 -->
+<g id="edge1" class="edge">
+<title>part_1_0_0&#45;&gt;part_1_0_1</title>
+<path fill="none" stroke="black" d="M399.49,-188C409.02,-188 419.51,-188 430.09,-188"/>
+<polygon fill="black" stroke="black" points="430.06,-191.5 440.06,-188 430.06,-184.5 430.06,-191.5"/>
+</g>
+<!-- part_1_3 -->
+<g id="node7" class="node">
+<title>part_1_3</title>
+<polygon fill="none" stroke="black" points="755.5,-212 614.25,-212 614.25,-176 755.5,-176 755.5,-212"/>
+<text xml:space="preserve" text-anchor="middle" x="684.88" y="-189.7" font-family="sans" font-size="14.00">microphone: Meter</text>
+</g>
+<!-- part_1_0_1&#45;&gt;part_1_3 -->
+<g id="edge5" class="edge">
+<title>part_1_0_1&#45;&gt;part_1_3</title>
+<path fill="none" stroke="black" d="M577.61,-190.32C585.79,-190.6 594.22,-190.9 602.58,-191.18"/>
+<polygon fill="black" stroke="black" points="602.29,-194.68 612.41,-191.52 602.53,-187.68 602.29,-194.68"/>
+</g>
+<!-- part_1_2_0 -->
+<g id="node5" class="node">
+<title>part_1_2_0</title>
+<polygon fill="none" stroke="black" points="405,-108 311,-108 311,-72 405,-72 405,-108"/>
+<text xml:space="preserve" text-anchor="middle" x="358" y="-85.7" font-family="sans" font-size="14.00">first: Played</text>
+</g>
+<!-- part_1_1&#45;&gt;part_1_2_0 -->
+<g id="edge3" class="edge">
+<title>part_1_1&#45;&gt;part_1_2_0</title>
+<path fill="none" stroke="black" d="M274.28,-90C282.6,-90 291.11,-90 299.37,-90"/>
+<polygon fill="black" stroke="black" points="299.3,-93.5 309.3,-90 299.3,-86.5 299.3,-93.5"/>
+</g>
+<!-- part_1_2_1 -->
+<g id="node6" class="node">
+<title>part_1_2_1</title>
+<polygon fill="none" stroke="black" points="562.25,-108 457,-108 457,-72 562.25,-72 562.25,-108"/>
+<text xml:space="preserve" text-anchor="middle" x="509.62" y="-85.7" font-family="sans" font-size="14.00">second: Loud</text>
+</g>
+<!-- part_1_2_0&#45;&gt;part_1_2_1 -->
+<g id="edge4" class="edge">
+<title>part_1_2_0&#45;&gt;part_1_2_1</title>
+<path fill="none" stroke="black" d="M405.11,-90C417.86,-90 431.91,-90 445.45,-90"/>
+<polygon fill="black" stroke="black" points="445.14,-93.5 455.14,-90 445.14,-86.5 445.14,-93.5"/>
+</g>
+<!-- part_1_4 -->
+<g id="node8" class="node">
+<title>part_1_4</title>
+<polygon fill="none" stroke="black" points="738.62,-108 631.12,-108 631.12,-72 738.62,-72 738.62,-108"/>
+<text xml:space="preserve" text-anchor="middle" x="684.88" y="-85.7" font-family="sans" font-size="14.00">strings: Meter</text>
+</g>
+<!-- part_1_2_1&#45;&gt;part_1_4 -->
+<g id="edge6" class="edge">
+<title>part_1_2_1&#45;&gt;part_1_4</title>
+<path fill="none" stroke="black" d="M562.61,-90C580.43,-90 600.61,-90 619.31,-90"/>
+<polygon fill="black" stroke="black" points="619.22,-93.5 629.22,-90 619.22,-86.5 619.22,-93.5"/>
+</g>
+<!-- part_1_3&#45;&gt;part_1_5 -->
+<g id="edge8" class="edge">
+<title>part_1_3&#45;&gt;part_1_5</title>
+<path fill="none" stroke="black" stroke-width="2" d="M755.66,-191.01C778.44,-188.72 803.62,-184.77 826,-178 838.28,-174.28 850.94,-168.62 862.32,-162.76"/>
+<polygon fill="black" stroke="black" stroke-width="2" points="862.54,-166.61 869.7,-158.8 859.23,-160.45 862.54,-166.61"/>
+<text xml:space="preserve" text-anchor="middle" x="799.75" y="-192.24" font-family="sans" font-size="11.00">after 8150</text>
+</g>
+<!-- part_1_6 -->
+<g id="node10" class="node">
+<title>part_1_6</title>
+<polygon fill="none" stroke="black" points="1081,-212 999,-212 999,-176 1081,-176 1081,-212"/>
+<text xml:space="preserve" text-anchor="middle" x="1040" y="-189.7" font-family="sans" font-size="14.00">leak: Leak</text>
+</g>
+<!-- part_1_3&#45;&gt;part_1_6 -->
+<g id="edge11" class="edge">
+<title>part_1_3&#45;&gt;part_1_6</title>
+<path fill="none" stroke="black" d="M755.6,-205.29C761.64,-205.98 767.67,-206.57 773.5,-207 847.89,-212.49 934.19,-205.86 987.7,-200.23"/>
+<polygon fill="black" stroke="black" points="987.86,-203.74 997.43,-199.18 987.11,-196.78 987.86,-203.74"/>
+</g>
+<!-- part_1_3&#45;&gt;part_1_7 -->
+<g id="edge13" class="edge">
+<title>part_1_3&#45;&gt;part_1_7</title>
+<path fill="none" stroke="black" stroke-dasharray="5,2" d="M732.79,-175.62C772.74,-159.91 824.01,-139.59 826,-138 836.99,-129.24 834.17,-122.04 844,-112 849.86,-106.01 856.65,-100.27 863.48,-95.06"/>
+<polygon fill="black" stroke="black" points="865.5,-97.92 871.51,-89.19 861.37,-92.26 865.5,-97.92"/>
+<text xml:space="preserve" text-anchor="middle" x="799.75" y="-162.64" font-family="sans" font-size="11.00">never</text>
+</g>
+<!-- part_1_4&#45;&gt;part_1_5 -->
+<g id="edge9" class="edge">
+<title>part_1_4&#45;&gt;part_1_5</title>
+<path fill="none" stroke="black" stroke-dasharray="5,2" d="M738.88,-100.75C765.14,-106.2 797.3,-113.07 826,-119.75 828.14,-120.25 830.31,-120.76 832.5,-121.28"/>
+<polygon fill="black" stroke="black" points="831.54,-124.65 842.08,-123.6 833.18,-117.84 831.54,-124.65"/>
+<text xml:space="preserve" text-anchor="middle" x="799.75" y="-123.55" font-family="sans" font-size="11.00">never</text>
+</g>
+<!-- out -->
+<g id="node12" class="node">
+<title>out</title>
+<text xml:space="preserve" text-anchor="middle" x="1040" y="-13.7" font-family="sans" font-size="14.00">out</text>
+</g>
+<!-- part_1_4&#45;&gt;out -->
+<g id="edge15" class="edge">
+<title>part_1_4&#45;&gt;out</title>
+<path fill="none" stroke="black" d="M739.12,-71.84C769.53,-62.05 808.55,-50.49 844,-43 898.32,-31.52 962.35,-24.54 1001.81,-20.97"/>
+<polygon fill="black" stroke="black" points="1002.06,-24.46 1011.72,-20.1 1001.45,-17.49 1002.06,-24.46"/>
+</g>
+<!-- part_1_5&#45;&gt;part_1_6 -->
+<g id="edge10" class="edge">
+<title>part_1_5&#45;&gt;part_1_6</title>
+<path fill="none" stroke="black" d="M949.33,-157.47C961.78,-162.54 975.35,-168.07 988.09,-173.26"/>
+<polygon fill="black" stroke="black" points="986.57,-176.42 997.15,-176.95 989.21,-169.94 986.57,-176.42"/>
+</g>
+<!-- part_1_5&#45;&gt;out -->
+<g id="edge14" class="edge">
+<title>part_1_5&#45;&gt;out</title>
+<path fill="none" stroke="black" d="M933.72,-120.64C943.35,-113.89 953.69,-105.74 962,-97 982.81,-75.11 976.88,-60.56 999,-40 1000.57,-38.54 1002.25,-37.15 1004,-35.82"/>
+<polygon fill="black" stroke="black" points="1005.52,-39.01 1011.93,-30.57 1001.66,-33.18 1005.52,-39.01"/>
+</g>
+<!-- part_1_7&#45;&gt;out -->
+<g id="edge16" class="edge">
+<title>part_1_7&#45;&gt;out</title>
+<path fill="none" stroke="black" d="M951.98,-51.52C968.72,-45.07 987.23,-37.94 1002.85,-31.92"/>
+<polygon fill="black" stroke="black" points="1003.66,-35.36 1011.74,-28.5 1001.15,-28.83 1003.66,-35.36"/>
+</g>
+</g>
+</svg>

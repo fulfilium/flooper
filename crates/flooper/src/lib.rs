@@ -9,6 +9,7 @@ pub mod heard;
 pub mod keyboard;
 pub mod leak;
 pub mod log;
+pub mod looped;
 pub mod loud;
 pub mod ring;
 pub mod sound;

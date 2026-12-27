@@ -885,7 +885,7 @@ fn heard(input: Input<viewtree::Text>) -> Option<Msg> {
             // Where the browser keeps nothing, the number holds until the page is closed.
             Ask::Kept(ask) => Msg::Kept(match ask.answered(answer).1 {
                 Ok(Keeping::Kept) => Memory::Keeps,
-                Ok(Keeping::NoRoom | Keeping::Barred) | Err(_) => Memory::Forgets,
+                Ok(Keeping::Unkept(_)) | Err(_) => Memory::Forgets,
             }),
             Ask::Placed(ask) => {
                 let (asked, came) = ask.answered(answer);

@@ -3,10 +3,10 @@
 This is the list of places where writing this looper needed a guess, a look into a library's source, a piece written by hand that looks general, or a
 way around something. It was kept from the first hour, and is now in the order of cost: first what a person would have heard, then what had to be
 written, then what had to be looked up. A number is the name of an entry and not its place, because the libraries' own pull requests name them.
-The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, and 47 with those in the window. They stand together near the end.
+The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, and 50 with those in the window. They stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Twenty-nine of the 47 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Thirty-four of the 50 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -29,7 +29,6 @@ Of what is still open, in this order:
 
 1. **The types of a worklet**: 9.
 2. **The script's types of a program's own effects, written by the build**: 40.
-3. **A button with an edge, and one whose target is larger than its box**: 42 and 43.
 
 ## What a person would have heard, or lost
 
@@ -77,7 +76,7 @@ Each of these made a loop that was late, wrong or gone, and no law of the librar
   for flooper.
 - **Did:** in the trial, gave each press at the same block on both sides. In the crate as it is, a press takes effect when it
   is taken out of the queue, so a slow message makes a longer loop. Since part 2 a press carries its sample, and the looper
-  takes back what it did after that sample (`Tape::turn` in `sound.rs`).
+  takes back what it did after that sample (`Looped::turn` in `looped.rs`).
 - **Would serve:** `At<C, T>`: a value with the time of `C` at which it holds, and a queue whose reader takes each value as of
   its time. This is lalia's 12 on another clock: there a press has no instant, here it has no sample.
 - **Served** by Prosopon #115: `Read::pop_if`, with which a machine takes a value when it is due. What came late is still the application's to mend.
@@ -148,9 +147,11 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 | 28 | `keys.ts`, 16 lines. | Served |
 | 26 | One function for each of eight presses. | Served |
 | 16 | A canvas that is looked for at each frame. | Served |
-| 42 | A rule that names the library's class for a button, to make its target the whole disc. | Open |
-| 43 | The same, to give the other buttons an edge. | Open |
+| 42 | A rule that names the library's class for a button, to make its target the whole disc. | Served |
+| 43 | The same, to give the other buttons an edge. | Served |
 | 41 | Some 20 lines that keep the ring moving. | Served |
+| 47 | Three lines of style, so that a screen reader meets the state word once. | Served |
+| 48 | A rule of style, so that the keyboard's ring is seen beside the disc's edge. | Served |
 
 ### 29. A product of many equal parts has one representation
 
@@ -311,6 +312,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
   the rule still matches. Drawing the ring and the target on an element around the button would not press the button.
 - **Would serve:** a part for a button whose target and ring are those of an element the page draws, or a property for how far a button's target
   reaches past its box, and its corner. And a property for the size of a button's words alone.
+- **Served** by Prosopon #177: a button can show a drawing with a name (`Shows::drawn`). The disc is the drawing, so its target, its press and its ring are the disc's, and no rule names the library's class.
 
 ### 43. A button has no edge
 
@@ -319,6 +321,40 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Did:** one rule names `.prosopon-button` and sets its border. The rest is the look's properties on an element of ours around it: `--r-control`,
   `--fill`, `--act` and `--s-with`. The border on that element would not scale with a press, and the keyboard's ring would stand inside it.
 - **Would serve:** a property for the edge of a button, as `--field-edge` is for a field.
+- **Served** by Prosopon #177: `--control-edge` is the edge of a field and of a button, and the edge draws in with the press.
+
+### 47. A drawing cannot be kept from a screen reader
+
+- **Wanted:** the disc's word in the drawing for the eye, and in a status outside it for a screen reader, once.
+- **Looked:** `viewtree::Attr` has `Role`, `AriaLabel` and `Hidden`, which hides from the eye too, and no `aria-hidden`. A drawing that is a button is
+  named by `Shows::drawn`, but its text is still in the browser's accessibility tree, and where there is nothing to press the drawing is no button.
+- **Did:** the style draws the word, with no words as its alternative: `content: attr(data-word) / ""`. The status that is only heard is a
+  rule of ours, `.heard`, the same as the library's own `.unseen`, which no part draws for a page.
+- **Would serve:** `Attr::AriaHidden`, and a part for words that are only heard.
+- **Served** by Prosopon #184: `components::seen_only`, a picture that a screen reader passes over, and `heard_news`, words that are heard and not seen.
+  The style's two rules are gone.
+
+### 48. The keyboard's ring of a button has no colour of its own
+
+- **Wanted:** a ring around the disc that a person sees who plays with the space bar or a pedal.
+- **Looked:** `components.css`. `.button:focus-visible` sets how far the ring stands and not its colour, so it is the browser's: black by day in
+  Chromium. 2px from the disc's black edge, it reads as a second edge.
+- **Did:** one rule, `.press :focus-visible`, draws it 3px wide in `--act`.
+- **Would serve:** the ring of a button in `--act`, as a field's is, or a property for its colour.
+- **Served** by Prosopon #184: one rule of `components.css` draws the keyboard's ring in `--act`, on a drawn button too. It is 2px wide, where ours was 3px, and
+  the looper's rule is gone.
+
+### 49. The wiring of a machine's parts can be written only as a step
+
+- **Wanted:** the sound's root as its parts and what each of them hears, stepped from that, and the same as a value that can be read before it runs.
+- **Looked:** `clocked`. `Pipe` joins two and `every_tick` sets several side by side. One wire to parts that differ, a wire that passes beside a part, a sum of parts that
+  differ and a function on a wire are missing, so a root with these is a step written by hand. Nothing describes a machine. A queue's reading end is no machine. `Timed` gives a
+  machine what happens at a tick as a slice, for a list that is known before, and `Played` and `Sound` each did it by hand out of a queue.
+- **Did:** all of it in a patched copy. The looper's root is written with it, and [`wiring.md`](wiring.md) says what it means and what came out.
+- **Would serve:** four things. In `#[derive(Part)]` with `every_tick`: `input(name: T)` and `out = |a, b| -> T { .. }` on the struct, and `from(a, |a, b| ..)` on a field, where a name is an input or a
+  field above. `Machine::wiring(&self) -> Wiring`, with a body for a small part, given by each joining piece of `clocked` and by the derive. `Arrivals`, a queue before a machine that takes a slice.
+  And `Read<C, Queue<T, N>>` as a machine. *Law:* `laws::delay_is_as_described`, for random wirings.
+- **Served** by Prosopon #202, with all four. The patched copy is gone, and the root is unchanged.
 
 ## What cost a look into the source
 
@@ -493,7 +529,7 @@ A few lines each, once it was known.
 - **Did:** `light.rs` asks the settings portal over D-Bus and listens for changes. A desktop without a portal is taken as light, which is a guess.
 - **Would serve:** nothing in the two libraries. It is a hint for the next window.
 
-### 47. What is typeset has to be `Copy`
+### 50. What is typeset has to be `Copy`
 
 - **Wanted:** the name of a keyboard in the window, which the program learns while it runs.
 - **Looked:** `scene::Typeset`: `type Content: Copy + Hash + Send`. A `String` or an `Arc<str>` is not `Copy`. All other words of the window are written in the program.

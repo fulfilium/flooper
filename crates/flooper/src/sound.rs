@@ -1,19 +1,22 @@
-//! The audio clock's machines. [`Sound`] follows the decisions: each is taken as of its own sample, whenever it arrives.
-//! One that comes early waits; for one that comes late, what was written since its sample is taken back, bit for bit, and
-//! written again as the decision says. It allocates nothing and takes no lock.
+//! The audio clock's root. [`Parts`] is the whole sound: its parts, and what each of them hears. It allocates nothing and
+//! takes no lock.
 
 use std::marker::PhantomData;
 use std::num::NonZeroUsize;
 
-use clocked::{Clock, Latest, Machine, Pipe, Queue, Read, Readout, Reset, Tick, Ticks, Write};
+use clocked::{
+    Arrivals, Clock, Latest, Machine, Pipe, Queue, Read, Readout, Reset, Tick, Ticks, Wiring, Write,
+};
+use clocked_derive::Part;
 use strings::{Rate, Strings};
 
 use crate::clicks::{Clicks, Found};
 use crate::keyboard::{Played, Sent, WAITING};
 use crate::leak::{Leak, Room};
-use crate::log::{Both, Instrument, Loop, Phase, Pressed, Sample, TAPE};
+use crate::log::{Both, Instrument, Loop, Phase, Pressed, Sample};
+use crate::looped::Looped;
 use crate::loud::{Loud, VOLUME};
-use crate::tape::{Layer, RAMP, Tape, float, part};
+use crate::tape::{Tape, float};
 
 /// The meter's level falls by this factor each sample.
 pub const DECAY: f32 = 0.9995;
@@ -26,6 +29,18 @@ pub enum Order {
     Plays(Instrument),
     /// Play the clicks, and say how late they come back.
     Click,
+}
+
+impl Order {
+    /// Whether it acts at `t`. A decision that comes early waits for its sample.
+    // The signature is the one that `Arrivals` asks for.
+    #[allow(clippy::trivially_copy_pass_by_ref)]
+    fn due<C>(&self, t: Tick<C>) -> bool {
+        match self {
+            Order::Plays(_) | Order::Click => true,
+            Order::Decided(pressed) => pressed.at.0 <= t.n(),
+        }
+    }
 }
 
 /// The orders that may wait for the audio thread, and the microphone's samples.
@@ -149,66 +164,90 @@ pub fn turned(from: Sample, len: NonZeroUsize, at: Sample) -> f64 {
     position(from, len, at) as f64 / len.get() as f64
 }
 
-/// What a person hears: the loop while it sounds. Each change of it is a fade over [`RAMP`] samples from what would have
-/// sounded, since a loop that starts, stops or loses a layer in its middle clicks.
-struct Gate {
-    /// The loop that sounds, and the sample from which it plays.
-    sounds: Option<(Sample, Loop)>,
-    /// What would have sounded without the last change.
-    old: [i32; RAMP as usize],
-    /// The steps of the fade that are made.
-    made: u16,
+/// The microphone's samples as they are delivered, and silence, counted, for each that is not.
+pub struct Delivered<C> {
+    silent: u64,
+    clock: PhantomData<fn() -> C>,
 }
 
-impl Gate {
-    const SHUT: Gate = Gate {
-        sounds: None,
-        old: [0; RAMP as usize],
-        made: RAMP,
-    };
-
-    /// What sounds at `at`, when `made` steps of the fade are made.
-    fn at(&self, tape: &Tape, at: Sample, made: u16) -> i32 {
-        let new = self.sounds.map_or(0, |(from, looped)| {
-            tape.read(looped, position(from, looped.len, at))
-        });
-        match self.old.get(usize::from(made)) {
-            Some(old) => old.wrapping_add(part(new.wrapping_sub(*old), made + 1)),
-            None => new,
+impl<C> Default for Delivered<C> {
+    fn default() -> Self {
+        Self {
+            silent: 0,
+            clock: PhantomData,
         }
-    }
-
-    /// Begins a fade at `now`, before what sounds changes.
-    fn fade(&mut self, tape: &Tape, now: Sample) {
-        let mut old = [0; RAMP as usize];
-        for (step, old) in (0..RAMP).zip(&mut old) {
-            *old = self.at(tape, Sample(now.0 + u64::from(step)), self.made + step);
-        }
-        (self.old, self.made) = (old, 0);
-    }
-
-    fn hear(&mut self, tape: &Tape, at: Sample) -> f32 {
-        let heard = self.at(tape, at, self.made);
-        self.made = (self.made + 1).min(RAMP);
-        float(heard)
     }
 }
 
-/// The audio clock's root: the loop, the strings, the meters, and the ends of the buffers it crosses by.
-pub struct Sound<C: Clock> {
-    phase: Phase,
-    tape: Tape,
-    gate: Gate,
+impl<C: Clock> Machine for Delivered<C> {
+    type Clock = C;
+    type In<'t> = Option<f32>;
+    type Out = f32;
+    fn step(&mut self, _: Tick<C>, sample: Option<f32>) -> f32 {
+        sample.unwrap_or_else(|| {
+            self.silent += 1;
+            0.0
+        })
+    }
+}
+
+/// What the person plays, by the last order that said it. It is the microphone at first.
+pub struct Chosen<C> {
     plays: Instrument,
-    strings: Pipe<Played<C>, Loud<C>>,
-    meters: Both<Meter<C>>,
-    clicks: Clicks<C>,
-    clicked: Clicked,
+    clock: PhantomData<fn() -> C>,
+}
+
+impl<C> Default for Chosen<C> {
+    fn default() -> Self {
+        Self {
+            plays: Instrument::Microphone,
+            clock: PhantomData,
+        }
+    }
+}
+
+impl<C: Clock> Machine for Chosen<C> {
+    type Clock = C;
+    type In<'t> = &'t [Order];
+    type Out = Instrument;
+    fn step(&mut self, _: Tick<C>, orders: &[Order]) -> Instrument {
+        for order in orders {
+            match *order {
+                Order::Plays(plays) => self.plays = plays,
+                Order::Decided(_) | Order::Click => {}
+            }
+        }
+        self.plays
+    }
+}
+
+/// The whole sound. Each part says what it hears: the orders that are due, and parts above it.
+#[derive(Part)]
+#[part(clock = C, every_tick, input(orders: &'tick [Order]),
+    out = |looped, strings, clicks| -> f32 { looped + strings + clicks })]
+pub struct Parts<C: Clock> {
+    #[part(from())]
+    delivered: Pipe<Read<C, Queue<f32, MIC>>, Delivered<C>>,
+    #[part(from(orders))]
+    chosen: Chosen<C>,
+    #[part(from(chosen))]
+    ears: Pipe<Played<C>, Loud<C>>,
+    #[part(from(delivered))]
+    microphone: Meter<C>,
+    /// The tape has one ear.
+    #[part(from(|ears| f32::midpoint(ears[0], ears[1])))]
+    strings: Meter<C>,
+    #[part(from(orders, microphone, strings))]
+    looped: Looped<C>,
+    #[part(from(looped, microphone))]
     leak: Leak<C>,
-    late: u64,
-    lost: Lost,
-    presses: Read<C, Queue<Order, PRESSES>>,
-    mic: Read<C, Queue<f32, MIC>>,
+    #[part(from(orders, microphone))]
+    clicks: Clicks<C>,
+}
+
+/// The audio clock's root: the parts, and the ends of the buffers they cross by.
+pub struct Sound<C: Clock> {
+    parts: Arrivals<C, Order, PRESSES, Parts<C>>,
     shown: Write<C, Latest<Reading>>,
 }
 
@@ -224,163 +263,91 @@ pub struct Ends<C: Clock> {
 impl<C: Clock> Sound<C> {
     #[must_use]
     pub fn new(rate: Rate, ends: Ends<C>) -> Self {
-        Self {
-            phase: Phase::REST,
-            tape: Tape::default(),
-            gate: Gate::SHUT,
-            plays: Instrument::Microphone,
-            strings: Pipe(
+        let parts = Parts {
+            delivered: Pipe(ends.mic, Delivered::default()),
+            chosen: Chosen::default(),
+            ears: Pipe(
                 Played::new(Strings::new(rate), ends.told),
                 Loud::new(rate, VOLUME),
             ),
-            meters: Both::default(),
-            clicks: Clicks::new(),
-            clicked: Reading::REST.clicked,
+            microphone: Meter::new(),
+            strings: Meter::new(),
+            looped: Looped::default(),
             leak: Leak::new(),
-            late: 0,
-            lost: Lost::default(),
-            presses: ends.presses,
-            mic: ends.mic,
+            clicks: Clicks::new(),
+        };
+        Self {
+            parts: Arrivals::new(ends.presses, Order::due, parts),
             shown: ends.shown,
         }
+    }
+
+    fn looped(&self) -> &Looped<C> {
+        &self.parts.machine.looped
     }
 
     /// Where the loop is at `now`, by the decisions that have arrived.
     #[must_use]
     pub fn phase(&self, now: Sample) -> Phase {
-        self.phase.by(now)
+        self.looped().phase(now)
     }
 
     /// The samples of `looped`, as it lies on the tape.
     #[must_use]
     pub fn samples(&self, looped: Loop) -> Vec<f32> {
         (0..looped.len.get())
-            .map(|place| float(self.tape.read(looped, place)))
+            .map(|place| float(self.tape().read(looped, place)))
             .collect()
     }
 
     #[must_use]
     pub fn tape(&self) -> &Tape {
-        &self.tape
+        self.looped().tape()
     }
 
     pub fn tape_mut(&mut self) -> &mut Tape {
-        &mut self.tape
+        self.parts.machine.looped.tape_mut()
     }
 
     /// Stands on `looped`, stopped, whose pieces were laid on the tape of a looper that has recorded nothing.
     pub fn reopen(&mut self, looped: Loop) {
-        self.phase = Phase::Stopped(looped);
-    }
-
-    /// Takes every order whose sample is not after `now`.
-    fn follow(&mut self, t: Tick<C>, now: Sample) {
-        let due = |order: &Order| match order {
-            Order::Plays(_) | Order::Click => true,
-            Order::Decided(pressed) => pressed.at <= now,
-        };
-        while let Some(order) = self.presses.pop_if(t, due) {
-            match order {
-                Order::Plays(plays) => self.plays = plays,
-                Order::Click => self.clicks.start(),
-                Order::Decided(pressed) => self.turn(pressed, now),
-            }
-        }
-    }
-
-    fn turn(&mut self, pressed: Pressed, now: Sample) {
-        let at = pressed.at;
-        let (before, after) = (self.phase.by(at), self.phase.press(pressed));
-        self.gate.fade(&self.tape, now);
-        if let (Phase::Recording { .. } | Phase::Overdubbing { .. }, Some(looped)) =
-            (before, after.looped())
-        {
-            self.lost.forgotten += self.tape.end(at, looped.len, now);
-        }
-        self.lost.forgotten += match after {
-            Phase::Recording { from, source } => {
-                let layer = Layer {
-                    from,
-                    len: Phase::FULL,
-                    since: from,
-                    until: Some(Sample(from.0 + TAPE as u64)),
-                    source,
-                };
-                self.tape.begin(layer, None, now)
-            }
-            Phase::Overdubbing {
-                from,
-                len,
-                since,
-                source,
-            } => {
-                let layer = Layer {
-                    from,
-                    len,
-                    since,
-                    until: None,
-                    source,
-                };
-                let onto = before.ended(at).map(|(_, looped)| looped);
-                self.tape.begin(layer, onto, now)
-            }
-            Phase::Empty(_) | Phase::Stopped(_) | Phase::Playing { .. } => 0,
-        };
-        self.phase = after;
-        self.gate.sounds = after.by(now).sounds();
-        self.late = now.since(at);
+        self.parts.machine.looped.reopen(looped);
     }
 
     fn reading(&self, t: Tick<C>) -> Reading {
+        let Parts {
+            delivered: Pipe(_, delivered),
+            chosen: _,
+            ears: _,
+            microphone,
+            strings,
+            looped,
+            leak,
+            clicks,
+        } = &self.parts.machine;
         Reading {
             at: Sample(t.n()),
             level: Both {
-                microphone: self.meters.microphone.reading(),
-                strings: self.meters.strings.reading(),
+                microphone: microphone.reading(),
+                strings: strings.reading(),
             },
-            late: self.late,
-            lost: self.lost,
-            room: self.leak.room(),
-            clicked: self.clicked,
+            late: looped.late(),
+            lost: Lost {
+                silent: delivered.silent,
+                forgotten: looped.forgotten(),
+            },
+            room: leak.room(),
+            clicked: clicks.clicked(),
         }
     }
 }
 
-/// The decisions that are due; then what sounds; then what is kept, so that a layer is not heard as it is played.
 impl<C: Clock> Machine for Sound<C> {
     type Clock = C;
     type In<'t> = ();
     type Out = f32;
     fn step(&mut self, t: Tick<C>, (): ()) -> f32 {
-        let at = Sample(t.n());
-        self.follow(t, at);
-        let mic = self.mic.pop(t).unwrap_or_else(|| {
-            self.lost.silent += 1;
-            0.0
-        });
-        // The tape has one ear.
-        let [left, right] = self.strings.step(t, self.plays);
-        let strings = f32::midpoint(left, right);
-        self.meters.microphone.step(t, mic);
-        self.meters.strings.step(t, strings);
-        let sounds = self.phase.by(at).sounds();
-        if self.gate.sounds != sounds {
-            self.gate.fade(&self.tape, at);
-            self.gate.sounds = sounds;
-        }
-        let loop_ = self.gate.hear(&self.tape, at);
-        let heard = Both {
-            microphone: mic,
-            strings,
-        };
-        self.tape.write(at, heard);
-        self.leak.step(t, (loop_, mic));
-        let (click, found) = self.clicks.step(t, mic);
-        if let Some(found) = found {
-            let times = self.clicked.times + 1;
-            self.clicked = Clicked { times, found };
-        }
-        loop_ + strings + click
+        self.parts.step(t, ())
     }
 
     /// The block's ticks, then the reading out once, at its last tick.
@@ -397,5 +364,9 @@ impl<C: Clock> Machine for Sound<C> {
             let reading = self.reading(t);
             self.shown.put(t, reading);
         }
+    }
+
+    fn wiring(&self) -> Wiring {
+        self.parts.wiring()
     }
 }
