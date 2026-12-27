@@ -6,6 +6,7 @@ import assert from "node:assert/strict"
 import { join } from "node:path"
 import { SHOTS } from "../harness/harness"
 import { built } from "./built"
+import { named } from "./named"
 import { TAPPED, TAPS } from "./tap"
 
 // A finger is all that this browser believes to have.
@@ -35,7 +36,7 @@ await page.beforeEveryDocument(`
   }`)
 
 const says = (words: string): Promise<void> => page.waitFor(`document.body.innerText.includes(${JSON.stringify(words)})`)
-const press = (words: string): Promise<void> => page.clickText("button", words)
+const press = (words: string): Promise<void> => page.clickNode(named(words))
 const choose = (words: string): Promise<void> => page.clickText("[role=option]", words)
 const pass = (ms: number): Promise<void> => page.evaluate(`new Promise(passed => setTimeout(passed, ${ms}))`)
 const said = (): Promise<(readonly number[])[]> => page.evaluate("said.splice(0)")

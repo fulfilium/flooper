@@ -1,5 +1,5 @@
 //! The loop as a device keeps it: one root, a [`Head`], on the pieces of the tapes that it names. A keep replaces the root,
-//! so the device has a loop whole or not at all. Two tabs that keep at once can leave two roots, and the greater head holds.
+//! so the device has a loop whole or not at all. In the place of a loop that was cleared stands a head on nothing. Two tabs that keep at once can leave two roots, and the greater head holds.
 
 use std::collections::BTreeMap;
 
@@ -9,6 +9,7 @@ use flooper::tape::pieces;
 use prodrome_json::FromJson;
 use prosopon::{Name, Named, Root, Thing};
 use serde::Serialize;
+use viewtree::Whose;
 
 /// What the pieces hang on.
 #[derive(Serialize, FromJson)]
@@ -76,6 +77,9 @@ pub struct Found {
     pub root: Option<Root>,
     /// The loop of that root, unless it was cleared.
     pub held: Option<Held>,
+    /// The head on nothing that takes the place of all heads when their loop was cleared. There is none where there is no head, or
+    /// where such a head stands alone.
+    pub over: Option<String>,
 }
 
 /// The loop that a device holds.
@@ -97,6 +101,15 @@ impl Found {
             .filter_map(|&thing| Some((prodrome_json::from_slice(thing.bytes()).ok()?, thing)))
             .collect();
         heads.sort_by_key(|(head, _): &(Head, _)| (head.turn, head.events.len()));
+        let over = match &heads[..] {
+            [] => None,
+            [(only, _)] if only.events.is_empty() => None,
+            [.., (last, _)] => Copy {
+                turn: last.turn + 1,
+                pieces: Vec::new(),
+            }
+            .head(Vec::new()),
+        };
         let roots = heads.iter().map(|(_, thing)| thing.name()).collect();
         let copy = heads.last().map_or_else(Copy::default, |(head, _)| Copy {
             turn: head.turn,
@@ -109,8 +122,8 @@ impl Found {
                 .map(|name| by_name.get(name).map(|&piece| piece.clone()))
                 .collect();
             let root = Root {
-                thing: thing.clone(),
                 rests: rests?,
+                ..Root::of(Whose::Person, thing.clone())
             };
             Some((head.events, root))
         });
@@ -124,6 +137,7 @@ impl Found {
             copy,
             root,
             held,
+            over,
         }
     }
 }
@@ -238,6 +252,20 @@ mod tests {
             assert_eq!(found.roots.len(), 2);
         }
         let next = kept(&mut Found::of(&second).copy.next(), &session(10_000));
-        assert!(Found::of(&[second, next].concat()).held.is_some());
+        assert!(
+            Found::of(&[second.clone(), next.clone()].concat())
+                .held
+                .is_some()
+        );
+
+        // The head on nothing outlasts both, is written once, and a loop that another tab keeps at the same time holds.
+        let over = [thing(
+            &Found::of(&[first.clone(), second].concat()).over.unwrap(),
+        )];
+        let alone = Found::of(&over);
+        assert!(alone.held.is_none() && alone.over.is_none());
+        assert!(Found::of(&[&first[..], &over].concat()).held.is_none());
+        assert!(Found::of(&[&next[..], &over].concat()).held.is_some());
+        assert!(Found::of(&[]).over.is_none());
     }
 }

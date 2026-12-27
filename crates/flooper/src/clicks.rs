@@ -4,9 +4,11 @@
 
 use std::marker::PhantomData;
 
-use clocked::{Clock, Machine, Tick};
+use clocked::wiring::Answers;
+use clocked::{Clock, Delay, Machine, Tick, Wiring};
 
 use crate::log::Late;
+use crate::sound::{Clicked, Order, Reading};
 
 /// The longest shift that is looked for.
 const WINDOW: usize = Late::MOST as usize;
@@ -48,13 +50,15 @@ const NONE: Best = Best {
     squares: 0.0,
 };
 
-/// The measurement, on the audio clock. It hears the microphone and gives the clicks; once started, it ends by itself.
+/// The measurement, on the audio clock. It hears the orders and the microphone, and gives the clicks. [`Order::Click`] starts it, and it
+/// ends by itself.
 pub struct Clicks<C> {
     /// The samples since it was started.
     at: Option<usize>,
     /// What the microphone gave at each shift from a click, added up.
     heard: Box<[f32]>,
     best: Best,
+    clicked: Clicked,
     clock: PhantomData<fn() -> C>,
 }
 
@@ -65,11 +69,18 @@ impl<C> Clicks<C> {
             at: None,
             heard: std::iter::repeat_n(0.0, WINDOW + 2 * HALF).collect(),
             best: NONE,
+            clicked: Reading::REST.clicked,
             clock: PhantomData,
         }
     }
 
-    pub fn start(&mut self) {
+    /// How often the clicks were played to their end, and what they found.
+    #[must_use]
+    pub fn clicked(&self) -> Clicked {
+        self.clicked
+    }
+
+    fn start(&mut self) {
         self.at = Some(0);
         self.best = NONE;
     }
@@ -98,19 +109,28 @@ impl<C> Default for Clicks<C> {
     }
 }
 
-/// A sample of the clicks, and at the last one what was found.
 impl<C: Clock> Machine for Clicks<C> {
     type Clock = C;
-    type In<'t> = f32;
-    type Out = (f32, Option<Found>);
-    fn step(&mut self, _: Tick<C>, mic: f32) -> (f32, Option<Found>) {
+    type In<'t> = (&'t [Order], f32);
+    type Out = f32;
+    fn step(&mut self, _: Tick<C>, (orders, mic): (&[Order], f32)) -> f32 {
+        for order in orders {
+            match order {
+                Order::Click => self.start(),
+                Order::Decided(_) => {}
+            }
+        }
         let Some(at) = self.at else {
-            return (0.0, None);
+            return 0.0;
         };
         let (click, shift) = (at / APART, at % APART);
         let Some(sign) = SIGNS.get(click) else {
             self.at = None;
-            return (0.0, Some(self.found()));
+            self.clicked = Clicked {
+                times: self.clicked.times + 1,
+                found: self.found(),
+            };
+            return 0.0;
         };
         self.at = Some(at + 1);
         if let Some(heard) = self.heard.get_mut(shift) {
@@ -126,11 +146,15 @@ impl<C: Clock> Machine for Clicks<C> {
                 }
             }
         }
-        let out = match shift / HALF {
+        match shift / HALF {
             0 => sign * LOUD,
             1 => -sign * LOUD,
             _ => 0.0,
-        };
-        (out, None)
+        }
+    }
+
+    /// What the microphone gives is measured, and does not change the clicks.
+    fn wiring(&self) -> Wiring {
+        Wiring::part::<Self>(Answers::Each(vec![Delay::After(0), Delay::Never]))
     }
 }

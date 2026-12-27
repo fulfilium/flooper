@@ -65,6 +65,8 @@ export class Found {
   copy(): Copy
   /** The head that holds, with its pieces, as JSON. */
   root(): string | undefined
+  /** The head on nothing that takes the place of a loop that was cleared, as JSON; nothing when there is none to replace. */
+  over(): string | undefined
   /** Gives the loop, once; nothing when there is none, or when it was cleared. */
   held(): Held | undefined
 }

@@ -1,4 +1,4 @@
-//! Whether the microphone hears the loop. What went out in the last half second is matched with the microphone at every
+//! Whether the microphone hears the loop. What the loop gave in the last half second is matched with the microphone at every
 //! shift, over a second at a time. A loudspeaker matches at one shift in each second. A person who plays the note
 //! that the loop plays can match too, but at another shift each time.
 
@@ -33,7 +33,7 @@ pub enum Room {
     Leaks,
 }
 
-/// Hears what goes out and what comes in, a sample at a time.
+/// Hears what the loop gives and what comes in, a sample at a time.
 pub struct Leak<C> {
     /// The coarse sample that is being added up, out and in, and how many samples it has.
     coarse: (f32, f32),
@@ -104,7 +104,7 @@ impl<C> Default for Leak<C> {
     }
 }
 
-/// The input is what went out and what the microphone gave at one tick.
+/// The input is what the loop and the microphone gave at one tick.
 impl<C: Clock> Machine for Leak<C> {
     type Clock = C;
     type In<'t> = (f32, f32);
