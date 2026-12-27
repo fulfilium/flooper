@@ -46,10 +46,6 @@ const own: effects.Own<Own<Handle>> = {
     const late = await playing!.join()
     return typeof late === "string" ? { type: "Lacks", lack: late } : { type: "There", late }
   },
-  Plays: async ({ plays }) => {
-    player.choose(plays)
-    return null
-  },
   Keyboards: async () => {
     const names = await player.ask()
     return typeof names === "string" ? { type: "Lacks", lack: names } : { type: "Heard", names }

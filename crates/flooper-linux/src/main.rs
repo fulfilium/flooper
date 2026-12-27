@@ -1,11 +1,12 @@
-//! flooper: record a loop and add to it, with the mouse or from the keys.
+//! flooper: record a loop of the microphone or of the strings and add to it, with the mouse or from the keys.
 //!
-//! The space bar presses the disc, `s` stops, `u` and `c` press the button at the left and the one in the corner; escape
-//! quits.
+//! The space bar presses the disc, `s` stops, `u` and `c` press the button at the left and the one in the corner, and the
+//! arrows to the left and to the right choose what is played; escape quits. The strings are played from MIDI keyboards.
 
 use std::process::ExitCode;
 
 use flooper::log::Run;
+use flooper_linux::panel::Microphone;
 use flooper_linux::still::Typst;
 use flooper_linux::wire::{Wired, wired};
 use flooper_linux::{device, window};
@@ -23,16 +24,25 @@ fn main() -> ExitCode {
         panel,
         typesetter,
         mic,
+        hands,
+        beat,
     } = wired(typst);
-    let streams = match device::open(sound, mic) {
+    let streams = match device::open(sound, mic, beat) {
         Ok(streams) => streams,
         Err(error) => {
             eprintln!("flooper: {error}");
             return ExitCode::FAILURE;
         }
     };
+    let microphone = match &streams.input {
+        Ok(_) => Microphone::There,
+        Err(error) => {
+            eprintln!("flooper: {error}");
+            Microphone::Missing
+        }
+    };
     let deadlines = streams.deadlines.clone();
-    let runs = window::run(panel, typesetter, deadlines.clone());
+    let runs = window::run(panel, typesetter, microphone, hands, deadlines.clone());
     drop(streams);
     println!(
         "{} blocks, {} missed their deadline, the longest took {:?}",

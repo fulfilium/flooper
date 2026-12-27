@@ -7,7 +7,7 @@ pub enum Light {
     Night,
 }
 
-/// The colours of the page, `0xrrggbbaa`, by their names there: the first four are of Prosopon's look, and the others of
+/// The colours of the page, `0xrrggbbaa`, by their names there: the first six are of Prosopon's look, and the others of
 /// the page's own style. The library tells its look as a style sheet alone, so they are written again here, and
 /// `the_colours_are_the_page_s` compares them.
 pub struct Colours {
@@ -15,6 +15,9 @@ pub struct Colours {
     pub ink: u32,
     pub note: u32,
     pub edge: u32,
+    /// The ground of what is chosen among, and that of what is chosen.
+    pub fill: u32,
+    pub chosen: u32,
     /// What is being kept.
     pub keep: u32,
     pub on_keep: u32,
@@ -32,6 +35,8 @@ impl Light {
                 ink: 0x1f22_27ff,
                 note: 0x4d50_55ff,
                 edge: 0x7477_7dff,
+                fill: 0xdde0_e5ff,
+                chosen: 0xc8d6_f4ff,
                 keep: 0xb326_1eff,
                 on_keep: 0xffff_ffff,
                 add: 0x1f4f_d8ff,
@@ -42,6 +47,8 @@ impl Light {
                 ink: 0xe4e8_efff,
                 note: 0xced1_d8ff,
                 edge: 0xa5a8_aeff,
+                fill: 0x282b_31ff,
+                chosen: 0x2040_67ff,
                 keep: 0xff8a_80ff,
                 on_keep: 0x2b0b_08ff,
                 add: 0x8fb0_ffff,

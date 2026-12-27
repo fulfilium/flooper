@@ -6,7 +6,7 @@ use clocked::{Clock, Full, Latest, Queue, Read, Runner, Write, latest, queue};
 use strings::Rate;
 
 use crate::keyboard::{self, Told, WAITING};
-use crate::log::{Pressed, Sample};
+use crate::log::{Instrument, Pressed, Sample};
 use crate::sound::{Ends, MIC, Order, PRESSES, Reading, Sound};
 
 /// The audio clock, stepped block by block.
@@ -120,7 +120,7 @@ pub struct Sent {
     pub pressed: Pressed,
 }
 
-/// The output at `rate` for the whole of `mic`, with what the keyboards say, each before its sample and in order. It is cut into blocks of
+/// The output at `rate` for the whole of `mic`, where the hands on the keyboards are heard from the first sample on, with what the keyboards say, each before its sample and in order. It is cut into blocks of
 /// `cuts` samples, taken in turn, and also where a decision or a keyboard arrives.
 ///
 /// # Panics
@@ -134,6 +134,8 @@ pub fn play(
     cuts: &[usize],
 ) -> (Vec<f32>, Driver) {
     let mut driver = Driver::new(rate, 0);
+    let plays = driver.send(Order::Plays(Instrument::Strings));
+    assert_eq!(plays, Ok(()), "the queue is empty");
     let mut out = vec![0.0; mic.len()];
     let (mut told, mut sent) = (told.iter().peekable(), sent.iter().peekable());
     let mut cuts = cuts.iter().cycle();

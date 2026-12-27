@@ -21,6 +21,10 @@ impl Clock for Capture {}
 pub struct Hands;
 impl Clock for Hands {}
 
+/// The clock of the output callback itself: a tick for each block. The samples in it are ticks of [`Card`].
+pub struct Blocks;
+impl Clock for Blocks {}
+
 /// The audio clock at 48 kHz: the sound card's output callback, or a test or a measurement that stands in for it.
 pub struct Card;
 impl Clock for Card {}

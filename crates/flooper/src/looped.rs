@@ -200,7 +200,7 @@ impl<C: Clock> Machine for Looped<C> {
         for order in orders {
             match *order {
                 Order::Decided(pressed) => self.turn(pressed, at),
-                Order::Click => {}
+                Order::Plays(_) | Order::Click => {}
             }
         }
         let sounds = self.phase.by(at).sounds();

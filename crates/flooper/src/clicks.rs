@@ -117,7 +117,7 @@ impl<C: Clock> Machine for Clicks<C> {
         for order in orders {
             match order {
                 Order::Click => self.start(),
-                Order::Decided(_) => {}
+                Order::Decided(_) | Order::Plays(_) => {}
             }
         }
         let Some(at) = self.at else {

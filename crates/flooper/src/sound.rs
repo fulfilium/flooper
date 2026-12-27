@@ -13,7 +13,7 @@ use strings::{Rate, Strings};
 use crate::clicks::{Clicks, Found};
 use crate::keyboard::{Played, Sent, WAITING};
 use crate::leak::{Leak, Room};
-use crate::log::{Both, Loop, Phase, Pressed, Sample};
+use crate::log::{Both, Instrument, Loop, Phase, Pressed, Sample};
 use crate::looped::Looped;
 use crate::loud::{Loud, VOLUME};
 use crate::tape::{Tape, float};
@@ -25,6 +25,8 @@ pub const DECAY: f32 = 0.9995;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Order {
     Decided(Pressed),
+    /// From now on the person plays this, and the hands on the keyboards are heard with the strings alone.
+    Plays(Instrument),
     /// Play the clicks, and say how late they come back.
     Click,
 }
@@ -35,7 +37,7 @@ impl Order {
     #[allow(clippy::trivially_copy_pass_by_ref)]
     fn due<C>(&self, t: Tick<C>) -> bool {
         match self {
-            Order::Click => true,
+            Order::Plays(_) | Order::Click => true,
             Order::Decided(pressed) => pressed.at.0 <= t.n(),
         }
     }
@@ -189,6 +191,36 @@ impl<C: Clock> Machine for Delivered<C> {
     }
 }
 
+/// What the person plays, by the last order that said it. It is the microphone at first.
+pub struct Chosen<C> {
+    plays: Instrument,
+    clock: PhantomData<fn() -> C>,
+}
+
+impl<C> Default for Chosen<C> {
+    fn default() -> Self {
+        Self {
+            plays: Instrument::Microphone,
+            clock: PhantomData,
+        }
+    }
+}
+
+impl<C: Clock> Machine for Chosen<C> {
+    type Clock = C;
+    type In<'t> = &'t [Order];
+    type Out = Instrument;
+    fn step(&mut self, _: Tick<C>, orders: &[Order]) -> Instrument {
+        for order in orders {
+            match *order {
+                Order::Plays(plays) => self.plays = plays,
+                Order::Decided(_) | Order::Click => {}
+            }
+        }
+        self.plays
+    }
+}
+
 /// The whole sound. Each part says what it hears: the orders that are due, and parts above it.
 #[derive(Part)]
 #[part(clock = C, every_tick, input(orders: &'tick [Order]),
@@ -196,7 +228,9 @@ impl<C: Clock> Machine for Delivered<C> {
 pub struct Parts<C: Clock> {
     #[part(from())]
     delivered: Pipe<Read<C, Queue<f32, MIC>>, Delivered<C>>,
-    #[part(from())]
+    #[part(from(orders))]
+    chosen: Chosen<C>,
+    #[part(from(chosen))]
     ears: Pipe<Played<C>, Loud<C>>,
     #[part(from(delivered))]
     microphone: Meter<C>,
@@ -231,6 +265,7 @@ impl<C: Clock> Sound<C> {
     pub fn new(rate: Rate, ends: Ends<C>) -> Self {
         let parts = Parts {
             delivered: Pipe(ends.mic, Delivered::default()),
+            chosen: Chosen::default(),
             ears: Pipe(
                 Played::new(Strings::new(rate), ends.told),
                 Loud::new(rate, VOLUME),
@@ -282,6 +317,7 @@ impl<C: Clock> Sound<C> {
     fn reading(&self, t: Tick<C>) -> Reading {
         let Parts {
             delivered: Pipe(_, delivered),
+            chosen: _,
             ears: _,
             microphone,
             strings,

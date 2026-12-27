@@ -17,7 +17,8 @@ A wiring is a set of equations between such streams, one for each part. In the s
 
 ```text
 microphone = what the driver gave, or silence
-strings    = the instrument, limited, both ears together
+chosen     = what the person plays, by the last order that said it
+strings    = the instrument (chosen), limited, both ears together
 looped     = ⟦loop⟧ (orders, microphone, strings)
 leak       = ⟦leak⟧ (looped, microphone)
 clicks     = ⟦clicks⟧ (orders, microphone)
@@ -141,7 +142,8 @@ Arrivals<Stepped, Order, 64, Parts<Stepped>> on Stepped
       first: Read<Stepped, Queue<f32, 2048>>
       second: Delivered<Stepped> <- first
       -> second
-    ears
+    chosen: Chosen<Stepped> <- orders
+    ears <- chosen
       first: Played<Stepped>
       second: Loud<Stepped> <- first
       -> second
@@ -172,7 +174,7 @@ Arrivals<Stepped, Order, 64, Parts<Stepped>> on Stepped
 
   So a leak that is twelve times as loud is not told of, and strings over a quiet loop hide the one that would be. The layer then holds the strings that the person played over it. The repair is to put `leak` below `clicks` in the root and
   to let it hear the sum: `from(|looped, strings, clicks| looped + strings + clicks, microphone)`. With it the leak tells of all four. It is not made here, because this change keeps the sound and its reading as they are, and the words of the warning belong to the pull requests 13 and 18.
-- **The keyboards are missing in it.** `Played` hears nothing, and yet it plays: the queue of the keyboards is inside it. It is the one input of the sound that the root does not show. It takes what is due out of its queue by hand, as `Arrivals` does, but it also stops when
+- **The keyboards are missing in it.** `Played` hears what is chosen and no key, and yet it plays: the queue of the keyboards is inside it. It is the one input of the sound that the root does not show. It takes what is due out of its queue by hand, as `Arrivals` does, but it also stops when
   its room for events is full. So it cannot take `Arrivals` as that is.
 
 **What it shows that we knew, and had not written down.** From any wire of the root to the output, no part but the loop adds a sample of delay. The microphone reaches the output only by the tape. While a layer is recorded a sample of it comes back after a turn *less* the

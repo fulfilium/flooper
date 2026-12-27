@@ -80,7 +80,7 @@ scene("what was heard of the strings comes round, and undo takes it out bit for 
     // It arrives two blocks after its sample at least.
     const pressed = (at, press) => ({ arrives: Math.ceil(at / 128 + 2) * 128, messages: [[...order(at, press)]] })
     const says = (block, ...told) => ({ arrives: block * 128, messages: [{ told: [0, ...told] }] })
-    const notes = [says(70, 0x91, 60, 100), says(200, 0x81, 60, 64), says(430, 0x92, 67, 110), says(560, 0x82, 67, 64)]
+    const notes = [{ arrives: 0, messages: [[...order(0, STRINGS)]] }, says(70, 0x91, 60, 100), says(200, 0x81, 60, 64), says(430, 0x92, 67, 110), says(560, 0x82, 67, 64)]
     const presses = [pressed(8000, RECORD), pressed(40000, PLAY), pressed(50000, OVERDUB), pressed(82000, PLAY), pressed(120000, UNDO)]
     const room = microphone.subarray(0, 170000)
     const alone = await played(room, notes)

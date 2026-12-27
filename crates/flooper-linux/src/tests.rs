@@ -3,19 +3,23 @@
 
 use std::io::BufWriter;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 use std::{env, fs};
 
+use alsa::seq::Addr;
 use clocked::laws::{Counting, allocations};
 use clocked::{Queue, Runner, Write};
 use components::look::{PLAIN, tokens_css};
 use flooper::face::Spot;
-use flooper::log::Sample;
+use flooper::keyboard::{Keyboards, Plugged};
+use flooper::log::{Instrument, Sample};
 use flooper::sound::{MIC, Sound};
 use scene::{Item, Point, Scene, Time, Typeset};
 
 use crate::canvas::Screen;
-use crate::clocks::{Capture, Card, Frame, Typing};
-use crate::panel::{Given, PLACES, Panel, SLOTS, Sent, Touch};
+use crate::clocks::{Capture, Card, Frame, Hands, Typing};
+use crate::keyboards::{Ends, Midi};
+use crate::panel::{Given, Microphone, PLACES, Panel, SLOTS, Sent, Target, Touch};
 use crate::paper::{Colours, Light, Paper, SIZE};
 use crate::still::{ASKS, Part, Still, Typesetter, Typst};
 use crate::wire::{Wired, wired};
@@ -41,6 +45,11 @@ struct Played {
     panel: Panel,
     typesetter: Typesetter,
     mic: Write<Capture, Queue<f32, MIC>>,
+    hands: Ends,
+    keyboards: Keyboards<Addr>,
+    microphone: Microphone,
+    midi: Midi,
+    playing: Runner<Hands>,
     audio: Runner<Card>,
     capture: Runner<Capture>,
     frames: Runner<Frame>,
@@ -60,6 +69,8 @@ impl Played {
             panel,
             typesetter,
             mic,
+            hands,
+            beat: _,
         } = wired(typst);
         let high = (SIZE.1 * paper.per_point()).round() as usize;
         Played {
@@ -67,6 +78,11 @@ impl Played {
             panel,
             typesetter,
             mic,
+            hands,
+            keyboards: Keyboards::default(),
+            microphone: Microphone::There,
+            midi: Midi::of(&[]),
+            playing: Runner::new(Hands),
             audio: Runner::new(Card),
             capture: Runner::new(Capture),
             frames: Runner::new(Frame),
@@ -84,6 +100,8 @@ impl Played {
             now: Time::from_nanos(self.blocks * 5_333_333),
             touch,
             paper: self.paper,
+            microphone: self.microphone,
+            keyboards: self.midi,
             missed: self.missed,
         };
         let answer = allocations(|| {
@@ -112,16 +130,33 @@ impl Played {
         self.blocks += 1;
     }
 
-    /// Presses what stands at `spot` with the pointer, and goes on for a number of blocks.
-    fn press(&mut self, spot: Spot, blocks: usize) {
-        let (x, y) = match spot {
-            Spot::Disc => (195.0, 235.0),
-            Spot::Corner => (50.0, 30.0),
-            Spot::Layer => (100.0, 460.0),
-            Spot::Stop => (290.0, 460.0),
+    /// Presses what stands at `target` with the pointer, and goes on for a number of blocks.
+    fn press(&mut self, target: Target, blocks: usize) {
+        let (x, y) = match target {
+            DISC => (195.0, 215.0),
+            CORNER => (50.0, 30.0),
+            LAYER => (100.0, 440.0),
+            STOP => (290.0, 440.0),
+            Target::Choose(Instrument::Microphone) => (100.0, 500.0),
+            Target::Choose(Instrument::Strings) => (290.0, 500.0),
         };
         let (sent, _) = self.frame(Some(Touch::Pointer(Point { x, y })));
-        assert!(matches!(sent, Sent::Queued(_)), "{spot:?} is pressed");
+        assert!(matches!(sent, Sent::Queued(_)), "{target:?} is pressed");
+        self.pass(blocks);
+    }
+
+    /// Plugs a keyboard in that the system calls `name`.
+    fn plug(&mut self, client: i32, name: &str) {
+        let port = Addr { client, port: 0 };
+        assert_eq!(self.keyboards.plug(port, name), Plugged::Plays);
+        self.midi = Midi::of(&self.keyboards.names());
+    }
+
+    /// The keyboard `client` says `bytes`, and goes on for a number of blocks.
+    fn say(&mut self, client: i32, bytes: &[u8], blocks: usize) {
+        for told in self.keyboards.read(&Addr { client, port: 0 }, bytes) {
+            self.hands.send(&mut self.playing, Instant::now(), told);
+        }
         self.pass(blocks);
     }
 
@@ -155,16 +190,25 @@ const DAY: Paper = Paper {
     wide: 390,
 };
 
-/// The places that are pressed in a session, by the block they are pressed at.
-const SCRIPT: [(usize, Spot); 8] = [
-    (10, Spot::Disc),
-    (390, Spot::Stop),
-    (400, Spot::Disc),
-    (500, Spot::Disc),
-    (900, Spot::Disc),
-    (1_000, Spot::Stop),
-    (1_010, Spot::Corner),
-    (1_020, Spot::Disc),
+const DISC: Target = Target::Act(Spot::Disc);
+const CORNER: Target = Target::Act(Spot::Corner);
+const LAYER: Target = Target::Act(Spot::Layer);
+const STOP: Target = Target::Act(Spot::Stop);
+const MICROPHONE: Target = Target::Choose(Instrument::Microphone);
+const STRINGS: Target = Target::Choose(Instrument::Strings);
+
+/// What is pressed in a session, by the block it is pressed at.
+const SCRIPT: [(usize, Target); 10] = [
+    (10, DISC),
+    (390, STOP),
+    (395, STRINGS),
+    (400, DISC),
+    (500, DISC),
+    (900, DISC),
+    (950, MICROPHONE),
+    (1_000, STOP),
+    (1_010, CORNER),
+    (1_020, DISC),
 ];
 
 /// A layer that is what it was typeset from.
@@ -184,13 +228,13 @@ impl Typeset for Plain {
 #[test]
 fn the_panel_and_the_audio_thread_say_the_same() {
     let mut played = Played::new(DAY);
-    let mut scenes: Vec<Scene<Spot, Still>> = Vec::new();
+    let mut scenes: Vec<Scene<Target, Still>> = Vec::new();
     for block in 0..1_100 {
-        let spot = SCRIPT.iter().find(|(at, _)| *at == block);
-        let (sent, allocated) = played.frame(spot.map(|&(_, spot)| Touch::Key(spot)));
-        assert_eq!(matches!(sent, Sent::Queued(_)), spot.is_some());
+        let target = SCRIPT.iter().find(|(at, _)| *at == block);
+        let (sent, allocated) = played.frame(target.map(|&(_, target)| Touch::Key(target)));
+        assert_eq!(matches!(sent, Sent::Queued(_)), target.is_some());
         assert!(
-            allocated == 0 || spot.is_some(),
+            allocated == 0 || target.is_some(),
             "frame {block} allocates {allocated} times"
         );
         played.block();
@@ -260,16 +304,20 @@ fn the_colours_are_the_page_s() {
             ink,
             note,
             edge,
+            fill,
+            chosen,
             keep,
             on_keep,
             add,
             on_add,
         } = light.colours();
-        let ours = [ground, ink, note, edge, keep, on_keep, add, on_add];
-        let looks = ["ground", "ink", "note", "edge"].map(|name| of(&look, name));
+        let ours = [
+            ground, ink, note, edge, fill, chosen, keep, on_keep, add, on_add,
+        ];
+        let looks = ["ground", "ink", "note", "edge", "fill", "chosen"].map(|name| of(&look, name));
         let owns = ["keep", "on-keep", "add", "on-add"].map(|name| of(own, name));
-        assert_eq!(ours[..4], looks, "{light:?}");
-        assert_eq!(ours[4..], owns, "{light:?}");
+        assert_eq!(ours[..6], looks, "{light:?}");
+        assert_eq!(ours[6..], owns, "{light:?}");
     }
 }
 
@@ -297,37 +345,75 @@ fn states(paper: Paper, dir: Option<&Path>) {
     };
     played.pass(4);
     picture("first-open", &played);
-    let beside = Point { x: 90.0, y: 135.0 };
+    let beside = Point { x: 90.0, y: 115.0 };
     assert_eq!(
         played.panel.scene().hit(beside),
         None,
         "a press beside the round disc"
     );
-    played.press(Spot::Disc, 281);
+    played.press(DISC, 281);
     picture("recording", &played);
-    played.press(Spot::Disc, 500);
+    played.press(DISC, 500);
     picture("playing", &played);
-    played.press(Spot::Disc, 131);
+    played.press(DISC, 131);
     picture("adding", &played);
-    played.press(Spot::Disc, 300);
+    played.press(DISC, 300);
     picture("playing-with-a-layer", &played);
-    played.press(Spot::Layer, 20);
+    played.press(LAYER, 20);
     picture("layer-undone", &played);
-    played.press(Spot::Layer, 20);
-    played.press(Spot::Stop, 20);
+    played.press(LAYER, 20);
+    played.press(STOP, 20);
     picture("stopped", &played);
-    played.press(Spot::Corner, 20);
+    played.press(CORNER, 20);
     picture("cleared", &played);
-    played.press(Spot::Corner, 20);
-    played.press(Spot::Disc, 100);
+    played.press(CORNER, 20);
+    played.press(DISC, 100);
     played.missed = 1;
     played.pass(4);
     picture("missed", &played);
     // The audio thread takes nothing, and there is room for 64 presses.
-    for spot in [Spot::Stop, Spot::Disc].into_iter().cycle().take(65) {
-        played.frame(Some(Touch::Key(spot)));
+    for target in [STOP, DISC].into_iter().cycle().take(65) {
+        played.frame(Some(Touch::Key(target)));
     }
     played.frame(None);
     played.frame(None);
     picture("held-up", &played);
+    drop(played);
+
+    let mut played = Played::new(paper);
+    played.pass(4);
+    played.press(STRINGS, 4);
+    picture("strings-no-keyboard", &played);
+    played.plug(20, "Osmose MIDI 1");
+    // A chord, and one of its fingers bends and bows.
+    let chord = [
+        0x91, 48, 100, 0x92, 55, 90, 0x93, 64, 80, 0xE3, 0, 70, 0xD3, 90,
+    ];
+    played.say(20, &chord, 20);
+    picture("strings-with-a-keyboard", &played);
+    played.press(DISC, 60);
+    played.say(20, &[0x81, 48, 64, 0x91, 60, 110], 80);
+    picture("strings-recording", &played);
+    played.press(DISC, 100);
+    played.press(DISC, 10);
+    played.say(20, &[0x92, 67, 120], 60);
+    picture("strings-adding", &played);
+    played.press(DISC, 100);
+    picture("strings-with-a-layer", &played);
+    played.press(LAYER, 20);
+    picture("strings-undone", &played);
+    played.plug(24, "KeyStep 37 MIDI 1");
+    played.plug(28, "Launchkey MK3 49 LKMK3 MIDI In");
+    played.plug(32, "Seaboard RISE 2 MIDI 1");
+    played.pass(4);
+    picture("strings-as-many-as-can", &played);
+    played.press(MICROPHONE, 100);
+    picture("strings-microphone-again", &played);
+    played.press(STRINGS, 4);
+    played.midi = Midi::Missing;
+    played.pass(4);
+    picture("strings-no-way", &played);
+    played.microphone = Microphone::Missing;
+    played.press(MICROPHONE, 4);
+    picture("no-microphone", &played);
 }

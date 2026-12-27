@@ -54,7 +54,7 @@ impl Watch {
     pub fn follow(&mut self, order: &[u8]) {
         match Order::arrive(order) {
             Some(Order::Decided(pressed)) => self.0.follow(pressed),
-            Some(Order::Click) | None => {}
+            Some(Order::Plays(_) | Order::Click) | None => {}
         }
     }
 
@@ -64,10 +64,6 @@ impl Watch {
             return Vec::new();
         };
         let before = self.0.told();
-        let room = (before.room != reading.room).then_some(match reading.room {
-            Room::Leaks => News::Leaks,
-            Room::Apart => News::Apart,
-        });
         let clicked = (before.clicked.times != reading.clicked.times).then_some({
             match reading.clicked.found {
                 Found::Unheard => News::Unheard,
@@ -76,11 +72,15 @@ impl Watch {
                 },
             }
         });
-        let faults = self.0.hear(reading, missed);
+        let (room, faults) = self.0.hear(reading, missed);
+        let room = room.map(|room| match room {
+            Room::Leaks => News::Leaks,
+            Room::Apart => News::Apart,
+        });
         let news = |fault| match fault {
             Fault::Gap => Some(News::Gap),
-            // `room` says the first, and its end. The program finds the others itself: one in the answer to an order, the
-            // other when it has no room for one.
+            // The program finds these itself: the first by what `room` says and what is played, one in the answer to an order, and
+            // the other when it has no room for one.
             Fault::Leaks | Fault::Behind | Fault::HeldUp => None,
         };
         faults.filter_map(news).chain(room).chain(clicked).collect()

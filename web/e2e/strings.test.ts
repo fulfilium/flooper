@@ -83,6 +83,8 @@ scene("the looper and the strings together", async () => {
       if (looper.open(48000, 0n) === 0) throw new Error("no such rate")
       const samples = new Float32Array(looper.memory.buffer, looper.samples(), 128)
       const message = new Uint8Array(looper.memory.buffer, looper.message(), 13)
+      message.set(order(0, STRINGS))
+      looper.arrive()
       const [times, loud] = [[], []]
       for (let block = 0; block < 16 * 375; block++) {
         const [told, press] = [blocks.get(block) ?? [], orders.get(block - 38)]
@@ -137,6 +139,7 @@ scene("the looper and the strings in time", async () => {
     const started = await origin
     const now = () => Math.round(context.currentTime * 48000) - started
     const press = number => looper.port.postMessage(order(now(), number))
+    press(STRINGS)
     const orders = [[1, RECORD], [3, PLAY], [3.2, OVERDUB]]
     const [began, before] = [context.currentTime + 0.1, context.playbackStats?.underrunEvents]
     for (let at = 0; at < said.length; await new Promise(passed => setTimeout(passed, 4))) {

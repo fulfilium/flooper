@@ -84,7 +84,7 @@ impl Late {
 }
 
 /// What a person plays to the loop.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Instrument {
     /// Whatever the microphone hears.
     Microphone,

@@ -7,7 +7,7 @@ use std::{fs, io, thread};
 
 use clocked::Runner;
 use flooper::face::{Look, Sign};
-use flooper::watch::Fault;
+use flooper::log::Instrument;
 use fontconfig::{FC_FAMILY, FC_FILE, FC_WEIGHT, FC_WEIGHT_BOLD, FC_WEIGHT_DEMIBOLD};
 use fontconfig::{FC_WEIGHT_REGULAR, Fontconfig, Pattern};
 use typeset::{Library, Pixels, lines};
@@ -28,6 +28,10 @@ pub const CORNER: f32 = 48.0;
 
 /// How wide the lines are.
 pub const LINES: f32 = 352.0;
+
+/// The size of the choice, and the rim of its track around what is chosen.
+pub const CHOICE: (f32, f32) = (LINES, 50.0);
+const RIM: f32 = 3.0;
 
 /// The height of a line, as a multiple of its size.
 const LINE: f32 = 1.5;
@@ -52,8 +56,13 @@ pub enum Part {
     /// The button in the corner, as wide as its words.
     Corner(&'static str),
     Button(&'static str),
+    /// What the person plays, among all that they can.
+    Choice(Instrument),
     Say(&'static str),
-    Fault(Fault, Option<&'static str>),
+    /// Who plays the strings, in four lines at most.
+    Plays(&'static str),
+    /// What is wrong, and one thing to do.
+    Notice([&'static str; 2]),
     Foot(&'static str),
 }
 
@@ -108,7 +117,6 @@ fn document(part: Part, colours: &Colours, family: &str) -> Option<String> {
 #pad(1pt, rect(width: {wide}, height: {high}pt - 2pt, inset: (x: 17pt), radius: {high}pt / 2, stroke: 2pt + rgb("{edge}"), align(center + horizon, line(16pt, 1, weight: 600, {words:?}))))"#
         )
     };
-    let say = |words: &str| format!("#align(center, line(18pt, {LINE}, {words:?}))\n");
     let body = match part {
         Part::Nothing => return None,
         Part::Dots => format!(
@@ -154,17 +162,44 @@ fn document(part: Part, colours: &Colours, family: &str) -> Option<String> {
         }
         Part::Corner(words) => pill("auto", CORNER, words),
         Part::Button(words) => pill(&format!("{}pt", BUTTON.0 - 2.0), BUTTON.1, words),
-        Part::Say(words) => format!("#set page(width: {LINES}pt)\n{}", say(words)),
-        Part::Fault(fault, words) => {
-            let [what, then] = fault.says();
+        Part::Choice(plays) => {
+            let (wide, high) = (CHOICE.0 / 2.0 - RIM, CHOICE.1 - 2.0 * RIM);
+            let options = Instrument::ALL.map(|option| {
+                // The edge is inside the box here too.
+                let look = if option == plays {
+                    format!(
+                        r#"fill: rgb("{}"), stroke: 1pt + rgb("{edge}")"#,
+                        hex(colours.chosen)
+                    )
+                } else {
+                    "stroke: none".to_owned()
+                };
+                format!(
+                    r"pad(0.5pt, rect(width: {wide}pt - 1pt, height: {high}pt - 1pt, radius: 11.5pt, {look}, align(center + horizon, line(16pt, 1, weight: 600, {:?}))))",
+                    option.name()
+                )
+            });
             format!(
-                r#"#set page(width: {LINES}pt)
-#pad(1pt, block(width: 100%, inset: (x: 17pt, y: 9pt), radius: 11pt, stroke: 2pt + rgb("{}"))[#line(17pt, {LINE}, weight: "bold", {what:?}) \ #line(17pt, {LINE}, {then:?})])
-{}"#,
-                hex(colours.ink),
-                words.map_or(String::new(), |words| format!("#v(16pt)\n{}", say(words)))
+                r#"#set page(width: {}pt)
+#block(width: 100%, height: {}pt, radius: 12pt + {RIM}pt, inset: {RIM}pt, fill: rgb("{}"), stack(dir: ltr, {}))"#,
+                CHOICE.0,
+                CHOICE.1,
+                hex(colours.fill),
+                options.join(", ")
             )
         }
+        Part::Say(words) => {
+            format!("#set page(width: {LINES}pt)\n#align(center, line(18pt, {LINE}, {words:?}))")
+        }
+        Part::Plays(words) => format!(
+            r"#set page(width: {LINES}pt, height: 4 * {LINE} * 16pt)
+#block(width: 100%, height: 100%, clip: true, align(center, line(16pt, {LINE}, {words:?})))"
+        ),
+        Part::Notice([what, then]) => format!(
+            r#"#set page(width: {LINES}pt)
+#pad(1pt, block(width: 100%, inset: (x: 17pt, y: 9pt), radius: 11pt, stroke: 2pt + rgb("{}"))[#line(15pt, {LINE}, weight: "bold", {what:?}) \ #line(15pt, {LINE}, {then:?})])"#,
+            hex(colours.ink)
+        ),
         Part::Foot(words) => format!(
             r#"#set page(width: {LINES}pt)
 #set text(fill: rgb("{}"))
