@@ -411,7 +411,7 @@ A few lines each, once it was known.
 - **Did:** copied lalia's, which was itself made from Prosopon's, with the steps of the workflow around the matrix. This is
   the third copy.
 - **Would serve:** `apps.check` in Prosopon's flake, which reads the matrix of the repository that it is run in.
-- **Served** by Prosopon #147: `lib.check`. `nix run .#check` takes the place of `scripts/check.sh`.
+- **Served** by Prosopon #147: `lib.check`. `nix run .#check` takes the place of the script that this repository wrote for itself, and `scripts/check.sh` is the one line that runs it.
 
 ### 2. The revision of the Prodrome has to be copied by eye
 
