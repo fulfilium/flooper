@@ -118,7 +118,8 @@ pub struct Clicked {
 pub struct Lost {
     /// Not delivered by the microphone, and heard as silence.
     pub silent: u64,
-    /// Between a decision and the earliest sample that [`PAST`] still had when it arrived.
+    /// What decisions came too late for, each counted as `tape.rs` says: samples that [`PAST`] no longer had, and that
+    /// the decision would have changed.
     pub forgotten: u64,
 }
 

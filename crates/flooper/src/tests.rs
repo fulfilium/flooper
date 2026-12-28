@@ -130,20 +130,45 @@ fn at_once(sent: &[Sent]) -> Vec<Sent> {
         .collect()
 }
 
-/// The samples that [`PAST`] no longer had when a decision arrived, from the decision's own on: once for each recording that it
-/// ended, and once for each that it began.
-fn forgotten(sent: &[Sent]) -> Vec<std::ops::Range<usize>> {
-    let records = |phase| matches!(phase, Phase::Recording { .. } | Phase::Overdubbing { .. });
+/// What each decision came too late for, by the meaning of the count. A layer that begins or ends at `at` changes the
+/// samples from `at + late + 1` on. The end of the first turn also moves those from `at` on to the start of the loop, up
+/// to the end of its fade. Of these, the decision lost those that [`PAST`] no longer had when it arrived, from the first
+/// to the last.
+fn lost(sent: &[Sent]) -> Vec<std::ops::Range<usize>> {
+    let samples = |x: u64| usize::try_from(x).expect("a short run");
+    let late = |source: Source| source.late().samples() as usize;
     let since = |phase: &mut Phase, &Sent { arrives, pressed }: &Sent| {
         let before = phase.by(pressed.at);
         *phase = before.press(pressed);
-        let ended = records(before) && phase.looped().is_some();
-        let from = usize::try_from(pressed.at.0).expect("a short run");
-        let gone = from..arrives.saturating_sub(PAST).max(from);
-        let times = usize::from(ended) + usize::from(records(*phase));
-        Some(std::iter::repeat_n(gone, times))
+        let at = samples(pressed.at.0);
+        let ended = match before {
+            Phase::Recording { from, source } if phase.looped().is_some() => {
+                let first = at.max(samples(from.0) + late(source) + 1);
+                Some(first..at + late(source) + usize::from(RAMP))
+            }
+            Phase::Overdubbing { source, .. } if phase.looped().is_some() => {
+                Some(at + late(source) + 1..usize::MAX)
+            }
+            _ => None,
+        };
+        let begun = match *phase {
+            Phase::Recording { source, .. } | Phase::Overdubbing { source, .. } => {
+                Some(at + late(source) + 1..usize::MAX)
+            }
+            _ => None,
+        };
+        let held = arrives.saturating_sub(PAST);
+        let gone = [ended, begun].map(|range| range.map(|range| range.start..range.end.min(held)));
+        let gone: Vec<_> = gone
+            .into_iter()
+            .flatten()
+            .filter(|gone| !gone.is_empty())
+            .collect();
+        let first = gone.iter().map(|gone| gone.start).min();
+        let last = gone.iter().map(|gone| gone.end).max();
+        Some(first.zip(last).map_or(0..0, |(first, last)| first..last))
     };
-    sent.iter().scan(Phase::REST, since).flatten().collect()
+    sent.iter().scan(Phase::REST, since).collect()
 }
 
 /// The first sample at which two outputs differ, but for those between a decision's own and its arrival, and in the fade after it.
@@ -250,19 +275,19 @@ proptest! {
         prop_assert_eq!(differs(&sent, &late, &ideal), None);
     }
 
-    /// Further back than [`PAST`], a late decision changes nothing but the samples that are counted as lost: where the microphone
-    /// was silent in those, the tapes and the outputs are the same again. Not every counted sample makes a difference, and one
-    /// that two decisions came too late for is counted for each. The strings are left out, for nobody can silence some samples
-    /// of them.
+    /// Further back than [`PAST`], late decisions change nothing but the samples that are counted as lost: where the
+    /// microphone was silent in those, the tapes and the outputs are the same again. Each decision is counted for itself,
+    /// so a sample that two came too late for is counted twice. The strings are left out, for nobody can silence some
+    /// samples of them.
     #[test]
-    fn a_decision_that_is_too_late_changes_only_what_is_counted(
+    fn decisions_that_are_too_late_change_only_what_is_counted(
         taps in disordered(prop_oneof![2 => 0..PAST, 1 => PAST - 2..PAST + 3, 1 => PAST..PAST + 6_000, 1 => 0..3 * PAST]),
         late in lates(),
     ) {
         let hears = |&(at, tap): &(usize, Tap)| (at, Tap { plays: Instrument::Microphone, ..tap });
         let (_, sent) = told(&taps.iter().map(hears).collect::<Vec<_>>(), late);
         let end = sent.last().map_or(0, |sent| sent.arrives) + 30_000;
-        let gone = forgotten(&sent);
+        let gone = lost(&sent);
         let silent = |n: usize| gone.iter().any(|gone| gone.contains(&n));
         let mic: Vec<f32> = (0..end).map(|n| if silent(n) { 0.0 } else { mic(n) }).collect();
         let (late, mut after) = plays(&mic, &sent, &[128]);
@@ -272,6 +297,46 @@ proptest! {
         prop_assert_eq!(after.sound.phase(Sample(0)), told.sound.phase(Sample(0)));
         prop_assert!(kept(&after) == kept(&told));
         prop_assert_eq!(differs(&sent, &late, &ideal), None);
+    }
+
+    /// One decision that is told of too late counts exactly what can differ. A microphone that hears one sample alone
+    /// makes another loop than if the decision had been told in time when that sample is the first, the last or a middle
+    /// one of the count, and the same loop when it is one beside the count. The decisions are each kind that changes the
+    /// tape: a first turn that begins late, or ends late by "Play" or by "Overdub", and a layer that begins or ends late.
+    #[test]
+    fn a_decision_that_is_too_late_changes_exactly_what_is_counted(
+        kind in 0_usize..5, late in lates(), delay in PAST + 1..PAST + 8_000,
+    ) {
+        use Press::{Overdub, Play, Record, Stop};
+        // The presses, and which of them is late. A recording that it leaves going is ended long after.
+        let (presses, too_late): (&[(usize, Press)], usize) = [
+            (&[(1_000, Record), (100_000, Play)][..], 0),
+            (&[(1_000, Record), (13_000, Play)][..], 1),
+            (&[(1_000, Record), (13_000, Overdub), (100_000, Play)][..], 1),
+            (&[(1_000, Record), (13_000, Play), (30_000, Overdub), (100_000, Play)][..], 2),
+            (&[(1_000, Record), (13_000, Play), (30_000, Overdub), (37_000, Stop)][..], 3),
+        ][kind];
+        let mut arrives = 0;
+        let sent: Vec<Sent> = presses.iter().enumerate().map(|(n, &(at, pressed))| {
+            arrives = arrives.max(at + if n == too_late { delay } else { 0 });
+            let source = Source::Microphone(late);
+            Sent { arrives, pressed: Pressed { source, ..press(at, pressed).pressed } }
+        }).collect();
+        let gone = lost(&sent)[too_late].clone();
+        let at = presses[too_late].0;
+        // Also a press that lost nothing: its own sample, the last that is not the microphone's yet, and the last gone.
+        let asked = if gone.is_empty() {
+            vec![at, at + late.samples() as usize, at + delay - PAST - 1]
+        } else {
+            vec![gone.start - 1, gone.start, gone.start + gone.len() / 2, gone.end - 1, gone.end]
+        };
+        for heard in asked {
+            let mic: Vec<f32> = (0..140_000).map(|n| if n == heard { 0.5 } else { 0.0 }).collect();
+            let (_, mut after) = plays(&mic, &sent, &[128]);
+            let (_, told) = plays(&mic, &at_once(&sent), &[128]);
+            prop_assert_eq!(after.reading().lost.forgotten, gone.len() as u64);
+            prop_assert_eq!(kept(&after) != kept(&told), gone.contains(&heard), "sample {} of {:?}", heard, gone.clone());
+        }
     }
 
     /// What is recorded of the strings is what was heard of them: a layer of them is that of a microphone that hears them at once and
@@ -780,7 +845,8 @@ fn what_is_too_late_is_silent_and_counted() {
     // What comes after its end fades into its first samples.
     assert!(tape[usize::from(RAMP)..500].iter().all(|&x| x == 0.0));
     assert!(tape[500..60_000].eq(&mic[30_500..90_000]));
-    assert_eq!(driver.reading().lost.forgotten, 500);
+    // The first sample of the fade has no weight, so nothing of it is missing.
+    assert_eq!(driver.reading().lost.forgotten, 499);
 }
 
 /// A sample stands in its run: another clock starts at 0 again, at another rate, and opens on the loop that was left,
