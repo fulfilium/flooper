@@ -8,7 +8,7 @@ use clocked::wiring::Answers;
 use clocked::{Clock, Delay, Machine, Tick, Wiring};
 
 use crate::log::{Both, Loop, Phase, Pressed, Sample, Source, TAPE};
-use crate::sound::{Order, position};
+use crate::sound::{Lateness, Order, position};
 use crate::tape::{Layer, RAMP, Tape, float, hull, part};
 
 /// What a person hears: the loop while it sounds. Each change of it is a fade over [`RAMP`] samples from what would have
@@ -64,7 +64,7 @@ pub struct Looped<C> {
     phase: Phase,
     tape: Tape,
     gate: Gate,
-    late: u64,
+    late: Lateness,
     forgotten: u64,
     clock: PhantomData<fn() -> C>,
 }
@@ -75,7 +75,7 @@ impl<C> Default for Looped<C> {
             phase: Phase::REST,
             tape: Tape::default(),
             gate: Gate::SHUT,
-            late: 0,
+            late: Lateness::NONE,
             forgotten: 0,
             clock: PhantomData,
         }
@@ -98,9 +98,9 @@ impl<C> Looped<C> {
         &mut self.tape
     }
 
-    /// How many samples after its own the last decision took effect.
+    /// How late the decisions have taken effect.
     #[must_use]
-    pub fn late(&self) -> u64 {
+    pub fn late(&self) -> Lateness {
         self.late
     }
 
@@ -162,7 +162,7 @@ impl<C> Looped<C> {
         self.forgotten += lost.end.saturating_sub(lost.start);
         self.phase = after;
         self.gate.sounds = after.by(now).sounds();
-        self.late = now.since(at);
+        self.late = self.late.then(now.since(at));
     }
 
     /// How long what comes in is on its way to what sounds, by the decisions that have arrived: a turn, less what it came in

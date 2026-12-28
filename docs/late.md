@@ -121,24 +121,26 @@ second machine that keeps its last inputs to correct itself would change the ans
 
 | Limit | Where it is stated | What the person sees |
 |---|---|---|
-| A press may be 48,000 samples late | `PAST` in `tape.rs`, and `design.md` | How late the last press was, under "Do layers sound late?". Not the limit. The window shows neither. |
+| A press may be 48,000 samples late | `PAST` in `tape.rs`, `Lateness::limit` in a reading, and `design.md` | How late the last press was, how late the latest was, and the limit, in seconds, under "Do layers sound late?". The window has no place for this line, and shows none of it. |
 | A device may be 24,000 samples late | `Late::MOST` in `log.rs`. `Late::clamped` takes a greater number down to it and tells nobody. | How late the device is taken to be, and no "Earlier" at the end of it. The window takes every device to be on time. |
 | Samples lost | `lost.forgotten` in a reading | One line when it grows, and no number |
 | How many may be late at once | 64 places, `PRESSES`. The time that they take is stated nowhere. | When there is no place: "The sound is held up, and this press was not taken." |
 | A keyboard's note | Nowhere | Nothing |
 
-Three things are missing:
+The limit is in samples, as the reading is, and the page turns it into seconds by the sample rate: `PAST` is a second at 48,000 samples a second, 1.088 s at 44,100, half of one at 96,000, and an eighth at
+384,000, which a browser may count at ([`instrument.md`](instrument.md)). A test on a device asks that `late.most` stays below `late.limit`.
 
-- **The limit in seconds.** `PAST` is a second at 48,000 samples a second, half of one at 96,000, and an eighth at 384,000, which a browser may count at ([`instrument.md`](instrument.md)).
-- **The limit in the reading**, beside the greatest lateness since the start. A reading has only the last one. A test on a device can ask that `lost.forgotten` stays 0. It cannot say how near to the limit the device came.
-- **A bound on the work of one block.**
+"Late" is the time from the moment that a press says to the sample that takes it. A button that acts when the finger leaves says when it came down (below), so a finger that rests on "Undo" is counted
+as lateness. Such a button changes nothing on the tapes, so it loses nothing.
+
+One thing is missing: **a bound on the work of one block.**
 
 ## What to do, after 13 and 18
 
 In this order, each by itself. The engine is not changed here, because 13 and 18 land first.
 
 1. Done: the count above. The words about a loss are no longer said of a press that lost nothing.
-2. Give the limit and the greatest lateness in `Reading`, and show both in the line of the page that shows the last lateness.
+2. Done: `Reading` gives the limit and the greatest lateness, and the line of the page shows them.
 3. Measure on a phone one press that is `PAST` late, and ten. If a block misses its time there, decide between a shorter `PAST` and a `change` that is spread over some blocks.
 
 4. Let a press that acts when the finger leaves carry that moment. `view.rs` cannot choose it: Prosopon's `When` says that the time is that of the finger going down for `Release` as for `Down`, and `press.ts` takes it so. The shape I want is

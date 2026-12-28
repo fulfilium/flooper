@@ -608,8 +608,10 @@ fn late(sounding: &Sounding, looped: Loop, clicks: Vec<Page>) -> Page {
     let lines = [
         format!("The loop: {}", lasts(rate, looped.len.get() as u64)),
         format!(
-            "From the last press to its sound: {}",
-            lasts(rate, reading.late)
+            "Press to sound: {}, worst {}, limit {}",
+            lasts(rate, reading.late.last),
+            lasts(rate, reading.late.most),
+            lasts(rate, reading.late.limit)
         ),
         format!(
             "From a sound to the microphone: {}",

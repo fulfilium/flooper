@@ -19,7 +19,7 @@ use crate::log::{
     Sample, Session, Source, TAPE, Wall,
 };
 use crate::looped::Looped;
-use crate::sound::{Clicked, Lost, Meter, Order, Reading, position};
+use crate::sound::{Clicked, Lateness, Lost, Meter, Order, Reading, position};
 use crate::stepped::{Driver, Sent, Stepped, play};
 use crate::tape::{PAST, RAMP, float, part, pieces, whole};
 
@@ -269,6 +269,9 @@ proptest! {
         let (late, mut after) = tuned(&mic, &sent, &[128]);
         let (ideal, told) = tuned(&mic, &at_once(&sent), &[128]);
         prop_assert_eq!(after.reading().lost.forgotten, 0);
+        let most = sent.iter().map(|sent| (sent.arrives as u64).saturating_sub(sent.pressed.at.0)).max();
+        prop_assert_eq!(after.reading().late.most, most.unwrap_or(0));
+        prop_assert!(after.reading().late.most <= after.reading().late.limit);
         prop_assert_eq!(after.sound.phase(Sample(0)), session.phase(Sample(0)));
         prop_assert_eq!(after.sound.phase(Sample(0)), told.sound.phase(Sample(0)));
         prop_assert!(kept(&after) == kept(&told));
@@ -449,7 +452,7 @@ proptest! {
     /// What crosses a port arrives as it was, and bytes cut short are nothing.
     #[test]
     fn what_crosses_arrives_as_it_was(
-        taps in taps(0_usize..1), late in lates(), microphone: f32, strings: f32, counts: [u64; 4], times: u32, heard: bool, leaks: bool,
+        taps in taps(0_usize..1), late in lates(), microphone: f32, strings: f32, counts: [u64; 6], times: u32, heard: bool, leaks: bool,
     ) {
         fn cross<T: Crosses>(value: &T) -> (Option<T>, Option<T>) {
             let mut bytes = vec![0; T::LEN];
@@ -466,9 +469,10 @@ proptest! {
         let found = if heard { Found::Heard(late) } else { Found::Unheard };
         let clicked = Clicked { times, found };
         let room = if leaks { Room::Leaks } else { Room::Apart };
-        let [at, late, silent, forgotten] = counts;
+        let [at, last, most, limit, silent, forgotten] = counts;
         let level = Both { microphone, strings };
-        let reading = Reading { at: Sample(at), level, late, lost: Lost { silent, forgotten }, room, clicked };
+        let lateness = Lateness { last, most, limit };
+        let reading = Reading { at: Sample(at), level, late: lateness, lost: Lost { silent, forgotten }, room, clicked };
         prop_assert_eq!(cross(&reading), (Some(reading), None));
     }
 
