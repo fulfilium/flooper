@@ -125,10 +125,12 @@ fn changed(before: Option<Layer>, after: Layer, at: Sample) -> [Range<u64>; 2] {
             none,
         ],
         // The first turn ends, and the loop gets its length. What came in from `at` on moves to its start. What had come
-        // in after the tape was full is taken out of it.
+        // in after the tape was full is taken out of it, as far as the loop goes.
         Some(before) => {
             let moved = after.takes();
-            let over = before.until.map_or(none, |full| full.0..before.takes().end);
+            let over = before.until.map_or(none, |full| {
+                full.0..before.takes().end.min(full.0 + after.len.get() as u64)
+            });
             [moved.start.max(at.0)..moved.end, over]
         }
     }

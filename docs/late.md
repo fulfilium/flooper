@@ -41,7 +41,7 @@ lost one to the last.** It is one range for one decision, so no sample is in it 
 "Overdub" over a first turn ends one and begins one, and counts from the first sample of either to the last of either.
 
 **The fade.** Of the 256 samples of a fade from `at + late`, the first has no weight where a layer begins or ends, so 255 of them belong to the count. Where the first turn ends they also move, so all 256
-belong, and the `late` samples before them.
+belong, and before them the samples from `at` on that the turn keeps: `late` of them, or fewer on a loop shorter than the device's lateness.
 
 The table is for one press that comes too late. In each row the count is also the number of places of the loop that differ.
 
@@ -58,7 +58,8 @@ Three laws check it. `a_decision_that_is_too_late_changes_exactly_what_is_counte
 than the machine that was told in time, and one beside the count does not. `decisions_that_are_too_late_change_only_what_is_counted` makes the microphone silent in the counted samples of many late
 decisions, and the two machines are again the same. `what_is_too_late_is_silent_and_counted` is the first row.
 
-**Where the count is more than what differs.** A sum over decisions counts a sample twice when two decisions both came too late for it. And the first turn's end that arrives more than `PAST` after the tape
+**Where the count is more than what differs.** Each decision is counted for itself, so a sum over two that both came too late is more. They can count one sample twice. And a "Record" counts what it would have kept
+up to where it arrived, also what a "Play" that is told of later, and too late, puts after the end. The third case is one decision: the end of a first turn that arrives more than `PAST` after the tape
 filled changes two stretches, at the decision and a minute after the loop began. The range runs from one to the other, and the samples between differ in nothing.
 
 Two things that one would want do not hold.
@@ -143,16 +144,14 @@ second machine that keeps its last inputs to correct itself would change the ans
 | A keyboard's note | Nowhere | Nothing |
 
 The limit is in samples, as the reading is, and the page turns it into seconds by the sample rate: `PAST` is a second at 48,000 samples a second, 1.088 s at 44,100, half of one at 96,000, and an eighth at
-384,000, which a browser may count at ([`instrument.md`](instrument.md)). A test on a device asks that `late.most` stays below `late.limit`.
+384,000, which a browser may count at ([`instrument.md`](instrument.md)). A test on a device compares `late.most` with `late.limit`: up to the limit nothing is lost. Above it a late microphone, or a press that changes no tape, may still lose nothing, and `lost.forgotten` says whether anything was.
 
 "Late" is the time from the moment that a press says to the sample that takes it. A button that acts when the finger leaves says when it came down (below), so a finger that rests on "Undo" is counted
 as lateness. Such a button changes nothing on the tapes, so it loses nothing.
 
 One thing is missing: **a bound on the work of one block.** Ten late presses take longer than one (above).
 
-## What to do, after 13 and 18
-
-In this order, each by itself. The engine is not changed here, because 13 and 18 land first.
+## What is done, and what is left
 
 1. Done: the count above. The words about a loss are no longer said of a press that lost nothing.
 2. Done: `Reading` gives the limit and the greatest lateness, and the line of the page shows them.
