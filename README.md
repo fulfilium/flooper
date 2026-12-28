@@ -14,6 +14,9 @@ nix run .
 serves the page at `http://127.0.0.1:8788`, on this machine alone. `nix run . 9000` takes another port. Wear headphones, so
 that the loop does not come back in through the microphone. A loop is at most a minute long.
 
+The first time, Nix asks whether it may use this project's cache. Say yes, and on x86-64 Linux it downloads what `main` last built.
+Otherwise it compiles the program, which takes some minutes.
+
 Press the disc to record, and again when the loop should come round; again to add to it, and again when the layer is done. A press counts
 when your finger comes down. The space bar and Enter press the disc too. "Undo" takes the last layer
 away. "Stop" stops the loop, and then "Clear" throws it away. "Put it back" brings back what either of them took, until you record again.
