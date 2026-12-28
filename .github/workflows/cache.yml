@@ -1,0 +1,17 @@
+# Publishes what the default branch builds, so that `nix run` downloads it. The key is in the environment `cachix` of this
+# repository, which admits the default branch alone.
+name: Cache
+
+on:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    uses: fulfilium/prosopon/.github/workflows/cache.yml@a55c608d09c359fd1cb9bb0e5c9d3a00ba381c61
+    secrets: inherit
+    with:
+      builds: ".#default .#linux .#wasm .#worklet"
