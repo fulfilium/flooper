@@ -2,6 +2,7 @@
 // it dates itself, and says how long the block took that took them. The clock of an audio thread counts whole milliseconds.
 
 const register = registerProcessor
+// The place of each press in `Press::ALL`.
 const NUMBER = { Record: 0, Overdub: 2, Play: 3 }
 
 globalThis.registerProcessor = (name, Processor) =>
@@ -10,20 +11,16 @@ globalThis.registerProcessor = (name, Processor) =>
     class extends Processor {
       constructor(options) {
         super(options)
-        const began = currentFrame
         const taken = this.port.onmessage
         this.port.onmessage = message => {
           const { data } = message
           if (data.late !== undefined) {
-            // Each press so many samples before the next block, on a microphone that is on time: `((u64, u8), u32)` of
-            // `crossing.rs`.
             for (const [press, late] of data.late) {
-              const order = new DataView(new ArrayBuffer(13))
-              order.setBigUint64(0, BigInt(currentFrame - began - late), true)
-              order.setUint8(8, NUMBER[press])
-              taken({ data: new Uint8Array(order.buffer) })
+              if (!this.looper.press_late(NUMBER[press], BigInt(late))) throw new Error("a press was not taken")
             }
             this.timed = true
+          } else if (data.ask !== undefined) {
+            this.port.postMessage({ most: Number(this.looper.latest()), limit: Number(this.looper.limit()) })
           } else if (data.spin !== undefined) {
             const from = Date.now()
             let sum = 0

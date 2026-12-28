@@ -18,17 +18,20 @@ const measure = async () => {
   ])
   const looper = new AudioWorkletNode(context, "looper", { processorOptions: { module }, channelCount: 1, channelCountMode: "explicit", outputChannelCount: [1] })
   looper.connect(context.destination)
-  let reading = null
   const waiting = {}
   const told = name => new Promise(got => (waiting[name] = got))
   looper.port.onmessage = ({ data }) => {
-    if (data.reading !== undefined) reading = new DataView(data.reading.buffer)
     for (const name of Object.keys(data)) waiting[name]?.(data[name])
   }
   looper.onprocessorerror = () => say("The audio thread broke.")
   const press = (...late) => looper.port.postMessage({ late })
-  // The lateness of the last decision, the greatest, and the limit, as `crossing.rs` lays them in a reading.
-  const lateness = () => [16, 24, 32].map(at => Number(reading.getBigUint64(at, true)))
+  // The greatest lateness since the start, and the limit, in samples.
+  const lateness = () => {
+    const most = told("most")
+    const limit = told("limit")
+    looper.port.postMessage({ ask: true })
+    return Promise.all([most, limit])
+  }
   const rate = context.sampleRate
   const lasts = (128 / rate) * 1000
 
@@ -42,7 +45,7 @@ const measure = async () => {
   await pass(6)
   press(["Play", 0])
   await pass(0.5)
-  const limit = lateness()[2]
+  const [, limit] = await lateness()
 
   const block = async presses => {
     // What is pressed late stands after the decision before it, so that one is older than the limit.
@@ -66,8 +69,8 @@ const measure = async () => {
   await tried("One press that is as late as the limit", [["Overdub", limit]], () => press(["Play", 0]))
   const ten = Array.from({ length: 10 }, (_, n) => [n % 2 === 0 ? "Overdub" : "Play", limit - n * APART])
   await tried("Ten presses that begin and end layers", ten, () => {})
-  const [, most] = lateness()
-  say(`The latest press was ${most} samples late, and the limit is ${limit}.`)
+  const [most] = await lateness()
+  say(`The latest press was ${(most / rate).toFixed(3)} s late, and the limit is ${(limit / rate).toFixed(3)} s.`)
   await context.close()
 }
 
