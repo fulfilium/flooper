@@ -551,7 +551,10 @@ impl Session {
     /// Decides `press` at `at`, and answers what it recorded: nothing when the press means nothing where the loop is. The first
     /// press after a recording filled the tape always stands, for without it the log would not say that the loop was made.
     /// Two presses may be told of in another order than they were made in, and a decision stands no earlier than the
-    /// one it follows.
+    /// one it follows. A key and a finger each reach the browser by a way of their own, so the presses of two devices can
+    /// come out of order, and they stay as they are: the second one told of stands at the sample of the first. A person
+    /// presses what the picture offers, which shows the decisions told of so far, and to put a press before one of them,
+    /// the session would have to keep the presses that meant nothing, and the tape to take back whole layers.
     #[must_use = "the audio thread follows what this answers"]
     pub fn press(&mut self, at: Sample, press: Press) -> Option<Pressed> {
         let at = at.max(self.last);

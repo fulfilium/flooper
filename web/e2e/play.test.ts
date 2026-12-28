@@ -655,6 +655,27 @@ scene("the page is away, the sound is held up, falls behind, and ends", async ()
   await picture("broken")
 })
 
+scene("a press that is late beyond the limit and lost nothing says nothing of a loss", async () => {
+  await fresh()
+  // A device this late gives a recording that much longer to be told of.
+  await page.evaluate(`localStorage.setItem("flooper-late", "0.3")`)
+  await page.navigate(address)
+  await page.evaluate(`void (window.at_once = MessagePort.prototype.postMessage, MessagePort.prototype.postMessage = function (...message) {
+    setTimeout(() => at_once.apply(this, message), 1150)
+  })`)
+  await press("Press to record")
+  await says("Recording")
+  await pass(2_000)
+  await page.evaluate("void (MessagePort.prototype.postMessage = at_once)")
+  assert.ok(await page.evaluate(`!document.body.innerText.includes("fell behind")`))
+  await press("Stop")
+  await says("Stopped")
+  await press("Do layers sound late?")
+  const [worst, limit] = [await read(/worst ([0-9.]+) s/), await read(/limit ([0-9.]+) s/)]
+  assert.ok(worst > limit && worst < limit + 0.3, `the press was ${worst} s late, and the limit is ${limit} s`)
+  await page.evaluate("localStorage.clear()")
+})
+
 scene("a recording that nobody ends loops after a minute, and the page says so when it is heard", async () => {
   await fresh()
   await press("Press to record")

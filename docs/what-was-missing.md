@@ -6,7 +6,7 @@ written, then what had to be looked up. A number is the name of an entry and not
 The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, and 50 with those in the window. They stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Thirty-four of the 50 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Thirty-four of the 51 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -43,6 +43,19 @@ Each of these made a loop that was late, wrong or gone, and no law of the librar
 | 24 | A loop of a minute was gone after closing. | Served |
 | 7 | The hand of the Linux window stood still, and the log compared samples of two clocks. | Served |
 | 25 | A page that said "not kept yet" for good. | Served |
+| 51 | An "Undo" that was made second says that it was first, when a finger rested on it. | |
+
+### 51. A press that acts when the finger leaves says when the finger came down
+
+- **Wanted:** "Undo", "Clear", "Put it back", "Earlier" and "Later" to say the moment at which they act. A finger that slides off takes such a press back, so the
+  person decides when the finger leaves. Who holds "Undo", presses the disc with another finger to add a layer, and then lets go, made the "Undo" second.
+- **Looked:** `viewtree::When`, which says that the time is that of the finger or the key going down for `Release` as for `Down`, and `web/src/prosopon/press.ts`, which takes the
+  moment of the `pointerdown` or the `keydown`.
+- **Did:** nothing. The "Undo" says the earlier moment, so it is told of after the layer began and stands at its sample. A finger that rests on such a button also counts as lateness in the line under
+  "Do layers sound late?". I read this in the code and did not play it in a browser.
+- **Would serve:** `Release` says the instant of the click, `moment(ev.timeStamp)` in the click's listener, and the three listeners that kept an earlier instant go. By the keyboard that is the key going down
+  for Enter and for a key that a button names, and coming up for Space, which is when each acts. Within Prosopon one program uses `When::Release` with its moment, the board's "Write", which says when it wrote: the click is when it does.
+  A comment on [#26](https://github.com/fulfilium/flooper/pull/26) has the diff, tried on a copy of the pinned revision with its `press.test.ts`.
 
 ### 5. No document says how a page meets a clock that is not its own
 
@@ -411,7 +424,7 @@ A few lines each, once it was known.
 - **Did:** copied lalia's, which was itself made from Prosopon's, with the steps of the workflow around the matrix. This is
   the third copy.
 - **Would serve:** `apps.check` in Prosopon's flake, which reads the matrix of the repository that it is run in.
-- **Served** by Prosopon #147: `lib.check`. `nix run .#check` takes the place of `scripts/check.sh`.
+- **Served** by Prosopon #147: `lib.check`. `nix run .#check` takes the place of the script that this repository wrote for itself, and `scripts/check.sh` is the one line that runs it.
 
 ### 2. The revision of the Prodrome has to be copied by eye
 

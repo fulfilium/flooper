@@ -8,8 +8,8 @@ use clocked::wiring::Answers;
 use clocked::{Clock, Delay, Machine, Tick, Wiring};
 
 use crate::log::{Both, Loop, Phase, Pressed, Sample, Source, TAPE};
-use crate::sound::{Order, position};
-use crate::tape::{Layer, RAMP, Tape, float, part};
+use crate::sound::{Lateness, Order, position};
+use crate::tape::{Layer, RAMP, Tape, float, hull, part};
 
 /// What a person hears: the loop while it sounds. Each change of it is a fade over [`RAMP`] samples from what would have
 /// sounded, since a loop that starts, stops or loses a layer in its middle clicks.
@@ -64,7 +64,7 @@ pub struct Looped<C> {
     phase: Phase,
     tape: Tape,
     gate: Gate,
-    late: u64,
+    late: Lateness,
     forgotten: u64,
     clock: PhantomData<fn() -> C>,
 }
@@ -75,7 +75,7 @@ impl<C> Default for Looped<C> {
             phase: Phase::REST,
             tape: Tape::default(),
             gate: Gate::SHUT,
-            late: 0,
+            late: Lateness::NONE,
             forgotten: 0,
             clock: PhantomData,
         }
@@ -98,13 +98,14 @@ impl<C> Looped<C> {
         &mut self.tape
     }
 
-    /// How many samples after its own the last decision took effect.
+    /// How late the decisions have taken effect.
     #[must_use]
-    pub fn late(&self) -> u64 {
+    pub fn late(&self) -> Lateness {
         self.late
     }
 
-    /// The samples that decisions came too late for, counted since the start.
+    /// What decisions came too late for, counted since the start: for each, the samples from the first to the last that
+    /// it would have changed and could not.
     #[must_use]
     pub fn forgotten(&self) -> u64 {
         self.forgotten
@@ -120,12 +121,14 @@ impl<C> Looped<C> {
         let at = pressed.at;
         let (before, after) = (self.phase.by(at), self.phase.press(pressed));
         self.gate.fade(&self.tape, now);
-        if let (Phase::Recording { .. } | Phase::Overdubbing { .. }, Some(looped)) =
-            (before, after.looped())
-        {
-            self.forgotten += self.tape.end(at, looped.len, now);
-        }
-        self.forgotten += match after {
+        let ended = match (before, after.looped()) {
+            (Phase::Recording { .. } | Phase::Overdubbing { .. }, Some(looped)) => {
+                self.tape.end(at, looped.len, now)
+            }
+            (Phase::Recording { .. } | Phase::Overdubbing { .. }, None)
+            | (Phase::Empty(_) | Phase::Stopped(_) | Phase::Playing { .. }, _) => 0..0,
+        };
+        let begun = match after {
             Phase::Recording { from, source } => {
                 let layer = Layer {
                     from,
@@ -152,11 +155,14 @@ impl<C> Looped<C> {
                 let onto = before.ended(at).map(|(_, looped)| looped);
                 self.tape.begin(layer, onto, now)
             }
-            Phase::Empty(_) | Phase::Stopped(_) | Phase::Playing { .. } => 0,
+            Phase::Empty(_) | Phase::Stopped(_) | Phase::Playing { .. } => 0..0,
         };
+        // One range for one decision, so that no sample is counted twice.
+        let lost = hull(ended, begun);
+        self.forgotten += lost.end.saturating_sub(lost.start);
         self.phase = after;
         self.gate.sounds = after.by(now).sounds();
-        self.late = now.since(at);
+        self.late = self.late.then(now.since(at));
     }
 
     /// How long what comes in is on its way to what sounds, by the decisions that have arrived: a turn, less what it came in

@@ -2,6 +2,7 @@
 //! A sample is a whole number, so what was added can be taken back, bit for bit, and in any order.
 
 use std::num::NonZeroUsize;
+use std::ops::Range;
 
 use crate::log::{Both, Last, Late, Loop, SHORTEST, Sample, Source, TAPE};
 
@@ -79,11 +80,59 @@ impl Layer {
         ramp(self.since) - self.until.map_or(0, ramp)
     }
 
+    /// The inputs that the layer keeps any part of: from the second of its first fade to the last but one of its last.
+    fn takes(&self) -> Range<u64> {
+        let late = u64::from(self.source.late().samples());
+        let end = self
+            .until
+            .map_or(u64::MAX, |until| until.0 + late + u64::from(RAMP));
+        self.since.0 + late + 1..end
+    }
+
     /// The place on `last` of what came in at `n`.
     // The remainder is below `len`.
     #[allow(clippy::cast_possible_truncation)]
     fn place(&self, n: Sample) -> usize {
         (n.since(self.from) % self.len.get() as u64) as usize
+    }
+}
+
+/// From the first sample of either range to the last of either.
+#[must_use]
+pub fn hull(a: Range<u64>, b: Range<u64>) -> Range<u64> {
+    if a.is_empty() {
+        b
+    } else if b.is_empty() {
+        a
+    } else {
+        a.start.min(b.start)..a.end.max(b.end)
+    }
+}
+
+/// The inputs from `at` on that have another place or weight in the loop by `after` than by `before`, which stood until
+/// the decision at `at`. They lie in one range or two.
+fn changed(before: Option<Layer>, after: Layer, at: Sample) -> [Range<u64>; 2] {
+    let none = 0..0;
+    match before {
+        None => [after.takes(), none],
+        // What a layer's end takes from it is what a layer that began there would keep.
+        Some(before) if before.len == after.len => [
+            Layer {
+                since: at,
+                ..before
+            }
+            .takes(),
+            none,
+        ],
+        // The first turn ends, and the loop gets its length. What came in from `at` on moves to its start. What had come
+        // in after the tape was full is taken out of it, as far as the loop goes.
+        Some(before) => {
+            let moved = after.takes();
+            let over = before.until.map_or(none, |full| {
+                full.0..before.takes().end.min(full.0 + after.len.get() as u64)
+            });
+            [moved.start.max(at.0)..moved.end, over]
+        }
     }
 }
 
@@ -228,11 +277,17 @@ impl Tape {
         }
     }
 
-    /// Puts `after` in the place of `before`, as if it had stood there from `from` on. Answers the samples from there on that
-    /// are too long ago for it.
-    fn change(&mut self, before: Option<Layer>, after: Layer, from: Sample, now: Sample) -> u64 {
-        let first = from.0.max(now.0.saturating_sub(PAST as u64));
-        for n in (first..now.0).map(Sample) {
+    /// Puts `after` in the place of `before`, as if it had stood there from `at` on. Answers the samples that this could
+    /// not do: from the first to the last that would have changed and are too long ago.
+    fn change(
+        &mut self,
+        before: Option<Layer>,
+        after: Layer,
+        at: Sample,
+        now: Sample,
+    ) -> Range<u64> {
+        let held = now.0.saturating_sub(PAST as u64);
+        for n in (at.0.max(held)..now.0).map(Sample) {
             let x = *self.past(n);
             if let Some(before) = before {
                 self.keep(&before, n, before.keeps(n, x).wrapping_neg());
@@ -240,12 +295,13 @@ impl Tape {
             self.keep(&after, n, after.keeps(n, x));
         }
         self.layer = Some(after);
-        first - from.0
+        let [one, other] = changed(before, after, at).map(|range| range.start..range.end.min(held));
+        hull(one, other)
     }
 
     /// Ends at `at` what is recorded, on a loop of `len` samples. Answers the samples that are too long ago to change.
-    pub fn end(&mut self, at: Sample, len: NonZeroUsize, now: Sample) -> u64 {
-        self.layer.map_or(0, |layer| {
+    pub fn end(&mut self, at: Sample, len: NonZeroUsize, now: Sample) -> Range<u64> {
+        self.layer.map_or(0..0, |layer| {
             let until = Some(at);
             let after = Layer {
                 len,
@@ -257,7 +313,7 @@ impl Tape {
     }
 
     /// Begins to record `layer`, onto a loop or as another loop. Answers the samples that are too long ago to take.
-    pub fn begin(&mut self, layer: Layer, onto: Option<Loop>, now: Sample) -> u64 {
+    pub fn begin(&mut self, layer: Layer, onto: Option<Loop>, now: Sample) -> Range<u64> {
         self.begun += 1;
         self.sweep(self.work.pages);
         let before = self.layer.take();

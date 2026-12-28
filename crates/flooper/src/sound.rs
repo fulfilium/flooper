@@ -16,7 +16,7 @@ use crate::leak::{Leak, Room};
 use crate::log::{Both, Instrument, Loop, Phase, Pressed, Sample};
 use crate::looped::Looped;
 use crate::loud::{Loud, VOLUME};
-use crate::tape::{Tape, float};
+use crate::tape::{PAST, Tape, float};
 
 /// The meter's level falls by this factor each sample.
 pub const DECAY: f32 = 0.9995;
@@ -99,11 +99,40 @@ pub struct Reading {
     pub at: Sample,
     /// How loud the microphone is, and how loud the strings are.
     pub level: Both<f32>,
-    /// How many samples after its own the last decision took effect.
-    pub late: u64,
+    pub late: Lateness,
     pub lost: Lost,
     pub room: Room,
     pub clicked: Clicked,
+}
+
+/// How late decisions have taken effect, and how late one may be, all in samples.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Lateness {
+    /// How many samples after its own the last decision took effect.
+    pub last: u64,
+    /// The greatest of those since the start.
+    pub most: u64,
+    /// A decision that is no later than this loses nothing: it is [`PAST`].
+    pub limit: u64,
+}
+
+impl Lateness {
+    /// Before any decision.
+    pub const NONE: Lateness = Lateness {
+        last: 0,
+        most: 0,
+        limit: PAST as u64,
+    };
+
+    /// After a decision that took effect `late` samples after its own.
+    #[must_use]
+    pub fn then(self, late: u64) -> Lateness {
+        Lateness {
+            last: late,
+            most: self.most.max(late),
+            ..self
+        }
+    }
 }
 
 /// How often the clicks were played to their end, and what they found the last time.
@@ -118,7 +147,8 @@ pub struct Clicked {
 pub struct Lost {
     /// Not delivered by the microphone, and heard as silence.
     pub silent: u64,
-    /// Between a decision and the earliest sample that [`PAST`] still had when it arrived.
+    /// What decisions came too late for, each counted as `tape.rs` says: samples that [`PAST`] no longer had, and that
+    /// the decision would have changed.
     pub forgotten: u64,
 }
 
@@ -129,7 +159,7 @@ impl Reading {
             microphone: 0.0,
             strings: 0.0,
         },
-        late: 0,
+        late: Lateness::NONE,
         lost: Lost {
             silent: 0,
             forgotten: 0,

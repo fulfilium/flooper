@@ -11,7 +11,7 @@ use std::cell::RefCell;
 
 use clocked::Crosses;
 use flooper::keyboard::Told;
-use flooper::log::Loop;
+use flooper::log::{Late, Loop, Press, Pressed, Sample, Source};
 use flooper::sound::{Order, Reading};
 use flooper::stepped::Driver;
 use flooper::tape::PIECE;
@@ -66,6 +66,18 @@ impl Looper {
             .is_some()
     }
 
+    /// Decides `press` so many samples before the next block, on a microphone that is on time. Whether there was a
+    /// permission for it.
+    pub fn press_late(&mut self, press: Press, late: u64) -> bool {
+        let next = self.driver.reading().at.0 + 1;
+        let pressed = Pressed {
+            at: Sample(next.saturating_sub(late)),
+            press,
+            source: Source::Microphone(Late::NONE),
+        };
+        self.driver.send(Order::Decided(pressed)).is_ok()
+    }
+
     pub fn read(&mut self) {
         self.driver.reading().depart(&mut self.message);
     }
@@ -113,6 +125,25 @@ pub extern "C" fn reading_length() -> usize {
 #[unsafe(no_mangle)]
 pub extern "C" fn reading() {
     looper(Looper::read);
+}
+
+/// What `measure.html` presses: [`Looper::press_late`], with the press by its place in [`Press::ALL`].
+#[unsafe(no_mangle)]
+pub extern "C" fn press_late(press: u32, late: u64) -> bool {
+    let press = Press::ALL.get(press as usize);
+    press.is_some_and(|&press| looper(|looper| looper.press_late(press, late)))
+}
+
+/// The greatest lateness since the start, as of the last block, for `measure.html`.
+#[unsafe(no_mangle)]
+pub extern "C" fn latest() -> u64 {
+    looper(|looper| looper.driver.reading().late.most)
+}
+
+/// How late a decision may be and lose nothing, for `measure.html`.
+#[unsafe(no_mangle)]
+pub extern "C" fn limit() -> u64 {
+    looper(|looper| looper.driver.reading().late.limit)
 }
 
 /// Takes the order in [`message`], and says whether it was one that there was a permission for.
@@ -184,7 +215,6 @@ pub extern "C" fn catch_up(at: u64) {
 #[cfg(test)]
 mod tests {
     use clocked::laws::{self, Counting};
-    use flooper::log::{Late, Press, Pressed, Sample, Source};
     use flooper::tape::PAST;
 
     use super::*;

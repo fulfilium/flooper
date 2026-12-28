@@ -9,7 +9,7 @@ use crate::clicks::Found;
 use crate::keyboard::{Line, Told, What};
 use crate::leak::Room;
 use crate::log::{Both, Instrument, Last, Late, Loop, Press, Pressed, Sample, Source, TAPE};
-use crate::sound::{Clicked, Lost, Order, Reading};
+use crate::sound::{Clicked, Lateness, Lost, Order, Reading};
 
 /// In the place of the lateness that a microphone has.
 const NONE: u32 = u32::MAX;
@@ -99,9 +99,12 @@ impl Crosses for Loop {
     }
 }
 
-/// The sample and the levels, the microphone's first; how late the last decision was, and what was lost: silent, then forgotten; whether the
-/// microphone hears the loop, how often the clicks were played, and what they found.
-type Read = (((u64, (f32, f32)), (u64, (u64, u64))), (u8, (u32, u32)));
+/// The sample and the levels, the microphone's first; how late the last decision was, the greatest such, and the limit, and what
+/// was lost: silent, then forgotten; whether the microphone hears the loop, how often the clicks were played, and what they found.
+type Read = (
+    ((u64, (f32, f32)), ((u64, (u64, u64)), (u64, u64))),
+    (u8, (u32, u32)),
+);
 
 /// The clicks' number where they were not heard.
 const UNHEARD: u32 = u32::MAX;
@@ -123,6 +126,7 @@ impl Crosses for Reading {
             Found::Heard(late) => late.samples(),
         };
         let lost = (silent, forgotten);
+        let late = (late.last, (late.most, late.limit));
         (
             ((at.0, (level.microphone, level.strings)), (late, lost)),
             (room as u8, (times, found)),
@@ -133,6 +137,7 @@ impl Crosses for Reading {
     fn arrive(bytes: &[u8]) -> Option<Self> {
         let (((at, (microphone, strings)), (late, (silent, forgotten))), (room, (times, found))) =
             Read::arrive(bytes)?;
+        let (last, (most, limit)) = late;
         let found = if found == UNHEARD {
             Found::Unheard
         } else {
@@ -144,7 +149,7 @@ impl Crosses for Reading {
                 microphone,
                 strings,
             },
-            late,
+            late: Lateness { last, most, limit },
             lost: Lost { silent, forgotten },
             room: if room == 0 { Room::Apart } else { Room::Leaks },
             clicked: Clicked { times, found },

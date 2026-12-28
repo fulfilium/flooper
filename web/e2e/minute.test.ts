@@ -27,8 +27,8 @@ scene("a minute of play", async () => {
     await says("Stopped")
     await pass(100)
     if (n === 0) await page.clickText("button", "Do layers sound late?")
-    await says("its sound")
-    lates.push(await page.evaluate<string>(`/its sound: ([0-9.]+)/.exec(document.body.innerText)[1]`))
+    await says("to sound")
+    lates.push(await page.evaluate<string>(`/to sound: ([0-9.]+)/.exec(document.body.innerText)[1]`))
     if (n < 10) await page.click(".press button")
   }
   console.log(await page.evaluate<string>("document.body.innerText"))

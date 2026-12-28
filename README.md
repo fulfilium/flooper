@@ -47,7 +47,7 @@ is at most a minute long, and is gone when the window closes. The window does no
 
 ## Measure it
 
-On the page, stop the loop and open "Do layers sound late?". It says how long the last press took to its sound, how often the browser
+On the page, stop the loop and open "Do layers sound late?". It says how long the last press took to its sound, the longest that one took, how late a press may come and surely lose nothing, how often the browser
 had no sound ready in time, and, after the clicks, how long a sound takes to come back in through your microphone. The first is by the browser's own account of its delay, and leaves out what it does not know of your loudspeaker.
 
 ```
@@ -55,6 +55,12 @@ nix develop --command scripts/scene.sh minute
 ```
 
 plays for a minute in a browser with a file as its microphone and prints the same, and the time between two frames.
+
+```
+nix develop --command scripts/scene.sh late
+```
+
+prints how long the longest audio block takes when presses arrive a second late. The page `measure.html`, beside the looper's, measures the same on a phone ([`late.md`](docs/late.md)).
 
 ```
 nix develop --command cargo run --release -p flooper-linux --example measure 60
