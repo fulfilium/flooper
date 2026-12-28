@@ -87,11 +87,11 @@ a millisecond, so the longest block is right to a millisecond, and the mean of t
 
 | The processor slowed | One press that is as late as the limit | Ten presses that begin and end layers, 4,800 samples apart |
 |---|---|---|
-| not at all | longest 1 ms, mean 0.80 ms | longest 7 ms, mean 4.75 ms |
-| 4 times | longest 1 ms, mean 0.85 ms | longest 6 ms, mean 4.25 ms |
-| 6 times | longest 1 ms, mean 0.20 ms | longest 6 ms, mean 4.30 ms |
+| not at all | longest 1 ms, mean 0.45 ms | longest 7 ms, mean 5.10 ms |
+| 4 times | longest 1 ms, mean 0.35 ms | longest 6 ms, mean 4.90 ms |
+| 6 times | longest 2 ms, mean 0.70 ms | longest 6 ms, mean 4.90 ms |
 
-**Chromium does not slow the audio thread.** A fixed loop took 71, 69 and 65 ms there at the three settings, while on the page's own thread it took 68, 258 and 316 ms. So the second and third rows are the first one measured again, and their differences are the noise of the measurement.
+**Chromium does not slow the audio thread.** A fixed loop took 52, 68 and 68 ms there at the three settings, while on the page's own thread it took 74, 212 and 435 ms. So the second and third rows are the first one measured again, and their differences are the noise of the measurement.
 
 Ten late presses at once miss the time of a block on this machine. **These are not a phone's numbers.** To read a phone's: run `nix run` on a computer, `adb reverse tcp:8788 tcp:8788`, open `http://localhost:8788/measure.html` on the phone and press "Measure".
 
