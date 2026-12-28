@@ -57,6 +57,12 @@ nix develop --command scripts/scene.sh minute
 plays for a minute in a browser with a file as its microphone and prints the same, and the time between two frames.
 
 ```
+nix develop --command scripts/scene.sh late
+```
+
+prints how long the longest audio block takes when presses arrive a second late. The page `measure.html`, beside the looper's, measures the same on a phone ([`late.md`](docs/late.md)).
+
+```
 nix develop --command cargo run --release -p flooper-linux --example measure 60
 ```
 

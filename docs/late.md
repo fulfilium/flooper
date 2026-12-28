@@ -75,9 +75,24 @@ Two things that one would want do not hold.
      told of after it. No moment that the page chooses can mend that, and it stays when the first way is gone. The second one told of then stands at the sample of the first.
 2. **More that is late takes longer.** Each recording that a late press ends or begins writes up to `PAST` samples again, in the block in which the press arrives, and each that begins settles the pages that the one before
    left. On the machine that wrote this note, a block of 128 samples lasts 2.67 ms and is made in 0.005. With one layer that begins `PAST` late it takes 0.7 ms, with ten presses that begin and end layers a tenth of
-   a second apart 5.3 ms, and with 64 times "Record", which is as many as the queue holds, 85 ms. No phone was measured.
+   a second apart 5.3 ms, and with 64 times "Record", which is as many as the queue holds, 85 ms. That was the machine of the looper run on its own. The next section has a browser's numbers. No phone was measured.
 
 The programs that printed these numbers are in a comment of the pull request that adds this note, [#21](https://github.com/fulfilium/flooper/pull/21).
+
+## In the page's own audio worklet
+
+`web/page/measure.html` plays the page's `worklet.js` and `worklet.wasm` with silence for a microphone, lets a loop of six seconds play, and then gives it late presses, twenty times each. The audio thread of a browser has no clock finer than
+a millisecond, so the longest block is right to a millisecond, and the mean of twenty is finer. `scripts/scene.sh late` runs it in the browser of the scenes, headless Chromium 154 on the four cores of a cloud machine, at 44,100 samples a second, where a block of 128 lasts 2.90 ms.
+
+| The processor slowed | One press that is as late as the limit | Ten presses that begin and end layers, 4,800 samples apart |
+|---|---|---|
+| not at all | longest 1 ms, mean 0.80 ms | longest 7 ms, mean 4.75 ms |
+| 4 times | longest 1 ms, mean 0.85 ms | longest 6 ms, mean 4.25 ms |
+| 6 times | longest 1 ms, mean 0.20 ms | longest 6 ms, mean 4.30 ms |
+
+**Chromium does not slow the audio thread.** A fixed loop took 71, 69 and 65 ms there at the three settings, while on the page's own thread it took 68, 258 and 316 ms. So the second and third rows are the first one measured again, and their differences are the noise of the measurement.
+
+Ten late presses at once miss the time of a block on this machine. **These are not a phone's numbers.** To read a phone's: run `nix run` on a computer, `adb reverse tcp:8788 tcp:8788`, open `http://localhost:8788/measure.html` on the phone and press "Measure".
 
 ## Where the program deals with something late
 
@@ -133,7 +148,7 @@ The limit is in samples, as the reading is, and the page turns it into seconds b
 "Late" is the time from the moment that a press says to the sample that takes it. A button that acts when the finger leaves says when it came down (below), so a finger that rests on "Undo" is counted
 as lateness. Such a button changes nothing on the tapes, so it loses nothing.
 
-One thing is missing: **a bound on the work of one block.**
+One thing is missing: **a bound on the work of one block.** Ten late presses take longer than one (above).
 
 ## What to do, after 13 and 18
 
@@ -141,7 +156,7 @@ In this order, each by itself. The engine is not changed here, because 13 and 18
 
 1. Done: the count above. The words about a loss are no longer said of a press that lost nothing.
 2. Done: `Reading` gives the limit and the greatest lateness, and the line of the page shows them.
-3. Measure on a phone one press that is `PAST` late, and ten. If a block misses its time there, decide between a shorter `PAST` and a `change` that is spread over some blocks.
+3. Measure on a phone one press that is `PAST` late, and ten, with `measure.html`. If a block misses its time there, decide between a shorter `PAST` and a `change` that is spread over some blocks.
 
 4. Written, for the library: a press that acts when the finger leaves should carry that moment ([`what-was-missing.md`](what-was-missing.md), 51). The time that a finger rests on "Undo" is then no longer shown as the lateness of
    the press either. This program takes it with a later pin.
