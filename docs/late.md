@@ -68,12 +68,9 @@ Two things that one would want do not hold.
    `f` is a function of the list of what was told, and not of the set. "Record" at 1,000, "Stop" at 7,000 and "Play" at 10,000 make a loop of 6,000 samples that plays. When "Play" is told of before "Stop", the loop has
    9,000 and stands still. When "Play" at 9,000 is told of before "Record" at 1,000, "Play" means nothing and is not logged, and the recording does not end. The audio thread agrees with the log in each case, which the first law
    checks with presses that change places. The window cannot do this: one thread makes the samples of its presses, and they never go back
-   (`what_is_heard_never_goes_back`). The page can, in two ways.
-   - **A button that acts when the finger leaves says when it came down** ([`what-was-missing.md`](what-was-missing.md), 51). "Undo", "Clear", "Put it back", "Earlier" and "Later" are `When::Release` in `view.rs`. Who holds "Undo", presses the disc with another finger to add a
-     layer, and then lets go, made the "Undo" second and it says that it was first. The moment is wrong here, and not the order: a finger that slides off takes the press back, so the person decides when the finger
-     leaves. The page should say that moment. Then the "Undo" stands after the layer began and means nothing, as it does today, and nothing is out of order. I read this in the code and did not play it in a browser.
+   (`what_is_heard_never_goes_back`). The page can, in one way.
    - **Two devices have two delays.** A key and a finger each reach the browser by a way of their own, and the page hears them in the order in which they arrive. A key that went down some milliseconds before a finger can be
-     told of after it. No moment that the page chooses can mend that, and it stays when the first way is gone. The second one told of then stands at the sample of the first.
+     told of after it. No moment that the page chooses can mend that. The second one told of then stands at the sample of the first.
 2. **More that is late takes longer.** Each recording that a late press ends or begins writes up to `PAST` samples again, in the block in which the press arrives, and each that begins settles the pages that the one before
    left. On the machine that wrote this note, a block of 128 samples lasts 2.67 ms and is made in 0.005. With one layer that begins `PAST` late it takes 0.7 ms, with ten presses that begin and end layers a tenth of
    a second apart 5.3 ms, and with 64 times "Record", which is as many as the queue holds, 85 ms. That was the machine of the looper run on its own. The next section has a browser's numbers. No phone was measured.
@@ -146,8 +143,7 @@ second machine that keeps its last inputs to correct itself would change the ans
 The limit is in samples, as the reading is, and the page turns it into seconds by the sample rate: `PAST` is a second at 48,000 samples a second, 1.088 s at 44,100, half of one at 96,000, and an eighth at
 384,000, which a browser may count at ([`instrument.md`](instrument.md)). A test on a device compares `late.most` with `late.limit`: up to the limit nothing is lost. Above it a late microphone, or a press that changes no tape, may still lose nothing, and `lost.forgotten` says whether anything was.
 
-"Late" is the time from the moment that a press says to the sample that takes it. A button that acts when the finger leaves says when it came down (below), so a finger that rests on "Undo" is counted
-as lateness. Such a button changes nothing on the tapes, so it loses nothing.
+"Late" is the time from the moment that a press says to the sample that takes it.
 
 One thing is missing: **a bound on the work of one block.** Ten late presses take longer than one (above).
 
@@ -157,7 +153,7 @@ One thing is missing: **a bound on the work of one block.** Ten late presses tak
 2. Done: `Reading` gives the limit and the greatest lateness, and the line of the page shows them.
 3. Measure on a phone one press that is `PAST` late, and ten, with `measure.html`. If a block misses its time there, decide between a shorter `PAST` and a `change` that is spread over some blocks.
 
-4. Written, for the library: a press that acts when the finger leaves should carry that moment ([`what-was-missing.md`](what-was-missing.md), 51). The time that a finger rests on "Undo" is then no longer shown as the lateness of
-   the press either. This program takes it with a later pin.
+4. Done: a press that acts when the finger leaves carries that moment ([`what-was-missing.md`](what-was-missing.md), 51), so the time that a finger rests on "Undo" is no longer shown as the lateness of
+   the press.
 
 What two devices still bring out of order stays as it is, and `log.rs` says why at `Session::press`.
