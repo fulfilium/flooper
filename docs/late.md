@@ -73,7 +73,7 @@ Two things that one would want do not hold.
      told of after it. No moment that the page chooses can mend that. The second one told of then stands at the sample of the first.
 2. **More that is late takes longer.** Each recording that a late press ends or begins writes up to `PAST` samples again, in the block in which the press arrives, and each that begins settles the pages that the one before
    left. On the machine that wrote this note, a block of 128 samples lasts 2.67 ms and is made in 0.005. With one layer that begins `PAST` late it takes 0.7 ms, with ten presses that begin and end layers a tenth of
-   a second apart 5.3 ms, and with 64 times "Record", which is as many as the queue holds, 85 ms. That was the circuit of the looper run on its own. The next section has a browser's numbers. No phone was measured.
+   a second apart 5.3 ms, and with 64 times "Record", which is as many as the queue holds, 85 ms. That was the circuit of the looper run on its own. The next section has a browser's numbers. A phone's numbers are below.
 
 The programs that printed these numbers are in a comment of the pull request that adds this note, [#21](https://github.com/fulfilium/flooper/pull/21).
 
@@ -91,6 +91,15 @@ a millisecond, so the longest block is right to a millisecond, and the mean of t
 **Chromium does not slow the audio thread.** A fixed loop took 52, 68 and 68 ms there at the three settings, while on the page's own thread it took 74, 212 and 435 ms. So the second and third rows are the first one measured again, and their differences are the noise of the measurement.
 
 Ten late presses at once miss the time of a block on this machine. **These are not a phone's numbers.** To read a phone's: run `nix run` on a computer, `adb reverse tcp:8788 tcp:8788`, open `http://localhost:8788/measure.html` on the phone and press "Measure".
+
+**On a phone.** Measured on an Android phone at 48,000 samples a second, where a block lasts 2.67 ms, twenty tries each:
+
+| Browser | One press that is a whole second late | Ten of them |
+|---|---|---|
+| Firefox | mean 1.7 ms, at most 4 ms | mean 26 ms, at most 54 ms |
+| Chrome | mean 3.8 ms, at most 11 ms | mean 23 ms, at most 61 ms |
+
+The work of one press grows with how late it is, so a press some 40 ms late should cost a small part of a block. That is reasoned, not measured. The work stays as it is, because only a page that hung for most of a second makes a press that late.
 
 ## Where the program deals with something late
 
@@ -151,7 +160,7 @@ One thing is missing: **a bound on the work of one block.** Ten late presses tak
 
 1. Done: the count above. The words about a loss are no longer said of a press that lost nothing.
 2. Done: `Reading` gives the limit and the greatest lateness, and the line of the page shows them.
-3. Measure on a phone one press that is `PAST` late, and ten, with `measure.html`. If a block misses its time there, decide between a shorter `PAST` and a `change` that is spread over some blocks.
+3. Done: one press that is `PAST` late, and ten, are measured on a phone (above). Blocks miss their time there, and the work stays as it is.
 
 4. Done: a press that acts when the finger leaves carries that moment ([`what-was-missing.md`](what-was-missing.md), 51), so the time that a finger rests on "Undo" is no longer shown as the lateness of
    the press.
