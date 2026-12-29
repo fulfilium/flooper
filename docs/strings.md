@@ -234,12 +234,12 @@ The example that writes the files, `cargo run --release -p flooper --example wav
 ## One string as equations
 
 `strings::written::lone()` is one string of a key with its first eight partials and its hammer, written in Prosopon's
-[language for circuits](https://github.com/fulfilium/prosopon/blob/main/docs/circuit-language.md). Compiled to WebAssembly it gives the samples of `Unison` with that one string, bit for bit
+[language for circuits](https://github.com/fulfilium/prosopon/blob/main/docs/circuit-language.md). Compiled to WebAssembly it gives the samples of `Unison` with that one string times 128, which is its volume, bit for bit
 (`cargo test -p strings written`). The page at `/string/` plays it. **The looper does not:** its strings are the Rust that this note is about.
 
 What the page shows is what it plays. One value, the circuit, is read in five ways: its text; its diagram, which is `string_page::diagram::Diagram::of`; the module, from `Circuit::compile`;
 the sound, which `web/string/player.ts` makes with that module on the audio thread; and the signals, which the same script makes with the same module on the page.
-A named value is an output of the circuit, and one of them is heard. With each stroke the audio thread sends the sample at which it began and what the circuit remembered just before, and the page plays the stroke again from there, as far as it has been heard.
+Each named value of the string itself is an output of the circuit, and one of them is heard; what stays inside a definition that it calls is not. With each stroke the audio thread sends the sample at which it began and what the circuit remembered just before, and the page plays the stroke again from there, as far as it has been heard.
 So the last output of what is drawn has the bits of what was heard. The scene `web/e2e/string.test.ts` takes the samples from the audio thread's own output, and compares them with that one by one.
 
 | Measured in Chromium on the machine above | |
@@ -247,7 +247,7 @@ So the last output of what is drawn has the bits of what was heard. The scene `w
 | The module of the string | 3,409 bytes |
 | `Circuit::compile` in the page | 0.5 ms |
 | From a press to the message that the audio thread has the stroke, with a sound that slept until then | 25 ms, the median of seven |
-| 3 s of the string played again for the pictures | 4 ms |
+| 3 s of the string played again, with the least and the greatest of each signal for the pictures | 4 ms |
 | A tick with all named values as outputs, and with the heard one alone | 14.5 ns and 15.3 ns, so they cost nothing that shows |
 | A tick after a hundred seconds without a stroke | 550 ns: the numbers are subnormal by then |
 

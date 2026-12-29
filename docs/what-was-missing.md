@@ -613,8 +613,8 @@ from `circuits::Definition`, which came with this page.
 
 - **Wanted:** the equations set as mathematics, or at least cut at an operator when a line is too long for a phone.
 - **Looked:** `Display` of a circuit gives its text for a font of fixed width. It decides itself which layers are written into which line and where a parenthesis stands, and tells nobody.
-- **Did:** the text as it is, cut at its line ends. A long line is wrapped by the browser at a space, and goes on further in.
-- **Would serve:** `Definition::lines() -> Vec<Equation>`, a tree with names, numbers, operators and calls, of which `Display` is one fold. `typeset` could be another.
+- **Did:** the text as it is, cut at its line ends. A long line is wrapped by the browser, at a space where there is one, and goes on further in. What `delay`, `sum` or `x[n]` mean is a list of words in the page, which says those that the text contains.
+- **Would serve:** `Definition::lines() -> Vec<Equation>`, a tree with names, numbers, operators and calls, of which `Display` is one fold. `typeset` could be another, and the words for the signs that a circuit uses a third.
 
 ### 56. A diagram has no layout
 
