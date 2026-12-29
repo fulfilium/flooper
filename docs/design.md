@@ -162,6 +162,10 @@ follows, wherever it lands. So a press has one moment, and nothing that moved un
 "Stop". The rest acts when the finger leaves, and so does the disc where the browser has to open the microphone or give back the
 sound: a browser takes only a whole press as the person's leave.
 
+**The disc is one button, also while it waits.** While the browser asks for the microphone, or the sound is about to begin, the disc
+takes no press. It is the same element all along, so the press that comes right after the wait is taken: the framework drops a press
+on what has only just come. It shows what it showed before it was a button there, with no wheel over it.
+
 **What ends something never becomes what throws something away.** "Stop" is at the right under the disc. When it goes, its
 place stays empty. "Clear" is in the upper corner, across the disc from the thumb, and only when the loop is stopped. "Put it back"
 takes the place of "Clear", so a slip is mended where it was made. The rows keep their height in every state, so no button moves.

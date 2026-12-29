@@ -6,7 +6,7 @@ written, then what had to be looked up. A number is the name of an entry and not
 The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, and 50 with those in the window. They stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Thirty-five of the 51 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Thirty-six of the 52 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -44,6 +44,7 @@ Each of these made a loop that was late, wrong or gone, and no law of the librar
 | 7 | The hand of the Linux window stood still, and the log compared samples of two clocks. | Served |
 | 25 | A page that said "not kept yet" for good. | Served |
 | 51 | An "Undo" that was made second says that it was first, when a finger rested on it. | Served |
+| 52 | A second press on the disc within half a second did nothing. | Served |
 
 ### 51. A press that acts when the finger leaves says when the finger came down
 
@@ -57,6 +58,19 @@ Each of these made a loop that was late, wrong or gone, and no law of the librar
   for Enter and for a key that a button names, and coming up for Space, which is when each acts. Within Prosopon one program uses `When::Release` with its moment, the board's "Write", which says when it wrote: the click is when it does.
   A comment on [#26](https://github.com/fulfilium/flooper/pull/26) has the diff, tried on a copy of the pinned revision with its `press.test.ts`.
 - **Served** by Prosopon #231: a press with `When::Release` says the instant of its click.
+
+### 52. A second press on the same button, soon after the first, is dropped
+
+- **Wanted:** "Press to record", and the press that closes the loop as soon as the person plays it.
+- **Looked:** `web/src/prosopon/stay.ts` drops a press on what came or moved less than half a second ago, and `still.ts` says what moved, by
+  the top of its box, on the page and in the window. A button is drawn smaller while it is held (`.button:active`), so its top comes down,
+  and the next press on it is dropped. A disc that is a picture while the browser asks, and a button afterwards, is new at that moment, and
+  `components` has no button that waits.
+- **Did:** the disc asks for `components::button_waiting`.
+- **Would serve:** a press is dropped only when what stands under the finger was not standing there before, and a thing drawn smaller or
+  larger about its own middle has not moved. And `button_waiting`: the same element as the button, with no handler and `aria-busy`.
+- **Served** by Prosopon #248: a thing counts as moved when both its top and its middle moved, and `components::button_waiting` is a button with no handler
+  that has `data-waiting` and draws no wheel and no veil.
 
 ### 5. No document says how a page meets a clock that is not its own
 
