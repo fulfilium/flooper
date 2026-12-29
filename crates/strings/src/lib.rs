@@ -18,6 +18,7 @@ mod places;
 mod scale;
 #[cfg(test)]
 mod tests;
+pub mod written;
 
 use clocked::{Circuit, Clock, Prev, Readout, Reset, Runner, Tick, Timed};
 

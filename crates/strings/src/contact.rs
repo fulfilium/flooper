@@ -8,10 +8,10 @@ use crate::scale::Strung;
 /// What a hammer is made of.
 #[derive(Clone, Copy)]
 pub struct Head {
-    mass: f64,
+    pub mass: f64,
     /// `√(K (p + 1) / 2)` and `(p − 1) / 2` of a felt with the force `K δᵖ`.
-    root: f64,
-    half: f64,
+    pub root: f64,
+    pub half: f64,
 }
 
 /// A hammer on its way to the string, in contact, or falling back.

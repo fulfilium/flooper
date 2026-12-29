@@ -278,6 +278,12 @@ impl<C: Clock> Bank<C> {
         give
     }
 
+    /// The factors of a group's rotations where they are now, and its touches.
+    pub fn group(&self, at: usize) -> (Lane, Lane, Lane) {
+        let (Lanes(cos), Lanes(sin)) = self.groups[at].turn;
+        (cos, sin, self.touches[at])
+    }
+
     /// The speed of the string at the finger, in metres a second.
     #[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
     pub fn speed(&self, groups: Range<usize>) -> f64 {

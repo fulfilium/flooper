@@ -4024,8 +4024,11 @@ dependencies = [
 name = "strings"
 version = "0.0.0"
 dependencies = [
+ "circuits",
  "clocked",
+ "diagram",
  "proptest",
+ "wasmi",
 ]
 
 [[package]]
