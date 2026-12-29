@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict"
 import { join } from "node:path"
-import { SHOTS } from "../harness/harness"
+import { SHOTS, stands } from "../harness/harness"
 import { built } from "./built"
 import { NAMED, named } from "./named"
 import { TAPPED, TAPS } from "./tap"
@@ -231,6 +231,8 @@ const TAB = `void document.body.append(Object.assign(document.createElement("ifr
 const tab = async (words: string, presses = true): Promise<void> => {
   await page.waitFor(`[...document.querySelector("iframe").contentDocument.querySelectorAll("button")].some(button => (${NAMED})(button) === ${JSON.stringify(words)})`)
   if (!presses) return
+  // A raw press is taken on what has stood long enough, and a button that just came has not.
+  await stands()
   await page.evaluate(`(tab => {
     const button = [...tab.document.querySelectorAll("button")].find(button => (${NAMED})(button) === ${JSON.stringify(words)})
     if (button.closest(".press, .place + .place") && (${NAMED})(button) !== "Press to play") button.dispatchEvent(new tab.PointerEvent("pointerdown", { bubbles: true, isPrimary: true }))
@@ -495,8 +497,10 @@ scene("a loop is there again after the page was closed", async () => {
 scene("a button acts when the finger comes down, and what stands under the finger then is not pressed", async () => {
   await fresh()
   await press("Press to record")
-  await says("Recording")
-  await pass(300)
+  // The line shown while the browser asks says "Recording" too. The button that comes after it says this, and it is new: a
+  // raw press counts once it has stood.
+  await says("Press to loop")
+  await stands()
   const middle = async (part: string): Promise<readonly [number, number]> =>
     page.evaluate(`(({ x, y, width, height }) => [x + width / 2, y + height / 2])(document.querySelector(${JSON.stringify(part)}).getBoundingClientRect())`)
   const [disc, stop] = [await middle(".disc"), await middle(".place + .place")]

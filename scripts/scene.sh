@@ -13,7 +13,9 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 tree="$(mktemp -d "${TMPDIR:-/tmp}/flooper-scene.XXXXXX")"
 mkdir "$tree/site"
-cp -r --no-preserve=mode "$PROSOPON/web/harness" web/e2e "$tree/"
+cp -r --no-preserve=mode "$PROSOPON/web/harness" "$PROSOPON/web/src" web/e2e "$tree/"
+mkdir -p "$tree/src/wire/generated"
+cp --no-preserve=mode "$(nix build "$PROSOPON#prosopon-ts" --no-link --print-out-paths)"/*.ts "$tree/src/wire/generated/"
 cp --no-preserve=mode "$PROSOPON/web/tsconfig.json" "$tree/"
 tsc -p "$tree"
 
