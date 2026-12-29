@@ -5,7 +5,7 @@ How the strings of [`strings.md`](strings.md) get into the loop, and what a pers
 ## What the person sees
 
 One choice stands under the disc: **Microphone** or **Strings**. It says what the person plays, so it says both what they hear of themselves and what the next recording is made of. The page opens on "Microphone", and is then the page of before with the choice in it.
-A press on "Strings" starts the sound, and asks for nothing. Then the page has, from the top: the disc, one line that says what plays, "Undo" and "Stop", the choice, and at the bottom the keys, with "Lower" and "Higher" over them. In a low window a warning takes the place of the words in that line, and on the smallest phones that of the whole line. In the upper right corner "One string in equations" leads to the page of one string, which this instrument does not play ([`strings.md`](strings.md)).
+A press on "Strings" starts the sound, and asks for nothing. Then the page has, from the top: the disc, one line that says what plays, "Undo" and "Stop", the choice, and at the bottom the keys, with "Lower" and "Higher" over them. In a low window a warning takes the place of the words in that line, and on the smallest phones that of the whole line. In the upper right corner "One string" leads to the page of one string, which this instrument does not play ([`strings.md`](strings.md)).
 The disc, "Undo", "Stop" and "Clear" do to a layer of strings what they do to any layer.
 
 | State | What the person reads |

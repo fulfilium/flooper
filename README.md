@@ -25,7 +25,7 @@ Under the disc you choose what you play: "Microphone" or "Strings". The strings 
 page, or play the letters A to L. "Use a MIDI keyboard" asks the browser for the keyboards that are plugged in. A finger that slides to a side bends its note, and one that
 slides up bows it. An MPE keyboard does the same with its own fingers. What you play goes into the loop as you hear it.
 
-"One string in equations", beside the strings, leads to another page. There you strike one string with a hammer, hear it, and read the equations that
+"One string", beside the strings, leads to another page. There you strike one string with a hammer, hear it, and read the equations that
 make that sound, with a diagram of them and the signals of the stroke you just heard. It is one string of its own and not the instrument that the looper plays.
 
 If your layers come round late, open "Do layers sound late?". While a layer plays, "Earlier" and "Later" move it until it is in time. When the
