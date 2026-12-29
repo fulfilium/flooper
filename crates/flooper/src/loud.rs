@@ -2,7 +2,7 @@
 
 use std::marker::PhantomData;
 
-use clocked::{Clock, Machine, Tick};
+use clocked::{Circuit, Clock, Tick};
 use strings::Rate;
 
 /// The volume that the instrument starts with, 12 dB: a soft chord is heard, and only what is loud with many strings meets the limit.
@@ -38,7 +38,7 @@ impl<C: Clock> Loud<C> {
     }
 }
 
-impl<C: Clock> Machine for Loud<C> {
+impl<C: Clock> Circuit for Loud<C> {
     type Clock = C;
     type In<'t> = [f32; 2];
     type Out = [f32; 2];

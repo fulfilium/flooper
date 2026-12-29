@@ -5,7 +5,7 @@ use std::marker::PhantomData;
 use std::num::NonZeroUsize;
 
 use clocked::{
-    Arrivals, Clock, Latest, Machine, Pipe, Queue, Read, Readout, Reset, Tick, Ticks, Wiring, Write,
+    Arrivals, Circuit, Clock, Latest, Pipe, Queue, Read, Readout, Reset, Tick, Ticks, Wiring, Write,
 };
 use clocked_derive::Part;
 use strings::{Rate, Strings};
@@ -69,7 +69,7 @@ impl<C> Default for Meter<C> {
     }
 }
 
-impl<C: Clock> Machine for Meter<C> {
+impl<C: Clock> Circuit for Meter<C> {
     type Clock = C;
     type In<'t> = f32;
     type Out = f32;
@@ -209,7 +209,7 @@ impl<C> Default for Delivered<C> {
     }
 }
 
-impl<C: Clock> Machine for Delivered<C> {
+impl<C: Clock> Circuit for Delivered<C> {
     type Clock = C;
     type In<'t> = Option<f32>;
     type Out = f32;
@@ -236,7 +236,7 @@ impl<C> Default for Chosen<C> {
     }
 }
 
-impl<C: Clock> Machine for Chosen<C> {
+impl<C: Clock> Circuit for Chosen<C> {
     type Clock = C;
     type In<'t> = &'t [Order];
     type Out = Instrument;
@@ -313,7 +313,7 @@ impl<C: Clock> Sound<C> {
     }
 
     fn looped(&self) -> &Looped<C> {
-        &self.parts.machine.looped
+        &self.parts.circuit.looped
     }
 
     /// Where the loop is at `now`, by the decisions that have arrived.
@@ -336,12 +336,12 @@ impl<C: Clock> Sound<C> {
     }
 
     pub fn tape_mut(&mut self) -> &mut Tape {
-        self.parts.machine.looped.tape_mut()
+        self.parts.circuit.looped.tape_mut()
     }
 
     /// Stands on `looped`, stopped, whose pieces were laid on the tape of a looper that has recorded nothing.
     pub fn reopen(&mut self, looped: Loop) {
-        self.parts.machine.looped.reopen(looped);
+        self.parts.circuit.looped.reopen(looped);
     }
 
     fn reading(&self, t: Tick<C>) -> Reading {
@@ -354,7 +354,7 @@ impl<C: Clock> Sound<C> {
             looped,
             leak,
             clicks,
-        } = &self.parts.machine;
+        } = &self.parts.circuit;
         Reading {
             at: Sample(t.n()),
             level: Both {
@@ -372,7 +372,7 @@ impl<C: Clock> Sound<C> {
     }
 }
 
-impl<C: Clock> Machine for Sound<C> {
+impl<C: Clock> Circuit for Sound<C> {
     type Clock = C;
     type In<'t> = ();
     type Out = f32;

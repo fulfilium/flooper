@@ -6,7 +6,7 @@ than what it replaces.**
 
 ## The meaning
 
-A decision has its own time, `at`. When it arrives, `r ≥ at`, is not part of its meaning. For the decisions `S`, the inputs and a time `now`, the machine holds
+A decision has its own time, `at`. When it arrives, `r ≥ at`, is not part of its meaning. For the decisions `S`, the inputs and a time `now`, the circuit holds
 `f(S, now)`. An arrival at `r` takes it from `f(S, r)` to `f(S ∪ {e}, r)`. Three facts are separate:
 
 - **the change**: what is different in `[at, r)`;
@@ -17,7 +17,7 @@ A decision has its own time, `at`. When it arrives, `r ≥ at`, is not part of i
 
 The laws are in `crates/flooper/src/tests.rs`.
 
-- **Up to `PAST` late, the machine is the one that was told in time.** The tape and the phase are the same bit for bit, no sample is counted as lost, and the
+- **Up to `PAST` late, the circuit is the one that was told in time.** The tape and the phase are the same bit for bit, no sample is counted as lost, and the
   output differs only from the decision's sample to 256 samples after its arrival. `a_late_decision_leaves_the_same_tape` says it for every press, for several late ones at once, and for
   delays from none to `PAST`. `an_end_that_is_told_of_after_the_tape_filled_is_in_time` says it for a tape that filled meanwhile.
 - **Later than that, only samples that are counted can differ, and for one decision they are counted exactly.** What "counted" means is the next section.
@@ -25,7 +25,7 @@ The laws are in `crates/flooper/src/tests.rs`.
 ## What is counted
 
 The tape is a sum over the inputs: the input sample `n` adds `x(n)` at some places of the loop, with some weight. Call that `c(n)`: which places, and what weight. It is a function of the decisions alone.
-Take the machine that was told of a decision in time, and this one, which was told at `r`. For a sample that is still held, `n ≥ r − PAST`, this one takes the old `c(n)` back and adds the new, so
+Take the circuit that was told of a decision in time, and this one, which was told at `r`. For a sample that is still held, `n ≥ r − PAST`, this one takes the old `c(n)` back and adds the new, so
 the two agree. An older sample keeps the `c(n)` it had. So a sample is **lost** to a decision when it is older than that and the decision changes its `c(n)`, as far as the loop reads it.
 The sample itself is not looked at: a silent one, or one whose part is equal by chance, is lost all the same, because it could differ. **The count of a decision is the samples from the first
 lost one to the last.** It is one range for one decision, so no sample is in it twice.
@@ -55,8 +55,8 @@ The table is for one press that comes too late. In each row the count is also th
 | 0 | "Overdub", which ends the first turn | `PAST + 500` | 500 |
 
 Three laws check it. `a_decision_that_is_too_late_changes_exactly_what_is_counted` lets the microphone hear one sample alone: the first, the last or a middle one of the count makes another loop
-than the machine that was told in time, and one beside the count does not. `decisions_that_are_too_late_change_only_what_is_counted` makes the microphone silent in the counted samples of many late
-decisions, and the two machines are again the same. `what_is_too_late_is_silent_and_counted` is the first row.
+than the circuit that was told in time, and one beside the count does not. `decisions_that_are_too_late_change_only_what_is_counted` makes the microphone silent in the counted samples of many late
+decisions, and the two circuits are again the same. `what_is_too_late_is_silent_and_counted` is the first row.
 
 **Where the count is more than what differs.** Each decision is counted for itself, so a sum over two that both came too late is more. They can count one sample twice. And a "Record" counts what it would have kept
 up to where it arrived, also what a "Play" that is told of later, and too late, puts after the end. The third case is one decision: the end of a first turn that arrives more than `PAST` after the tape
@@ -73,7 +73,7 @@ Two things that one would want do not hold.
      told of after it. No moment that the page chooses can mend that. The second one told of then stands at the sample of the first.
 2. **More that is late takes longer.** Each recording that a late press ends or begins writes up to `PAST` samples again, in the block in which the press arrives, and each that begins settles the pages that the one before
    left. On the machine that wrote this note, a block of 128 samples lasts 2.67 ms and is made in 0.005. With one layer that begins `PAST` late it takes 0.7 ms, with ten presses that begin and end layers a tenth of
-   a second apart 5.3 ms, and with 64 times "Record", which is as many as the queue holds, 85 ms. That was the machine of the looper run on its own. The next section has a browser's numbers. No phone was measured.
+   a second apart 5.3 ms, and with 64 times "Record", which is as many as the queue holds, 85 ms. That was the circuit of the looper run on its own. The next section has a browser's numbers. No phone was measured.
 
 The programs that printed these numbers are in a comment of the pull request that adds this note, [#21](https://github.com/fulfilium/flooper/pull/21).
 
@@ -128,9 +128,9 @@ fn since(&self, from: Sample, now: Sample) -> Since<impl Iterator<Item = Sample>
 ```
 
 I built it and the laws of the late presses passed. `tape.rs` loses 13 lines and gains 8, and the type has 47. A library would have the type in our place, and this program would then be 5 lines shorter. That is not worth a name in `clocked` for one user. A
-second machine that keeps its last inputs to correct itself would change the answer. Then this is the shape to start from.
+second circuit that keeps its last inputs to correct itself would change the answer. Then this is the shape to start from.
 
-## The limit, as a machine should state it
+## The limit, as a circuit should state it
 
 | Limit | Where it is stated | What the person sees |
 |---|---|---|

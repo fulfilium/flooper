@@ -5,7 +5,7 @@
 use std::marker::PhantomData;
 
 use clocked::wiring::Answers;
-use clocked::{Clock, Delay, Machine, Tick, Wiring};
+use clocked::{Circuit, Clock, Delay, Tick, Wiring};
 
 use crate::log::Late;
 use crate::sound::{Clicked, Order, Reading};
@@ -109,7 +109,7 @@ impl<C> Default for Clicks<C> {
     }
 }
 
-impl<C: Clock> Machine for Clicks<C> {
+impl<C: Clock> Circuit for Clicks<C> {
     type Clock = C;
     type In<'t> = (&'t [Order], f32);
     type Out = f32;

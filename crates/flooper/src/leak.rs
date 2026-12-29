@@ -4,7 +4,7 @@
 
 use std::marker::PhantomData;
 
-use clocked::{Clock, Machine, Tick};
+use clocked::{Circuit, Clock, Tick};
 
 use crate::log::Late;
 
@@ -105,7 +105,7 @@ impl<C> Default for Leak<C> {
 }
 
 /// The input is what the loop and the microphone gave at one tick.
-impl<C: Clock> Machine for Leak<C> {
+impl<C: Clock> Circuit for Leak<C> {
     type Clock = C;
     type In<'t> = (f32, f32);
     type Out = ();

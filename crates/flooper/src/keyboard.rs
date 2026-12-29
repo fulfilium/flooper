@@ -1,7 +1,7 @@
 //! The strings, played from keyboards. A driver's thread reads the bytes of [`Keyboards`], gives what each says the sample at which it
 //! acts, and sends it to the audio thread, where [`Played`] keeps what the hands do and moves the strings.
 
-use clocked::{Clock, Machine, Queue, Read, Tick};
+use clocked::{Circuit, Clock, Queue, Read, Tick};
 use mpe::{Channel, Message, Mpe, Parser, Says, U7, Wide};
 use strings::{Bend, Event, Finger, Hammer, Key, Place, Share, Speed, Strings};
 
@@ -382,7 +382,7 @@ impl<C: Clock> Played<C> {
 
 /// It is told at each sample what the person plays. The strings hear the hands while they are it, are told what the hands do when they
 /// begin to be, and are let go of when they end. A keyboard that is set or that leaves meanwhile is known all the same.
-impl<C: Clock> Machine for Played<C> {
+impl<C: Clock> Circuit for Played<C> {
     type Clock = C;
     type In<'t> = Instrument;
     type Out = [f32; 2];

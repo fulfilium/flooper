@@ -13,13 +13,13 @@ names its numbers and says what a looper adds.
 ## From the README to a first loop that sounded
 
 An hour and forty minutes lay between the first commit and the one with a loop that came round in a browser, and that flatters the libraries. The looper did not begin
-at a README: its audio machine, its laws and its log came from Prosopon, where they ran as a Linux program. They ran in a browser's audio thread without a
+at a README: its audio circuit, its laws and its log came from Prosopon, where they ran as a Linux program. They ran in a browser's audio thread without a
 change, which is the best that this list has to say. Prosopon's README led in one step to a counter, and then to nothing: it had one line on `clocked`, the
 note behind it said that the browser host was still to be built, and no document said that a page and a sound are two clocks. So the time went
 into finding that out from the source of `clocked`, into a crate that carried a queue over a message port, and into presses that were 40 ms
 late while every law was green. Of the Prodrome's README I can say less, because the log came with the crate, so nobody here walked that way. And "sounded"
 is a claim about samples: a scene read them from the browser's output, with a file for a microphone. No person has told me yet
-what they heard. **What would have halved the way** is two things that exist today because of it, section 14 of the machines note ("How a page and a sound
+what they heard. **What would have halved the way** is two things that exist today because of it, section 14 of the circuits note ("How a page and a sound
 meet") and the buffer across a port, and a third that does not: a page of the size of the counter that records and plays one sound, with its
 worklet, its build and its scene. A page has the counter to start from, and a page that sounds has only this looper, which is far too large for that.
 
@@ -61,14 +61,14 @@ Each of these made a loop that was late, wrong or gone, and no law of the librar
 ### 5. No document says how a page meets a clock that is not its own
 
 - **Wanted:** to know who decides, who stamps and who is told when a page has a sound.
-- **Looked:** the machines note, §1, §8 and §13. It names the bridge between clocks and says that the browser host is not
+- **Looked:** the circuits note, §1, §8 and §13. It names the bridge between clocks and says that the browser host is not
   built. `docs/DESIGN.md` has no word on it.
 - **Did:** wrote the answer in [`design.md`](design.md), "How a page and a sound meet".
 - **Would serve:** that section in Prosopon's documents. Part 2 built it, and found two things that it did not say. A clock that
-  is held up makes no samples while the page's clock goes on. And a machine's tick 0 is not the browser's sample 0: a worklet
+  is held up makes no samples while the page's clock goes on. And a circuit's tick 0 is not the browser's sample 0: a worklet
   begins some 40 ms after the clock that it is on. Without the second, every press was late by that much, and the loop still
-  came round exactly, so no law of the machine saw it.
-- **Served** by Prosopon #115: section 14 of the machines note. Two sentences of it are not what the looper shows; see 19 and 20.
+  came round exactly, so no law of the circuit saw it.
+- **Served** by Prosopon #115: section 14 of the circuits note. Two sentences of it are not what the looper shows; see 19 and 20.
 
 ### 19. A block can be left out, and a driver counts only the blocks it gets
 
@@ -78,7 +78,7 @@ Each of these made a loop that was late, wrong or gone, and no law of the librar
   that visit then stood up to 29 ms from where it was heard. A scene that compares the press with the samples found it, on CI.
 - **Did:** the worklet compares its count with the browser's `currentFrame`, and `Driver::miss` runs the blocks between, with no microphone and
   for nobody's ears (`worklet.js`, `stepped.rs`).
-- **Would serve:** a `Runner` that is told the device's sample with each block, and runs the ticks between. With it, a sentence on what a machine's
+- **Would serve:** a `Runner` that is told the device's sample with each block, and runs the ticks between. With it, a sentence on what a circuit's
   inputs hold in ticks that no driver filled.
 - **Served** by Prosopon #161: `Runner::starting` and `Runner::catch_up`. The count in the worklet and `Driver::miss` are gone. An input holds in a
   left-out tick what it holds at that tick, and the microphone holds nothing.
@@ -86,14 +86,14 @@ Each of these made a loop that was late, wrong or gone, and no law of the librar
 ### 6. A press has no sample
 
 - **Wanted:** the same presses to give the same samples on two drivers.
-- **Looked:** the machines note, §4, which proposes `At`, the tick at which a press takes effect, and says that it waits
+- **Looked:** the circuits note, §4, which proposes `At`, the tick at which a press takes effect, and says that it waits
   for flooper.
 - **Did:** in the trial, gave each press at the same block on both sides. In the crate as it is, a press takes effect when it
   is taken out of the queue, so a slow message makes a longer loop. Since part 2 a press carries its sample, and the looper
   takes back what it did after that sample (`Looped::turn` in `looped.rs`).
 - **Would serve:** `At<C, T>`: a value with the time of `C` at which it holds, and a queue whose reader takes each value as of
   its time. This is lalia's 12 on another clock: there a press has no instant, here it has no sample.
-- **Served** by Prosopon #115: `Read::pop_if`, with which a machine takes a value when it is due. What came late is still the application's to mend.
+- **Served** by Prosopon #115: `Read::pop_if`, with which a circuit takes a value when it is due. What came late is still the application's to mend.
 
 ### 21. What the device keeps only grows, and a loop is replaced
 
@@ -116,8 +116,8 @@ Each of these made a loop that was late, wrong or gone, and no law of the librar
   and the laws agreed, for they all asked at a time. When the page was opened again there was no time to ask at, and the loop of a minute was gone. The scene
   that keeps such a loop found it.
 - **Did:** the page presses "Play" when the tape is full.
-- **Would serve:** a sentence in section 14 of the machines note: what a log's fold takes from the time has to be written down before the clock ends.
-- **Served** by Prosopon #145: the sentence is in section 14 of the machines note. The press stays, for it is what the sentence asks of a program.
+- **Would serve:** a sentence in section 14 of the circuits note: what a log's fold takes from the time has to be written down before the clock ends.
+- **Served** by Prosopon #145: the sentence is in section 14 of the circuits note. The press stays, for it is what the sentence asks of a program.
 
 ### 7. A time does not say whose it is
 
@@ -169,10 +169,10 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 
 ### 29. A product of many equal parts has one representation
 
-- **Wanted:** ten thousand modes, each a `Machine` of four numbers, stepped 48,000 times a second. They take the same input, and only the sum of what they
+- **Wanted:** ten thousand modes, each a `Circuit` of four numbers, stepped 48,000 times a second. They take the same input, and only the sum of what they
   put out is used.
 - **Looked:** `[M; N]` and `Pool<M, N>`, which is the same with slots. They have the right meaning. The input is `[In; N]` and the output `[Out; N]` or `[Option<Out>; N]`, by value at each tick:
-  4 and 8 kB for a thousand modes, and a stack that has to be made larger for them. Each machine lies whole, so eight equal fields never lie together.
+  4 and 8 kB for a thousand modes, and a stack that has to be made larger for them. Each circuit lies whole, so eight equal fields never lie together.
 - **Numbers** (`cargo run --release -p strings --example measure`, for a mode and a sample): 1,024 modes take 2.1 ns through `Pool` and 1.7 to 2.0 ns through the array. In columns, 9,505 modes take 0.37 to 0.65 ns, and
   that is with the strings, the bridge and the body around them. In Chromium (`scripts/scene.sh strings`) `Pool` takes 2.8 ns. For 9,505 modes that is 2.6 ms of a block of 2.67 ms natively and 3.4 ms in Chromium, before anything else is done.
 - **Did:** `crates/strings/src/bank.rs`: groups of eight, and one loop over them.
@@ -185,7 +185,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 ### 4. A buffer ends where the memory ends
 
 - **Wanted:** the writing end of a `Queue` in the page and its reading end in the worklet.
-- **Looked:** `clocked::buffer`, and the machines note, §4, which says that each end moves to its clock's thread. Both ends
+- **Looked:** `clocked::buffer`, and the circuits note, §4, which says that each end moves to its clock's thread. Both ends
   hold one `Arc`. The page and the worklet are two instances of a module, each with its own memory. I built the module
   with shared memory, and the linker refused the standard library of the stable toolchain. `serve.mjs` also does not send the
   two headers that shared memory needs.
@@ -196,7 +196,7 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
   them. The law is that a queue, a port and a queue read as one queue, later, and the same for a latest. With it, §8 of the note
   ("a part on another clock becomes a buffer end") is true in a browser.
 - **Served** by Prosopon #115: `clocked::Sends`, `Permission` and `Crosses`. The crate is deleted. The library's permission comes back when the
-  machine has popped the value, and mine when the value was in the queue, so a decision that waits for its sample now holds its
+  circuit has popped the value, and mine when the value was in the queue, so a decision that waits for its sample now holds its
   place.
 
 ### 11. A new kind of buffer cannot be made outside `clocked`
@@ -222,9 +222,9 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 ### 30. Input that is rare has to be there at each tick
 
 - **Wanted:** to give a block its events, each at its own sample: a list of `(sample, event)`, with nothing for most samples.
-- **Looked:** `Machine::run`. It takes one input for each tick, `&[In]`. An input that is a slice of events is legal, but somebody has to lay out 128 slices for each block, of which 126 are empty.
-- **Did:** `Player::block` in `crates/strings/src/lib.rs`: it walks the list and calls `Runner::step` for each sample. It works, and `run` with its law of blocks is not used by it. `Played` in `crates/flooper/src/keyboard.rs` is the other way: a machine that pops from a queue what is due at each tick, so `run` serves, and each sample asks the queue.
-- **Would serve:** `Runner::run_timed(&mut machine, events: &[(u32, Ev)], out)` for a machine whose input is `&[Ev]`. *Law:* it is `run` on the input that has at each tick the events of that tick, and so `blocks_join` holds for it, with the list cut where the block is.
+- **Looked:** `Circuit::run`. It takes one input for each tick, `&[In]`. An input that is a slice of events is legal, but somebody has to lay out 128 slices for each block, of which 126 are empty.
+- **Did:** `Player::block` in `crates/strings/src/lib.rs`: it walks the list and calls `Runner::step` for each sample. It works, and `run` with its law of blocks is not used by it. `Played` in `crates/flooper/src/keyboard.rs` is the other way: a circuit that pops from a queue what is due at each tick, so `run` serves, and each sample asks the queue.
+- **Would serve:** `Runner::run_timed(&mut circuit, events: &[(u32, Ev)], out)` for a circuit whose input is `&[Ev]`. *Law:* it is `run` on the input that has at each tick the events of that tick, and so `blocks_join` holds for it, with the list cut where the block is.
 - **Served** by Prosopon #160: `clocked::Timed` and `Runner::run_timed`. `Player::block` is one call of it, and keeps no place in the list. `Played` in `keyboard.rs` pops from a queue what a port brought, which is no list, and stays.
 
 ### 9. A module for a worklet has another shape than a module for a page
@@ -358,16 +358,16 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Served** by Prosopon #184: one rule of `components.css` draws the keyboard's ring in `--act`, on a drawn button too. It is 2px wide, where ours was 3px, and
   the looper's rule is gone.
 
-### 49. The wiring of a machine's parts can be written only as a step
+### 49. The wiring of a circuit's parts can be written only as a step
 
 - **Wanted:** the sound's root as its parts and what each of them hears, stepped from that, and the same as a value that can be read before it runs.
 - **Looked:** `clocked`. `Pipe` joins two and `every_tick` sets several side by side. One wire to parts that differ, a wire that passes beside a part, a sum of parts that
-  differ and a function on a wire are missing, so a root with these is a step written by hand. Nothing describes a machine. A queue's reading end is no machine. `Timed` gives a
-  machine what happens at a tick as a slice, for a list that is known before, and `Played` and `Sound` each did it by hand out of a queue.
+  differ and a function on a wire are missing, so a root with these is a step written by hand. Nothing describes a circuit. A queue's reading end is no circuit. `Timed` gives a
+  circuit what happens at a tick as a slice, for a list that is known before, and `Played` and `Sound` each did it by hand out of a queue.
 - **Did:** all of it in a patched copy. The looper's root is written with it, and [`wiring.md`](wiring.md) says what it means and what came out.
 - **Would serve:** four things. In `#[derive(Part)]` with `every_tick`: `input(name: T)` and `out = |a, b| -> T { .. }` on the struct, and `from(a, |a, b| ..)` on a field, where a name is an input or a
-  field above. `Machine::wiring(&self) -> Wiring`, with a body for a small part, given by each joining piece of `clocked` and by the derive. `Arrivals`, a queue before a machine that takes a slice.
-  And `Read<C, Queue<T, N>>` as a machine. *Law:* `laws::delay_is_as_described`, for random wirings.
+  field above. `Circuit::wiring(&self) -> Wiring`, with a body for a small part, given by each joining piece of `clocked` and by the derive. `Arrivals`, a queue before a circuit that takes a slice.
+  And `Read<C, Queue<T, N>>` as a circuit. *Law:* `laws::delay_is_as_described`, for random wirings.
 - **Served** by Prosopon #202, with all four. The patched copy is gone, and the root is unchanged.
 
 ## What cost a look into the source
@@ -440,12 +440,12 @@ A few lines each, once it was known.
 ### 8. No law says that a block may be cut anywhere
 
 - **Wanted:** to say in the kit's words why 128 samples at a time are the same as 256.
-- **Looked:** `clocked::laws`. Each law steps one tick at a time or runs a whole input. A machine may override `run`, and
+- **Looked:** `clocked::laws`. Each law steps one tick at a time or runs a whole input. A circuit may override `run`, and
   nothing checks that its override ignores where the blocks end.
 - **Did:** compared the two outputs in the trial.
 - **Would serve:** `laws::blocks_join(make, input, cuts)`: running the parts one after another is running the whole.
 - **Served** by Prosopon #111, as `clocked::laws::blocks_join`. The looper's own law stays beside it: its decisions arrive between two blocks,
-  through a queue, and a law over one machine and its input has no place for that.
+  through a queue, and a law over one circuit and its input has no place for that.
 
 ### 27. A moment is a whole millisecond of the clock on the wall
 
@@ -465,10 +465,10 @@ A few lines each, once it was known.
   2.8 s and is there 0.7 s after the page is opened, so nobody waits for it; the work is on the page's thread, not the sound's.
 - **Would serve:** a `keep` that takes a `Uint8Array` too.
 
-### 20. Section 14 of the machines note, corrected by the looper
+### 20. Section 14 of the circuits note, corrected by the looper
 
-- **"The machine's sample at a context time is `time * sampleRate - began`"** holds only while the browser asks for every block. Chromium leaves some
-  out just after the first, and the machine is then behind for good. The sentence needed 19, which Prosopon #161 serves.
+- **"The circuit's sample at a context time is `time * sampleRate - began`"** holds only while the browser asks for every block. Chromium leaves some
+  out just after the first, and the circuit is then behind for good. The sentence needed 19, which Prosopon #161 serves.
 - **"It needs what it replaced"** is one way of two. The looper did that with floats. Now it keeps the last second of its input alone, and its tape in
   whole numbers, which take back what they added. That is smaller, and it let undo be exact as well.
 
@@ -476,9 +476,9 @@ A few lines each, once it was known.
 
 ### 31. Typst gives no pixels
 
-- **Wanted:** a `scene::Typeset` over Typst for a window. Section 7 of the machines note says "Typst in a host".
+- **Wanted:** a `scene::Typeset` over Typst for a window. Section 7 of the circuits note says "Typst in a host".
 - **Looked:** `crates/typeset`. It gives a page as SVG. Its fonts and files are private, so with `typst-render` beside it an application writes the
-  whole of its `world.rs` again, as the measurement in `docs/design-machines/measure` did.
+  whole of its `world.rs` again, as the measurement in `docs/design-circuits/measure` did.
 - **Did:** a feature `pixels` in a patched copy, with `Typesetter::draw`.
 - **Served** by Prosopon #131. The `Typeset` over it is twenty lines of the application's.
 

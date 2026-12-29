@@ -100,7 +100,7 @@ No metronome, no effects, no several tracks, no tempo, no sharing, no export and
 
 | | |
 |---|---|
-| `crates/flooper` | The log of what the player decided, the audio thread's machines, the ring, and what the looper says and offers in each state. No driver is in it. |
+| `crates/flooper` | The log of what the player decided, the audio thread's circuits, the ring, and what the looper says and offers in each state. No driver is in it. |
 | `crates/flooper-page` | The page's program: what stands, what it does with the browser, and the looper's picture as HTML. |
 | `crates/flooper-worklet` | The looper as the module of the browser's audio thread. |
 | `crates/strings` | Struck strings, computed: events in, two channels of samples out. The looper's audio thread plays them and records them. |

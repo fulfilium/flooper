@@ -1,9 +1,9 @@
 # Design: a looper that is played in the browser
 
-This note was written before the page, and it is corrected in the pull request that builds each part. It says what a looper means, what we found when we ran the audio machine in a
+This note was written before the page, and it is corrected in the pull request that builds each part. It says what a looper means, what we found when we ran the audio circuit in a
 browser, how a page and an audio thread meet, what a person sees in each state, and in which order the work is done.
-"The machines note" is Prosopon's
-[`design-machines.md`](https://github.com/fulfilium/prosopon/blob/main/docs/design-machines.md). What the libraries did
+"The circuits note" is Prosopon's
+[`design-circuits.md`](https://github.com/fulfilium/prosopon/blob/main/docs/design-circuits.md). What the libraries did
 not serve is in [`what-was-missing.md`](what-was-missing.md).
 
 ## What a looper means
@@ -272,7 +272,7 @@ property of the device and not of the person, and it is one number.
 
 - **At first** it is what the browser says: `outputLatency` and the `latency` of the microphone's track.
 - **Set once, by a measurement.** The page plays five clicks and finds the shift at which the microphone matches them best.
-  It is a machine over the same clock, so a test can give it a microphone that is late by a known number.
+  It is a circuit over the same clock, so a test can give it a microphone that is late by a known number.
 - **Or by ear.** Where the clicks are not heard, "Earlier" and "Later" move the last layer while it plays. The shift that
   sounds right is the number, and it is kept as the measured one is.
 - **The same match finds the speaker that leaks into the microphone**: the microphone looks like our own output, `late`

@@ -19,7 +19,7 @@ mod scale;
 #[cfg(test)]
 mod tests;
 
-use clocked::{Clock, Machine, Prev, Readout, Reset, Runner, Tick, Timed};
+use clocked::{Circuit, Clock, Prev, Readout, Reset, Runner, Tick, Timed};
 
 pub use bank::Mode;
 pub use event::{Bend, Event, Finger, Hammer, Key, Place, Share, Speed};
@@ -190,7 +190,7 @@ fn rests(keys: &[Unison], awake: Places, at: usize) -> bool {
             .all(|other| keys[other].level() == Level::Quiet)
 }
 
-impl<C: Clock> Machine for Strings<C> {
+impl<C: Clock> Circuit for Strings<C> {
     type Clock = C;
     type In<'t> = &'t [Event];
     type Out = [f32; 2];

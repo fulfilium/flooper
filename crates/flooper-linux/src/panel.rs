@@ -3,7 +3,7 @@
 //! with the last sample that the card has made at its frame, for it does not say which one is heard, and the hand points at
 //! that same sample.
 
-use clocked::{Latest, Machine, Queue, Read, Tick, Write};
+use clocked::{Circuit, Latest, Queue, Read, Tick, Write};
 use flooper::face::{Face, Look, NO_ANSWER, PRIVATE, Spot};
 use flooper::heard::Said;
 use flooper::log::{Instrument, Log, Phase, Press, Sample, Session};
@@ -361,7 +361,7 @@ impl Panel {
 
 /// A press is what stood at its place in the frame before; then the panel draws anew. A button's words are a frame or two
 /// behind what it does, for as long as they are typeset.
-impl Machine for Panel {
+impl Circuit for Panel {
     type Clock = Frame;
     type In<'t> = Given;
     type Out = Sent;

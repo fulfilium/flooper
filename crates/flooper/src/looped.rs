@@ -5,7 +5,7 @@
 use std::marker::PhantomData;
 
 use clocked::wiring::Answers;
-use clocked::{Clock, Delay, Machine, Tick, Wiring};
+use clocked::{Circuit, Clock, Delay, Tick, Wiring};
 
 use crate::log::{Both, Loop, Phase, Pressed, Sample, Source, TAPE};
 use crate::sound::{Lateness, Order, position};
@@ -196,7 +196,7 @@ impl<C> Looped<C> {
     }
 }
 
-impl<C: Clock> Machine for Looped<C> {
+impl<C: Clock> Circuit for Looped<C> {
     type Clock = C;
     type In<'t> = (&'t [Order], f32, f32);
     type Out = f32;
