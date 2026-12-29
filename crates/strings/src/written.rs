@@ -1,5 +1,5 @@
 //! One string of a key and its hammer, written in the language of circuits: the equations of [`crate::bank`],
-//! [`crate::contact`] and [`crate::math`] for the first eight partials. Its samples are those of that Rust, bit for bit. The
+//! [`crate::contact`] and [`crate::math`] for the first eight partials. Its samples are those of that Rust times 128, bit for bit. The
 //! instrument does not play it: `docs/strings.md` says what is missing for that.
 
 use circuits::numbers::{Circuit, Signal};
@@ -60,8 +60,11 @@ const EXP: Words = Words {
     is: "The number e to a power.",
     names: &[
         ("x", "Any number."),
-        ("whole", "How many times two is multiplied by itself."),
-        ("r", "What is left of x after that."),
+        (
+            "whole",
+            "How often series is doubled to give out. Below zero, how often it is halved.",
+        ),
+        ("r", "What is left of x without the logarithm of that."),
         (
             "series",
             "e to the power r, by the first terms of its series.",
@@ -103,7 +106,10 @@ const LN: Words = Words {
             "series",
             "The logarithm of m over twice part, by the first terms of its series.",
         ),
-        ("whole", "How often x was halved."),
+        (
+            "whole",
+            "How often x is halved to give m. Below zero, how often it is doubled.",
+        ),
         ("out", "The natural logarithm of x."),
     ],
 };
@@ -221,7 +227,7 @@ const HAMMER: Words = Words {
         ),
         (
             "pressed",
-            "How far the felt is pressed in when the sample ends, in metres. Below zero, how far the hammer is from the string.",
+            "How far the felt is pressed in when the sample ends, in metres. Below zero, how far the hammer is from the string. It is zero again when the hammer is caught.",
         ),
     ],
 };
