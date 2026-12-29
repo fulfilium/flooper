@@ -34,21 +34,16 @@ pub fn page(model: &Model) -> Page {
             (last.as_str(), Back::To(outer.as_str().into(), back))
         }
     };
-    let heard = match &model.stage {
-        Stage::Ready(heard) => heard.as_slice(),
-        Stage::Opening(_) | Stage::Lacks(_) | Stage::Broke => &[],
+    let about = if names.is_empty() {
+        "A felt hammer strikes a string, which sounds as eight tones at once: its partials. The equations below are what \
+         sounds. The looper makes its own strings another way."
+    } else {
+        level.is()
     };
-    let about = names.is_empty().then(|| {
-        sentence(
-            Telling::Read,
-            "A felt hammer strikes a string, which sounds as eight tones at once: its partials. The equations below are \
-             what sounds. The looper makes its own strings another way.",
-        )
-    });
     let equations = section("Equations", equations(&level.diagram.text));
-    let diagram = section("Diagram", diagram(&model.place, heard));
+    let diagram = section("Diagram", diagram(&model.place, &model.stage));
     let body = view! { Div "string" [
-        about,
+        sentence(Telling::Read, about),
         halves([("equations", equations), ("diagram", diagram)]),
         foot(&model.stage),
     ] };
@@ -103,8 +98,18 @@ fn windows() -> Page {
     view! { Div "windows" [view! { Span ["10 ms"] }, view! { Span ["3 s"] }] }
 }
 
-fn diagram(place: &Place, last: &[Greatest]) -> Page {
+fn diagram(place: &Place, stage: &Stage) -> Page {
     let level = &place.level;
+    let begins = || {
+        let words = "Strike the string, and its signals appear here.";
+        level.draws().then(|| sentence(Telling::Note, words))
+    };
+    let (last, begins): (&[Greatest], _) = match stage {
+        Stage::Opening(_) => (&[], begins()),
+        Stage::Ready(heard) if heard.is_empty() => (&[], begins()),
+        Stage::Ready(heard) => (heard, None),
+        Stage::Lacks(_) | Stage::Broke => (&[], None),
+    };
     let lines = level.lines();
     let wires = level.wires(&lines);
     let at_once = side(lines.len(), &wires, Heard::AtOnce);
@@ -144,12 +149,6 @@ fn diagram(place: &Place, last: &[Greatest]) -> Page {
             ] }
         })
         .collect();
-    let begins = last.is_empty().then(|| {
-        sentence(
-            Telling::Note,
-            "Strike the string, and each box shows its signal.",
-        )
-    });
     let still = (!still.is_empty()).then(|| {
         view! { Div "same" [
             sentence(Telling::Note, "These stay the same:"),

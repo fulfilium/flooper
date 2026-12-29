@@ -170,7 +170,19 @@ impl Level {
         }
     }
 
-    /// What it is, in words.
+    /// Whether a stroke has a signal to draw here.
+    #[must_use]
+    pub fn draws(&self) -> bool {
+        self.seen.iter().any(|seen| matches!(seen, Seen::Drawn(_)))
+    }
+
+    /// What this definition is, in words.
+    #[must_use]
+    pub fn is(&self) -> &'static str {
+        words(&self.diagram.name).map_or("", |words| words.is)
+    }
+
+    /// What a line is, in words.
     #[must_use]
     pub fn word(&self, line: Line) -> &'static str {
         let word = match line {
