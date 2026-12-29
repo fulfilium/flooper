@@ -1,0 +1,240 @@
+//! What a person sees: the string's equations, its diagram with the signals of the stroke that was heard last, and at the
+//! foot the three ways to strike it. A definition that is opened stands on the same page with the same foot.
+
+use components::{
+    Back, Go, Shows, Telling, button, halves, heard_only, link, page as whole, section, sentence,
+};
+use viewtree::Attr::{Class, Data};
+use viewtree::node::{Handler, el, foreign};
+use viewtree::{Node, Tag, When, view};
+
+use crate::app::{How, Lack, Model, Msg, Stage};
+use crate::diagram::{Heard, Stands};
+use crate::level::{Line, Place, Seen};
+use crate::signal::{Greatest, Signal};
+use crate::wires::{Side, Wires, side};
+
+type Page = Node<Msg>;
+
+pub fn page(model: &Model) -> Page {
+    let Place { names, level } = &model.place;
+    let (title, back) = match names.as_slice() {
+        [] => (
+            "One string",
+            Back::To("Looper".into(), Go::Link("../".into())),
+        ),
+        [only] => (
+            only.as_str(),
+            Back::To("One string".into(), Go::Link("#".into())),
+        ),
+        [before @ .., outer, last] => {
+            let mut to: Vec<&str> = before.iter().map(String::as_str).collect();
+            to.push(outer);
+            let back = Go::Link(format!("#{}", to.join("/")));
+            (last.as_str(), Back::To(outer.as_str().into(), back))
+        }
+    };
+    let heard = match &model.stage {
+        Stage::Ready(heard) => heard.as_slice(),
+        Stage::Opening(_) | Stage::Lacks(_) | Stage::Broke => &[],
+    };
+    let about = names.is_empty().then(|| {
+        sentence(
+            Telling::Read,
+            "A felt hammer strikes a string, which sounds as eight tones at once: its partials. The equations below are \
+             what sounds. The looper makes its own strings another way.",
+        )
+    });
+    let equations = section("Equations", equations(&level.diagram.text));
+    let diagram = section("Diagram", diagram(&model.place, heard));
+    let body = view! { Div "string" [
+        about,
+        halves([("equations", equations), ("diagram", diagram)]),
+        foot(&model.stage),
+    ] };
+    whole(title, back, body)
+}
+
+/// The lines as the circuit writes them. One that is too long for the screen goes on below, further in.
+fn equations(text: &str) -> Page {
+    let lines: Vec<Page> = text
+        .lines()
+        .map(|line| view! { Div "equation" [line] })
+        .collect();
+    view! { Code "equations" [lines] }
+}
+
+/// What strikes the string, or why nothing does.
+fn foot(stage: &Stage) -> Page {
+    let without = |words| sentence(Telling::Status, words);
+    let foot: Vec<Page> = match stage {
+        // They sound as the finger comes down, as a key does. Before the sound is ready a stroke is kept.
+        Stage::Opening(_) | Stage::Ready(_) => How::ALL
+            .map(|how| {
+                let strike = Handler::new(how, |how, _| Msg::Strike(how));
+                button(how.words(), Go::Press(When::Down, strike))
+            })
+            .into(),
+        Stage::Lacks(Lack::Sound) => vec![without("This browser gives this page no sound.".into())],
+        Stage::Lacks(Lack::Circuit) => {
+            vec![without("This browser cannot play this circuit.".into())]
+        }
+        Stage::Broke => {
+            let again = components::Sentence::from([
+                "The sound broke. ".into(),
+                link("Open this page again", ""),
+                ".".into(),
+            ]);
+            vec![without(again)]
+        }
+    };
+    let played = match stage {
+        Stage::Opening(_) | Stage::Ready(_) => Some(view! { Div "played" [
+            windows(),
+            picture("played", Signal::HEARD),
+        ] }),
+        Stage::Lacks(_) | Stage::Broke => None,
+    };
+    view! { Div "foot" [played, view! { Div "strikes" [foot] }] }
+}
+
+/// How long the two pictures of each signal are.
+fn windows() -> Page {
+    view! { Div "windows" [view! { Span ["10 ms"] }, view! { Span ["3 s"] }] }
+}
+
+fn diagram(place: &Place, last: &[Greatest]) -> Page {
+    let level = &place.level;
+    let lines = level.lines();
+    let wires = level.wires(&lines);
+    let at_once = side(lines.len(), &wires, Heard::AtOnce);
+    let later = side(lines.len(), &wires, Heard::Later);
+    let path = place.names.join("/");
+    let drawn: Vec<Page> = lines
+        .iter()
+        .enumerate()
+        .map(|(n, line)| {
+            let hears = wires.iter().filter(|(_, to, _)| *to == n);
+            let hears = hears.map(|(from, _, how)| (level.name(lines[*from]), *how));
+            let words = hears_words(hears);
+            let key = |part: &str| format!("{path}:{n}:{part}");
+            let at = |side: &Side, heard, part: &str| {
+                let wires = Wires {
+                    heard,
+                    tracks: side.tracks,
+                    pieces: side.lines[n].clone(),
+                };
+                let props = serde_json::to_string(&wires).unwrap_or_default();
+                view! { Div "wires" {Data("heard") => part} [foreign("wires", key(part), props)] }
+            };
+            view! { Div "line" [
+                at(&at_once, Heard::AtOnce, "once"),
+                shown(place, *line, last, &key("signal"), &words),
+                at(&later, Heard::Later, "later"),
+            ] }
+        })
+        .collect();
+    let still: Vec<Page> = level
+        .still()
+        .map(|(line, hears)| {
+            let word = level.word(line);
+            view! { Li "still" [
+                view! { Code "name" [level.name(line)] },
+                view! { Span "word" [format!(" {word} It goes to {}.", hears.join(", "))] },
+            ] }
+        })
+        .collect();
+    let begins = last.is_empty().then(|| {
+        sentence(
+            Telling::Note,
+            "Strike the string, and each box shows its signal.",
+        )
+    });
+    let still = (!still.is_empty()).then(|| {
+        view! { Div "same" [
+            sentence(Telling::Note, "These stay the same:"),
+            view! { Ul "stills" [still] },
+        ] }
+    });
+    view! { Div "diagram" [
+        begins,
+        sentence(
+            Telling::Note,
+            "A line at the left brings a value at once, and one at the right brings it a sample later.",
+        ),
+        view! { Div "lines" [drawn] },
+        still,
+    ] }
+}
+
+/// A line of the diagram for who does not see its wires.
+fn hears_words<'a>(hears: impl Iterator<Item = (&'a str, Heard)>) -> String {
+    let words: Vec<String> = hears
+        .map(|(name, heard)| match heard {
+            Heard::AtOnce => name.to_owned(),
+            Heard::Later => format!("the last {name}"),
+        })
+        .collect();
+    if words.is_empty() {
+        String::new()
+    } else {
+        format!(". It hears {}.", words.join(", "))
+    }
+}
+
+fn shown(place: &Place, line: Line, last: &[Greatest], key: &str, hears: &str) -> Page {
+    let level = &place.level;
+    let (name, word) = (level.name(line), level.word(line));
+    let signal = match level.seen(line) {
+        Seen::Drawn(signal) => Some(signal),
+        Seen::Still | Seen::Inside => None,
+    };
+    let own = |greatest: &&Greatest| Some(greatest.signal) == signal;
+    let greatest = last.iter().find(own).map(|own| own.words.as_str());
+    match line {
+        Line::Box(at) => {
+            let kind = match level.diagram.boxes[at].stands {
+                Stands::Input(_) => "input",
+                Stands::Output(_) => "output",
+                Stands::Here | Stands::Call(_) => "here",
+            };
+            el(Tag::Div)
+                .set(Class, "box")
+                .set(Data("kind"), kind)
+                .child(parts(key, name, word, greatest, signal))
+                .child(heard_only(hears))
+                .node()
+        }
+        Line::Call(_) => {
+            let shows = Shows::drawn(
+                format!("Open {name}: {word}{hears}"),
+                parts(key, name, word, greatest, signal),
+            );
+            view! { Div "box call" [button(shows, Go::Link(place.beyond(name)))] }
+        }
+    }
+}
+
+/// The name with what it is, its greatest value, and the place where the script draws the signal.
+fn parts<M>(
+    key: &str,
+    name: &str,
+    word: &str,
+    greatest: Option<&str>,
+    signal: Option<Signal>,
+) -> Vec<Node<M>> {
+    let head = view! { Span "head" [
+        view! { Code "name" [name] },
+        greatest.map(|greatest| view! { Span "greatest" [greatest] }),
+        view! { Span "word" [word] },
+    ] };
+    let picture = signal.map(|signal| picture(key, signal));
+    std::iter::once(head).chain(picture).collect()
+}
+
+/// Where the script draws the signal.
+fn picture<M>(key: &str, signal: Signal) -> Node<M> {
+    let props = serde_json::to_string(&signal).unwrap_or_default();
+    let lanes = if signal.lanes() > 1 { "several" } else { "one" };
+    view! { Span "signal" {Data("lanes") => lanes} [foreign("signal", key, props)] }
+}
