@@ -29,8 +29,15 @@
           name = "flooper";
           src = ./web/page;
           inherit wasm;
-          assets = "${worklet}/web";
+          assets = pkgs.linkFarm "flooper-assets" {
+            "worklet.wasm" = "${worklet}/web/worklet.wasm";
+            string = string;
+          };
         };
+
+        # The page of one string, which stands at `/string/` beside the looper.
+        string-wasm = framework.wasmOf { crate = "string-page"; module = "string"; src = rust; };
+        string = framework.pageOf { name = "string"; src = ./web/string; wasm = string-wasm; };
 
         # The Linux program. The libraries of the sound card and of the desktop's fonts are linked when it is built; the window's libraries are opened when it
         # starts, so the wrapper puts them on its library path.
@@ -43,7 +50,7 @@
         };
       in
       {
-        packages = { default = page; inherit linux wasm worklet; };
+        packages = { default = page; inherit linux wasm worklet string-wasm; };
 
         # Serves the page on this machine alone: 127.0.0.1:8788, or the port that an argument names.
         apps.default = framework.appOf page;
