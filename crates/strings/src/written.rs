@@ -2,14 +2,20 @@
 //! [`crate::contact`] and [`crate::math`] for the first eight partials. Its samples are those of that Rust, bit for bit. The
 //! instrument does not play it: `docs/strings.md` says what is missing for that.
 
-use circuits::numbers::Signal;
-use circuits::{On, choose, delay};
+use circuits::numbers::{Circuit, Signal};
+use circuits::{On, choose, delay, named};
 use clocked::Clock;
-use diagram::{Words, Written, named};
 
 use crate::bank::Bank;
 use crate::key::Unison;
 use crate::{Key, Rate, Speed};
+
+/// What a definition is, and each name in its equations, in plain English.
+pub struct Words {
+    pub definition: &'static str,
+    pub is: &'static str,
+    pub names: &'static [(&'static str, &'static str)],
+}
 
 /// The clock of the samples.
 pub struct Sound;
@@ -49,8 +55,10 @@ pub type Lone = On<Sound, Given, Heard>;
 /// each bit of a sample but those of its exponent.
 const LOUD: f32 = 128.0;
 
-fn exp() -> Written<Function> {
-    let words = &[
+const EXP: Words = Words {
+    definition: "exp",
+    is: "The number e to a power.",
+    names: &[
         ("x", "Any number."),
         ("whole", "How many times two is multiplied by itself."),
         ("r", "What is left of x after that."),
@@ -59,9 +67,12 @@ fn exp() -> Written<Function> {
             "e to the power r, by the first terms of its series.",
         ),
         ("out", "e to the power x."),
-    ];
-    Written::<Function>::new("exp", words, ("x", "out"), |p, x| {
-        named! { p;
+    ],
+};
+
+fn exp() -> Circuit<Function> {
+    Circuit::<Function>::new("exp", ("x", "out"), |_, x| {
+        named! {
             let whole = (x / std::f64::consts::LN_2 + 0.5).floor();
             let r = x - whole * std::f64::consts::LN_2;
             let series = (1..13)
@@ -72,8 +83,10 @@ fn exp() -> Written<Function> {
     })
 }
 
-fn ln() -> Written<Function> {
-    let words = &[
+const LN: Words = Words {
+    definition: "ln",
+    is: "The natural logarithm.",
+    names: &[
         ("x", "A number above zero."),
         (
             "near",
@@ -92,9 +105,12 @@ fn ln() -> Written<Function> {
         ),
         ("whole", "How often x was halved."),
         ("out", "The natural logarithm of x."),
-    ];
-    Written::<Function>::new("ln", words, ("x", "out"), |p, x| {
-        named! { p;
+    ],
+};
+
+fn ln() -> Circuit<Function> {
+    Circuit::<Function>::new("ln", ("x", "out"), |_, x| {
+        named! {
             let near = x.scale(0.0 - x.exponent());
             let above = near.above(std::f64::consts::SQRT_2);
             let m = choose(above, near / 2.0, near);
@@ -109,14 +125,19 @@ fn ln() -> Written<Function> {
     })
 }
 
-fn power() -> Written<Power> {
-    let words = &[
+const POWER: Words = Words {
+    definition: "power",
+    is: "A number to a power, by a logarithm.",
+    names: &[
         ("x", "A number above zero."),
         ("y", "Any number."),
         ("out", "x to the power y."),
-    ];
+    ],
+};
+
+fn power() -> Circuit<Power> {
     let (exp, ln) = (exp(), ln());
-    Written::<Power>::new("power", words, (("x", "y"), "out"), |p, (x, y)| {
+    Circuit::<Power>::new("power", (("x", "y"), "out"), |p, (x, y)| {
         p.call(&exp, y * p.call(&ln, x))
     })
 }
@@ -125,94 +146,98 @@ fn positive(x: Wide<'_>) -> Wide<'_> {
     choose(x.above(0.0), x, 0.0)
 }
 
-const HAMMER: Words = &[
-    ("mass", "The mass of the hammer, in kilograms."),
-    ("root", "How hard the felt is."),
-    (
-        "half",
-        "How much harder the felt gets when it is pressed in.",
-    ),
-    (
-        "give",
-        "How much speed a push of one newton second gives the string where the hammer strikes.",
-    ),
-    ("second", "How long a sample is, in seconds."),
-    (
-        "strike",
-        "The speed of a hammer that is thrown at this sample, in metres a second. Zero when none is.",
-    ),
-    (
-        "string",
-        "The speed of the string where the hammer strikes, in metres a second.",
-    ),
-    ("struck", "Whether a hammer is thrown at this sample."),
-    (
-        "flies",
-        "Whether the hammer moves. It is caught two millimetres behind the string.",
-    ),
-    (
-        "speed",
-        "The speed of the hammer, in metres a second, towards the string. Its weight pulls it back.",
-    ),
-    (
-        "deep",
-        "How far the felt is pressed in when the sample begins, in metres.",
-    ),
-    (
-        "wound",
-        "How much the felt is wound up like a spring when the sample begins. Half its square is energy, in joules.",
-    ),
-    ("closing", "How fast hammer and string come together."),
-    ("moved", "How much a push changes that speed."),
-    (
-        "middle",
-        "How far the felt is pressed in in the middle of the sample, if nothing pushed.",
-    ),
-    ("touches", "Whether the hammer touches the string."),
-    ("stiff", "How stiff the felt is at that depth."),
-    (
-        "slope",
-        "How much of the force comes from the speed, not the depth.",
-    ),
-    (
-        "pull",
-        "The force between them, if the felt could also pull. Below zero, it lets go.",
-    ),
-    ("force", "The force between hammer and string, in newtons."),
-    (
-        "push",
-        "The force times the length of the sample: what the string gets and the hammer loses.",
-    ),
-    (
-        "mean",
-        "How fast hammer and string come together, after half the push.",
-    ),
-    (
-        "turned",
-        "How much the felt would be wound up when the sample ends, if it could also be wound the other way.",
-    ),
-    (
-        "winding",
-        "How much the felt is wound up when the sample ends.",
-    ),
-    (
-        "pressed",
-        "How far the felt is pressed in when the sample ends, in metres. Below zero, how far the hammer is from the string.",
-    ),
-];
+const HAMMER: Words = Words {
+    definition: "hammer",
+    is: "A hammer of felt that flies at the string, is pressed against it, and falls back.",
+    names: &[
+        ("mass", "The mass of the hammer, in kilograms."),
+        ("root", "How hard the felt is."),
+        (
+            "half",
+            "How much harder the felt gets when it is pressed in.",
+        ),
+        (
+            "give",
+            "How much speed a push of one newton second gives the string where the hammer strikes.",
+        ),
+        ("second", "How long a sample is, in seconds."),
+        (
+            "strike",
+            "The speed of a hammer that is thrown at this sample, in metres a second. Zero when none is.",
+        ),
+        (
+            "string",
+            "The speed of the string where the hammer strikes, in metres a second.",
+        ),
+        ("struck", "Whether a hammer is thrown at this sample."),
+        (
+            "flies",
+            "Whether the hammer moves. It is caught two millimetres behind the string.",
+        ),
+        (
+            "speed",
+            "The speed of the hammer, in metres a second, towards the string. Its weight pulls it back.",
+        ),
+        (
+            "deep",
+            "How far the felt is pressed in when the sample begins, in metres.",
+        ),
+        (
+            "wound",
+            "How much the felt is wound up like a spring when the sample begins. Half its square is energy, in joules.",
+        ),
+        ("closing", "How fast hammer and string come together."),
+        ("moved", "How much a push changes that speed."),
+        (
+            "middle",
+            "How far the felt is pressed in in the middle of the sample, if nothing pushed.",
+        ),
+        ("touches", "Whether the hammer touches the string."),
+        ("stiff", "How stiff the felt is at that depth."),
+        (
+            "slope",
+            "How much of the force comes from the speed, not the depth.",
+        ),
+        (
+            "pull",
+            "The force between them, if the felt could also pull. Below zero, it lets go.",
+        ),
+        ("force", "The force between hammer and string, in newtons."),
+        (
+            "push",
+            "The force times the length of the sample: what the string gets and the hammer loses.",
+        ),
+        (
+            "mean",
+            "How fast hammer and string come together, after half the push.",
+        ),
+        (
+            "turned",
+            "How much the felt would be wound up when the sample ends, if it could also be wound the other way.",
+        ),
+        (
+            "winding",
+            "How much the felt is wound up when the sample ends.",
+        ),
+        (
+            "pressed",
+            "How far the felt is pressed in when the sample ends, in metres. Below zero, how far the hammer is from the string.",
+        ),
+    ],
+};
 
-fn hammer() -> Written<Hammer> {
+fn hammer() -> Circuit<Hammer> {
     let power = power();
     let names = ((FELT, "strike", "string"), BLOW);
-    Written::<Hammer>::new("hammer", HAMMER, names, |p, (felt, strike, string)| {
+    Circuit::<Hammer>::new("hammer", names, |p, (felt, strike, string)| {
         let (mass, root, half, give, second) = felt;
-        named! { p;
+        named! {
             let struck = strike.above(0.0);
         }
         p.feedback(
             (delay(false), delay(0.0), delay(0.0), delay(0.0)),
             |(flew, left, pressed, winding)| {
-                named! { p;
+                named! {
                     let flies = choose(struck, true, flew);
                     let speed = choose(struck, strike, left) - 9.81 * second;
                     let deep = choose(struck, 0.0, pressed);
@@ -239,10 +264,10 @@ fn hammer() -> Written<Hammer> {
     })
 }
 
-/// One string that a hammer strikes: eight partials, each a pair of numbers that turns, and the bridge that they pull.
-#[must_use]
-pub fn lone() -> Written<Lone> {
-    let words = &[
+const STRING: Words = Words {
+    definition: "string",
+    is: "A string that a hammer strikes.",
+    names: &[
         (
             "cos",
             "How far each partial turns in a sample, and how much it loses: the part that stays.",
@@ -275,16 +300,24 @@ pub fn lone() -> Written<Lone> {
             "out",
             "That pull, made loud enough for a loudspeaker. This is what you hear.",
         ),
-    ];
+    ],
+};
+
+/// The words of each definition here.
+pub const WORDS: [Words; 5] = [STRING, HAMMER, POWER, EXP, LN];
+
+/// One string that a hammer strikes: eight partials, each a pair of numbers that turns, and the bridge that they pull.
+#[must_use]
+pub fn lone() -> Circuit<Lone> {
     let hammer = hammer();
     let given = (("cos", "sin", "touch", "bridge", FELT), "strike");
     let heard = ("out", "bridged", "string", BLOW, "v", "hit", "turn", "s");
-    Written::<Lone>::new("string", words, (given, heard), |p, (numbers, strike)| {
+    Circuit::<Lone>::new("string", (given, heard), |p, (numbers, strike)| {
         let (cos, sin, touch, bridge, felt) = numbers;
         p.feedback(
             (delay(0.0), delay(0.0), delay(0.0_f32)),
             |(v, s, bridged)| {
-                named! { p;
+                named! {
                     let v = v;
                     let hit = s - (bridge * bridged).each();
                     let turn = v * cos - hit * sin;
@@ -294,7 +327,9 @@ pub fn lone() -> Written<Lone> {
                 let blow = p.call(&hammer, (felt, strike, string));
                 let (push, ..) = blow;
                 let next = turn + touch * push.narrow().each();
-                named! { p; let bridged = bridge * s.sum(); }
+                named! {
+                    let bridged = bridge * s.sum();
+                }
                 (
                     (next, s, bridged),
                     (bridged * LOUD, bridged, string, blow, v, hit, turn, s),
@@ -318,20 +353,17 @@ pub fn given(numbers: Numbers, strike: Option<Speed>) -> Given {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeSet;
-
     use clocked::Runner;
-    use diagram::{Diagram, written};
     use wasmi::{Engine, Linker, Module, Store};
 
     use super::*;
+    use crate::record::written;
 
     const BLOCK: usize = 128;
 
     /// The samples of the compiled circuit for these inputs.
     fn compiled(inputs: impl ExactSizeIterator<Item = Given>) -> Vec<u32> {
-        let written_string = lone();
-        let compiled = written_string.circuit.compile();
+        let compiled = lone().compile();
         let [clock] = &compiled.clocks[..] else {
             panic!("one clock")
         };
@@ -406,33 +438,5 @@ mod tests {
                 .position(|(rust, heard)| rust != heard);
             assert_eq!(apart, None, "{key:?} at {rate:?}");
         }
-    }
-
-    #[test]
-    fn each_name_has_its_words() {
-        fn look(diagram: &Diagram) {
-            // The names that go in, and the first word of each line that is an equation.
-            let (head, equations) = diagram.text.split_once('\n').expect("equations");
-            let (_, inputs) = head.split_once('(').expect("inputs");
-            let (inputs, _) = inputs.split_once(')').expect("inputs");
-            let names = inputs.split(", ").chain(equations.lines().flat_map(|line| {
-                let (names, _) = line.split_once('=').expect("an equation");
-                names.trim().trim_matches(['(', ')']).split(", ")
-            }));
-            let bare = |name: &str| {
-                name.split(['[', ':'])
-                    .next()
-                    .unwrap_or(name)
-                    .trim()
-                    .to_owned()
-            };
-            let names: BTreeSet<String> = names.map(bare).collect();
-            let words = diagram.words.iter().map(|(name, _)| (*name).to_owned());
-            assert_eq!(names, words.collect(), "{}", diagram.name);
-            for call in &diagram.calls {
-                look(&call.diagram);
-            }
-        }
-        look(&lone().diagram);
     }
 }

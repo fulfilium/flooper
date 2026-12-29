@@ -9,7 +9,6 @@ rust-version = "1.97"
 license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
-diagram = { path = "crates/diagram" }
 flooper = { path = "crates/flooper" }
 mpe = { path = "crates/mpe" }
 strings = { path = "crates/strings" }

@@ -15,6 +15,7 @@ mod key;
 mod math;
 mod page;
 mod places;
+pub mod record;
 mod scale;
 #[cfg(test)]
 mod tests;

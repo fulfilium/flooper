@@ -10,7 +10,6 @@ publish = false
 [dependencies]
 circuits.workspace = true
 clocked.workspace = true
-diagram.workspace = true
 
 # The tests run here, and the example `browser` in a browser, where the randomness of proptest has no source.
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]

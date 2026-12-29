@@ -9,6 +9,17 @@ pub enum Row<'a> {
     Wide(&'a [f64]),
 }
 
+impl Row<'_> {
+    /// How many numbers stand in it.
+    #[must_use]
+    pub fn places(&self) -> usize {
+        match self {
+            Self::Thin(row) => row.len(),
+            Self::Wide(row) => row.len(),
+        }
+    }
+}
+
 /// The numbers that go in or out at a tick, one row after another, in the order in which a [`Record`] has them.
 pub trait Flat {
     fn flat<'a>(&'a self, to: &mut Vec<Row<'a>>);
