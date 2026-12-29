@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict"
 import { join } from "node:path"
-import { SHOTS } from "../harness/harness"
+import { SHOTS, stands } from "../harness/harness"
 import { built } from "./built"
 import { named } from "./named"
 import { TAPPED, TAPS } from "./tap"
@@ -158,6 +158,9 @@ scene("a person plays the strings into the loop with a finger, and undo takes a 
 // The keyboard of the page is line 0, and its first finger has channel 1.
 scene("each finger holds its own key, and presses nothing else wherever it goes", async () => {
   await strings()
+  // The keys have only just come, and a finger is not yet on what it could have aimed at.
+  await page.waitFor("document.querySelector('.keys') !== null")
+  await stands()
   await said()
   const [low, high] = [await on(48), await on(60)]
   const [disc, stop] = [await middle(".disc"), await middle(".place + .place")]
