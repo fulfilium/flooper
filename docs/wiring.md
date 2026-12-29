@@ -1,12 +1,12 @@
 # How the sound is wired
 
-The looper's sound is one machine that steps many parts. Which part feeds which, on which clock and how many samples late, stood only in the code of `Sound::step`.
+The looper's sound is one circuit that steps many parts. Which part feeds which, on which clock and how many samples late, stood only in the code of `Sound::step`.
 This note says what a wiring means, which joining pieces are enough to write the sound's root with, and what was tried. The first sections were written before the code, and the last ones after
 it. **It stays: the root is read at a glance, the description showed a fault that nobody knew, and nine wrong wirings that were tried do not compile.**
 
 ## What a wiring means
 
-**For the machine that runs.** A machine on a clock is a causal function from streams to streams. Its output at sample `n` depends on its inputs at the samples
+**For the circuit that runs.** A circuit on a clock is a causal function from streams to streams. Its output at sample `n` depends on its inputs at the samples
 `0..=n` and on nothing later:
 
 ```text
@@ -47,13 +47,13 @@ The table is of `clocked` before this work. Prosopon #202 has what was missing.
 
 | Piece | In `clocked` | In the root |
 |---|---|---|
-| A small part | `Machine` | each of the plain structs |
+| A small part | `Circuit` | each of the plain structs |
 | One after another | `Pipe` | the strings and their limit; the microphone and its meter |
 | Side by side, each with its own input | `#[derive(Part)]` with `every_tick`, `[M; N]` | |
 | One input to many, and the sum of what they give | `Together`, for equal parts | |
 | One wire to parts that differ; a wire that passes beside a part; a sum of parts that differ | missing | microphone, strings and orders each go to several |
 | A pure function on a wire | missing | two ears into one |
-| A buffer's end as a source | the end is there and is no machine | the microphone's queue |
+| A buffer's end as a source | the end is there and is no circuit | the microphone's queue |
 | What is due at a tick, as a slice, out of a queue | `Timed` has it for a list that is known before | the orders |
 | Feedback | `Prev`, `DelayLine`, as a value inside a part | none |
 
@@ -82,8 +82,8 @@ struct Parts<C: Clock> {
 From one declaration it writes the step and the description. The parameters of a function are the names of what it hears. It is a function pointer and not a closure, so it
 cannot reach a wire that it does not name, and the description cannot leave one out.
 
-**Two pieces are missing beside it.** The reading end of a queue becomes a machine, a source. And the orders of one sample are a list, which no output may lend out, so a piece
-stands around the machine that takes them: it takes what is due out of a queue and hands it on as a slice. `Played` does the same by hand today.
+**Two pieces are missing beside it.** The reading end of a queue becomes a circuit, a source. And the orders of one sample are a list, which no output may lend out, so a piece
+stands around the circuit that takes them: it takes what is due out of a queue and hands it on as a slice. `Played` does the same by hand today.
 
 **Feedback is not built.** The root has none.
 
@@ -113,7 +113,7 @@ So all that are due at a sample have to reach the loop at that sample. That is w
 
 ## The types
 
-- `Machine::wiring(&self) -> Wiring`, a method with a body: a small part is a box with the name of its type and its clock, and its author writes nothing. A joining piece gives its parts and who hears whom.
+- `Circuit::wiring(&self) -> Wiring`, a method with a body: a small part is a box with the name of its type and its clock, and its author writes nothing. A joining piece gives its parts and who hears whom.
 - `Wiring` is a tree of plain data. `Wiring::delay(from)` is the arithmetic above.
 - `Delay` is `After(n)` or `Never`, in that order, so `min` is the choice between paths.
 - A part that does not answer at once says so for each of its inputs. The loop answers what it hears after one turn less the device's lateness, while it records, and never while it does not. So the delay is a reading of the state.
@@ -137,7 +137,7 @@ same, with `never` in the place of `after 8150`.
 ```text
 Arrivals<Stepped, Order, 64, Parts<Stepped>> on Stepped
   queue: Read<Stepped, Queue<Order, 64>>
-  machine <- queue
+  circuit <- queue
     delivered
       first: Read<Stepped, Queue<f32, 2048>>
       second: Delivered<Stepped> <- first
@@ -153,7 +153,7 @@ Arrivals<Stepped, Order, 64, Parts<Stepped>> on Stepped
     leak: Leak<Stepped> <- looped, microphone
     clicks: Clicks<Stepped> <- orders, microphone (never)
     -> (looped, strings, clicks)
-  -> machine
+  -> circuit
 ```
 
 ![The parts of the sound, and which hears which](wiring.svg)

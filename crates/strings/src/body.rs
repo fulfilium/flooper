@@ -2,7 +2,7 @@
 
 use std::f64::consts::PI;
 
-use clocked::{Clock, Lanes, Machine, Reset, Tick};
+use clocked::{Circuit, Clock, Lanes, Reset, Tick};
 
 use crate::bank::{Mode, trim};
 use crate::math::{LANES, Lane, lanes, rotation};

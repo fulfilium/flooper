@@ -48,7 +48,7 @@ impl Light {
                 note: 0xced1_d8ff,
                 edge: 0xa5a8_aeff,
                 fill: 0x282b_31ff,
-                chosen: 0x2040_67ff,
+                chosen: 0x2240_65ff,
                 keep: 0xff8a_80ff,
                 on_keep: 0x2b0b_08ff,
                 add: 0x8fb0_ffff,

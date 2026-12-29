@@ -4,7 +4,7 @@ use std::f64::consts::PI;
 use std::marker::PhantomData;
 use std::ops::Range;
 
-use clocked::{Clock, Lanes, Machine, Reset, Scalar, Tick, Together};
+use clocked::{Circuit, Clock, Lanes, Reset, Scalar, Tick, Together};
 
 use crate::math::{LANES, Lane, lanes, power, rotation, sin_cos};
 use crate::scale::Strung;
@@ -34,7 +34,7 @@ impl<C, X> Mode<C, X> {
     }
 }
 
-impl<C: Clock, X: Scalar> Machine for Mode<C, X> {
+impl<C: Clock, X: Scalar> Circuit for Mode<C, X> {
     type Clock = C;
     type In<'t> = f32;
     type Out = X;

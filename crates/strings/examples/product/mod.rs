@@ -3,7 +3,7 @@
 // A number of modes, far below what the types hold.
 #![allow(clippy::cast_precision_loss)]
 
-use clocked::{Machine, Pool, Runner};
+use clocked::{Circuit, Pool, Runner};
 use strings::{Mode, Offline};
 
 /// As many modes as a chord of a few notes has.
@@ -23,17 +23,17 @@ pub fn pool(size: f32) -> Pool<Mode<Offline>, POOLED> {
     pool
 }
 
-/// A machine whose modes all take the sum of the sample before as their kick.
+/// A circuit whose modes all take the sum of the sample before as their kick.
 pub struct Kicked<M> {
-    pub machine: M,
+    pub circuit: M,
     pub force: f32,
     runner: Runner<Offline>,
 }
 
-impl<M: for<'t> Machine<Clock = Offline, In<'t> = [f32; POOLED]>> Kicked<M> {
-    pub fn new(machine: M) -> Self {
+impl<M: for<'t> Circuit<Clock = Offline, In<'t> = [f32; POOLED]>> Kicked<M> {
+    pub fn new(circuit: M) -> Self {
         Self {
-            machine,
+            circuit,
             force: 0.0,
             runner: Runner::new(Offline),
         }
@@ -44,7 +44,7 @@ impl<M: for<'t> Machine<Clock = Offline, In<'t> = [f32; POOLED]>> Kicked<M> {
         for _ in 0..128 {
             self.force = sum(self
                 .runner
-                .step(&mut self.machine, [1e-3 * self.force; POOLED]));
+                .step(&mut self.circuit, [1e-3 * self.force; POOLED]));
         }
     }
 }

@@ -19,6 +19,8 @@ await page.beforeEveryDocument(`
 const says = (words: string): Promise<void> => page.waitFor(`document.body.innerText.includes(${JSON.stringify(words)})`)
 const press = (words: string): Promise<void> => page.clickNode(named(words))
 const pass = (ms: number): Promise<void> => page.evaluate(`new Promise(passed => setTimeout(passed, ${ms}))`)
+const middle = async (part: string): Promise<readonly [number, number]> =>
+  page.evaluate(`(({ x, y, width, height }) => [x + width / 2, y + height / 2])(document.querySelector(${JSON.stringify(part)}).getBoundingClientRect())`)
 
 // Where the disc and the places stand, which is the same in every state, so that no finger finds another button.
 const PLACES = `JSON.stringify([".disc", ".place", ".place + .place", ".corner"].map(part => {
@@ -497,8 +499,6 @@ scene("a button acts when the finger comes down, and what stands under the finge
   await press("Press to record")
   await says("Recording")
   await pass(300)
-  const middle = async (part: string): Promise<readonly [number, number]> =>
-    page.evaluate(`(({ x, y, width, height }) => [x + width / 2, y + height / 2])(document.querySelector(${JSON.stringify(part)}).getBoundingClientRect())`)
   const [disc, stop] = [await middle(".disc"), await middle(".place + .place")]
   await page.pointer("Down", disc, "Finger")
   await says("Playing")
@@ -510,6 +510,22 @@ scene("a button acts when the finger comes down, and what stands under the finge
   await page.pointer("Up", stop, "Finger")
   await page.press(" ")
   await says("Playing")
+})
+
+// Raw presses, which nothing aims again: each comes as soon as a hand would give it.
+scene("presses on the disc in quick succession are all taken, from the first recording on", async () => {
+  await fresh()
+  const disc = await middle(".disc")
+  await press("Press to record")
+  for (const comes of ["Press to loop", "Press to add", "Press to finish", "Press to add", "Press to finish"]) {
+    await says(comes)
+    // A recording has a tenth of a second at least.
+    await pass(150)
+    await page.pointer("Down", disc, "Finger")
+    await pass(80)
+    await page.pointer("Up", disc, "Finger")
+  }
+  await says("Press to add")
 })
 
 scene("the browser asks, and there is no microphone", async () => {

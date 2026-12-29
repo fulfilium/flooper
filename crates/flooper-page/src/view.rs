@@ -6,7 +6,9 @@
 //! Every part stands in every state, so nothing moves under a finger. The disc and "Stop" act when the finger comes
 //! down, and the rest when it leaves.
 
-use components::{Chosen, Disclosure, Go, Shows, Tone, button, choice, heard_news, seen_only};
+use components::{
+    Chosen, Disclosure, Go, Shows, Tone, button, button_waiting, choice, heard_news, seen_only,
+};
 use flooper::face::{Act, Face, Look, NO_ANSWER, PRIVATE, Sign, heard};
 use flooper::log::{Instrument, Last, Late, Loop, Phase, Rate, Source};
 use viewtree::Attr::{AriaLabel, Class, Data, Role};
@@ -32,8 +34,17 @@ struct Disc {
     sign: &'static str,
     /// What is.
     word: &'static str,
-    /// What a press does, in words; nothing where there is nothing to press.
-    press: Option<(&'static str, Go<Msg>)>,
+    press: Press,
+}
+
+/// What a press on the disc does.
+enum Press {
+    /// This, in words.
+    Does(&'static str, Go<Msg>),
+    /// Nothing yet: the disc waits, and stays the same button.
+    Waits,
+    /// Nothing, and it never will: the disc is no button.
+    Never,
 }
 
 /// What stands around the disc.
@@ -85,7 +96,7 @@ pub fn page(model: &Model) -> Page {
                 ]),
                 ..Around::default()
             };
-            drawn(ready("none", "Silent", None), around, PRIVATE)
+            drawn(ready("none", "Silent", Press::Never), around, PRIVATE)
         }
     }
 }
@@ -133,7 +144,7 @@ fn silent(phase: Phase, quiet: Quiet) -> Page {
         ring: ring(phase),
         sign: sign(face.sign),
         word: face.word,
-        press: Some((face.disc.words, Go::Act(Msg::Begin(face.disc.press)))),
+        press: Press::Does(face.disc.words, Go::Act(Msg::Begin(face.disc.press))),
     };
     let around = Around {
         choice: face.choice.map(chosen),
@@ -153,7 +164,7 @@ fn silent(phase: Phase, quiet: Quiet) -> Page {
                 "The browser will ask for the microphone, because this page has to hear you. No sound leaves this device.",
             )
         }
-        // While the browser asks, there is nothing to press.
+        // While the browser asks, a press does nothing.
         Quiet::Asked(_) => {
             let say = if looped.is_some() {
                 "The browser asks for the microphone. Your loop plays when you allow it."
@@ -173,7 +184,7 @@ fn silent(phase: Phase, quiet: Quiet) -> Page {
             };
             (disc, around, PRIVATE)
         }
-        // The sound begins in a moment, and until then there is nothing to press.
+        // The sound begins in a moment, and until then a press does nothing.
         Quiet::Strings => {
             let around = Around {
                 choice: Some(chosen(Instrument::Strings)),
@@ -181,7 +192,7 @@ fn silent(phase: Phase, quiet: Quiet) -> Page {
             };
             (
                 Disc {
-                    press: None,
+                    press: Press::Waits,
                     ..disc
                 },
                 around,
@@ -194,12 +205,12 @@ fn silent(phase: Phase, quiet: Quiet) -> Page {
 
 const RECORDS: &str = "The browser asks for the microphone. Recording starts when you allow it.";
 
-/// While the browser asks for the microphone, there is nothing to press on the disc.
+/// While the browser asks for the microphone, a press on the disc does nothing.
 fn waiting(disc: Disc) -> Disc {
     Disc {
         sign: "microphone",
         word: "Waiting",
-        press: None,
+        press: Press::Waits,
         ..disc
     }
 }
@@ -259,12 +270,13 @@ fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
         press,
     } = disc;
     let disc = match press {
-        Some((words, go)) => Tone::Quiet.keyed(
+        Press::Does(words, go) => Tone::Quiet.keyed(
             &[Space, Enter],
             Shows::drawn(words, vec![picture(sign, word, Some(words))]),
             go,
         ),
-        None => picture(sign, word, None),
+        Press::Waits => button_waiting(Shows::drawn(word, vec![picture(sign, word, None)])),
+        Press::Never => picture(sign, word, None),
     };
     let trouble = around.trouble.map(notice);
     let say = around.say.map(|words| view! { P "say" [words] });
@@ -436,10 +448,10 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
         ring: ring(phase),
         sign: sign(face.sign),
         word: face.word,
-        press: Some((
+        press: Press::Does(
             face.disc.words,
             Go::Press(disc_when, Handler::new(face.disc.press, Msg::Press)),
-        )),
+        ),
     };
     let disc = if waits.is_some() { waiting(disc) } else { disc };
     let fold = |looped, clicks| {

@@ -6,7 +6,7 @@ than what it replaces.**
 
 ## The meaning
 
-A decision has its own time, `at`. When it arrives, `r ≥ at`, is not part of its meaning. For the decisions `S`, the inputs and a time `now`, the machine holds
+A decision has its own time, `at`. When it arrives, `r ≥ at`, is not part of its meaning. For the decisions `S`, the inputs and a time `now`, the circuit holds
 `f(S, now)`. An arrival at `r` takes it from `f(S, r)` to `f(S ∪ {e}, r)`. Three facts are separate:
 
 - **the change**: what is different in `[at, r)`;
@@ -17,7 +17,7 @@ A decision has its own time, `at`. When it arrives, `r ≥ at`, is not part of i
 
 The laws are in `crates/flooper/src/tests.rs`.
 
-- **Up to `PAST` late, the machine is the one that was told in time.** The tape and the phase are the same bit for bit, no sample is counted as lost, and the
+- **Up to `PAST` late, the circuit is the one that was told in time.** The tape and the phase are the same bit for bit, no sample is counted as lost, and the
   output differs only from the decision's sample to 256 samples after its arrival. `a_late_decision_leaves_the_same_tape` says it for every press, for several late ones at once, and for
   delays from none to `PAST`. `an_end_that_is_told_of_after_the_tape_filled_is_in_time` says it for a tape that filled meanwhile.
 - **Later than that, only samples that are counted can differ, and for one decision they are counted exactly.** What "counted" means is the next section.
@@ -25,7 +25,7 @@ The laws are in `crates/flooper/src/tests.rs`.
 ## What is counted
 
 The tape is a sum over the inputs: the input sample `n` adds `x(n)` at some places of the loop, with some weight. Call that `c(n)`: which places, and what weight. It is a function of the decisions alone.
-Take the machine that was told of a decision in time, and this one, which was told at `r`. For a sample that is still held, `n ≥ r − PAST`, this one takes the old `c(n)` back and adds the new, so
+Take the circuit that was told of a decision in time, and this one, which was told at `r`. For a sample that is still held, `n ≥ r − PAST`, this one takes the old `c(n)` back and adds the new, so
 the two agree. An older sample keeps the `c(n)` it had. So a sample is **lost** to a decision when it is older than that and the decision changes its `c(n)`, as far as the loop reads it.
 The sample itself is not looked at: a silent one, or one whose part is equal by chance, is lost all the same, because it could differ. **The count of a decision is the samples from the first
 lost one to the last.** It is one range for one decision, so no sample is in it twice.
@@ -55,8 +55,8 @@ The table is for one press that comes too late. In each row the count is also th
 | 0 | "Overdub", which ends the first turn | `PAST + 500` | 500 |
 
 Three laws check it. `a_decision_that_is_too_late_changes_exactly_what_is_counted` lets the microphone hear one sample alone: the first, the last or a middle one of the count makes another loop
-than the machine that was told in time, and one beside the count does not. `decisions_that_are_too_late_change_only_what_is_counted` makes the microphone silent in the counted samples of many late
-decisions, and the two machines are again the same. `what_is_too_late_is_silent_and_counted` is the first row.
+than the circuit that was told in time, and one beside the count does not. `decisions_that_are_too_late_change_only_what_is_counted` makes the microphone silent in the counted samples of many late
+decisions, and the two circuits are again the same. `what_is_too_late_is_silent_and_counted` is the first row.
 
 **Where the count is more than what differs.** Each decision is counted for itself, so a sum over two that both came too late is more. They can count one sample twice. And a "Record" counts what it would have kept
 up to where it arrived, also what a "Play" that is told of later, and too late, puts after the end. The third case is one decision: the end of a first turn that arrives more than `PAST` after the tape
@@ -68,15 +68,12 @@ Two things that one would want do not hold.
    `f` is a function of the list of what was told, and not of the set. "Record" at 1,000, "Stop" at 7,000 and "Play" at 10,000 make a loop of 6,000 samples that plays. When "Play" is told of before "Stop", the loop has
    9,000 and stands still. When "Play" at 9,000 is told of before "Record" at 1,000, "Play" means nothing and is not logged, and the recording does not end. The audio thread agrees with the log in each case, which the first law
    checks with presses that change places. The window cannot do this: one thread makes the samples of its presses, and they never go back
-   (`what_is_heard_never_goes_back`). The page can, in two ways.
-   - **A button that acts when the finger leaves says when it came down** ([`what-was-missing.md`](what-was-missing.md), 51). "Undo", "Clear", "Put it back", "Earlier" and "Later" are `When::Release` in `view.rs`. Who holds "Undo", presses the disc with another finger to add a
-     layer, and then lets go, made the "Undo" second and it says that it was first. The moment is wrong here, and not the order: a finger that slides off takes the press back, so the person decides when the finger
-     leaves. The page should say that moment. Then the "Undo" stands after the layer began and means nothing, as it does today, and nothing is out of order. I read this in the code and did not play it in a browser.
+   (`what_is_heard_never_goes_back`). The page can, in one way.
    - **Two devices have two delays.** A key and a finger each reach the browser by a way of their own, and the page hears them in the order in which they arrive. A key that went down some milliseconds before a finger can be
-     told of after it. No moment that the page chooses can mend that, and it stays when the first way is gone. The second one told of then stands at the sample of the first.
+     told of after it. No moment that the page chooses can mend that. The second one told of then stands at the sample of the first.
 2. **More that is late takes longer.** Each recording that a late press ends or begins writes up to `PAST` samples again, in the block in which the press arrives, and each that begins settles the pages that the one before
    left. On the machine that wrote this note, a block of 128 samples lasts 2.67 ms and is made in 0.005. With one layer that begins `PAST` late it takes 0.7 ms, with ten presses that begin and end layers a tenth of
-   a second apart 5.3 ms, and with 64 times "Record", which is as many as the queue holds, 85 ms. That was the machine of the looper run on its own. The next section has a browser's numbers. No phone was measured.
+   a second apart 5.3 ms, and with 64 times "Record", which is as many as the queue holds, 85 ms. That was the circuit of the looper run on its own. The next section has a browser's numbers. A phone's numbers are below.
 
 The programs that printed these numbers are in a comment of the pull request that adds this note, [#21](https://github.com/fulfilium/flooper/pull/21).
 
@@ -94,6 +91,15 @@ a millisecond, so the longest block is right to a millisecond, and the mean of t
 **Chromium does not slow the audio thread.** A fixed loop took 52, 68 and 68 ms there at the three settings, while on the page's own thread it took 74, 212 and 435 ms. So the second and third rows are the first one measured again, and their differences are the noise of the measurement.
 
 Ten late presses at once miss the time of a block on this machine. **These are not a phone's numbers.** To read a phone's: run `nix run` on a computer, `adb reverse tcp:8788 tcp:8788`, open `http://localhost:8788/measure.html` on the phone and press "Measure".
+
+**On a phone.** Measured on an Android phone at 48,000 samples a second, where a block lasts 2.67 ms, twenty tries each:
+
+| Browser | One press that is a whole second late | Ten of them |
+|---|---|---|
+| Firefox | mean 1.7 ms, at most 4 ms | mean 26 ms, at most 54 ms |
+| Chrome | mean 3.8 ms, at most 11 ms | mean 23 ms, at most 61 ms |
+
+The work of one press grows with how late it is, so a press some 40 ms late should cost a small part of a block. That is reasoned, not measured. The work stays as it is, because only a page that hung for most of a second makes a press that late.
 
 ## Where the program deals with something late
 
@@ -131,9 +137,9 @@ fn since(&self, from: Sample, now: Sample) -> Since<impl Iterator<Item = Sample>
 ```
 
 I built it and the laws of the late presses passed. `tape.rs` loses 13 lines and gains 8, and the type has 47. A library would have the type in our place, and this program would then be 5 lines shorter. That is not worth a name in `clocked` for one user. A
-second machine that keeps its last inputs to correct itself would change the answer. Then this is the shape to start from.
+second circuit that keeps its last inputs to correct itself would change the answer. Then this is the shape to start from.
 
-## The limit, as a machine should state it
+## The limit, as a circuit should state it
 
 | Limit | Where it is stated | What the person sees |
 |---|---|---|
@@ -146,8 +152,7 @@ second machine that keeps its last inputs to correct itself would change the ans
 The limit is in samples, as the reading is, and the page turns it into seconds by the sample rate: `PAST` is a second at 48,000 samples a second, 1.088 s at 44,100, half of one at 96,000, and an eighth at
 384,000, which a browser may count at ([`instrument.md`](instrument.md)). A test on a device compares `late.most` with `late.limit`: up to the limit nothing is lost. Above it a late microphone, or a press that changes no tape, may still lose nothing, and `lost.forgotten` says whether anything was.
 
-"Late" is the time from the moment that a press says to the sample that takes it. A button that acts when the finger leaves says when it came down (below), so a finger that rests on "Undo" is counted
-as lateness. Such a button changes nothing on the tapes, so it loses nothing.
+"Late" is the time from the moment that a press says to the sample that takes it.
 
 One thing is missing: **a bound on the work of one block.** Ten late presses take longer than one (above).
 
@@ -155,9 +160,9 @@ One thing is missing: **a bound on the work of one block.** Ten late presses tak
 
 1. Done: the count above. The words about a loss are no longer said of a press that lost nothing.
 2. Done: `Reading` gives the limit and the greatest lateness, and the line of the page shows them.
-3. Measure on a phone one press that is `PAST` late, and ten, with `measure.html`. If a block misses its time there, decide between a shorter `PAST` and a `change` that is spread over some blocks.
+3. Done: one press that is `PAST` late, and ten, are measured on a phone (above). Blocks miss their time there, and the work stays as it is.
 
-4. Written, for the library: a press that acts when the finger leaves should carry that moment ([`what-was-missing.md`](what-was-missing.md), 51). The time that a finger rests on "Undo" is then no longer shown as the lateness of
-   the press either. This program takes it with a later pin.
+4. Done: a press that acts when the finger leaves carries that moment ([`what-was-missing.md`](what-was-missing.md), 51), so the time that a finger rests on "Undo" is no longer shown as the lateness of
+   the press.
 
 What two devices still bring out of order stays as it is, and `log.rs` says why at `Session::press`.

@@ -1,7 +1,7 @@
 # Strings: an instrument that is computed
 
 This note was written before the crate `crates/strings`, and was corrected when the crate was built: "Where the crate departed" says how. It says what the
-instrument means, why it is a bank of modes, how it answers the questions of a machine that must be on time, and what was measured.
+instrument means, why it is a bank of modes, how it answers the questions of a circuit that must be on time, and what was measured.
 No sample and no synthesis library is in it.
 
 ## What it means
@@ -72,7 +72,7 @@ its results may differ between machines. Nor are AVX2 and a choice at run time: 
 
 ## The seven points
 
-**1. A product of many equal parts.** Yes: the columns are another representation of the same product. The meaning is one machine, a mode, whose input is the kick
+**1. A product of many equal parts.** Yes: the columns are another representation of the same product. The meaning is one circuit, a mode, whose input is the kick
 of the bridge and whose output is its `s`. The bank is the array of them. `Mode` is written once, over a scalar: at `f32` it is one mode, and at `clocked::Lanes` it is a group of eight, with eight `v`, eight `s` and eight of each factor.
 `clocked::Together` steps the groups of a string with one kick and adds what they put out. That this is the array of modes, bit for bit, at each tick and for any finite input,
 is a law of `clocked`: `columns_are_the_product_of_their_machines`.
@@ -225,7 +225,7 @@ C6 bent up by two octaves, all that is below its first partial is 91 dB under it
 
 What comes out of the strings is a pressure, in a unit such that the hard performance, fifteen fingers that strike, bend and bow with the pedal down, reaches 0.81. A soft chord reaches 0.034, 27 dB less, and the loudest single note of the first file, struck at 5 m/s, 0.13. That distance is the instrument's, and the crate keeps it.
 
-The volume belongs to the place where the instrument meets the loudspeaker, and so does what happens above full: `flooper::loud`, a machine of its own. **The page and the window start with a factor of 4**, 12 dB. The soft chord is then at 0.14 and the loudest single note at 0.52, so what one or two hands play mostly has room. The hard performance would reach 3.2.
+The volume belongs to the place where the instrument meets the loudspeaker, and so does what happens above full: `flooper::loud`, a circuit of its own. **The page and the window start with a factor of 4**, 12 dB. The soft chord is then at 0.14 and the loudest single note at 0.52, so what one or two hands play mostly has room. The hard performance would reach 3.2.
 Above full it turns both ears down together, at once and by as much as it takes, and comes back by 10 dB in a second. So nothing clips but the top of the first wave that is too loud. *Laws* (`cargo test -p flooper loud`): nothing that comes out is above 1, and what has room is multiplied and nothing else.
 It does not look ahead: that would take away the last cut, and cost the player a delay on every note.
 
@@ -243,7 +243,7 @@ The example that writes the files, `cargo run --release -p flooper --example wav
 - **Elliott**: the meaning first; the two decays and the answer of the other strings are consequences of it, not features.
 - **Kmett**: the bank and the array of modes are one product, with the law between them.
 - **Acton**: what one loop touches lies together, 128 bytes for eight modes; what is needed when a string bends, when it is touched and while it moves lies in three other places.
-- **King and the Rust maintainers**: a `Key`, a `Speed`, a `Bend` can only be made valid; the machine has no error to answer.
+- **King and the Rust maintainers**: a `Key`, a `Speed`, a `Bend` can only be made valid; the circuit has no error to answer.
 - **Guillaume and the pianist**: a key that is pressed slowly makes no sound and still opens its string, and the softest notes are measured as carefully as the loud ones.
 
 **Order of the work:** this note; the bank with its law; the strings, the hammer and the bridge; the body; the files to listen to; the measurements; the list of what the kit lacks.

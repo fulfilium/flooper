@@ -7,7 +7,7 @@ use std::fs;
 use std::io;
 
 use clocked::wiring::{Hears, Inside, Placed, Wire};
-use clocked::{Delay, Machine, Wiring};
+use clocked::{Circuit, Delay, Wiring};
 use flooper::log::{Late, Press, Pressed, Sample, Source};
 use flooper::sound::Order;
 use flooper::stepped::Driver;

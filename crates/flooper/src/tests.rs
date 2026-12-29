@@ -4,7 +4,7 @@ use std::num::NonZeroU32;
 
 use clocked::laws::{self, Counting};
 use clocked::wiring::{Inside, Wire};
-use clocked::{Crosses, Delay, Machine, Readout, Wiring};
+use clocked::{Circuit, Crosses, Delay, Readout, Wiring};
 use mpe::Parser;
 use proptest::prelude::*;
 use scene::Time;
@@ -887,7 +887,7 @@ fn a_run_opens_on_the_loop_that_was_left() {
     assert_eq!(position(Sample(7), looped.len, Sample(7)), 0);
 }
 
-/// The meter keeps the laws that the kit states for machines.
+/// The meter keeps the laws that the kit states for circuits.
 #[test]
 fn the_meter_keeps_the_laws_of_machines() {
     type M = Meter<Stepped>;
@@ -924,8 +924,8 @@ fn parts(driver: &Driver) -> Wiring {
     let Inside::Parts { parts, .. } = driver.sound.wiring().inside else {
         panic!("the root is made of parts");
     };
-    let machine = parts.into_iter().find(|part| part.name == "machine");
-    machine.expect("the parts").wiring
+    let circuit = parts.into_iter().find(|part| part.name == "circuit");
+    circuit.expect("the parts").wiring
 }
 
 proptest! {
