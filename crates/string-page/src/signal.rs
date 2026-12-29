@@ -37,7 +37,7 @@ impl Signal {
     }
 }
 
-/// The greatest size that a signal had, in words.
+/// The value of a signal that was furthest from zero, in words.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, FromJson)]
 pub struct Greatest {
     pub signal: Signal,
@@ -83,6 +83,10 @@ impl Reach {
 
     fn with(self, other: Self) -> Self {
         Self(self.0.min(other.0), self.1.max(other.1))
+    }
+
+    fn furthest(self) -> f64 {
+        if -self.0 > self.1 { self.0 } else { self.1 }
     }
 }
 
@@ -217,7 +221,7 @@ impl Traces {
     pub fn greatest(&self) -> Vec<Greatest> {
         let traces = self.signals.iter().map(|trace| Greatest {
             signal: trace.signal,
-            words: short(trace.reach.1.max(-trace.reach.0)),
+            words: short(trace.reach.furthest()),
         });
         traces.collect()
     }
@@ -303,6 +307,9 @@ fn marks(window: &[Reach], wide: f32) -> Vec<(f32, f32, Reach)> {
 
 /// A number with three digits that count.
 fn short(x: f64) -> String {
+    if x < 0.0 {
+        return format!("−{}", short(-x));
+    }
     if x == 0.0 {
         return "0".to_owned();
     }

@@ -19,6 +19,8 @@ export class Played {
   begin(act: Uint8Array): void
   /** What came out at the next samples. */
   hear(records: Uint8Array): void
+  /** For how many samples a stroke is drawn. */
+  drawn(): number
   /** A list of `Greatest`, as JSON. */
   greatest(): string
   signal(props: string, wide: number, high: number, ink: number, zero: number): Uint32Array
@@ -35,7 +37,7 @@ export type Own<A> =
   | { readonly type: "Open"; readonly ask: Waits<A, "Ready" | "NoSound" | "NoCircuit"> }
   | { readonly type: "Strike"; readonly ask: Waits<A, "Struck">; readonly velocity: number }
 
-/** The greatest size that a signal had, in words: `signal::Greatest`. */
+/** The value of a signal that was furthest from zero, in words: `signal::Greatest`. */
 export type Greatest = { readonly signal: { readonly Input: number } | { readonly Output: number }; readonly words: string }
 
 /** How the program names its source of news. */

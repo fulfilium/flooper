@@ -7,7 +7,7 @@ use wasm_bindgen::JsError;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::STRING;
-use crate::signal::{Inks, Signal, Traces, stroke};
+use crate::signal::{Inks, Signal, Traces, WINDOWS, stroke};
 use crate::wires::{Wires, draw};
 
 #[wasm_bindgen]
@@ -89,7 +89,12 @@ impl Played {
         self.traces.hear(records);
     }
 
-    /// The greatest value of each signal, a list of `Greatest` as JSON.
+    /// For how many samples a stroke is drawn: the longer window.
+    pub fn drawn(&self) -> f64 {
+        f64::from(self.rate.get()) * WINDOWS[1]
+    }
+
+    /// The value of each signal that was furthest from zero, a list of `Greatest` as JSON.
     pub fn greatest(&self) -> Result<String, JsError> {
         serde_json::to_string(&self.traces.greatest()).map_err(fault)
     }

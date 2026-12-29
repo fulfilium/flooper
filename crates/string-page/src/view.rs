@@ -11,7 +11,7 @@ use viewtree::{Node, Tag, When, view};
 use crate::app::{How, Lack, Model, Msg, Stage};
 use crate::diagram::{Heard, Stands};
 use crate::level::{Line, Place, Seen};
-use crate::signal::{Greatest, Signal};
+use crate::signal::{Greatest, Signal, WINDOWS};
 use crate::wires::{Side, Wires, side};
 
 type Page = Node<Msg>;
@@ -35,7 +35,7 @@ pub fn page(model: &Model) -> Page {
         }
     };
     let about = if names.is_empty() {
-        "A felt hammer strikes a string, which sounds as eight tones at once: its partials. The equations below are what \
+        "A felt hammer strikes a string, which sounds as several tones at once: its partials. The equations below are what \
          sounds. The looper makes its own strings another way."
     } else {
         level.is()
@@ -56,7 +56,61 @@ fn equations(text: &str) -> Page {
         .lines()
         .map(|line| view! { Div "equation" [line] })
         .collect();
-    view! { Code "equations" [lines] }
+    let read: Vec<(&str, String)> = NOTATION
+        .iter()
+        .filter(|(sign, ..)| text.contains(sign))
+        .map(|(_, example, words)| (*example, (*words).to_owned()))
+        .collect();
+    view! { Div "read" [
+        view! { Code "equations" [lines] },
+        terms("How to read them:", read),
+    ] }
+}
+
+/// The signs of the language that a name does not explain: how each looks in the text, an example, and what it means. The
+/// page says those that stand in the text.
+const NOTATION: [(&str, &str, &str); 6] = [
+    (
+        "delay ",
+        "delay 0 x",
+        "is what x was one sample ago, and 0 at the first sample.",
+    ),
+    (
+        "[n]",
+        "x[n]",
+        "is the x of one partial. The line holds for each of them.",
+    ),
+    ("sum n:", "sum n: x[n]", "adds the x of all partials."),
+    (
+        ": f64",
+        "f64",
+        "marks a number with sixteen digits, where others have seven. wide and narrow go from one to the other.",
+    ),
+    ("scale(", "scale(x, n)", "is x doubled n times."),
+    (
+        "exponent(",
+        "exponent(x)",
+        "is the power of two in x: 3 where x is 8, and −1 where it is a half.",
+    ),
+];
+
+/// Words that belong to pieces of the text, one below the other.
+fn terms(note: &'static str, terms: Vec<(&str, String)>) -> Option<Page> {
+    let terms: Vec<Page> = terms
+        .into_iter()
+        .map(|(name, words)| {
+            view! { Li "term" [
+                view! { Code "name" [name] },
+                view! { Span "word" [format!(" {words}")] },
+            ] }
+        })
+        .collect();
+    (!terms.is_empty()).then(|| {
+        view! { Div "same" [
+            sentence(Telling::Note, note),
+            view! { Ul "terms" [terms] },
+        ] }
+    })
 }
 
 /// What strikes the string, or why nothing does.
@@ -76,7 +130,7 @@ fn foot(stage: &Stage) -> Page {
         }
         Stage::Broke => {
             let again = components::Sentence::from([
-                "The sound broke. ".into(),
+                "The sound does not run. ".into(),
                 link("Open this page again", ""),
                 ".".into(),
             ]);
@@ -95,7 +149,15 @@ fn foot(stage: &Stage) -> Page {
 
 /// How long the two pictures of each signal are.
 fn windows() -> Page {
-    view! { Div "windows" [view! { Span ["10 ms"] }, view! { Span ["3 s"] }] }
+    let words = WINDOWS.map(|window| {
+        let long = if window < 1.0 {
+            format!("{} ms", window * 1000.0)
+        } else {
+            format!("{window} s")
+        };
+        view! { Span [long] }
+    });
+    view! { Div "windows" [Vec::from(words)] }
 }
 
 fn diagram(place: &Place, stage: &Stage) -> Page {
@@ -139,22 +201,11 @@ fn diagram(place: &Place, stage: &Stage) -> Page {
             ] }
         })
         .collect();
-    let still: Vec<Page> = level
-        .still()
-        .map(|(line, hears)| {
-            let word = level.word(line);
-            view! { Li "still" [
-                view! { Code "name" [level.name(line)] },
-                view! { Span "word" [format!(" {word} It goes to {}.", hears.join(", "))] },
-            ] }
-        })
-        .collect();
-    let still = (!still.is_empty()).then(|| {
-        view! { Div "same" [
-            sentence(Telling::Note, "These stay the same:"),
-            view! { Ul "stills" [still] },
-        ] }
+    let still = level.still().map(|(line, hears)| {
+        let words = format!("{} It goes to {}.", level.word(line), hears.join(", "));
+        (level.name(line), words)
     });
+    let still = terms("These stay the same:", still.collect());
     view! { Div "diagram" [
         begins,
         sentence(

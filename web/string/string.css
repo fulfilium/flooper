@@ -29,8 +29,9 @@
 .signal[data-lanes="several"] { height: 88px; }
 
 .same { margin-top: var(--s-apart); }
-.stills { margin: 0; padding: 0; list-style: none; font-size: .8rem; }
-.still { margin-top: .4em; }
+.missing { padding: 20px; }
+.terms { margin: 0; padding: 0; list-style: none; font-size: .8rem; }
+.term { margin-top: .4em; }
 
 .foot {
   position: sticky;

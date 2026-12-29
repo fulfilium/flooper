@@ -10,7 +10,16 @@ import type { Handle } from "../wire/generated/viewtree"
 import sound from "./sound"
 import init, { type From, type Own, StringPage, wires } from "./string.js"
 
-await init({ module_or_path: new URL("./string_bg.wasm", import.meta.url) })
+// Without the program there is no page, so this script has the words for a browser that is too old for it.
+const missing = (fault: unknown): never => {
+  const root = document.getElementById("root")!
+  root.className = "missing"
+  root.textContent = "This page did not open. Open it again, or in a newer browser."
+  throw fault
+}
+
+await init({ module_or_path: new URL("./string_bg.wasm", import.meta.url) }).catch(missing)
+if (!("navigation" in window)) missing(new Error("the page reads its address by the Navigation API"))
 
 let playing: sound.Sound | null = null
 for (const press of ["pointerup", "click", "keydown"] as const) addEventListener(press, () => playing?.wake(), { capture: true })

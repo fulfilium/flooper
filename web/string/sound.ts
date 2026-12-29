@@ -18,8 +18,9 @@ export namespace sound {
     readonly ended: Promise<unknown>
   }
 
-  // For how many seconds a stroke is drawn: `signal::WINDOWS`.
-  const DRAWN = 3
+  // How long a stroke waits for a sound that sleeps, in milliseconds. A later one is no answer to the press: the press became
+  // a scroll, which wakes no sound, or a call has the sound of the phone.
+  const PATIENCE = 1000
 
   /** Makes the sound ready. It sleeps until the first press. */
   export const open = async (): Promise<Sound | "NoSound" | "NoCircuit"> => {
@@ -45,22 +46,28 @@ export namespace sound {
     })
     // Chromium 154 tells this handler, and tells no listener that is added.
     const ended = new Promise(end => (node.onprocessorerror = end))
+    void ended.then(() => context.close())
     node.connect(context.destination)
 
     const again = new Player(module, plan)
+    const drawn = played.drawn()
+    // The stroke that is heard, and those that the audio thread has but nobody heard yet.
     let stroke: { readonly heard: Heard; blocks: number } | null = null
+    const coming: Heard[] = []
     let tell = (_: readonly Greatest[]): void => {}
     let said = ""
-    node.port.onmessage = ({ data }: MessageEvent<Heard>) => {
-      stroke = { heard: data, blocks: 0 }
-      again.from(data.state)
-      played.begin(data.act)
-    }
+    node.port.onmessage = ({ data }: MessageEvent<Heard>) => void coming.push(data)
     const follow = (): void => {
       requestAnimationFrame(follow)
+      const now = (context.currentTime - (context.outputLatency || context.baseLatency || 0)) * rate
+      while (coming[0] !== undefined && coming[0].frame <= now) {
+        const heard = coming.shift()!
+        stroke = { heard, blocks: 0 }
+        again.from(heard.state)
+        played.begin(heard.act)
+      }
       if (stroke === null) return
-      const now = (context.currentTime - (context.outputLatency || context.baseLatency || 0)) * rate - stroke.heard.frame
-      const upto = Math.min(now, DRAWN * rate)
+      const upto = Math.min(now - stroke.heard.frame, drawn)
       if (stroke.blocks * BLOCK >= upto) return
       for (; stroke.blocks * BLOCK < upto; stroke.blocks++) {
         again.block(stroke.blocks === 0 ? stroke.heard.act : undefined)
@@ -72,20 +79,23 @@ export namespace sound {
     }
     requestAnimationFrame(follow)
 
-    let next: Uint8Array | null = null
+    const runs = (): boolean => context.state === "running"
+    let next: { readonly act: Uint8Array; readonly until: number } | null = null
     return {
       played,
       strike: async velocity => {
-        next = played.stroke(velocity)
-        // Chromium may leave out some blocks just after the first, so a stroke goes to a thread that runs. While a call has
-        // the sound of the phone there is none, and a stroke is lost.
+        const act = played.stroke(velocity)
+        if (runs()) return node.port.postMessage(act)
+        // Chromium may leave out some blocks just after the first, so a stroke goes to a thread that runs. Of several that
+        // wait, the last is the one.
+        next = { act, until: performance.now() + PATIENCE }
         await context.resume().catch(() => {})
-        if (next !== null && context.state === "running") node.port.postMessage(next)
+        if (next !== null && runs() && performance.now() < next.until) node.port.postMessage(next.act)
         next = null
       },
       tell: told => (tell = told),
       wake: () => {
-        if (context.state !== "running") context.resume().catch(() => {})
+        if (!runs()) context.resume().catch(() => {})
       },
       ended,
     }

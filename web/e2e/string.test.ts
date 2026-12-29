@@ -13,8 +13,8 @@ import { TAPPED, TAPS } from "./tap"
 const { address, page, scene } = await built("string")
 
 await page.beforeEveryDocument(TAPS)
-// What the page draws from is what the module gives on the page's own thread, so it is read there. Each stroke that the
-// audio thread tells of begins a new list.
+// What the page draws from is what the module gives on the page's own thread, so it is read there. A record that
+// goes in and is not the one at rest is the next stroke that the audio thread told of.
 await page.beforeEveryDocument(`
   window.strokes = []
   const Plays = AudioWorkletNode
@@ -23,15 +23,18 @@ await page.beforeEveryDocument(`
       super(context, name, options)
       if (name !== "circuit") return
       window.player = this
-      const { gives, heard } = options.processorOptions.plan
+      const { gives, heard, rest } = options.processorOptions.plan
+      let stroke = -1
       this.port.addEventListener("message", ({ data: { frame, state, act } }) => strokes.push({ frame, state, act, drawn: [] }))
       WebAssembly.Instance = class extends WebAssembly.Instance {
         get exports() {
           const { memory, 0: run } = super.exports
           return { memory, 0: (input, output, ticks) => {
+            const first = new Uint8Array(memory.buffer, input, rest.length)
+            if (first.some((byte, n) => byte !== rest[n])) stroke++
             run(input, output, ticks)
             const all = new Uint32Array(memory.buffer, output, ticks * gives / 4)
-            for (let n = 0; n < ticks; n++) strokes.at(-1).drawn.push(all[(n * gives + heard) / 4])
+            for (let n = 0; n < ticks; n++) strokes[stroke].drawn.push(all[(n * gives + heard) / 4])
           } }
         }
       }
@@ -89,9 +92,9 @@ const judge = async (stroke: number): Promise<Judged> => {
   })()`)
 }
 
-/** What the box of this name says its signal reached. */
+/** What the box of this name says its signal reached, above zero or below. */
 const greatest = async (name: string): Promise<number> =>
-  Number(await page.evaluate(`[...document.querySelectorAll(".box")].find(box => box.querySelector(".name").textContent === ${JSON.stringify(name)}).querySelector(".greatest").textContent`))
+  Math.abs(Number(await page.evaluate(`[...document.querySelectorAll(".box")].find(box => box.querySelector(".name").textContent === ${JSON.stringify(name)}).querySelector(".greatest").textContent.replace("−", "-")`)))
 const equation = (): Promise<string> => page.evaluate(`document.querySelector(".equation").textContent`)
 
 scene("strike, hear, read, open a definition, strike again", async () => {
@@ -176,15 +179,17 @@ scene("the phone takes the sound away", async () => {
   await strike("Firmly")
   await struck(1)
   await pass(300)
-  // A call: the sound stops, and the browser does not let the page wake it.
-  await page.evaluate("(async () => { await sounding.suspend(); sounding.resume = () => Promise.reject(new DOMException('no', 'InvalidStateError')) })()")
+  // A call: the sound stops, and what the page asks for waits until the call is over.
+  await page.evaluate("(async () => { await sounding.suspend(); window.over = []; sounding.resume = () => new Promise(go => over.push(go)) })()")
   await pass(100)
   const drawn = await page.evaluate("strokes[0].drawn.length")
   await strike("Hard")
   await pass(300)
   assert.equal(await page.evaluate("strokes[0].drawn.length"), drawn, "the pictures stand still with the sound")
   await picture("taken")
-  await page.evaluate("void delete sounding.resume")
+  await pass(1000)
+  await page.evaluate("(async () => { delete sounding.resume; await sounding.resume(); over.forEach(go => go()) })()")
+  await pass(300)
   assert.equal(await page.evaluate("strokes.length"), 1, "a stroke that nobody could hear is not kept")
   await strike("Softly")
   await struck(2)
@@ -207,11 +212,20 @@ for (const [name, lacks, words] of [
   })
 }
 
+scene("a browser that is too old for the page", async () => {
+  await page.beforeEveryDocument(`if (sessionStorage.getItem("lacks") === "old") delete window.navigation`)
+  await page.evaluate(`sessionStorage.setItem("lacks", "old")`)
+  await page.navigate(string)
+  await says("This page did not open. Open it again, or in a newer browser.")
+  await picture("old")
+  await page.evaluate(`sessionStorage.removeItem("lacks")`)
+})
+
 scene("the audio thread ends", async () => {
   await ready()
   await strike("Firmly")
   await struck(1)
   await page.evaluate("player.onprocessorerror(new Event('processorerror'))")
-  await says("The sound broke.")
+  await says("The sound does not run.")
   await picture("broke")
 })
