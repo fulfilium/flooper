@@ -2,13 +2,14 @@
 //! foot the three ways to strike it. A definition that is opened stands on the same page with the same foot.
 
 use components::{
-    Back, Go, Shows, Telling, button, halves, heard_only, link, page as whole, section, sentence,
+    Back, Go, Shows, Telling, button, button_waiting, halves, heard_only, link, page as whole,
+    section, sentence,
 };
-use viewtree::Attr::{Class, Data};
+use viewtree::Attr::{AriaLabel, Class, Data, Role};
 use viewtree::node::{Handler, el, foreign};
 use viewtree::{Node, Tag, When, view};
 
-use crate::app::{How, Lack, Model, Msg, Stage};
+use crate::app::{Asked, How, Lack, Model, Msg, Stage};
 use crate::diagram::{Heard, Stands};
 use crate::level::{Line, Place, Seen};
 use crate::signal::{Greatest, Signal, WINDOWS};
@@ -115,36 +116,45 @@ fn terms(note: &'static str, terms: Vec<(&str, String)>) -> Option<Page> {
 
 /// What strikes the string, or why nothing does.
 fn foot(stage: &Stage) -> Page {
-    let without = |words| sentence(Telling::Status, words);
-    let foot: Vec<Page> = match stage {
-        // They sound as the finger comes down, as a key does. Before the sound is ready a stroke is kept.
-        Stage::Opening(_) | Stage::Ready(_) => How::ALL
-            .map(|how| {
-                let strike = Handler::new(how, |how, _| Msg::Strike(how));
-                button(how.words(), Go::Press(When::Down, strike))
-            })
-            .into(),
-        Stage::Lacks(Lack::Sound) => vec![without("This browser gives this page no sound.".into())],
-        Stage::Lacks(Lack::Circuit) => {
-            vec![without("This browser cannot play this circuit.".into())]
-        }
-        Stage::Broke => {
-            let again = components::Sentence::from([
-                "The sound does not run. ".into(),
-                link("Open this page again", ""),
-                ".".into(),
-            ]);
-            vec![without(again)]
-        }
-    };
-    let played = match stage {
-        Stage::Opening(_) | Stage::Ready(_) => Some(view! { Div "played" [
-            windows(),
-            picture("played", Signal::HEARD),
-        ] }),
-        Stage::Lacks(_) | Stage::Broke => None,
-    };
-    view! { Div "foot" [played, view! { Div "strikes" [foot] }] }
+    let without = |words| view! { Div "foot" [sentence(Telling::Status, words)] };
+    match stage {
+        // Before the sound is ready a stroke is kept, and the one that will sound waits. The last one counts, so the
+        // other two take a press.
+        Stage::Opening(asked) => strikes(first(), |how| match asked {
+            Asked::Stroke(kept) if *kept == how => {
+                button_waiting(Shows::drawn(how.words(), vec![view! { Span "wheel" }]))
+            }
+            Asked::Stroke(_) | Asked::Nothing => strike(how),
+        }),
+        Stage::Ready(heard) if heard.is_empty() => strikes(first(), strike),
+        Stage::Ready(_) => strikes(vec![windows(), picture("played", Signal::HEARD)], strike),
+        Stage::Lacks(Lack::Sound) => without("This browser gives this page no sound.".into()),
+        Stage::Lacks(Lack::Circuit) => without("This browser cannot play this circuit.".into()),
+        Stage::Broke => without(components::Sentence::from([
+            "The sound does not run. ".into(),
+            link("Open this page again", ""),
+            ".".into(),
+        ])),
+    }
+}
+
+/// What stands over the buttons until a stroke was heard.
+fn first() -> Vec<Page> {
+    vec![sentence(Telling::Read, "Strike the string:")]
+}
+
+/// The three ways to strike, under what was heard last.
+fn strikes(played: Vec<Page>, shown: impl Fn(How) -> Page) -> Page {
+    view! { Div "foot" [
+        view! { Div "played" [played] },
+        view! { Div "strikes" {Role => "group", AriaLabel => "Strike the string"} [Vec::from(How::ALL.map(shown))] },
+    ] }
+}
+
+/// It sounds as the finger comes down, as a key does.
+fn strike(how: How) -> Page {
+    let strike = Handler::new(how, |how, _| Msg::Strike(how));
+    button(how.words(), Go::Press(When::Down, strike))
 }
 
 /// How long the two pictures of each signal are.

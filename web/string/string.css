@@ -41,5 +41,21 @@
   border-top: 1px solid var(--edge);
   background: var(--ground);
 }
-.windows { display: grid; grid-template-columns: 2fr 3fr; gap: 10px; color: var(--note); font-size: .75rem; }
+/* As high before the first stroke as with the picture of one, so that nothing moves when it comes. */
+.played { display: grid; align-content: end; min-height: calc(1rem + 42px); }
+.windows { display: grid; grid-template-columns: 2fr 3fr; gap: 10px; color: var(--note); font-size: .75rem; line-height: 1rem; }
 .strikes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--s-apart); }
+/* The stroke that waits for the sound looks as a press that waits for the browser does. */
+.strikes [data-waiting] > .wheel {
+  width: 1em;
+  height: 1em;
+  border: 2px solid;
+  border-radius: 50%;
+  color: var(--act);
+  font: var(--t-strong);
+  mask: conic-gradient(transparent 0 25%, black 0);
+  opacity: .6;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .strikes [data-waiting] > .wheel { animation: busy-spin .8s linear infinite; }
+}

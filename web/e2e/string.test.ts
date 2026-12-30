@@ -163,6 +163,8 @@ scene("strokes before the sound is ready: the last one sounds, once", async () =
   await page.untilHeld()
   await strike("Softly")
   await strike("Hard")
+  await page.waitFor(`${named("Hard")}.matches("[data-waiting]")`)
+  assert.equal(await page.evaluate(`${named("Softly")}.matches("[data-waiting]")`), false, "a press on it still counts")
   await picture("early")
   assert.equal(await page.evaluate("strokes.length"), 0)
   await go()
