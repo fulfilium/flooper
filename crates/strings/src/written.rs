@@ -22,8 +22,6 @@ pub struct Sound;
 impl Clock for Sound {}
 
 type Wide<'p> = Signal<'p, Sound, f64>;
-type Function = On<Sound, f64, f64>;
-type Power = On<Sound, (f64, f64), f64>;
 
 /// What a hammer is made of, `give` of the string that it touches, and how long a sample is.
 type Felt<S> = (S, S, S, S, S);
@@ -73,24 +71,14 @@ const EXP: Words = Words {
     ],
 };
 
-fn exp() -> Circuit<Function> {
-    Circuit::<Function>::new("exp", ("x", "out"), |_, x| {
-        named! {
-            let whole = (x / std::f64::consts::LN_2 + 0.5).floor();
-            let r = x - whole * std::f64::consts::LN_2;
-            let series = (1..13)
-                .rev()
-                .fold(1.0 + 1.0 * r / 13.0, |y, n| 1.0 + y * r / f64::from(n));
-        }
-        series.scale(whole)
-    })
-}
-
 const LN: Words = Words {
     definition: "ln",
     is: "The natural logarithm.",
     names: &[
-        ("x", "A number above zero."),
+        (
+            "x",
+            "A number above zero, not so near to it that digits are lost.",
+        ),
         (
             "near",
             "x, halved or doubled until it lies between one and two.",
@@ -114,39 +102,18 @@ const LN: Words = Words {
     ],
 };
 
-fn ln() -> Circuit<Function> {
-    Circuit::<Function>::new("ln", ("x", "out"), |_, x| {
-        named! {
-            let near = x.scale(0.0 - x.exponent());
-            let above = near.above(std::f64::consts::SQRT_2);
-            let m = choose(above, near / 2.0, near);
-            let part = (m - 1.0) / (m + 1.0);
-            let q = part * part;
-            let series = (0..11)
-                .rev()
-                .fold(0.0 * q + 1.0 / 23.0, |y, n| y * q + 1.0 / f64::from(2 * n + 1));
-            let whole = choose(above, x.exponent() + 1.0, x.exponent());
-        }
-        whole * std::f64::consts::LN_2 + 2.0 * part * series
-    })
-}
-
 const POWER: Words = Words {
     definition: "power",
     is: "A number to a power, by a logarithm.",
     names: &[
-        ("x", "A number above zero."),
+        (
+            "x",
+            "A number above zero, not so near to it that digits are lost.",
+        ),
         ("y", "Any number."),
         ("out", "x to the power y."),
     ],
 };
-
-fn power() -> Circuit<Power> {
-    let (exp, ln) = (exp(), ln());
-    Circuit::<Power>::new("power", (("x", "y"), "out"), |p, (x, y)| {
-        p.call(&exp, y * p.call(&ln, x))
-    })
-}
 
 fn positive(x: Wide<'_>) -> Wide<'_> {
     choose(x.above(0.0), x, 0.0)
@@ -233,7 +200,6 @@ const HAMMER: Words = Words {
 };
 
 fn hammer() -> Circuit<Hammer> {
-    let power = power();
     let names = ((FELT, "strike", "string"), BLOW);
     Circuit::<Hammer>::new("hammer", names, |p, (felt, strike, string)| {
         let (mass, root, half, give, second) = felt;
@@ -252,7 +218,7 @@ fn hammer() -> Circuit<Hammer> {
                     let moved = 1.0 / mass + give;
                     let middle = deep + 0.5 * second * closing;
                     let touches = choose(flies, middle.above(0.0), false);
-                    let stiff = choose(touches, root * p.call(&power, (middle, half)), 0.0);
+                    let stiff = choose(touches, root * middle.power(half), 0.0);
                     let slope = 0.5 * stiff * stiff * second + 0.15 * stiff * wound;
                     let pull = (stiff * wound + slope * closing) / (1.0 + 0.5 * moved * second * slope);
                     let force = positive(pull);
@@ -309,7 +275,7 @@ const STRING: Words = Words {
     ],
 };
 
-/// The words of each definition here.
+/// The words of each definition that the page shows: those here, and `exp`, `ln` and `power` of `circuits::numbers`.
 pub const WORDS: [Words; 5] = [STRING, HAMMER, POWER, EXP, LN];
 
 /// One string that a hammer strikes: eight partials, each a pair of numbers that turns, and the bridge that they pull.
