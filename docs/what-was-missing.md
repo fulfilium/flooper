@@ -3,10 +3,10 @@
 This is the list of places where writing this looper needed a guess, a look into a library's source, a piece written by hand that looks general, or a
 way around something. It was kept from the first hour, and is now in the order of cost: first what a person would have heard, then what had to be
 written, then what had to be looked up. A number is the name of an entry and not its place, because the libraries' own pull requests name them.
-The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, 50 with those in the window, 53 to 58 with the page of one string, and 59 with the design of a whole key as a circuit. They stand together near the end.
+The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, 50 with those in the window, 53 to 58 with the page of one string, 59 with the design of a whole key as a circuit, and 60 with a trial of the first press on that page. They stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Thirty-eight of the 59 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Thirty-eight of the 60 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -648,6 +648,16 @@ from `circuits::Definition`, which came with this page.
 - **Did:** a third `Spans::new` with the lengths added up by hand, in the one constructor of `strings::written::Stringing`, which keeps the three maps to itself. `new` checks that all lengths together are the partials there are. It cannot check that a key of the third map ends where a string
   of the first does, so a wrong third map compiles.
 - **Would serve:** `Spans<MANY, MIDDLE>::then(name, &Spans<MIDDLE, FEW>) -> Spans<MANY, FEW>`, which cannot fail. *Law:* `a.then(name, &b).owner(place) == b.owner(a.owner(place))` for every place.
+
+### 60. The first press on a page can do nothing
+
+- **Wanted:** a press on "Hard" at `/string/` to strike as soon as the button is there.
+- **Looked:** `web/src/prosopon/stay.ts` at `e856a624` drops a `pointerdown`, and its click, on a control that came or moved less than 500 ms before, because the finger was aimed at what stood there before.
+  `still.ts` gives the first look at a page no look before it, so everything on the first page counts as new, although nothing stood there that a finger could have been aimed at.
+- **Did:** nothing. I pressed "Hard" on the built page at twelve moments from 0 to 700 ms after its audio node was made, twice each. By mouse and by touch the presses up to 400 ms after it gave no stroke, 20 of 24 each, and those at 500 and 700 ms did.
+  By keyboard all 24 gave one, since `stay.ts` keeps those. A press that is dropped does not reach the page's program, so nothing here could tell the person.
+- **Would serve:** what the first drawing of a page puts there stands from before the page began, so `stay.since` gives negative infinity for it. I read this in the code and did not try it.
+  *Law:* a press on a control of the first drawing counts at once, and a press on a control that comes in a later drawing counts after 500 ms.
 
 ## What this adds to the list of lalia
 
