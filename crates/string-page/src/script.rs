@@ -1,22 +1,21 @@
 //! What the page's script has of the circuit: the module with the places that the driver reads, the record of a stroke, and
 //! the pictures.
 
-use circuits::wasm::{Blocks, Compiled};
+use circuits::numbers::Numbers;
+use circuits::wasm::Compiled;
+use strings::written::Lone;
 use strings::{Rate, Speed};
 use wasm_bindgen::JsError;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::STRING;
-use crate::signal::{Inks, Signal, Traces, WINDOWS, stroke};
+use crate::signal::{Inks, Signal, Traces, WINDOWS, stroke, tick};
 use crate::wires::{Wires, draw};
 
 #[wasm_bindgen]
 pub struct Played {
     rate: Rate,
-    module: Vec<u8>,
-    state: Vec<u8>,
-    free: usize,
-    blocks: Blocks,
+    compiled: Compiled<Numbers, Lone>,
     traces: Traces,
 }
 
@@ -29,52 +28,45 @@ impl Played {
     #[wasm_bindgen(constructor)]
     pub fn new(rate: u32) -> Result<Played, JsError> {
         let rate = Rate::new(rate).ok_or_else(|| fault("no sound card has this rate"))?;
-        let Compiled {
-            bytes,
-            state,
-            free,
-            clocks,
-            ..
-        } = STRING.compile();
-        let [blocks] =
-            <[Blocks; 1]>::try_from(clocks).map_err(|_| fault("the string has one clock"))?;
+        let compiled = STRING.compile();
         Ok(Played {
             rate,
-            module: bytes,
-            state,
-            free,
-            traces: Traces::new(rate, &blocks.inputs, &blocks.outputs),
-            blocks,
+            traces: Traces::new(rate, &compiled),
+            compiled,
         })
     }
 
     pub fn module(&self) -> Vec<u8> {
-        self.module.clone()
+        self.compiled.bytes.clone()
     }
 
     pub fn state(&self) -> Vec<u8> {
-        self.state.clone()
+        self.compiled.state.clone()
     }
 
     /// Where in the module's memory the blocks may begin. JavaScript's `free` of a class is its destructor.
     #[wasm_bindgen(js_name = freeFrom)]
     pub fn free_from(&self) -> usize {
-        self.free
+        self.compiled.free
     }
 
     /// The size of the record that goes in at a sample.
     pub fn takes(&self) -> usize {
-        self.blocks.inputs.size
+        self.compiled.clocks[0].inputs.size
     }
 
     /// The size of the record that comes out.
     pub fn gives(&self) -> usize {
-        self.blocks.outputs.size
+        self.compiled.clocks[0].outputs.size
     }
 
     /// Where in that record the sample to hear stands: it is the first output.
     pub fn heard(&self) -> usize {
-        self.blocks.outputs.rows.first().map_or(0, |(_, at)| *at)
+        self.compiled.clocks[0]
+            .outputs
+            .rows
+            .first()
+            .map_or(0, |(_, at, _)| *at)
     }
 
     /// What goes in at a sample without a stroke.
@@ -85,7 +77,7 @@ impl Played {
     /// What goes in at the sample of a stroke. The velocity is as a MIDI keyboard says it.
     pub fn stroke(&self, velocity: u8) -> Vec<u8> {
         let given = stroke(self.rate, Speed::midi(velocity));
-        strings::record::written(&given, &self.blocks.inputs)
+        tick(&self.compiled, given)
     }
 
     /// A stroke is heard from here on, and this went in at its sample.

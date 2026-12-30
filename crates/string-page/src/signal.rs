@@ -3,16 +3,17 @@
 
 use std::convert::Infallible;
 
-use circuits::wasm::Record;
+use circuits::Id;
+use circuits::numbers::Numbers;
+use circuits::wasm::{Compiled, Held, Lane};
 use prodrome_json::FromJson;
 use prosopon::Never;
 use scene::{Affine, Item, Rect, Scene};
 use serde::{Deserialize, Serialize};
-use strings::record::{Row, rows, written};
-use strings::written::{Given, Heard, given, numbers};
+use strings::written::{Given, Lone, STRIKE, Sound, given, numbers};
 use strings::{Rate, Speed};
 
-use crate::KEY;
+use crate::{KEY, STRING};
 
 /// A row of the inputs or of the outputs, in the order in which the circuit names them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, FromJson)]
@@ -28,12 +29,11 @@ impl Signal {
     /// How many values it has at each sample.
     #[must_use]
     pub fn lanes(self) -> usize {
-        let (given, heard) = (given(numbers(KEY, ANY), None), Heard::default());
-        let (rows, at) = match self {
-            Self::Input(at) => (rows(&given), at),
-            Self::Output(at) => (rows(&heard), at),
+        let port = match self {
+            Self::Input(at) => STRING.inputs().nth(at),
+            Self::Output(at) => STRING.outputs().nth(at),
         };
-        rows.get(at).map_or(0, Row::places)
+        port.map_or(0, |(id, _)| STRING.layer(id).places)
     }
 }
 
@@ -43,9 +43,6 @@ pub struct Greatest {
     pub signal: Signal,
     pub words: String,
 }
-
-/// At any rate a stroke changes the same inputs.
-const ANY: Rate = Rate::new(48_000).unwrap();
 
 /// How long the two pictures of a signal are, in seconds: what a hammer does, and how a string rings.
 pub const WINDOWS: [f64; 2] = [0.01, 3.0];
@@ -60,16 +57,22 @@ const FIRST: f32 = 0.4;
 /// The signal of each input, or none where no stroke changes it.
 #[must_use]
 pub fn inputs() -> Vec<Option<Signal>> {
-    let numbers = numbers(KEY, ANY);
-    let (rest, struck) = (given(numbers, None), given(numbers, Some(Speed::midi(64))));
-    let (rest, struck) = (rows(&rest), rows(&struck));
-    let same = rest.iter().zip(&struck).enumerate();
-    same.map(|(at, (rest, struck))| (rest != struck).then_some(Signal::Input(at)))
+    let names = STRING.inputs().map(|(_, name)| name).enumerate();
+    names
+        .map(|(at, name)| (name == STRIKE).then_some(Signal::Input(at)))
         .collect()
 }
 
 pub fn outputs() -> impl Iterator<Item = Signal> {
-    (0..rows(&Heard::default()).len()).map(Signal::Output)
+    (0..STRING.outputs().count()).map(Signal::Output)
+}
+
+/// The bytes of one sample, as the module takes them.
+#[must_use]
+pub fn tick(compiled: &Compiled<Numbers, Lone>, given: Given) -> Vec<u8> {
+    let mut tick = vec![0; compiled.clocks[0].inputs.size];
+    compiled.write::<Sound, _>(given, &mut tick);
+    tick
 }
 
 /// The least and the greatest of a stretch.
@@ -92,25 +95,26 @@ impl Reach {
 
 /// One value, over each of the two windows as far as it was heard.
 #[derive(Clone, Default)]
-struct Lane([Vec<Reach>; 2]);
+struct Trace([Vec<Reach>; 2]);
 
 /// One signal: where its row stands in a record, and a lane for each of its places.
 struct Traced {
     signal: Signal,
     at: usize,
-    wide: bool,
-    lanes: Vec<Lane>,
+    lane: Lane,
+    lanes: Vec<Trace>,
     /// Over all places, with zero.
     reach: Reach,
 }
 
 impl Traced {
     fn hear(&mut self, record: &[u8], stretches: [usize; 2]) {
-        let size = if self.wide { 8 } else { 4 };
-        for (lane, bytes) in self.lanes.iter_mut().zip(record[self.at..].chunks(size)) {
-            let x = match bytes {
-                [a, b, c, d] => f64::from(f32::from_le_bytes([*a, *b, *c, *d])),
-                _ => f64::from_le_bytes(std::array::from_fn(|n| bytes[n])),
+        let places = record[self.at..].chunks(self.lane.size());
+        for (lane, bytes) in self.lanes.iter_mut().zip(places) {
+            let x = match self.lane {
+                Lane::Truth => f64::from(u8::from(bool::of(bytes))),
+                Lane::F32 => f64::from(f32::of(bytes)),
+                Lane::F64 => f64::of(bytes),
             };
             let x = Reach::of(x);
             self.reach = self.reach.with(x);
@@ -147,31 +151,29 @@ pub struct Traces {
 }
 
 impl Traces {
-    /// Nothing was heard. `takes` and `gives` are the records of the compiled circuit.
+    /// Nothing was heard of the string as it is compiled here.
     #[must_use]
-    pub fn new(rate: Rate, takes: &Record, gives: &Record) -> Self {
-        let rest = given(numbers(KEY, rate), None);
-        let heard = Heard::default();
-        let trace = |signal, row: &Row, at| Traced {
+    pub fn new(rate: Rate, compiled: &Compiled<Numbers, Lone>) -> Self {
+        let blocks = &compiled.clocks[0];
+        let trace = |signal: Signal, &(_, at, lane): &(Id, usize, Lane)| Traced {
             signal,
             at,
-            wide: matches!(row, Row::Wide(_)),
-            lanes: vec![Lane::default(); row.places()],
+            lane,
+            lanes: vec![Trace::default(); signal.lanes()],
             reach: Reach(0.0, 0.0),
         };
-        let changing = inputs().into_iter().zip(rows(&rest)).zip(&takes.rows);
-        let changing = changing
-            .filter_map(|((signal, row), (_, at))| signal.map(|signal| trace(signal, &row, *at)));
-        let every = outputs().zip(rows(&heard)).zip(&gives.rows);
-        let every = every.map(|((signal, row), (_, at))| trace(signal, &row, *at));
-        let rest = written(&rest, takes);
+        let changing = inputs().into_iter().zip(&blocks.inputs.rows);
+        let changing = changing.filter_map(|(signal, row)| signal.map(|signal| trace(signal, row)));
+        let every = outputs().zip(&blocks.outputs.rows);
+        let every = every.map(|(signal, row)| trace(signal, row));
+        let rest = tick(compiled, given(numbers(KEY, rate), None));
         Self {
             second: f64::from(rate.get()),
             first: rest.clone(),
             rest,
             heard: 0,
             signals: changing.chain(every).collect(),
-            gives: gives.size,
+            gives: blocks.outputs.size,
         }
     }
 
@@ -186,7 +188,7 @@ impl Traces {
         self.heard = 0;
         for trace in &mut self.signals {
             trace.reach = Reach(0.0, 0.0);
-            trace.lanes.fill(Lane::default());
+            trace.lanes.fill(Trace::default());
         }
     }
 
