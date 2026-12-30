@@ -636,7 +636,7 @@ from `circuits::Definition`, which came with this page.
 
 - **Wanted:** no picture of a value inside `ln` or `power` at a sample where the number that goes in is not above zero.
 - **Looked:** the doc comments in `circuits::numbers`. `ln` and `power` have a value "where it is a normal number above 0", and `Circuit::opened` gives any number elsewhere. Neither `Definition` nor `Inside` says so as a value.
-- **Did:** a list of the two names, `["ln", "power"]`, in `string_page::signal`. It is right only while no other definition that the string calls has such a limit, and nothing checks that.
+- **Did:** a list of the two names, `["ln", "power"]`, in `string_page::signal`. It is right only while no other definition that the string calls has such a limit. The string calls `hammer`, `power`, `ln` and `exp`, and of these only `ln` and `power` have one; no law checks that.
 - **Would serve:** an output of the opened circuit for each definition with a limit, a truth that says whether it has a value there, and `Inside::defined() -> Option<Id>` that names it. *Law:* where it is true, the values are those of the definition.
 
 ## What this adds to the list of lalia

@@ -206,11 +206,9 @@ impl Traces {
     #[must_use]
     pub fn new(rate: Rate, opened: &Compiled<Numbers, Lone>) -> Self {
         let gives = &opened.clocks[0].outputs;
-        let layers = OPENED.0.outputs().map(|(layer, _)| layer);
-        let rows: BTreeMap<Id, (usize, Lane)> = layers
-            .zip(&gives.rows)
-            .map(|(layer, &(_, at, lane))| (layer, (at, lane)))
-            .collect();
+        let rows = gives.rows.iter();
+        let rows: BTreeMap<Id, (usize, Lane)> =
+            rows.map(|&(layer, at, lane)| (layer, (at, lane))).collect();
         let above = only_above();
         let signals = rows.iter().filter_map(|(layer, &(at, lane))| {
             let signal = Signal::of(*layer)?;

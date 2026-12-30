@@ -239,7 +239,7 @@ The example that writes the files, `cargo run --release -p flooper --example wav
 
 What the page shows is what it plays. One value, the circuit, is read in five ways: its text; its diagram, which is `string_page::diagram::Diagram::of`; the module, from `Circuit::compile`, which is played for the ear;
 the sound, which `web/string/player.ts` makes with that module on the audio thread; and the signals, which the same script makes on the page with a second module, of `Circuit::opened`.
-The second module gives the same outputs, and after them each named value inside the calls, so a person who opens `hammer`, `power` or `ln` sees each box that a stroke changes. Inside `power` and `ln` there is no value where the first input is not above zero, and the picture has a gap there. With each stroke the audio thread sends the sample at which it began and what the circuit remembered just before, and the page plays the stroke again from there, as far as it has been heard.
+The second module gives the same outputs, and after them each named value inside the calls, so a person who opens `hammer`, `power` or `ln` sees each box that a stroke changes. Inside `power` and `ln` there is no value where the first input is not above zero. The picture of 10 ms has a gap there. A mark of the picture of 3 s stands for many samples, and shows those that have a value. With each stroke the audio thread sends the sample at which it began and what the circuit remembered just before, and the page plays the stroke again from there, as far as it has been heard.
 So the last output of what is drawn has the bits of what was heard. The scene `web/e2e/string.test.ts` takes the samples from the audio thread's own output, and compares them with that one by one.
 
 | Measured in Chromium on the machine above | |
@@ -247,12 +247,12 @@ So the last output of what is drawn has the bits of what was heard. The scene `w
 | The module of the string, and the one for the pictures, with 48 outputs for 11 | 3,282 and 3,616 bytes |
 | `Circuit::compile` in the page | 0.5 ms |
 | From a press to the message that the audio thread has the stroke, with a sound that slept until then | 25 ms, the median of seven |
-| 3 s of the string played again, with the least and the greatest of each signal for the pictures, with the module of the string | 4 ms |
-| A tick of each of the two modules in node, as Prosopon #262 measured it | 12.6 ns and 92.7 ns, so 3 s of the second are some 13 ms |
-| A tick with all named values as outputs, and with the heard one alone | 14.5 ns and 15.3 ns, so they cost nothing that shows |
+| 3 s of the string played again for the pictures, spread over the frames of those 3 s | 88 ms of the page's thread, and 46 ms with the module of the string alone: medians of seven, on four cores of a cloud machine |
+| A tick of each of the two modules in node, as Prosopon #262 measured it | 12.6 ns and 92.7 ns |
+| A tick of the string with its own named values as outputs, and with the heard one alone | 14.5 ns and 15.3 ns, so they cost nothing that shows |
 | A tick after a hundred seconds without a stroke | 550 ns: the numbers are subnormal by then |
 
-The sizes are those of the compiler of Prosopon e856a624. The times in Chromium are older than that compiler, and older than the second module.
+The sizes are those of the compiler of Prosopon e856a624. The other times in Chromium are older than that compiler.
 
 ### What is missing before the looper's strings could be this circuit
 
@@ -271,7 +271,7 @@ It takes 1.6 times the time of the Rust while all keys are at rest, where no key
 | The body | 169 modes, which the bridge drives, and a second ear. | A mode called at 169 places and a weighted sum for each ear. The language has both. It is not written. |
 | Which key sounds | A key that has rung out takes no time in the Rust. | A compiled circuit skips a side of an `if` that none of eight places needs, so a hammer at rest costs little. Its partials still turn. A clock for each key, or the choice of the language with a state that stands still. |
 
-The page has one lack of its own: it shows the A below middle C alone, one key of 88: the others need no more than another list of numbers.
+The page has one lack of its own. It shows the A below middle C alone, one key of 88: the others need no more than another list of numbers.
 
 ## What the person sees
 

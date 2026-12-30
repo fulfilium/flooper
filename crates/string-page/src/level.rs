@@ -27,7 +27,7 @@ pub struct Level {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Seen {
-    /// It is the same at every sample of every stroke.
+    /// An input that no stroke changes.
     Still,
     Drawn(Signal),
 }
@@ -114,7 +114,7 @@ impl Level {
         })
     }
 
-    /// The lines of what changes, in the order in which a sample is worked out.
+    /// The lines of all but the inputs that stay the same, in the order in which a sample is worked out.
     #[must_use]
     pub fn lines(&self) -> Vec<Line> {
         let mut lines = vec![];

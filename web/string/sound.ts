@@ -1,4 +1,4 @@
-// The sound of the page, and the same circuit once more for what is drawn: it starts from what the audio thread remembered
+// The sound of the page, and the circuit once more, opened, for what is drawn: it starts from what the audio thread remembered
 // before a stroke and goes as far as the stroke was heard.
 
 import { BLOCK, Player, type Plan } from "./player"
