@@ -1,5 +1,5 @@
 // The page of one key, on a phone: strike it, hear it, read its equations, open a definition, strike again; then each
-// other state that a person can meet, pictured. What is drawn is what was played: the last output of the circuit that the
+// other state that a person can meet, pictured. What is drawn is what was played: the first output of the circuit that the
 // page runs once more has the bits of the samples that the audio thread gave, which are tapped where they go to the
 // loudspeaker.
 

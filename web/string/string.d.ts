@@ -29,7 +29,7 @@ export class Played {
   /** A list of `Greatest`, as JSON. */
   greatest(): string
   lines(props: string, wide: number, high: number, ink: number, zero: number): Uint32Array
-  marks(props: string, wide: number): number
+  version(props: string, wide: number): string
   pixels(props: string, wide: number): Uint8Array
   across(wide: number): number
 }

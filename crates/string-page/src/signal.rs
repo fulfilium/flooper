@@ -278,6 +278,8 @@ pub struct Inks {
 /// What was heard of the last stroke.
 pub struct Traces {
     second: f64,
+    /// How many strokes were heard before this one.
+    strokes: u32,
     /// How many samples were heard.
     heard: u32,
     signals: Vec<Traced>,
@@ -309,6 +311,7 @@ impl Traces {
         });
         Self {
             second: f64::from(rate.get()),
+            strokes: 0,
             heard: 0,
             signals: signals.collect(),
             gives: gives.size,
@@ -317,6 +320,7 @@ impl Traces {
 
     /// A new stroke begins.
     pub fn begin(&mut self) {
+        self.strokes += 1;
         self.heard = 0;
         self.signals.iter_mut().for_each(Traced::begin);
     }
@@ -383,6 +387,14 @@ impl Traces {
             Kept::Partials(field) => Some(&**field),
             Kept::Lines { .. } => None,
         })
+    }
+
+    /// Which picture of a field stands, `wide` pixels wide: another text with each stroke, with each mark that begins, and when
+    /// the last mark has all its samples.
+    #[must_use]
+    pub fn version(&self, field: &Field, wide: u16) -> String {
+        let whole = f64::from(self.heard) / self.second >= WINDOWS[1];
+        format!("{} {} {whole}", self.strokes, field.marks(wide))
     }
 }
 
@@ -456,8 +468,7 @@ pub fn across(wide: u16) -> usize {
 
 impl Field {
     /// How many marks the two pictures have, if they are `wide` pixels.
-    #[must_use]
-    pub fn marks(&self, wide: u16) -> usize {
+    fn marks(&self, wide: u16) -> usize {
         let both = panes(f32::from(wide)).into_iter().zip(&self.windows);
         both.map(|((_, wide), window)| stretches(wide, window.len()).count())
             .sum()

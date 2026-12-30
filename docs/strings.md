@@ -248,7 +248,7 @@ the sound, which `web/string/player.ts` makes with that module on the audio thre
 The second module gives the same output, and after it each named value, also those inside the calls, so a person who opens `hammer`, `power` or `ln` sees each box that a stroke changes. Inside `power` and `ln` there is no value where the first input is not above zero. The picture of 10 ms has a gap there. A mark of the picture of 3 s stands for many samples, and shows those that have a value. With each stroke the audio thread sends the sample at which it began and what the circuit remembered just before, and the page plays the stroke again from there, as far as it has been heard.
 So what is drawn has the bits of what was heard. The scene `web/e2e/string.test.ts` takes the samples from the audio thread's own output, and compares them with that one by one. A hard stroke reaches 0.53 there, so the factor of 128 leaves room.
 
-A signal with a place for each partial is drawn as a picture with one row for each, string by string, the lowest partial at the foot. Each fainter shade is half as strong as the one before. It draws how far a value is from zero, and not on which side. In the picture of 10 ms the lowest partials swing only a few times, so their rows are faint for a moment at each passage through zero.
+A signal with a place for each partial is drawn as a picture with one row for each, string by string, the lowest partial at the foot. The A has 38 partials a string and 40 places, so the two upper rows of each string stay empty. Each fainter shade is half as strong as the one before. It draws how far a value is from zero, and not on which side. In the picture of 10 ms the lowest partials swing only a few times, so their rows are faint for a moment at each passage through zero.
 
 ### What it takes
 
@@ -268,12 +268,12 @@ A tick of the 88 keys and of the looper's strings, in µs a sample: the median o
 | All struck ten times a second | 0.08 / 1.9 | 13.9 / 23 | 5.5 / 9.3 | 4.3 / 6.0 |
 | 100 s after a stroke | 0.08 / 0.8 | 9.7 / 11 | | |
 
-So the circuit takes about twice as long as the looper's strings in WebAssembly when all are struck, although it has no body. At rest it takes the same as when it sounds, and the looper takes nothing. **Its slowest blocks are over the time that there is.** The one of 52 µs is in the first seconds, while V8 still compiles. Another run had one of 45 µs where all keys are struck ten times a second.
+So the circuit takes 1.9 to 2.5 times as long as the looper's strings in WebAssembly when all are struck, although it has no body. At rest it takes nearly the same as when it rings, and the looper takes nothing. **Its slowest blocks are over the time that there is.** The one of 52 µs is in the first seconds, while V8 still compiles. Another run had one of 45 µs where all keys are struck ten times a second.
 Before silence was in, a tick of the A took 6 µs once its numbers were subnormal.
 
 The 88 keys are measured on one clock: the record of 129,312 bytes is there for each sample of a block, 16 MB, filled once and read again for each block. The first step below that touches the engine takes that away.
 
-While a stroke of 3 s is drawn, the page's thread works for 0.3 s to 0.7 s of them, on a phone's window and on a wide one, wherever the page is scrolled. The page keeps its 60 frames a second and its sound never waits. The page with one string of eight partials took 0.96 s. Two things brought that down: only what is on the screen is played and drawn, and a picture is painted again only when it has a new mark.
+While a stroke of 3 s is drawn, the page's thread works for 0.3 s to 0.7 s of them, on a phone's window and on a wide one, wherever the page is scrolled. The page keeps its 60 frames a second and its sound never waits. The page with one string of eight partials took 0.96 s. Two things brought that down. A picture far from the screen is not drawn, though all of them are heard, so that they are whole when one scrolls to them. And the picture of the partials is an image, painted again only when it has a new mark.
 
 ### What remains before the looper plays it
 

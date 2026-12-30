@@ -629,7 +629,7 @@ from `circuits::Definition`, which came with this page.
 
 - **Wanted:** some fifty small pictures that change while a string sounds, for three seconds after a press, and then stand still.
 - **Looked:** `canvas.parts` calls its function at each frame, for each canvas, as long as the page is open, also where the canvas is not on the screen. What it draws are rectangles; a picture with a colour for each pixel is a rectangle for each.
-- **Did:** the page has a canvas of its own, `web/string/pixels.ts`. It takes the pixels from the page's program, and paints only when there is a new mark, another size or another colour. A canvas that is far from the screen has no height, so nothing is played or drawn for it.
+- **Did:** the page has a canvas of its own, `web/string/pixels.ts`. It takes the pixels from the page's program, and paints only when the program names another version, or with another size or colour. The curves and the wires still use `canvas.parts`. A canvas that is far from the screen has no height, so nothing is drawn for it.
   With `canvas.parts` the page's thread worked 1.8 s to 2.4 s of the 3 s of a stroke, and with this 0.3 s to 0.7 s.
 - **Would serve:** in `prosopon/canvas`, a source that says which version of its picture stands, so that the same version is not painted again; a canvas off the screen that is not asked; and `pixels` beside the rectangles, bytes of colour with a width.
 

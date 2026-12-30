@@ -6,8 +6,8 @@ import type host from "../prosopon/host"
 export namespace pixels {
   /** Gives the picture that a part's props name. */
   export type Source = {
-    /** How many marks it has. It is drawn again when it has more. */
-    readonly marks: (props: string, wide: number) => number
+    /** Another text than before when it has changed. */
+    readonly version: (props: string, wide: number) => string
     /** It, as `ImageData` takes it. Only the ink of its pixels counts, and they get the colour of the text round them. */
     readonly pixels: (props: string, wide: number) => Uint8Array
     /** How many of its pixels are beside each other. */
@@ -33,7 +33,7 @@ export namespace pixels {
           const from = source()
           const wide = box.clientWidth
           if (from === null || wide === 0 || box.clientHeight === 0) return
-          const now = [shown.props, wide, style.color, from.marks(shown.props, wide)].join()
+          const now = [shown.props, wide, style.color, from.version(shown.props, wide)].join()
           if (now === drawn) return
           drawn = now
           const image = new ImageData(new Uint8ClampedArray(from.pixels(shown.props, wide)), from.across(wide))

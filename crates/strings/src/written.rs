@@ -1,6 +1,7 @@
 //! The strings and the hammers of some keys, or of all, written in the language of circuits: the equations of [`crate::bank`],
 //! [`crate::contact`] and [`crate::math`]. Their samples are those of that Rust times 128, bit for bit until a partial comes near
-//! [`FLOOR`], because the Rust looks for such partials only once in 512 samples. The instrument does not play it:
+//! [`FLOOR`], because the Rust looks for such partials only once in 512 samples. With many keys that is so if their pulls are added
+//! in the order of the circuit's `sum`; the looper has another. The instrument does not play it:
 //! `docs/strings.md` says what is missing for that.
 
 use circuits::numbers::{Circuit, Signal};
@@ -345,12 +346,11 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
     #[must_use]
     pub fn new(keys: [Key; KEYS]) -> Option<Self> {
         let wires = keys.map(|key| strung(key).wires.len());
+        let whose = keys.map(|key| strung(key).wires.len() * places(key));
         let strings = keys.iter().zip(wires);
         let strings: Vec<usize> = strings
             .flat_map(|(&key, wires)| std::iter::repeat_n(places(key), wires))
             .collect();
-        let mut each = wires.into_iter().zip(keys.map(places));
-        let whose = [(); KEYS].map(|()| each.next().map_or(0, |(wires, places)| wires * places));
         Some(Self {
             keys,
             string: Spans::new("string", strings.try_into().ok()?)?,

@@ -50,14 +50,15 @@ const pictures = canvas.parts({
 const partials = pixels.parts(() => playing?.played ?? null)
 const partsOf = (kind: string): typeof pictures => (kind === "partials" ? partials : pictures)
 
-// Each picture is drawn at each frame, but none that has no height. So one that is far from the screen has none: a phone's
-// thread cannot draw all of them.
+// No picture is drawn that has no height. So one that is far from the screen has none: a phone's thread cannot draw all of
+// them.
 const near = new IntersectionObserver(
   seen => {
     for (const { target, isIntersecting } of seen) (target as HTMLElement).style.height = isIntersecting ? "100%" : "0"
   },
-  // A picture without height stands where its upper edge was, and none is higher than this. Below, the foot covers the page.
-  { rootMargin: "128px 0px 0px" },
+  // A picture without height stands where its upper edge was, which can be above the screen while its foot is on it. Below, the
+  // foot of the page covers it.
+  { rootMargin: "100% 0px 0px" },
 )
 const parts: typeof pictures = {
   draw: (kind, ...placed) => {

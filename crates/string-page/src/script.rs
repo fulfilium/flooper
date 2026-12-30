@@ -145,9 +145,9 @@ impl Played {
             .lines(signal, wide, high, Inks { signal: ink, zero }))
     }
 
-    /// How many marks the picture of a signal of all partials has.
-    pub fn marks(&self, props: &str, wide: u16) -> Result<usize, JsError> {
-        Ok(self.field(props)?.marks(wide))
+    /// Another text than before when the picture of a signal of all partials has changed.
+    pub fn version(&self, props: &str, wide: u16) -> Result<String, JsError> {
+        Ok(self.traces.version(self.field(props)?, wide))
     }
 
     /// The picture of a signal of all partials, as `ImageData` takes it.

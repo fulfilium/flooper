@@ -148,7 +148,7 @@ fn foot(stage: &Stage) -> Page {
         Stage::Ready(_) => strikes(vec![windows(), picture("played", Signal::HEARD)], strike),
         Stage::Lacks(Lack::Sound) => without("This browser gives this page no sound.".into()),
         Stage::Lacks(Lack::Circuit) => without("This browser cannot play this circuit.".into()),
-        Stage::Broke => without(components::Sentence::from([
+        Stage::Broke(_) => without(components::Sentence::from([
             "The sound does not run. ".into(),
             link("Open this page again", ""),
             ".".into(),
@@ -197,8 +197,8 @@ fn diagram(place: &Place, stage: &Stage) -> Page {
     let (last, begins): (&[Greatest], _) = match stage {
         Stage::Opening(_) => (&[], begins()),
         Stage::Ready(heard) if heard.is_empty() => (&[], begins()),
-        Stage::Ready(heard) => (heard, None),
-        Stage::Lacks(_) | Stage::Broke => (&[], None),
+        Stage::Ready(heard) | Stage::Broke(heard) => (heard, None),
+        Stage::Lacks(_) => (&[], None),
     };
     let lines = level.lines();
     let wires = level.wires(&lines);
@@ -246,7 +246,7 @@ fn diagram(place: &Place, stage: &Stage) -> Page {
             "A picture of many rows has one for each partial, string by string, with the lowest partial at the foot. Each \
              fainter shade is half as strong as the one before. The picture does not tell above zero from below: in the \
              10 ms, the lowest rows are faint for a moment whenever their partial passes zero. A row that stays faint is a \
-             partial that the hammer hardly reaches from where it strikes.",
+             partial that the stroke hardly moves.",
         )
     });
     view! { Div "diagram" [
@@ -255,7 +255,7 @@ fn diagram(place: &Place, stage: &Stage) -> Page {
         partials,
         sentence(
             Telling::Note,
-            "A line at the left brings a value at once, and one at the right brings it a sample later.",
+            "A wire at the left brings a value at once, and one at the right brings it a sample later.",
         ),
         view! { Div "lines" [drawn] },
         still,
