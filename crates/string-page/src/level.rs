@@ -2,11 +2,13 @@
 
 use std::sync::{Arc, LazyLock};
 
+use circuits::Inside;
+
 use strings::written::{WORDS, Words};
 
-use crate::STRING;
 use crate::diagram::{Diagram, Heard, Stands};
-use crate::signal::{Signal, inputs, outputs};
+use crate::signal::Signal;
+use crate::{OPENED, STRING};
 
 /// Where the person is. The address holds it, so the way back of the browser is the way back here.
 #[derive(Clone)]
@@ -19,8 +21,8 @@ pub struct Place {
 #[derive(Clone)]
 pub struct Level {
     pub diagram: Arc<Diagram>,
-    /// What there is to see of each box.
-    seen: Vec<Seen>,
+    /// Which value of the opened string each of its layers is.
+    inside: &'static Inside,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,8 +30,6 @@ pub enum Seen {
     /// It is the same at every sample of every stroke.
     Still,
     Drawn(Signal),
-    /// It stays inside a definition that is called, and what is played does not give it out.
-    Inside,
 }
 
 /// One line of a diagram.
@@ -40,19 +40,9 @@ pub enum Line {
     Call(usize),
 }
 
-static WHOLE: LazyLock<Level> = LazyLock::new(|| {
-    let diagram = Arc::new(Diagram::of(&STRING));
-    let mut seen = vec![Seen::Inside; diagram.boxes.len()];
-    let given = diagram.boxes.iter().zip(&mut seen);
-    for (shown, seen) in given {
-        if let Stands::Input(at) = shown.stands {
-            *seen = inputs()[at].map_or(Seen::Still, Seen::Drawn);
-        }
-    }
-    for (at, signal) in diagram.outputs.iter().zip(outputs()) {
-        seen[*at] = Seen::Drawn(signal);
-    }
-    Level { diagram, seen }
+static WHOLE: LazyLock<Level> = LazyLock::new(|| Level {
+    diagram: Arc::new(Diagram::of(&STRING)),
+    inside: &OPENED.1,
 });
 
 impl Place {
@@ -88,27 +78,23 @@ impl Place {
 }
 
 impl Level {
-    /// What stands behind the call `at`. Its inputs and outputs are boxes here, so what is seen of those is seen there.
+    /// What stands behind the call `at`.
     fn open(&self, at: usize) -> Level {
-        let call = &self.diagram.calls[at];
-        let diagram = call.diagram.clone();
-        let here = |at: Option<usize>| at.map_or(Seen::Inside, |at| self.seen[at]);
-        let mut seen = vec![Seen::Inside; diagram.boxes.len()];
-        for (shown, seen) in diagram.boxes.iter().zip(&mut seen) {
-            if let Stands::Input(input) = shown.stands {
-                *seen = here(call.inputs[input]);
-            }
+        Level {
+            diagram: self.diagram.calls[at].diagram.clone(),
+            inside: &self.inside.calls()[at],
         }
-        for (at, outside) in diagram.outputs.iter().zip(&call.outputs) {
-            seen[*at] = here(*outside);
-        }
-        Level { diagram, seen }
+    }
+
+    fn box_seen(&self, at: usize) -> Seen {
+        let layer = self.inside.values()[&self.diagram.boxes[at].of];
+        Signal::of(layer).map_or(Seen::Still, Seen::Drawn)
     }
 
     /// The inputs that nothing changes, and the names of what hears them.
     pub fn still(&self) -> impl Iterator<Item = (Line, Vec<&str>)> {
         let still = self.diagram.boxes.iter().enumerate();
-        let still = still.filter(|(at, _)| self.seen[*at] == Seen::Still);
+        let still = still.filter(|(at, _)| self.box_seen(*at) == Seen::Still);
         still.map(|(at, _)| {
             let mut hears: Vec<&str> = vec![];
             for to in &self.diagram.boxes {
@@ -133,16 +119,16 @@ impl Level {
     pub fn lines(&self) -> Vec<Line> {
         let mut lines = vec![];
         for (at, shown) in self.diagram.boxes.iter().enumerate() {
-            match (self.seen[at], shown.stands) {
+            match (self.box_seen(at), shown.stands) {
                 (Seen::Still, _) => {}
-                (Seen::Drawn(_) | Seen::Inside, Stands::Call(call)) => lines.push(Line::Call(call)),
-                (Seen::Drawn(_) | Seen::Inside, Stands::Output(call)) => {
+                (Seen::Drawn(_), Stands::Call(call)) => lines.push(Line::Call(call)),
+                (Seen::Drawn(_), Stands::Output(call)) => {
                     if !lines.contains(&Line::Call(call)) {
                         lines.push(Line::Call(call));
                     }
                     lines.push(Line::Box(at));
                 }
-                (Seen::Drawn(_) | Seen::Inside, Stands::Input(_) | Stands::Here) => {
+                (Seen::Drawn(_), Stands::Input(_) | Stands::Here) => {
                     lines.push(Line::Box(at));
                 }
             }
@@ -150,15 +136,20 @@ impl Level {
         lines
     }
 
+    /// The signal that a line draws: none for one that never changes, and none for a call whose value has no line of its
+    /// own, because its outputs have.
     #[must_use]
-    pub fn seen(&self, line: Line) -> Seen {
-        match line {
-            Line::Box(at) => self.seen[at],
+    pub fn signal(&self, line: Line) -> Option<Signal> {
+        let at = match line {
+            Line::Box(at) => at,
             Line::Call(call) => {
-                let mut boxes = self.diagram.boxes.iter().zip(&self.seen);
-                let own = boxes.find(|(shown, _)| shown.stands == Stands::Call(call));
-                own.map_or(Seen::Inside, |(_, seen)| *seen)
+                let mut boxes = self.diagram.boxes.iter();
+                boxes.position(|shown| shown.stands == Stands::Call(call))?
             }
+        };
+        match self.box_seen(at) {
+            Seen::Drawn(signal) => Some(signal),
+            Seen::Still => None,
         }
     }
 
@@ -173,7 +164,8 @@ impl Level {
     /// Whether a stroke has a signal to draw here.
     #[must_use]
     pub fn draws(&self) -> bool {
-        self.seen.iter().any(|seen| matches!(seen, Seen::Drawn(_)))
+        let mut boxes = 0..self.diagram.boxes.len();
+        boxes.any(|at| self.box_seen(at) != Seen::Still)
     }
 
     /// What this definition is, in words.

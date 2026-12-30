@@ -3,19 +3,22 @@
 
 use circuits::numbers::Numbers;
 use circuits::wasm::Compiled;
-use strings::written::Lone;
+use strings::written::{Lone, given, numbers};
 use strings::{Rate, Speed};
 use wasm_bindgen::JsError;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::STRING;
 use crate::signal::{Inks, Signal, Traces, WINDOWS, stroke, tick};
 use crate::wires::{Wires, draw};
+use crate::{KEY, OPENED, STRING};
 
 #[wasm_bindgen]
 pub struct Played {
     rate: Rate,
+    /// What the audio thread plays.
     compiled: Compiled<Numbers, Lone>,
+    /// The opened string, which is played once more for what is drawn. It takes the same record and keeps the same state.
+    opened: Compiled<Numbers, Lone>,
     traces: Traces,
 }
 
@@ -29,15 +32,33 @@ impl Played {
     pub fn new(rate: u32) -> Result<Played, JsError> {
         let rate = Rate::new(rate).ok_or_else(|| fault("no sound card has this rate"))?;
         let compiled = STRING.compile();
+        let opened = OPENED.0.compile();
         Ok(Played {
             rate,
-            traces: Traces::new(rate, &compiled),
+            traces: Traces::new(rate, &opened),
             compiled,
+            opened,
         })
     }
 
     pub fn module(&self) -> Vec<u8> {
         self.compiled.bytes.clone()
+    }
+
+    /// The module of the opened string.
+    #[wasm_bindgen(js_name = openedModule)]
+    pub fn opened_module(&self) -> Vec<u8> {
+        self.opened.bytes.clone()
+    }
+
+    #[wasm_bindgen(js_name = openedFreeFrom)]
+    pub fn opened_free_from(&self) -> usize {
+        self.opened.free
+    }
+
+    #[wasm_bindgen(js_name = openedGives)]
+    pub fn opened_gives(&self) -> usize {
+        self.opened.clocks[0].outputs.size
     }
 
     pub fn state(&self) -> Vec<u8> {
@@ -71,7 +92,7 @@ impl Played {
 
     /// What goes in at a sample without a stroke.
     pub fn rest(&self) -> Vec<u8> {
-        self.traces.rest().to_vec()
+        tick(&self.compiled, given(numbers(KEY, self.rate), None))
     }
 
     /// What goes in at the sample of a stroke. The velocity is as a MIDI keyboard says it.
@@ -80,9 +101,9 @@ impl Played {
         tick(&self.compiled, given)
     }
 
-    /// A stroke is heard from here on, and this went in at its sample.
-    pub fn begin(&mut self, act: Vec<u8>) {
-        self.traces.begin(act);
+    /// A stroke is heard from here on.
+    pub fn begin(&mut self) {
+        self.traces.begin();
     }
 
     /// What came out at the next samples.

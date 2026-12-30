@@ -3,10 +3,10 @@
 This is the list of places where writing this looper needed a guess, a look into a library's source, a piece written by hand that looks general, or a
 way around something. It was kept from the first hour, and is now in the order of cost: first what a person would have heard, then what had to be
 written, then what had to be looked up. A number is the name of an entry and not its place, because the libraries' own pull requests name them.
-The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, 50 with those in the window, and 53 to 57 with the page of one string. They stand together near the end.
+The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, 50 with those in the window, and 53 to 58 with the page of one string. They stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Thirty-seven of the 57 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Thirty-eight of the 58 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -29,7 +29,7 @@ Of what is still open, in this order:
 
 1. **The types of a worklet**: 9.
 2. **The script's types of a program's own effects, written by the build**: 40.
-3. **The values inside a call of a circuit, for who plays it again**: 54.
+3. **Where a definition of a circuit has a value**: 58.
 
 ## What a person would have heard, or lost
 
@@ -608,6 +608,7 @@ from `circuits::Definition`, which came with this page.
 - **Did:** a value inside a call has its name and its words in the diagram, and no signal, unless it goes in or comes out.
 - **Would serve:** `Circuit::compile_with(names)`, which gives the same outputs and after them each named value at the path of its call, with the path in the `Record`. A page then plays the bare module on the audio thread and that one for the eye.
   *Law:* the outputs that both have are the same bits.
+- **Served** by Prosopon #262: `Circuit::opened` gives the circuit with those values as outputs after its own, and `Inside`, which says at each depth of the calls which output is which value. The page plays it for the pictures.
 
 ### 55. An equation can be read as a text only
 
@@ -630,6 +631,13 @@ from `circuits::Definition`, which came with this page.
 - **Looked:** `canvas.parts` calls its function at each frame, for each canvas, as long as the page is open.
 - **Did:** each picture is worked out at each frame, also when nothing sounds. That is 2.6 ms of a frame on the page's thread, the median in Chromium on the machine of `strings.md`.
 - **Would serve:** a canvas that says when it wants to be drawn again, as a program's `subscriptions` say it.
+
+### 58. A definition does not say where it has a value
+
+- **Wanted:** no picture of a value inside `ln` or `power` at a sample where the number that goes in is not above zero.
+- **Looked:** the doc comments in `circuits::numbers`. `ln` and `power` have a value "where it is a normal number above 0", and `Circuit::opened` gives any number elsewhere. Neither `Definition` nor `Inside` says so as a value.
+- **Did:** a list of the two names, `["ln", "power"]`, in `string_page::signal`. It is right only while no other definition that the string calls has such a limit, and nothing checks that.
+- **Would serve:** an output of the opened circuit for each definition with a limit, a truth that says whether it has a value there, and `Inside::defined() -> Option<Id>` that names it. *Law:* where it is true, the values are those of the definition.
 
 ## What this adds to the list of lalia
 

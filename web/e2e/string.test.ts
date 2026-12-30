@@ -23,7 +23,7 @@ await page.beforeEveryDocument(`
       super(context, name, options)
       if (name !== "circuit") return
       window.player = this
-      const { gives, heard, rest } = options.processorOptions.plan
+      const { gives, heard, rest } = options.processorOptions.eye
       let stroke = -1
       this.port.addEventListener("message", ({ data: { frame, state, act } }) => strokes.push({ frame, state, act, drawn: [] }))
       WebAssembly.Instance = class extends WebAssembly.Instance {
