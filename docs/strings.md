@@ -262,7 +262,7 @@ A signal with a place for each partial is drawn as a picture with one row for ea
 The numbers of the strings are written once, before the first sample. While they came with each sample, a block of 128 samples of all keys read 16.5 MB.
 
 **How long all 88 keys take, on both kinds of audio thread.** Each figure is in µs a sample; at 48 kHz there are 20.8. "Over half" and "late" count the blocks that took more than half, and more than all, of the time that they last. The machine is a cloud machine with four cores, which others share.
-The circuit has no body, no dampers and no bow. The looper's strings beside it are the Rust that plays today, with all three. The fixed sums are the same 1,050 multiplications and additions for each sample, and need no memory: where they are slow, the machine did something else.
+The circuit has no body, no dampers and no bow. The looper's strings beside it are the Rust that plays today, with all three. The fixed sums are the same 1,050 multiplications and additions for each sample, and need no memory. They show where the machine did something else, and do not show where it is slow with memory. They compare only within one table, since the loop is not the same in both programs. In the browser a worker keeps one of the four cores busy, because the audio thread needs it as a clock.
 
 *The browser:* Chromium's AudioWorklet, blocks of 128 samples, played by `web/string/player.ts` (`scripts/scene.sh keys`). First a minute for each row, 22,500 blocks:
 
@@ -274,7 +274,7 @@ The circuit has no body, no dampers and no bow. The looper's strings beside it a
 | All struck ten times a second | 8.8 / 36 | 230, 3 | 5.6 / 15 | 10, 0 |
 | *Fixed sums, before and after* | | | 1.6 / 44 and 1.6 / 10 | 11, 10 and 0, 0 |
 
-The block of 51 µs is in the first second, while V8 still compiles. Three quarters of an hour later the same scene, three times with ten seconds for each row, 11,250 blocks together:
+The block of 51 µs is in the first second, while V8 still compiles. The browser left out no block of any of these rows but the sums, where 24 are missing: the audio thread has some time in hand, so a late block is not always a click. Three quarters of an hour later the same scene, three times with ten seconds for each row, 11,250 blocks together:
 
 | Three times ten seconds | Circuit: the three medians / slowest | over half, late | Looper's strings: the three medians / slowest | over half, late |
 |---|---|---|---|---|
@@ -294,19 +294,28 @@ The block of 51 µs is in the first second, while V8 still compiles. Three quart
 | All struck ten times a second | 9.6 / 211 | 305, 134 | 4.3, 4.4 / 14 | 4, 0 |
 | *Fixed sums, before and after* | | | 3.1, 3.2 / 10 | 0, 0 |
 
-- **What the circuit does is the same at every moment, and the time it takes is not.** In three runs of ten seconds within ten minutes, one block after another without a pause, it took 9.3, 15.7 and 19.6 µs in the median, and gave the same samples. So the slow stretches are the machine's. The looper's strings become slower in them too, by a quarter to a half, and are nearly always in time, because they have the room.
-- The blocks of 211 to 229 µs a sample are pauses of 54 to 59 ms. Linux takes the processor from a real-time thread for 50 ms when it was busy for 950 ms of a second, and a thread that is late is always busy. Without real-time priority no block took more than 39 µs a sample in three runs, and more blocks were late.
+- **The circuit does the same work at every moment, and the time it takes is not the same.** Three trials, ten seconds each and three times in turn, with all keys struck once. All gave the same samples. Medians, and late blocks of 1,875:
+
+  | How a block waits for its time | Medians | Late |
+  |---|---|---|
+  | It does not: one after another | 9.3, 15.7, 19.6 | 0, 7, 5 |
+  | The thread runs on until then, without real-time priority | 9.3, 9.6, 13.4 | 0, 18, 17 |
+  | The thread sleeps, with real-time priority, as an audio thread does | 15.2, 14.3, 17.4 | 388, 510, 833 |
+  | The thread sleeps, without it | 28.6, 25.5, 25.6 | 1,726, 1,496, 1,206 |
+
+  So two things make it slow here: the machine, from one minute to the next, and the sleep between two blocks. I do not know the share of each, or whether a computer that is not shared does the same after a sleep. The looper's strings, which slept in the same way, had at most 17 late blocks. A loop of fixed sums over as many bytes as the circuit remembers and works in had 1, 12 and 0.
+- The blocks of 211 to 229 µs a sample are pauses of 54 to 59 ms. Linux takes the processor from a real-time thread for 50 ms when it was busy for 950 ms of a second, and a thread that is late is always busy.
 - wasmtime adds 0.78 MB to the program, and 51 kB of machine code for the 88 keys. The code is ready 0.1 to 0.3 ms after it is asked for, and the audio thread allocated nothing.
 - Before silence was in, a tick of the A took 6 µs once its numbers were subnormal.
 
 **What another writer would gain.** The module, turned into C by `wasm2c` and compiled by clang, takes 8.9 µs where wasmtime takes 9.4. With the two loops over the partials written by hand in C it takes 6.2, and gives the same bits in all four states.
-The hand copy leaves nothing out: it goes over the places as often, in the same order in memory, with `trim` and with the same rounding. An earlier copy, without the hammers, took 5.1; that was no comparison. Of the 2.7 µs, 1.6 come from one difference. The module looks up what a string hears of its hammer, and a key of the bridge, for every four places, and the copy looks it up once for each run.
-The compiler could do that for every circuit: it is [entry 61](what-was-missing.md#61-a-run-looks-up-its-owners-value-for-every-four-places). Done by hand in the module's own text it gained 7% in V8 and 9% in wasmtime. Vectors of eight places, which WebAssembly does not have, bring the copy to 5.4.
+The hand copy leaves nothing out: it goes over the places as often, in the same order in memory, with `trim` and with the same rounding. Of the 2.7 µs, 1.6 come from one difference. The module looks up what a string hears of its hammer, and a key of the bridge, for every four places, and the copy looks it up once for each run. I do not know where the other 1.1 go.
+The compiler could do that for every circuit: it is [entry 61](what-was-missing.md#61-a-run-looks-up-its-owners-value-for-every-four-places). Done by hand in the module's own text it gained 7% in V8 and 9% in wasmtime, in blocks without a pause between them. Vectors of eight places, which WebAssembly does not have, bring the copy to 5.4.
 
 **Can the looper's audio threads play the circuit of all keys?**
 
-- **The browser's: not safely.** On a quiet machine it can, with 0 to 3 late blocks a minute, which are still clicks. When the machine slows down it is late: in one run of ten seconds 579 of 3,750 blocks were, and of the looper's strings never more than 5.
-- **The Linux program's: not known.** In that hour this machine was too uneven to say what a machine with a sound card would do. An engine is not what stands in the way: wasmtime is within a tenth of V8.
+- **The browser's: not safely.** On a quiet machine it can, with 0 to 3 late blocks a minute, and each may be a click. When the machine slows down it is late: in one run of ten seconds 579 of 3,750 blocks were, and of the looper's strings never more than 5.
+- **The Linux program's: not known.** This machine is too uneven, and too slow after a sleep, to say what a computer with a sound card would do. What it did here would not do. The engine is not the first thing in the way: where the machine was quiet, wasmtime took a tenth to a quarter longer than V8.
 - **The cause is the same in both.** The circuit computes all 10,344 places at every sample, also at rest. The looper's strings compute only the keys that sound, so most of the time they have nearly all of the 20.8 µs left. The circuit has 12 left at best. The body, the dampers and the bow must go into those, and so must every bad moment of the machine.
 - **Are the steps below worth it? Step 6 is, and the others only after it.** It gives the room back at rest and while a few keys sound. While all keys sound it gives nothing, and there the circuit takes, in the browser on a quiet machine, 1.6 times what the looper's strings take, with less in it. If step 6 cannot be said in the language, the looper should keep its Rust.
 

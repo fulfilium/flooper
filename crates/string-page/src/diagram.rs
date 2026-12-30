@@ -66,10 +66,9 @@ pub struct Call {
 impl Diagram {
     #[must_use]
     pub fn of(definition: &Definition<Numbers>) -> Self {
-        let clock = |id| definition.layer(id).clock;
-        let clocks: Vec<_> = definition.outputs().map(|(id, _)| clock(id)).collect();
+        let clocks = crate::clocks_of_outputs(definition);
         let named = definition.names().into_iter();
-        let named = named.filter(|(id, _)| clocks.contains(&clock(*id)));
+        let named = named.filter(|(id, _)| clocks.contains(&definition.layer(*id).clock));
         let mut shown: BTreeMap<Id, (String, Stands)> =
             named.map(|(id, name)| (id, (name, Stands::Here))).collect();
         for (at, (id, _)) in definition.inputs().enumerate() {

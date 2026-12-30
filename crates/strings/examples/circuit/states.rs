@@ -3,8 +3,8 @@
 use strings::Key;
 
 pub const RATE: u32 = 48_000;
-/// `web/e2e/keys.test.ts` plays each state for as long.
-const SECONDS: usize = 60;
+/// How long each state is played.
+pub const SECONDS: usize = 60;
 pub const SPEED: f32 = 2.0;
 /// From one stroke of a key to its next, and from a key to the one above it.
 const AGAIN: usize = 4_800;

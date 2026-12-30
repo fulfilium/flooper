@@ -1,5 +1,5 @@
-//! Writes the strings and hammers of all keys as one circuit, for who times it: the module, the numbers of its strings, and
-//! the strokes of each state of `states.rs`. `scripts/scene.sh keys` times it on the audio thread of a browser, beside the
+//! Writes the strings and hammers of all keys as one circuit, for the scene that times it: the module, the numbers of its strings, and
+//! the strokes of each state of `states.rs`. `scripts/scene.sh keys` plays that scene, on the audio thread of a browser, beside the
 //! looper's strings and body from `looper.rs`.
 //!
 //! ```sh
@@ -10,7 +10,7 @@ mod states;
 
 use std::path::Path;
 
-use states::{RATE, SPEED, State};
+use states::{RATE, SECONDS, SPEED, State};
 use strings::written::{Stringing, Tuning};
 use strings::{Key, Rate};
 
@@ -42,7 +42,7 @@ fn main() {
     });
     // The one output is the sample to hear.
     let all = format!(
-        r#"{{"plan":{{"remembers":{},"free":{},"takes":{},"gives":{},"heard":0}},"speed":{SPEED},"states":[{}]}}"#,
+        r#"{{"plan":{{"remembers":{},"free":{},"takes":{},"gives":{},"heard":0}},"rate":{RATE},"seconds":{SECONDS},"speed":{SPEED},"states":[{}]}}"#,
         compiled.state.len(),
         compiled.free,
         sound.inputs.size,

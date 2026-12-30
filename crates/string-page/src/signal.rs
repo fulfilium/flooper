@@ -31,12 +31,11 @@ impl Signal {
     #[must_use]
     pub fn of(layer: Id) -> Option<Self> {
         static CHANGING: LazyLock<BTreeMap<Id, Signal>> = LazyLock::new(|| {
-            let clock = |layer| OPENED.0.layer(layer).clock;
+            let clocks = crate::clocks_of_outputs(&CIRCUIT);
             let outputs = OPENED.0.outputs().enumerate();
-            let sound = OPENED.0.outputs().next().map(|(heard, _)| clock(heard));
             let changes = |layer| {
                 let mut hears = OPENED.0.parts(layer).into_iter().chain([layer]);
-                hears.all(|layer| Some(clock(layer)) == sound)
+                hears.all(|layer| clocks.contains(&OPENED.0.layer(layer).clock))
             };
             outputs
                 .filter(|(_, (layer, _))| changes(*layer))

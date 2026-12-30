@@ -1,5 +1,6 @@
 // Plays the module of a circuit of numbers with two clocks, a block at a time: on the audio thread for the ear, and on the
-// page for the eye. The first clock is that of the samples, and the second ticks once, before them. It knows one number of a record: the sample to hear.
+// page for the eye. The first clock is that of the samples, and the second ticks once, before them. The player knows one number
+// of a record: the sample to hear.
 
 /** What `circuits::wasm::Compiled` says of the module. */
 export type Plan = {
