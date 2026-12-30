@@ -178,6 +178,46 @@ scene("strokes before the sound is ready: the last one sounds, once", async () =
   assert.ok(hard.greatest < 1, "the browser cuts nothing off")
 })
 
+scene("a page with much to do draws no old stroke into the new one", async () => {
+  await ready()
+  await strike("Firmly")
+  await struck(1)
+  // The page is busy from the moment the stroke is sent, so its next frame comes before the word of the audio thread.
+  await page.evaluate(`(() => {
+    const { port } = player
+    const post = port.postMessage.bind(port)
+    port.postMessage = act => {
+      post(act)
+      setTimeout(() => { for (const from = performance.now(); performance.now() - from < 150;); })
+    }
+  })()`)
+  for (let stroke = 1; stroke <= 6; stroke++) {
+    await pass(400)
+    await strike(stroke % 2 === 0 ? "Firmly" : "Hard")
+    await struck(stroke + 1)
+  }
+  await drawn()
+  const past = await page.evaluate<number[]>("strokes.slice(1).map(({ frame }, n) => (strokes[n].frame + strokes[n].drawn.length - frame) / 128)")
+  console.log(`blocks of the old stroke past the start of the new one: ${JSON.stringify(past)}`)
+  assert.ok(past.every(blocks => blocks <= 0))
+  for (let stroke = 0; stroke <= 6; stroke++) assert.equal((await judge(stroke)).differ, 0)
+
+  // The word of the next stroke waits, so that what the person sees meanwhile can be pictured.
+  await strike("Softly")
+  await struck(8)
+  await pass(500)
+  await page.evaluate("(() => { const told = player.port.onmessage; window.waiting = []; player.port.onmessage = word => waiting.push(() => told(word)) })()")
+  await strike("Hard")
+  await struck(9)
+  await pass(300)
+  const still = await page.evaluate("strokes[7].drawn.length")
+  await picture("busy")
+  assert.equal(await page.evaluate("strokes[7].drawn.length"), still, "the pictures stand still until the page knows where the new stroke began")
+  await page.evaluate("waiting.forEach(tell => tell())")
+  await drawn()
+  assert.equal((await judge(8)).differ, 0)
+})
+
 scene("the phone takes the sound away", async () => {
   await ready()
   await strike("Firmly")
