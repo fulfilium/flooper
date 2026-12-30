@@ -9,7 +9,8 @@ declare class AudioWorkletProcessor {
 }
 declare function registerProcessor(name: string, processor: new (options: { readonly processorOptions: Options }) => AudioWorkletProcessor): void
 
-export type Options = { readonly module: WebAssembly.Module; readonly plan: Plan }
+/** `eye` is the plan of the module that the page draws from, which also gives the values inside the calls. */
+export type Options = { readonly module: WebAssembly.Module; readonly plan: Plan; readonly eye: Plan }
 export type Heard = { readonly frame: number; readonly state: Uint8Array; readonly act: Uint8Array }
 
 registerProcessor(

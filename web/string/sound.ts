@@ -1,4 +1,4 @@
-// The sound of the page, and the same circuit once more for what is drawn: it starts from what the audio thread remembered
+// The sound of the page, and the circuit once more, opened, for what is drawn: it starts from what the audio thread remembered
 // before a stroke and goes as far as the stroke was heard.
 
 import { BLOCK, Player, type Plan } from "./player"
@@ -34,13 +34,15 @@ export namespace sound {
     const { sampleRate: rate } = context
     const played = new Played(rate)
     const plan: Plan = { state: played.state(), free: played.freeFrom(), takes: played.takes(), gives: played.gives(), heard: played.heard(), rest: played.rest() }
-    const [module] = await Promise.all([
+    const [module, opened] = await Promise.all([
       WebAssembly.compile(played.module()).catch(() => null),
+      WebAssembly.compile(played.openedModule()).catch(() => null),
       context.audioWorklet.addModule(new URL("./worklet.js", import.meta.url)),
     ])
-    if (module === null) return "NoCircuit"
+    if (module === null || opened === null) return "NoCircuit"
+    const eye: Plan = { ...plan, free: played.openedFreeFrom(), gives: played.openedGives() }
     const node = new AudioWorkletNode(context, "circuit", {
-      processorOptions: { module, plan } satisfies Options,
+      processorOptions: { module, plan, eye } satisfies Options,
       numberOfInputs: 0,
       outputChannelCount: [1],
     })
@@ -49,7 +51,7 @@ export namespace sound {
     void ended.then(() => context.close())
     node.connect(context.destination)
 
-    const again = new Player(module, plan)
+    const again = new Player(opened, eye)
     const drawn = played.drawn()
     // The stroke that is heard, and those that the audio thread has but nobody heard yet.
     let stroke: { readonly heard: Heard; blocks: number } | null = null
@@ -64,7 +66,7 @@ export namespace sound {
         const heard = coming.shift()!
         stroke = { heard, blocks: 0 }
         again.from(heard.state)
-        played.begin(heard.act)
+        played.begin()
       }
       if (stroke === null) return
       const upto = Math.min(now - stroke.heard.frame, drawn)

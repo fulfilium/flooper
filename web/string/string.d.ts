@@ -8,6 +8,10 @@ export default function init(input: { readonly module_or_path: URL | string }): 
 export class Played {
   constructor(rate: number)
   module(): Uint8Array<ArrayBuffer>
+  /** The module of the opened circuit, which gives each value inside its calls and keeps the same state. */
+  openedModule(): Uint8Array<ArrayBuffer>
+  openedFreeFrom(): number
+  openedGives(): number
   state(): Uint8Array
   freeFrom(): number
   takes(): number
@@ -16,8 +20,8 @@ export class Played {
   rest(): Uint8Array
   /** What goes in at the sample of a stroke. */
   stroke(velocity: number): Uint8Array
-  /** A stroke is heard from here on, and this went in at its sample. */
-  begin(act: Uint8Array): void
+  /** A stroke is heard from here on. */
+  begin(): void
   /** What came out at the next samples. */
   hear(records: Uint8Array): void
   /** For how many samples a stroke is drawn. */
@@ -39,7 +43,7 @@ export type Own<A> =
   | { readonly type: "Strike"; readonly ask: Waits<A, "Struck">; readonly velocity: number }
 
 /** The value of a signal that was furthest from zero, in words: `signal::Greatest`. */
-export type Greatest = { readonly signal: { readonly Input: number } | { readonly Output: number }; readonly words: string }
+export type Greatest = { readonly signal: number; readonly words: string }
 
 /** How the program names its source of news. */
 export type From = Waits<"sound", readonly Greatest[]>

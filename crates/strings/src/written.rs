@@ -79,7 +79,7 @@ const LN: Words = Words {
     names: &[
         (
             "x",
-            "A number above zero, not so near to it that digits are lost.",
+            "A number. It has a logarithm only above zero, and not so near to it that digits are lost.",
         ),
         (
             "near",
@@ -110,7 +110,7 @@ const POWER: Words = Words {
     names: &[
         (
             "x",
-            "A number above zero, not so near to it that digits are lost.",
+            "A number. It is raised here by its logarithm, so only above zero, and not so near to it that digits are lost.",
         ),
         ("y", "Any number."),
         ("out", "x to the power y."),

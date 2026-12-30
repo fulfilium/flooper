@@ -110,7 +110,7 @@ No metronome, no effects, no several tracks, no tempo, no sharing, no export and
 | `crates/mpe` | What the hands on a MIDI keyboard do, with MPE: bytes in, events out. |
 | `web/page` | The page's script: the microphone, the audio clock and the worklet, the hands on its keys and on MIDI keyboards, and what the device keeps. |
 | `crates/string-page` | The page of one string: the reading of a circuit as a diagram, what a person sees of it, and the pictures of its signals. |
-| `web/string` | That page's script: the player of a circuit's module, on the audio thread and once more on the page. |
+| `web/string` | That page's script: the player of a circuit's module, on the audio thread and on the page. |
 | `web/e2e` | The scenes that a browser plays; `scripts/scene.sh` runs them. |
 | `crates/flooper-linux` | The Linux program: the window, which shows the page's picture, the sound card and the MIDI keyboards. |
 | `nix run .#check` | Runs what CI runs. |

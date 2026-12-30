@@ -23,6 +23,8 @@ pub struct Diagram {
 
 /// One box.
 pub struct Shown {
+    /// The layer of its definition that it shows.
+    pub of: Id,
     pub name: String,
     pub stands: Stands,
     pub hears: Vec<Wire>,
@@ -88,6 +90,7 @@ impl Diagram {
         let places: BTreeMap<Id, usize> = shown.keys().copied().zip(0..).collect();
         let place = |id: Id| places.get(&id).copied();
         let boxes = shown.into_iter().map(|(id, (name, stands))| Shown {
+            of: id,
             name,
             stands,
             hears: hears(definition, &places, id),

@@ -11,7 +11,7 @@ use viewtree::{Node, Tag, When, view};
 
 use crate::app::{Asked, How, Lack, Model, Msg, Stage};
 use crate::diagram::{Heard, Stands};
-use crate::level::{Line, Place, Seen};
+use crate::level::{Line, Place};
 use crate::signal::{Greatest, Signal, WINDOWS};
 use crate::wires::{Side, Wires, side};
 
@@ -216,8 +216,15 @@ fn diagram(place: &Place, stage: &Stage) -> Page {
         (level.name(line), words)
     });
     let still = terms("These stay the same:", still.collect());
+    let gaps = (!last.is_empty() && level.gaps()).then(|| {
+        sentence(
+            Telling::Note,
+            "Where a picture has a gap there is no value: the number that went to the logarithm was not above zero.",
+        )
+    });
     view! { Div "diagram" [
         begins,
+        gaps,
         sentence(
             Telling::Note,
             "A line at the left brings a value at once, and one at the right brings it a sample later.",
@@ -245,10 +252,7 @@ fn hears_words<'a>(hears: impl Iterator<Item = (&'a str, Heard)>) -> String {
 fn shown(place: &Place, line: Line, last: &[Greatest], key: &str, hears: &str) -> Page {
     let level = &place.level;
     let (name, word) = (level.name(line), level.word(line));
-    let signal = match level.seen(line) {
-        Seen::Drawn(signal) => Some(signal),
-        Seen::Still | Seen::Inside => None,
-    };
+    let signal = level.signal(line);
     let own = |greatest: &&Greatest| Some(greatest.signal) == signal;
     let greatest = last.iter().find(own).map(|own| own.words.as_str());
     match line {

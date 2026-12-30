@@ -1,11 +1,13 @@
 //! The signals of the circuit that is played, for the stroke that was heard last: what each value was, first over some
 //! milliseconds and then over some seconds.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::convert::Infallible;
+use std::sync::LazyLock;
 
-use circuits::Id;
 use circuits::numbers::Numbers;
 use circuits::wasm::{Compiled, Held, Lane};
+use circuits::{Definition, Id, Inside};
 use prodrome_json::FromJson;
 use prosopon::Never;
 use scene::{Affine, Item, Rect, Scene};
@@ -13,27 +15,37 @@ use serde::{Deserialize, Serialize};
 use strings::written::{Given, Lone, STRIKE, Sound, given, numbers};
 use strings::{Rate, Speed};
 
-use crate::{KEY, STRING};
+use crate::{KEY, OPENED, STRING};
 
-/// A row of the inputs or of the outputs, in the order in which the circuit names them.
+/// An output of [`OPENED`], by its number. Its first are the outputs of the string, and then comes each value inside its
+/// calls, the inputs among them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, FromJson)]
-pub enum Signal {
-    Input(usize),
-    Output(usize),
-}
+pub struct Signal(usize);
 
 impl Signal {
     /// What comes out of the loudspeaker.
-    pub const HEARD: Self = Self::Output(0);
+    pub const HEARD: Self = Self(0);
+
+    /// The signal of a layer of the opened string, or none for an input that no stroke changes.
+    #[must_use]
+    pub fn of(layer: Id) -> Option<Self> {
+        static CHANGING: LazyLock<BTreeMap<Id, Signal>> = LazyLock::new(|| {
+            let still = STRING.inputs().filter(|(_, name)| *name != STRIKE);
+            let still: BTreeSet<Id> = still.map(|(id, _)| OPENED.1.values()[&id]).collect();
+            let outputs = OPENED.0.outputs().enumerate();
+            outputs
+                .filter(|(_, (layer, _))| !still.contains(layer))
+                .map(|(at, (layer, _))| (layer, Signal(at)))
+                .collect()
+        });
+        CHANGING.get(&layer).copied()
+    }
 
     /// How many values it has at each sample.
     #[must_use]
     pub fn lanes(self) -> usize {
-        let port = match self {
-            Self::Input(at) => STRING.inputs().nth(at),
-            Self::Output(at) => STRING.outputs().nth(at),
-        };
-        port.map_or(0, |(id, _)| STRING.layer(id).places)
+        let row = OPENED.0.outputs().nth(self.0);
+        row.map_or(0, |(id, _)| OPENED.0.layer(id).places)
     }
 }
 
@@ -54,17 +66,38 @@ const BETWEEN: f32 = 10.0;
 /// The share of the first picture.
 const FIRST: f32 = 0.4;
 
-/// The signal of each input, or none where no stroke changes it.
-#[must_use]
-pub fn inputs() -> Vec<Option<Signal>> {
-    let names = STRING.inputs().map(|(_, name)| name).enumerate();
-    names
-        .map(|(at, name)| (name == STRIKE).then_some(Signal::Input(at)))
-        .collect()
-}
+/// The definitions of `circuits::numbers` that have a value only where their first input is a normal number above 0.
+/// Elsewhere what they give and what they work out say nothing, and may be any number.
+const ABOVE: [&str; 2] = ["ln", "power"];
 
-pub fn outputs() -> impl Iterator<Item = Signal> {
-    (0..STRING.outputs().count()).map(Signal::Output)
+/// Each layer of the opened string that says something only where another layer is above 0, with that one. The inputs of
+/// such a definition are values that the caller has, and those say what they say.
+pub(crate) fn only_above() -> &'static BTreeMap<Id, Id> {
+    fn every(inside: &Inside) -> Vec<Id> {
+        let below = inside.calls().iter().flat_map(every);
+        inside.values().values().copied().chain(below).collect()
+    }
+    fn look(definition: &Definition<Numbers>, inside: &Inside, found: &mut BTreeMap<Id, Id>) {
+        for (call, inside) in definition.calls().iter().zip(inside.calls()) {
+            let definition = &call.definition;
+            let inputs = definition.inputs();
+            let arguments: Vec<Id> = inputs.map(|(id, _)| inside.values()[&id]).collect();
+            match arguments.first() {
+                Some(&first) if ABOVE.contains(&definition.name()) => {
+                    let inner = every(inside).into_iter();
+                    let inner = inner.filter(|layer| !arguments.contains(layer));
+                    found.extend(inner.map(|layer| (layer, first)));
+                }
+                Some(_) | None => look(definition, inside, found),
+            }
+        }
+    }
+    static FOUND: LazyLock<BTreeMap<Id, Id>> = LazyLock::new(|| {
+        let mut found = BTreeMap::new();
+        look(&STRING, &OPENED.1, &mut found);
+        found
+    });
+    &FOUND
 }
 
 /// The bytes of one sample, as the module takes them.
@@ -80,8 +113,16 @@ pub fn tick(compiled: &Compiled<Numbers, Lone>, given: Given) -> Vec<u8> {
 struct Reach(f64, f64);
 
 impl Reach {
+    /// Of no value. It changes nothing that it is taken with.
+    const NONE: Self = Self(f64::INFINITY, f64::NEG_INFINITY);
+
+    /// A value that is not a finite number reaches nothing, so where there is nothing else there is nothing to draw.
     fn of(x: f64) -> Self {
-        Self(x, x)
+        if x.is_finite() {
+            Self(x, x)
+        } else {
+            Self::NONE
+        }
     }
 
     fn with(self, other: Self) -> Self {
@@ -103,20 +144,23 @@ struct Traced {
     at: usize,
     lane: Lane,
     places: Vec<Trace>,
-    /// Over all places, with zero.
+    /// The row of the value that must be above 0 for this one to say something, if there is such a value.
+    above: Option<(usize, Lane)>,
+    /// Over all places.
     reach: Reach,
 }
 
 impl Traced {
     fn hear(&mut self, record: &[u8], stretches: [usize; 2]) {
-        let places = record[self.at..].chunks(self.lane.size());
-        for (trace, bytes) in self.places.iter_mut().zip(places) {
-            let x = match self.lane {
-                Lane::Truth => f64::from(u8::from(bool::of(bytes))),
-                Lane::F32 => f64::from(f32::of(bytes)),
-                Lane::F64 => f64::of(bytes),
+        for (place, trace) in self.places.iter_mut().enumerate() {
+            let says = self
+                .above
+                .is_none_or(|(at, lane)| number(record, at, lane, place) >= f64::MIN_POSITIVE);
+            let x = if says {
+                Reach::of(number(record, self.at, self.lane, place))
+            } else {
+                Reach::NONE
             };
-            let x = Reach::of(x);
             self.reach = self.reach.with(x);
             for (window, stretch) in trace.0.iter_mut().zip(stretches) {
                 if let Some(reach) = window.get_mut(stretch) {
@@ -130,6 +174,16 @@ impl Traced {
     }
 }
 
+/// The number at a place of the row that begins at `at`.
+fn number(record: &[u8], at: usize, lane: Lane, place: usize) -> f64 {
+    let bytes = &record[at + place * lane.size()..][..lane.size()];
+    match lane {
+        Lane::Truth => f64::from(u8::from(bool::of(bytes))),
+        Lane::F32 => f64::from(f32::of(bytes)),
+        Lane::F64 => f64::of(bytes),
+    }
+}
+
 /// The colours of a picture, as `0xrrggbbaa`: of the signal, and of the line where it is zero.
 #[derive(Clone, Copy, Debug)]
 pub struct Inks {
@@ -140,54 +194,46 @@ pub struct Inks {
 /// What was heard of the last stroke.
 pub struct Traces {
     second: f64,
-    /// The record that goes in at a sample without a stroke.
-    rest: Vec<u8>,
-    /// How many samples were heard, and what went in at the first.
+    /// How many samples were heard.
     heard: u32,
-    first: Vec<u8>,
     signals: Vec<Traced>,
     /// The size of a record that comes out.
     gives: usize,
 }
 
 impl Traces {
-    /// Nothing was heard of the string as it is compiled here.
+    /// Nothing was heard of the opened string as it is compiled here.
     #[must_use]
-    pub fn new(rate: Rate, compiled: &Compiled<Numbers, Lone>) -> Self {
-        let blocks = &compiled.clocks[0];
-        let trace = |signal: Signal, &(_, at, lane): &(Id, usize, Lane)| Traced {
-            signal,
-            at,
-            lane,
-            places: vec![Trace::default(); signal.lanes()],
-            reach: Reach(0.0, 0.0),
-        };
-        let changing = inputs().into_iter().zip(&blocks.inputs.rows);
-        let changing = changing.filter_map(|(signal, row)| signal.map(|signal| trace(signal, row)));
-        let every = outputs().zip(&blocks.outputs.rows);
-        let every = every.map(|(signal, row)| trace(signal, row));
-        let rest = tick(compiled, given(numbers(KEY, rate), None));
+    pub fn new(rate: Rate, opened: &Compiled<Numbers, Lone>) -> Self {
+        let gives = &opened.clocks[0].outputs;
+        let rows = gives.rows.iter();
+        let rows: BTreeMap<Id, (usize, Lane)> =
+            rows.map(|&(layer, at, lane)| (layer, (at, lane))).collect();
+        let above = only_above();
+        let signals = rows.iter().filter_map(|(layer, &(at, lane))| {
+            let signal = Signal::of(*layer)?;
+            Some(Traced {
+                signal,
+                at,
+                lane,
+                places: vec![Trace::default(); signal.lanes()],
+                above: above.get(layer).and_then(|of| rows.get(of)).copied(),
+                reach: Reach::NONE,
+            })
+        });
         Self {
             second: f64::from(rate.get()),
-            first: rest.clone(),
-            rest,
             heard: 0,
-            signals: changing.chain(every).collect(),
-            gives: blocks.outputs.size,
+            signals: signals.collect(),
+            gives: gives.size,
         }
     }
 
-    #[must_use]
-    pub fn rest(&self) -> &[u8] {
-        &self.rest
-    }
-
-    /// A new stroke begins, and this goes in at its first sample.
-    pub fn begin(&mut self, first: Vec<u8>) {
-        self.first = first;
+    /// A new stroke begins.
+    pub fn begin(&mut self) {
         self.heard = 0;
         for trace in &mut self.signals {
-            trace.reach = Reach(0.0, 0.0);
+            trace.reach = Reach::NONE;
             trace.places.fill(Trace::default());
         }
     }
@@ -195,11 +241,6 @@ impl Traces {
     /// The records that came out at the next samples.
     pub fn hear(&mut self, records: &[u8]) {
         for record in records.chunks_exact(self.gives) {
-            let given = if self.heard == 0 {
-                &self.first
-            } else {
-                &self.rest
-            };
             let at = f64::from(self.heard) / self.second;
             // The stretches are whole numbers, and there are few.
             #[allow(
@@ -209,10 +250,6 @@ impl Traces {
             )]
             let stretches = WINDOWS.map(|window| (at / window * STRETCHES as f64) as usize);
             for trace in &mut self.signals {
-                let record = match trace.signal {
-                    Signal::Input(_) => given,
-                    Signal::Output(_) => record,
-                };
                 trace.hear(record, stretches);
             }
             self.heard += 1;
@@ -221,9 +258,13 @@ impl Traces {
 
     #[must_use]
     pub fn greatest(&self) -> Vec<Greatest> {
-        let traces = self.signals.iter().map(|trace| Greatest {
+        let heard = self
+            .signals
+            .iter()
+            .filter(|trace| trace.reach != Reach::NONE);
+        let traces = heard.map(|trace| Greatest {
             signal: trace.signal,
-            words: short(trace.reach.furthest()),
+            words: short(trace.reach.with(Reach::of(0.0)).furthest()),
         });
         traces.collect()
     }
@@ -246,7 +287,8 @@ impl Traces {
         for trace in self.signals.iter().filter(|trace| trace.signal == signal) {
             #[allow(clippy::cast_precision_loss)]
             let each = high / trace.places.len() as f32;
-            let Reach(least, greatest) = trace.reach;
+            // The scale has zero, for its line.
+            let Reach(least, greatest) = trace.reach.with(Reach::of(0.0));
             let room = f64::from(each - 2.0);
             // A signal that is always zero has its line in the middle.
             let up = |x: f64| {
@@ -297,10 +339,15 @@ fn marks(window: &[Reach], wide: f32) -> Vec<(f32, f32, Reach)> {
             Some(Reach(above, _)) if above > own.1 => Reach(own.0, above),
             Some(_) | None => own,
         };
+        if own == Reach::NONE {
+            before = None;
+            continue;
+        }
+        let joins = before.is_some();
         before = Some(own);
         let to = (n + 1) as f32 * MARK;
         match marks.last_mut() {
-            Some((_, end, last)) if *last == reach => *end = to,
+            Some((_, end, last)) if joins && *last == reach => *end = to,
             Some(_) | None => marks.push((to - MARK, to, reach)),
         }
     }
