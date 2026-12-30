@@ -29,7 +29,8 @@ fn main() {
     let states = State::ALL.map(|state| {
         let name = match state {
             State::Rest => "at rest",
-            State::Ten => "ten keys struck and held",
+            State::Ten => "ten keys struck and held, the others damped",
+            State::TenOpen => "ten keys struck and held, all open",
             State::Once => "all struck once",
             State::Again => "all struck ten times a second",
         };

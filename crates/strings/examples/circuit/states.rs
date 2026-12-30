@@ -1,10 +1,10 @@
-//! What the hands do while the strings are timed. The circuit has no dampers, so its strokes are all that it hears of this.
+//! What the hands do while the strings are timed. The circuit hears the strokes alone.
 
 use strings::Key;
 
 pub const RATE: u32 = 48_000;
-/// How long each state is played.
-pub const SECONDS: usize = 60;
+/// How long each state is played at each of its turns.
+pub const SECONDS: usize = 10;
 pub const SPEED: f32 = 2.0;
 /// From one stroke of a key to its next, and from a key to the one above it.
 const AGAIN: usize = 4_800;
@@ -14,12 +14,20 @@ const APART: usize = 50;
 pub enum State {
     Rest,
     Ten,
+    /// The same while the pedal keeps the dampers up.
+    TenOpen,
     Once,
     Again,
 }
 
 impl State {
-    pub const ALL: [Self; 4] = [Self::Rest, Self::Ten, Self::Once, Self::Again];
+    pub const ALL: [Self; 5] = [
+        Self::Rest,
+        Self::Ten,
+        Self::TenOpen,
+        Self::Once,
+        Self::Again,
+    ];
 
     /// Each stroke in the order of time: its sample, and its key, counted from the lowest.
     pub fn strokes(self) -> Vec<(usize, usize)> {
@@ -31,7 +39,7 @@ impl State {
         };
         match self {
             Self::Rest => vec![],
-            Self::Ten => keys
+            Self::Ten | Self::TenOpen => keys
                 .clone()
                 .step_by(8)
                 .take(10)
