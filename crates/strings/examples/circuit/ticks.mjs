@@ -29,12 +29,15 @@ const circuit = name => {
   const { free, gives, keys } = JSON.parse(read("json"))
   const rest = read("rest")
   const struck = read("struck")
-  const { memory, 0: run } = new WebAssembly.Instance(new WebAssembly.Module(read("wasm"))).exports
-  const output = Math.ceil((free + BLOCK * rest.length) / 16) * 16
+  const numbers = read("numbers")
+  const { memory, 0: run, 1: tune } = new WebAssembly.Instance(new WebAssembly.Module(read("wasm"))).exports
+  const output = Math.ceil((free + Math.max(BLOCK * rest.length, numbers.length)) / 16) * 16
   memory.grow(Math.ceil((output + BLOCK * gives) / 65_536))
   const bytes = new Uint8Array(memory.buffer)
+  bytes.set(numbers, free)
+  tune(free, output, 1)
   for (let n = 0; n < BLOCK; n++) bytes.set(rest, free + n * rest.length)
-  // The speeds of the hammers are the last inputs, 8 bytes each.
+  // The speed of each hammer has 8 bytes.
   const speed = (n, key, from) => {
     const at = rest.length - 8 * (keys - key)
     bytes.set(from.subarray(at, at + 8), free + n * rest.length + at)

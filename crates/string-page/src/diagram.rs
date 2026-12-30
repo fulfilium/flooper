@@ -1,6 +1,6 @@
 //! The diagram of a circuit: a box for each value that has a name in its equations and for each call, and a wire from box
-//! to box. The boxes stand in the order of the circuit's table, in which a tick is worked out, so a wire that goes back is
-//! one through a delay.
+//! to box. It shows what one tick works out, so a value of another clock than that of the outputs has no box. The boxes stand
+//! in the order of the circuit's table, in which a tick is worked out, so a wire that goes back is one through a delay.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -66,7 +66,10 @@ pub struct Call {
 impl Diagram {
     #[must_use]
     pub fn of(definition: &Definition<Numbers>) -> Self {
+        let clock = |id| definition.layer(id).clock;
+        let clocks: Vec<_> = definition.outputs().map(|(id, _)| clock(id)).collect();
         let named = definition.names().into_iter();
+        let named = named.filter(|(id, _)| clocks.contains(&clock(*id)));
         let mut shown: BTreeMap<Id, (String, Stands)> =
             named.map(|(id, name)| (id, (name, Stands::Here))).collect();
         for (at, (id, _)) in definition.inputs().enumerate() {

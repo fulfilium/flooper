@@ -33,7 +33,7 @@ export namespace sound {
     }
     const { sampleRate: rate } = context
     const played = new Played(rate)
-    const plan: Plan = { state: played.state(), free: played.freeFrom(), takes: played.takes(), gives: played.gives(), heard: played.heard(), rest: played.rest() }
+    const plan: Plan = { remembers: played.remembers(), numbers: played.numbers(), free: played.freeFrom(), takes: played.takes(), gives: played.gives(), heard: played.heard(), rest: played.rest() }
     const [module, opened] = await Promise.all([
       WebAssembly.compile(played.module()).catch(() => null),
       WebAssembly.compile(played.openedModule()).catch(() => null),

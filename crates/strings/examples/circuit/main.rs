@@ -17,12 +17,12 @@ use std::path::Path;
 use std::time::Instant;
 
 use states::{RATE, SECONDS, SPEED, State, looper};
-use strings::written::{Sound, Stringing};
+use strings::written::{Sound, Stringing, Tuning};
 use strings::{Key, Rate};
 
 const BLOCK: usize = 128;
 
-/// The module, the inputs at rest, the same with each hammer thrown, and the sizes.
+/// The module, the numbers of the strings, what goes in at a sample at rest and with each hammer thrown, and the sizes.
 fn write<const PLACES: usize, const STRINGS: usize, const KEYS: usize>(
     to: &Path,
     name: &str,
@@ -31,10 +31,11 @@ fn write<const PLACES: usize, const STRINGS: usize, const KEYS: usize>(
 ) {
     let stringing = Stringing::<PLACES, STRINGS, KEYS>::new(keys).expect("the sizes of these");
     let compiled = stringing.struck().compile();
-    let numbers = stringing.numbers(rate);
+    let mut numbers = vec![0; compiled.clocks[1].inputs.size];
+    compiled.write::<Tuning, _>(stringing.numbers(rate), &mut numbers);
     let record = |speed: f64| {
         let mut record = vec![0; compiled.clocks[0].inputs.size];
-        compiled.write::<Sound, _>((numbers, [speed; KEYS]), &mut record);
+        compiled.write::<Sound, _>([speed; KEYS], &mut record);
         record
     };
     let sizes = format!(
@@ -44,6 +45,7 @@ fn write<const PLACES: usize, const STRINGS: usize, const KEYS: usize>(
     println!("{name}: a module of {} bytes", compiled.bytes.len());
     for (kind, bytes) in [
         ("wasm", &compiled.bytes),
+        ("numbers", &numbers),
         ("rest", &record(0.0)),
         ("struck", &record(f64::from(SPEED))),
         ("json", &sizes.into_bytes()),

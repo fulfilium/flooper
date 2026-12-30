@@ -28,8 +28,8 @@ await page.beforeEveryDocument(`
       this.port.addEventListener("message", ({ data: { frame, state, act } }) => strokes.push({ frame, state, act, drawn: [] }))
       WebAssembly.Instance = class extends WebAssembly.Instance {
         get exports() {
-          const { memory, 0: run } = super.exports
-          return { memory, 0: (input, output, ticks) => {
+          const { memory, 0: run, 1: tune } = super.exports
+          return { memory, 1: tune, 0: (input, output, ticks) => {
             const first = new Uint8Array(memory.buffer, input, rest.length)
             if (first.some((byte, n) => byte !== rest[n])) stroke++
             run(input, output, ticks)

@@ -68,11 +68,17 @@ fn equations(text: &str) -> Page {
 
 /// The signs of the language that a name does not explain: how each looks in the text, an example, and what it means. The
 /// page says those that stand in the text.
-const NOTATION: [(&str, &str, &str); 10] = [
+const NOTATION: [(&str, &str, &str); 11] = [
     (
         "delay ",
         "delay 0 x",
         "is what x was one sample ago, and 0 at the first sample.",
+    ),
+    (
+        "latest Tuning ",
+        "latest Tuning 0 x",
+        "is what x was when the clock Tuning ticked last. That clock ticks once here, before the first sample: what is \
+         marked on Tuning goes in then, and stays the same.",
     ),
     (
         "[n]",

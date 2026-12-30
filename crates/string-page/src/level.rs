@@ -27,7 +27,7 @@ pub struct Level {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Seen {
-    /// An input that no stroke changes.
+    /// A number that no stroke changes.
     Still,
     Drawn(Signal),
 }
@@ -91,7 +91,7 @@ impl Level {
         Signal::of(layer).map_or(Seen::Still, Seen::Drawn)
     }
 
-    /// The inputs that nothing changes, and the names of what hears them.
+    /// The numbers that no stroke changes, and the names of what hears them.
     pub fn still(&self) -> impl Iterator<Item = (Line, Vec<&str>)> {
         let still = self.diagram.boxes.iter().enumerate();
         let still = still.filter(|(at, _)| self.box_seen(*at) == Seen::Still);
@@ -114,7 +114,7 @@ impl Level {
         })
     }
 
-    /// The lines of all but the inputs that stay the same, in the order in which a sample is worked out.
+    /// The lines of all but the numbers that stay the same, in the order in which a sample is worked out.
     #[must_use]
     pub fn lines(&self) -> Vec<Line> {
         let mut lines = vec![];
