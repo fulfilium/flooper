@@ -97,12 +97,12 @@ impl Reach {
 #[derive(Clone, Default)]
 struct Trace([Vec<Reach>; 2]);
 
-/// One signal: where its row stands in a record, and a lane for each of its places.
+/// One signal: where its row stands in a record, and a trace for each of its places.
 struct Traced {
     signal: Signal,
     at: usize,
     lane: Lane,
-    lanes: Vec<Trace>,
+    places: Vec<Trace>,
     /// Over all places, with zero.
     reach: Reach,
 }
@@ -110,7 +110,7 @@ struct Traced {
 impl Traced {
     fn hear(&mut self, record: &[u8], stretches: [usize; 2]) {
         let places = record[self.at..].chunks(self.lane.size());
-        for (lane, bytes) in self.lanes.iter_mut().zip(places) {
+        for (trace, bytes) in self.places.iter_mut().zip(places) {
             let x = match self.lane {
                 Lane::Truth => f64::from(u8::from(bool::of(bytes))),
                 Lane::F32 => f64::from(f32::of(bytes)),
@@ -118,7 +118,7 @@ impl Traced {
             };
             let x = Reach::of(x);
             self.reach = self.reach.with(x);
-            for (window, stretch) in lane.0.iter_mut().zip(stretches) {
+            for (window, stretch) in trace.0.iter_mut().zip(stretches) {
                 if let Some(reach) = window.get_mut(stretch) {
                     *reach = reach.with(x);
                 } else if stretch < STRETCHES {
@@ -159,7 +159,7 @@ impl Traces {
             signal,
             at,
             lane,
-            lanes: vec![Trace::default(); signal.lanes()],
+            places: vec![Trace::default(); signal.lanes()],
             reach: Reach(0.0, 0.0),
         };
         let changing = inputs().into_iter().zip(&blocks.inputs.rows);
@@ -188,7 +188,7 @@ impl Traces {
         self.heard = 0;
         for trace in &mut self.signals {
             trace.reach = Reach(0.0, 0.0);
-            trace.lanes.fill(Trace::default());
+            trace.places.fill(Trace::default());
         }
     }
 
@@ -245,7 +245,7 @@ impl Traces {
         let panes = [(0.0, first), (first + BETWEEN, wide - first - BETWEEN)];
         for trace in self.signals.iter().filter(|trace| trace.signal == signal) {
             #[allow(clippy::cast_precision_loss)]
-            let each = high / trace.lanes.len() as f32;
+            let each = high / trace.places.len() as f32;
             let Reach(least, greatest) = trace.reach;
             let room = f64::from(each - 2.0);
             // A signal that is always zero has its line in the middle.
@@ -260,8 +260,8 @@ impl Traces {
                 up + 0.5
             };
             let mut top = 0.0;
-            for lane in &trace.lanes {
-                for ((left, wide), window) in panes.into_iter().zip(&lane.0) {
+            for place in &trace.places {
+                for ((left, wide), window) in panes.into_iter().zip(&place.0) {
                     fill(left, top + up(0.0), wide, 1.0, inks.zero);
                     for (from, to, Reach(least, greatest)) in marks(window, wide) {
                         let (y, foot) = (up(greatest), up(least));

@@ -255,7 +255,7 @@ The size of the module is that of the compiler of Prosopon c682eba8. The times a
 
 ### What is missing before the looper's strings could be this circuit
 
-Neither the size of the circuit nor its time is among them. `Sheet::call_each` calls a definition at each of many places, each with its own state, and compiles it as one loop. A map, `Spans`, says which key each partial belongs to,
+Neither the size of the circuit nor its time, as long as no number of it is subnormal, is among them. `Sheet::call_each` calls a definition at each of many places, each with its own state, and compiles it as one loop. A map, `Spans`, says which key each partial belongs to,
 so each of 88 hammers hears the sum of the partials of its own key, also where keys have different numbers of them ([`docs/circuit-language.md`, §4](https://github.com/fulfilium/prosopon/blob/main/docs/circuit-language.md)).
 In Prosopon's measurement ([§7](https://github.com/fulfilium/prosopon/blob/main/docs/circuit-language.md)), with the numbers of the looper, 88 hammers on 236 strings and 10,344 partials are a module of 35,581 bytes whose largest function has 796 local variables, where V8 allows 50,000.
 It takes 1.6 times the time of the Rust while all keys are at rest, where no key of that Rust sleeps, and 0.45 times while all are struck again and again: 8.9 µs and 12.6 µs of the 20.8 µs that a tick has. That is without body and dampers.

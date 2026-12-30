@@ -6,7 +6,7 @@ written, then what had to be looked up. A number is the name of an entry and not
 The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, 50 with those in the window, and 53 to 57 with the page of one string. They stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Thirty-six of the 57 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Thirty-seven of the 57 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -30,7 +30,6 @@ Of what is still open, in this order:
 1. **The types of a worklet**: 9.
 2. **The script's types of a program's own effects, written by the build**: 40.
 3. **The values inside a call of a circuit, for who plays it again**: 54.
-4. **The records of a circuit as values of Rust**: 53.
 
 ## What a person would have heard, or lost
 
