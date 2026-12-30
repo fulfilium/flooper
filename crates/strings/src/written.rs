@@ -46,6 +46,8 @@ pub type Heard = (
     [f32; 8],
     [f32; 8],
 );
+/// The name of the one input that a stroke changes: the last of [`Given`]. All others are [`Numbers`].
+pub const STRIKE: &str = "strike";
 /// The circuit of one string.
 pub type Lone = On<Sound, Given, Heard>;
 
@@ -282,7 +284,7 @@ pub const WORDS: [Words; 5] = [STRING, HAMMER, POWER, EXP, LN];
 #[must_use]
 pub fn lone() -> Circuit<Lone> {
     let hammer = hammer();
-    let given = (("cos", "sin", "touch", "bridge", FELT), "strike");
+    let given = (("cos", "sin", "touch", "bridge", FELT), STRIKE);
     let heard = ("out", "bridged", "string", BLOW, "v", "hit", "turn", "s");
     Circuit::<Lone>::new("string", (given, heard), |p, (numbers, strike)| {
         let (cos, sin, touch, bridge, felt) = numbers;
@@ -329,7 +331,6 @@ mod tests {
     use wasmi::{Engine, Linker, Module, Store};
 
     use super::*;
-    use crate::record::written;
 
     const BLOCK: usize = 128;
 
@@ -353,23 +354,21 @@ mod tests {
         let whole = |size: usize| i32::try_from(size).expect("a size");
         let input = compiled.free;
         let output = (input + BLOCK * clock.inputs.size).next_multiple_of(16);
-        let (_, out) = clock.outputs.rows[0];
         let inputs: Vec<Given> = inputs.collect();
         let mut heard = vec![];
         for inputs in inputs.chunks(BLOCK) {
-            let records: Vec<u8> = inputs
-                .iter()
-                .flat_map(|given| written(given, &clock.inputs))
-                .collect();
+            let mut records = vec![0; inputs.len() * clock.inputs.size];
+            for (&given, record) in inputs.iter().zip(records.chunks_mut(clock.inputs.size)) {
+                compiled.write::<Sound, _>(given, record);
+            }
             memory.data_mut(&mut store)[input..][..records.len()].copy_from_slice(&records);
             let ticks = whole(inputs.len());
             block
                 .call(&mut store, (whole(input), whole(output), ticks))
                 .expect("nothing in it traps");
             let records = memory.data(&store)[output..].chunks(clock.outputs.size);
-            heard.extend(records.take(inputs.len()).map(|record| {
-                u32::from_le_bytes(record[out..][..4].try_into().expect("four bytes"))
-            }));
+            let records = records.take(inputs.len());
+            heard.extend(records.map(|record| compiled.read::<Sound, _>(record).0.to_bits()));
         }
         heard
     }
