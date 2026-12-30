@@ -72,7 +72,7 @@ const ABOVE: [&str; 2] = ["ln", "power"];
 
 /// Each layer of the opened string that says something only where another layer is above 0, with that one. The inputs of
 /// such a definition are values that the caller has, and those say what they say.
-fn only_above() -> BTreeMap<Id, Id> {
+pub(crate) fn only_above() -> &'static BTreeMap<Id, Id> {
     fn every(inside: &Inside) -> Vec<Id> {
         let below = inside.calls().iter().flat_map(every);
         inside.values().values().copied().chain(below).collect()
@@ -92,9 +92,12 @@ fn only_above() -> BTreeMap<Id, Id> {
             }
         }
     }
-    let mut found = BTreeMap::new();
-    look(&STRING, &OPENED.1, &mut found);
-    found
+    static FOUND: LazyLock<BTreeMap<Id, Id>> = LazyLock::new(|| {
+        let mut found = BTreeMap::new();
+        look(&STRING, &OPENED.1, &mut found);
+        found
+    });
+    &FOUND
 }
 
 /// The bytes of one sample, as the module takes them.

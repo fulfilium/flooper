@@ -216,8 +216,15 @@ fn diagram(place: &Place, stage: &Stage) -> Page {
         (level.name(line), words)
     });
     let still = terms("These stay the same:", still.collect());
+    let gaps = (!last.is_empty() && level.gaps()).then(|| {
+        sentence(
+            Telling::Note,
+            "Where a picture has a gap there is no value: the number that went to the logarithm was not above zero.",
+        )
+    });
     view! { Div "diagram" [
         begins,
+        gaps,
         sentence(
             Telling::Note,
             "A line at the left brings a value at once, and one at the right brings it a sample later.",

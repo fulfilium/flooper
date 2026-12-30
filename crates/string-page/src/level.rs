@@ -7,7 +7,7 @@ use circuits::Inside;
 use strings::written::{WORDS, Words};
 
 use crate::diagram::{Diagram, Heard, Stands};
-use crate::signal::Signal;
+use crate::signal::{Signal, only_above};
 use crate::{OPENED, STRING};
 
 /// Where the person is. The address holds it, so the way back of the browser is the way back here.
@@ -166,6 +166,14 @@ impl Level {
     pub fn draws(&self) -> bool {
         let mut boxes = 0..self.diagram.boxes.len();
         boxes.any(|at| self.box_seen(at) != Seen::Still)
+    }
+
+    /// Whether a picture here has gaps, where a number that must be above 0 is not.
+    #[must_use]
+    pub fn gaps(&self) -> bool {
+        let above = only_above();
+        let mut layers = self.inside.values().values();
+        layers.any(|layer| above.contains_key(layer))
     }
 
     /// What this definition is, in words.
