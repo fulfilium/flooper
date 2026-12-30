@@ -258,7 +258,7 @@ A signal with a place for each partial is drawn as a picture with one row for ea
 | The module of all 88 keys: 236 strings, 10,344 places for partials | 34,176 bytes |
 | What goes into 88 keys at each sample | 129,312 bytes, of which a stroke changes 704 |
 
-A tick of the 88 keys and of the looper's strings, in µs a sample: the median of blocks of 128 samples, and the slowest block. At 48 kHz there are 20.8 µs. In node 22, on four cores of a cloud machine; `crates/strings/examples/circuit/main.rs` says how to run it.
+A tick of the 88 keys and of the looper's strings, in µs a sample: the median of blocks of 128 samples, and the slowest block. At 48 kHz there are 20.8 µs. In node 22, on four cores of a cloud machine.
 
 | | One key, circuit | 88 keys, circuit | The looper's strings with body, WebAssembly | The same, native |
 |---|---|---|---|---|

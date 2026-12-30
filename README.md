@@ -66,6 +66,12 @@ nix develop --command scripts/scene.sh late
 prints how long the longest audio block takes when presses arrive a second late. The page `measure.html`, beside the looper's, measures the same on a phone ([`late.md`](docs/late.md)).
 
 ```
+nix develop --command scripts/scene.sh keys
+```
+
+takes ten minutes, and prints how long a block takes on the browser's audio thread when all 88 keys are one circuit, beside the looper's strings and body ([`strings.md`](docs/strings.md#what-it-takes)).
+
+```
 nix develop --command cargo run --release -p flooper-linux --example measure 60
 ```
 

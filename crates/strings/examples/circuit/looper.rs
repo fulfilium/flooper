@@ -1,14 +1,47 @@
-//! The looper's strings and body as a module that `ticks.mjs` beside this file times. It imports nothing.
+//! The looper's strings and body as a module that the scene `web/e2e/keys.test.ts` times. It imports nothing.
 
 mod states;
 
 use std::cell::RefCell;
 
-use states::{State, looper};
-use strings::Player;
+use states::{RATE, SPEED, State};
+use strings::{Event, Finger, Hammer, Key, Performance, Player, Rate, Share, Speed};
 
 thread_local! {
     static PLAYER: RefCell<Player> = RefCell::new(looper(State::Rest));
+}
+
+/// The looper's strings and body in one of the states. The pedal keeps the dampers up where all keys are struck.
+fn looper(state: State) -> Player {
+    let hammer = Hammer::Flies(Speed::new(SPEED).expect("a speed"));
+    let finger = |n| Finger::new(n).expect("a finger");
+    let down = |key, finger| Event::Down {
+        key,
+        finger,
+        hammer,
+    };
+    let keys: Vec<Key> = Key::all().collect();
+    let strokes = state.strokes().into_iter().map(|(at, key)| (at, keys[key]));
+    let events = match state {
+        State::Rest | State::Ten => strokes
+            .zip(0..)
+            .map(|((at, key), n)| (at, down(key, finger(n))))
+            .collect(),
+        State::Once | State::Again => {
+            let pedal = std::iter::once((0, Event::Pedal(Share::ALL)));
+            let strokes = strokes.flat_map(|(at, key)| {
+                let (finger, slowness) = (finger(0), Share::NONE);
+                let up = Event::Up {
+                    key,
+                    finger,
+                    slowness,
+                };
+                [(at, down(key, finger)), (at + 1, up)]
+            });
+            pedal.chain(strokes).collect()
+        }
+    };
+    Player::new(Rate::new(RATE).expect("a rate"), &Performance::new(events))
 }
 
 /// Begins one of the states of `State::ALL`.
