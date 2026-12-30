@@ -3,10 +3,10 @@
 This is the list of places where writing this looper needed a guess, a look into a library's source, a piece written by hand that looks general, or a
 way around something. It was kept from the first hour, and is now in the order of cost: first what a person would have heard, then what had to be
 written, then what had to be looked up. A number is the name of an entry and not its place, because the libraries' own pull requests name them.
-The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, 50 with those in the window, 53 to 58 with the page of one string, 59 with the design of a whole key as a circuit, and 60 with a trial of the first press on that page. They stand together near the end.
+The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, 50 with those in the window, 53 to 58 with the page of one string, 59 with the design of a whole key as a circuit, 60 with a trial of the first press on that page, and 61 with the measurement of all keys on the audio threads. They stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Thirty-eight of the 60 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Thirty-eight of the 61 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -656,8 +656,17 @@ from `circuits::Definition`, which came with this page.
   `still.ts` gives the first look at a page no look before it, so everything on the first page counts as new, although nothing stood there that a finger could have been aimed at.
 - **Did:** nothing. I pressed "Hard" on the built page at twelve moments from 0 to 700 ms after its audio node was made, twice each. By mouse and by touch the presses up to 400 ms after it gave no stroke, 20 of 24 each, and those at 500 and 700 ms did.
   By keyboard all 24 gave one, since `stay.ts` keeps those. A press that is dropped does not reach the page's program, so nothing here could tell the person.
-- **Would serve:** what the first drawing of a page puts there stands from before the page began, so `stay.since` gives negative infinity for it. I read this in the code and did not try it.
-  *Law:* a press on a control of the first drawing counts at once, and a press on a control that comes in a later drawing counts after 500 ms.
+- **Would serve:** nothing stood there before the first drawing of the document, so `stay.since` gives negative infinity for what that drawing puts there, and for nothing else. A page that another page of the same document opens, and one that comes back, also have a first look,
+  but there something else stood under the finger. I read this in the code and did not try it.
+  *Law:* a press on the first page of a document counts at once, and a press on a page that took another's place counts after 500 ms.
+
+### 61. A run looks up its owner's value for every four places
+
+- **Wanted:** the two loops over the 10,344 partials of all 88 keys to take less time, with the same bits.
+- **Looked:** the module that `Circuit::compile` makes at `e856a624`, as WebAssembly text. Every partial of a string hears the same number of its hammer, `kick.along(string)`, and every partial of a key the same number of the bridge, `push.along(key)`. The loop over the places works out whose they are and loads
+  that number again for every four places. The same loops in C, which look it up once for each run, gave the same bits and took 6.2 µs a sample in place of 8.9; 1.6 µs of the 2.7 came from this alone.
+- **Did:** nothing here; the looper does not play the circuit. As a trial I moved the look-ups to the beginning of each run by hand in the module's text. It gave the same bits in all four states of [`strings.md`](strings.md#what-it-takes), was 108 bytes shorter, and took 6.9 µs in place of 7.4 in V8 and 8.5 in place of 9.4 in wasmtime.
+- **Would serve:** a loop over places that reads a row through `along` stops at the end of each run, as the loop of a sum over runs does already, and reads the owner's value once there. *Law:* the module gives the bits of `run`, which is the law that the compiler has.
 
 ## What this adds to the list of lalia
 
