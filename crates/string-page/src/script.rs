@@ -3,22 +3,22 @@
 
 use circuits::numbers::Numbers;
 use circuits::wasm::Compiled;
-use strings::written::{Lone, given, numbers};
+use strings::written::Sound;
 use strings::{Rate, Speed};
 use wasm_bindgen::JsError;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::signal::{Inks, Signal, Traces, WINDOWS, stroke, tick};
+use crate::signal::{Inks, Signal, Traces, WINDOWS};
 use crate::wires::{Wires, draw};
-use crate::{KEY, OPENED, STRING};
+use crate::{KEY, OPENED, OneKey, STRINGS};
 
 #[wasm_bindgen]
 pub struct Played {
     rate: Rate,
     /// What the audio thread plays.
-    compiled: Compiled<Numbers, Lone>,
-    /// The opened string, which is played once more for what is drawn. It takes the same record and keeps the same state.
-    opened: Compiled<Numbers, Lone>,
+    compiled: Compiled<Numbers, OneKey>,
+    /// The opened circuit, which is played once more for what is drawn. It takes the same record and keeps the same state.
+    opened: Compiled<Numbers, OneKey>,
     traces: Traces,
 }
 
@@ -26,12 +26,22 @@ fn fault(fault: impl std::fmt::Display) -> JsError {
     JsError::new(&fault.to_string())
 }
 
+impl Played {
+    /// What goes in at a sample: the speed of a hammer that is thrown at it, or zero.
+    fn record(&self, strike: f64) -> Vec<u8> {
+        let mut record = vec![0; self.takes()];
+        let given = (KEY.numbers(self.rate), [strike]);
+        self.compiled.write::<Sound, _>(given, &mut record);
+        record
+    }
+}
+
 #[wasm_bindgen]
 impl Played {
     #[wasm_bindgen(constructor)]
     pub fn new(rate: u32) -> Result<Played, JsError> {
         let rate = Rate::new(rate).ok_or_else(|| fault("no sound card has this rate"))?;
-        let compiled = STRING.compile();
+        let compiled = STRINGS.compile();
         let opened = OPENED.0.compile();
         Ok(Played {
             rate,
@@ -45,7 +55,7 @@ impl Played {
         self.compiled.bytes.clone()
     }
 
-    /// The module of the opened string.
+    /// The module of the opened circuit.
     #[wasm_bindgen(js_name = openedModule)]
     pub fn opened_module(&self) -> Vec<u8> {
         self.opened.bytes.clone()
@@ -92,13 +102,12 @@ impl Played {
 
     /// What goes in at a sample without a stroke.
     pub fn rest(&self) -> Vec<u8> {
-        tick(&self.compiled, given(numbers(KEY, self.rate), None))
+        self.record(0.0)
     }
 
     /// What goes in at the sample of a stroke. The velocity is as a MIDI keyboard says it.
     pub fn stroke(&self, velocity: u8) -> Vec<u8> {
-        let given = stroke(self.rate, Speed::midi(velocity));
-        tick(&self.compiled, given)
+        self.record(f64::from(Speed::midi(velocity).get()))
     }
 
     /// A stroke is heard from here on.

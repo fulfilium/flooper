@@ -71,7 +71,7 @@ struct Nature {
 /// The most that a mode loses in one sample. No mode falls from [`FLOOR`] to a subnormal number within [`LOOK`] samples.
 const MOST_LOSS: f32 = 1.0 / 16.0;
 /// What is smaller becomes zero when a string is looked at.
-const FLOOR: f32 = 1.0e-18;
+pub(crate) const FLOOR: f32 = 1.0e-18;
 /// How often a string is looked at, in samples.
 pub const LOOK: u32 = 512;
 /// How long a slow change goes in a straight line, in samples.

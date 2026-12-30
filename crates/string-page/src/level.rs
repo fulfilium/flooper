@@ -8,7 +8,7 @@ use strings::written::{WORDS, Words};
 
 use crate::diagram::{Diagram, Heard, Stands};
 use crate::signal::{Signal, only_above};
-use crate::{OPENED, STRING};
+use crate::{OPENED, STRINGS};
 
 /// Where the person is. The address holds it, so the way back of the browser is the way back here.
 #[derive(Clone)]
@@ -21,7 +21,7 @@ pub struct Place {
 #[derive(Clone)]
 pub struct Level {
     pub diagram: Arc<Diagram>,
-    /// Which value of the opened string each of its layers is.
+    /// Which value of the opened circuit each of its layers is.
     inside: &'static Inside,
 }
 
@@ -41,7 +41,7 @@ pub enum Line {
 }
 
 static WHOLE: LazyLock<Level> = LazyLock::new(|| Level {
-    diagram: Arc::new(Diagram::of(&STRING)),
+    diagram: Arc::new(Diagram::of(&STRINGS)),
     inside: &OPENED.1,
 });
 

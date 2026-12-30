@@ -12,13 +12,13 @@ use prodrome_json::FromJson;
 use prosopon::Never;
 use scene::{Affine, Item, Rect, Scene};
 use serde::{Deserialize, Serialize};
-use strings::written::{Given, Lone, STRIKE, Sound, given, numbers};
-use strings::{Rate, Speed};
+use strings::Rate;
+use strings::written::STRIKE;
 
-use crate::{KEY, OPENED, STRING};
+use crate::{OPENED, OneKey, STRINGS};
 
-/// An output of [`OPENED`], by its number. Its first are the outputs of the string, and then comes each value inside its
-/// calls, the inputs among them.
+/// An output of [`OPENED`], by its number. The first is what is heard, and then comes each named value, the inputs among
+/// them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, FromJson)]
 pub struct Signal(usize);
 
@@ -26,11 +26,11 @@ impl Signal {
     /// What comes out of the loudspeaker.
     pub const HEARD: Self = Self(0);
 
-    /// The signal of a layer of the opened string, or none for an input that no stroke changes.
+    /// The signal of a layer of the opened circuit, or none for an input that no stroke changes.
     #[must_use]
     pub fn of(layer: Id) -> Option<Self> {
         static CHANGING: LazyLock<BTreeMap<Id, Signal>> = LazyLock::new(|| {
-            let still = STRING.inputs().filter(|(_, name)| *name != STRIKE);
+            let still = STRINGS.inputs().filter(|(_, name)| *name != STRIKE);
             let still: BTreeSet<Id> = still.map(|(id, _)| OPENED.1.values()[&id]).collect();
             let outputs = OPENED.0.outputs().enumerate();
             outputs
@@ -70,7 +70,7 @@ const FIRST: f32 = 0.4;
 /// Elsewhere what they give and what they work out say nothing, and may be any number.
 const ABOVE: [&str; 2] = ["ln", "power"];
 
-/// Each layer of the opened string that says something only where another layer is above 0, with that one. The inputs of
+/// Each layer of the opened circuit that says something only where another layer is above 0, with that one. The inputs of
 /// such a definition are values that the caller has, and those say what they say.
 pub(crate) fn only_above() -> &'static BTreeMap<Id, Id> {
     fn every(inside: &Inside) -> Vec<Id> {
@@ -94,18 +94,10 @@ pub(crate) fn only_above() -> &'static BTreeMap<Id, Id> {
     }
     static FOUND: LazyLock<BTreeMap<Id, Id>> = LazyLock::new(|| {
         let mut found = BTreeMap::new();
-        look(&STRING, &OPENED.1, &mut found);
+        look(&STRINGS, &OPENED.1, &mut found);
         found
     });
     &FOUND
-}
-
-/// The bytes of one sample, as the module takes them.
-#[must_use]
-pub fn tick(compiled: &Compiled<Numbers, Lone>, given: Given) -> Vec<u8> {
-    let mut tick = vec![0; compiled.clocks[0].inputs.size];
-    compiled.write::<Sound, _>(given, &mut tick);
-    tick
 }
 
 /// The least and the greatest of a stretch.
@@ -202,9 +194,9 @@ pub struct Traces {
 }
 
 impl Traces {
-    /// Nothing was heard of the opened string as it is compiled here.
+    /// Nothing was heard of the opened circuit as it is compiled here.
     #[must_use]
-    pub fn new(rate: Rate, opened: &Compiled<Numbers, Lone>) -> Self {
+    pub fn new(rate: Rate, opened: &Compiled<Numbers, OneKey>) -> Self {
         let gives = &opened.clocks[0].outputs;
         let rows = gives.rows.iter();
         let rows: BTreeMap<Id, (usize, Lane)> =
@@ -384,10 +376,4 @@ fn short(x: f64) -> String {
         }
         None => written,
     }
-}
-
-/// What goes in at the sample of a stroke.
-#[must_use]
-pub fn stroke(rate: Rate, speed: Speed) -> Given {
-    given(numbers(KEY, rate), Some(speed))
 }

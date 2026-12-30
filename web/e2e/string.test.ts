@@ -100,7 +100,7 @@ const equation = (): Promise<string> => page.evaluate(`document.querySelector(".
 scene("strike, hear, read, open a definition, strike again", async () => {
   await ready()
   await picture("before")
-  assert.ok((await equation()).startsWith("string("))
+  assert.ok((await equation()).startsWith("strings("))
 
   await strike("Firmly")
   await struck(1)
@@ -209,7 +209,7 @@ for (const [name, lacks, words] of [
     await page.navigate(string)
     await says(words)
     await picture(name)
-    assert.ok((await equation()).startsWith("string("), "it can be read all the same")
+    assert.ok((await equation()).startsWith("strings("), "it can be read all the same")
     await page.evaluate(`sessionStorage.removeItem("lacks")`)
   })
 }
