@@ -5,6 +5,8 @@
 export type Plan = {
   /** What the circuit remembers before its first sample. */
   readonly state: Uint8Array
+  /** Where the blocks of input and output may begin, after the state and the rows that a tick works in. */
+  readonly free: number
   /** How many bytes go in and come out at a sample. */
   readonly takes: number
   readonly gives: number
@@ -33,7 +35,7 @@ export class Player {
       readonly memory: WebAssembly.Memory
       readonly 0: (input: number, output: number, ticks: number) => void
     }
-    const input = aligned(plan.state.length)
+    const input = plan.free
     const output = aligned(input + BLOCK * plan.takes)
     const { memory } = exports
     memory.grow(Math.max(0, Math.ceil((output + BLOCK * plan.gives - memory.buffer.byteLength) / PAGE)))

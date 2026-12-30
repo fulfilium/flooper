@@ -15,6 +15,7 @@ pub struct Played {
     rate: Rate,
     module: Vec<u8>,
     state: Vec<u8>,
+    free: usize,
     blocks: Blocks,
     traces: Traces,
 }
@@ -31,6 +32,7 @@ impl Played {
         let Compiled {
             bytes,
             state,
+            free,
             clocks,
             ..
         } = STRING.compile();
@@ -40,6 +42,7 @@ impl Played {
             rate,
             module: bytes,
             state,
+            free,
             traces: Traces::new(rate, &blocks.inputs, &blocks.outputs),
             blocks,
         })
@@ -51,6 +54,12 @@ impl Played {
 
     pub fn state(&self) -> Vec<u8> {
         self.state.clone()
+    }
+
+    /// Where in the module's memory the blocks may begin. JavaScript's `free` of a class is its destructor.
+    #[wasm_bindgen(js_name = freeFrom)]
+    pub fn free_from(&self) -> usize {
+        self.free
     }
 
     /// The size of the record that goes in at a sample.

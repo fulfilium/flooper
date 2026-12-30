@@ -33,7 +33,7 @@ export namespace sound {
     }
     const { sampleRate: rate } = context
     const played = new Played(rate)
-    const plan: Plan = { state: played.state(), takes: played.takes(), gives: played.gives(), heard: played.heard(), rest: played.rest() }
+    const plan: Plan = { state: played.state(), free: played.freeFrom(), takes: played.takes(), gives: played.gives(), heard: played.heard(), rest: played.rest() }
     const [module] = await Promise.all([
       WebAssembly.compile(played.module()).catch(() => null),
       context.audioWorklet.addModule(new URL("./worklet.js", import.meta.url)),
