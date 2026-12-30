@@ -1,0 +1,61 @@
+:root { --signal: #1f4fd8; --zero: #d5d5d2; --once: #77776f; --later: #1f4fd8; }
+
+@media (prefers-color-scheme: dark) {
+  :root { --signal: #8fb0ff; --zero: #44443f; --once: #96968d; --later: #8fb0ff; }
+}
+
+.string { display: grid; gap: var(--s-apart); }
+
+/* A line that is too long goes on below, further in than any line begins. */
+.equations { display: block; font-size: .8rem; line-height: 1.5; }
+.equation { padding-left: 2.5em; text-indent: -2.5em; overflow-wrap: anywhere; }
+.equation + .equation { margin-top: .35em; }
+
+.lines { --tracks: 48px; display: grid; }
+.line { display: grid; grid-template-columns: var(--tracks) minmax(0, 1fr) var(--tracks); }
+.wires { --wire: var(--once); }
+.wires[data-heard="later"] { --wire: var(--later); }
+
+.box { min-width: 0; margin: 3px 0; padding: 4px 8px; border: 1px solid var(--edge); border-radius: 6px; }
+.call .name { color: var(--act); }
+.call button, .call a { display: block; width: 100%; text-align: start; }
+/* What comes out of a call hangs on it. */
+.box[data-kind="output"] { margin-top: -4px; border-top-style: dashed; border-top-left-radius: 0; border-top-right-radius: 0; }
+.head { display: grid; grid-template-columns: 1fr auto; align-items: baseline; }
+.name { font-weight: 600; }
+.word { grid-column: 1 / -1; color: var(--note); font-size: .75rem; }
+.greatest { font-size: .75rem; font-variant-numeric: tabular-nums; }
+.signal { display: block; height: 40px; margin-top: 2px; }
+.signal[data-lanes="several"] { height: 88px; }
+
+.same { margin-top: var(--s-apart); }
+.missing { padding: 20px; }
+.terms { margin: 0; padding: 0; list-style: none; font-size: .8rem; }
+.term { margin-top: .4em; }
+
+.foot {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-foot);
+  padding: var(--s-apart) 0 calc(var(--s-apart) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--edge);
+  background: var(--ground);
+}
+/* As high before the first stroke as with the picture of one, so that nothing moves when it comes. */
+.played { display: grid; align-content: end; min-height: calc(1rem + 42px); }
+.windows { display: grid; grid-template-columns: 2fr 3fr; gap: 10px; color: var(--note); font-size: .75rem; line-height: 1rem; }
+.strikes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--s-apart); }
+/* The stroke that waits for the sound looks as a press that waits for the browser does. */
+.strikes [data-waiting] > .wheel {
+  width: 1em;
+  height: 1em;
+  border: 2px solid;
+  border-radius: 50%;
+  color: var(--act);
+  font: var(--t-strong);
+  mask: conic-gradient(transparent 0 25%, black 0);
+  opacity: .6;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .strikes [data-waiting] > .wheel { animation: busy-spin .8s linear infinite; }
+}

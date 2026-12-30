@@ -3,10 +3,10 @@
 This is the list of places where writing this looper needed a guess, a look into a library's source, a piece written by hand that looks general, or a
 way around something. It was kept from the first hour, and is now in the order of cost: first what a person would have heard, then what had to be
 written, then what had to be looked up. A number is the name of an entry and not its place, because the libraries' own pull requests name them.
-The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, and 50 with those in the window. They stand together near the end.
+The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, 50 with those in the window, and 53 to 57 with the page of one string. They stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Thirty-six of the 52 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Thirty-six of the 57 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -29,6 +29,8 @@ Of what is still open, in this order:
 
 1. **The types of a worklet**: 9.
 2. **The script's types of a program's own effects, written by the build**: 40.
+3. **The values inside a call of a circuit, for who plays it again**: 54.
+4. **The records of a circuit as values of Rust**: 53.
 
 ## What a person would have heard, or lost
 
@@ -586,6 +588,48 @@ A few lines each, once it was known.
 - **Looked:** `shortcuts` in `web/src/prosopon/press.ts`. Space goes to the disc, because the mouse and not the keyboard gave "Higher" its focus. The browser draws its ring around "Higher" at the first letter all the same.
 - **Did:** nothing. Space presses the disc, and the ring stands around "Higher" until something else is pressed.
 - **Would serve:** no ring from the kit where a key that a button names would not go to the element with the focus.
+
+## The page of one string
+
+The circuit of a string is read here as text, as a diagram and as a module. `circuits` gives the text and the module. The names of the values and the calls, which a diagram needs, are read
+from `circuits::Definition`, which came with this page.
+
+### 53. A compiled circuit takes and gives bytes, and its type is known
+
+- **Wanted:** to write what goes into `Compiled` at a tick, and to know which of the numbers that come out is which.
+- **Looked:** `circuits::wasm::Record` has for each row its kind and the place where it begins. `Circuit<F>` knows the types of the inputs and the outputs, and gives them to nobody as values.
+- **Did:** `strings::record`, 81 lines: a trait `Flat` for numbers, arrays and tuples, and a function that writes one by a `Record`. Its order of the rows is the order that the circuit happens to have, and only the law of the samples holds the two together.
+- **Would serve:** `Compiled<F>`, and on its clocks `write(&F::In::Value, &mut [u8])` and `read(&[u8]) -> F::Out::Value`, made by the same trait that makes the layers.
+
+### 54. What stays inside a call cannot be seen
+
+- **Wanted:** the signal of each named value of `hammer` when a person opens it.
+- **Looked:** `Compiled::kept` says where each delay stands, at every depth. A named value inside a call is a local variable, and gone at the end of the tick.
+- **Did:** a value inside a call has its name and its words in the diagram, and no signal, unless it goes in or comes out.
+- **Would serve:** `Circuit::compile_with(names)`, which gives the same outputs and after them each named value at the path of its call, with the path in the `Record`. A page then plays the bare module on the audio thread and that one for the eye.
+  *Law:* the outputs that both have are the same bits.
+
+### 55. An equation can be read as a text only
+
+- **Wanted:** the equations set as mathematics, or at least cut at an operator when a line is too long for a phone.
+- **Looked:** `Display` of a circuit gives its text for a font of fixed width. It decides itself which layers are written into which line and where a parenthesis stands, and tells nobody.
+- **Did:** the text as it is, cut at its line ends. A long line is wrapped by the browser, at a space where there is one, and goes on further in. What `delay`, `sum` or `x[n]` mean is a list of words in the page, which says those that the text contains.
+- **Would serve:** `Definition::lines() -> Vec<Equation>`, a tree with names, numbers, operators and calls, of which `Display` is one fold. `typeset` could be another, and the words for the signs that a circuit uses a third.
+
+### 56. A diagram has no layout
+
+- **Wanted:** boxes and wires at places where few wires cross, at 390 pixels and at 1,280.
+- **Looked:** `scene` draws at places that it is given. `viewtree` and `components` stack. `crates/flooper/examples/wiring.rs` asks Graphviz, outside the page.
+- **Did:** the boxes stand one below another in the order of the circuit, and the wires run in tracks beside them: at the left those that are heard at once, at the right those through a delay. `string_page::wires` gives each wire the first track that is free. This is no layout, and a person who follows a long wire
+  has to follow it with a finger.
+- **Would serve:** in `scene`, `layered(boxes: &[Size], wires: &[(usize, usize)], width) -> (Vec<Place>, Vec<Path>)`, a pure function that breaks no line of its own and that both a page and a window can call.
+
+### 57. A canvas is drawn at each frame
+
+- **Wanted:** some fifty small pictures that change while a string sounds, for three seconds after a press, and then stand still.
+- **Looked:** `canvas.parts` calls its function at each frame, for each canvas, as long as the page is open.
+- **Did:** each picture is worked out at each frame, also when nothing sounds. That is 2.6 ms of a frame on the page's thread, the median in Chromium on the machine of `strings.md`.
+- **Would serve:** a canvas that says when it wants to be drawn again, as a program's `subscriptions` say it.
 
 ## What this adds to the list of lalia
 

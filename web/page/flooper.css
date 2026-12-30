@@ -92,6 +92,7 @@ body { margin: 0; }
    that is higher than its window moves under a finger too. */
 [data-plays="strings"] { --foot: calc(var(--s-with) + env(safe-area-inset-bottom)); height: calc(100dvh - 1px); min-height: 30rem; padding-bottom: var(--foot); }
 [data-plays="strings"] .corner { position: absolute; top: var(--s-with); left: var(--s-apart); min-height: 0; }
+.other { position: absolute; top: var(--s-with); right: var(--s-apart); }
 [data-plays="strings"] .face { order: -2; flex: 1 1 0; min-height: 7.5rem; width: 100%; container-type: size; place-items: center; }
 [data-plays="strings"] :is(.ring, .disc) { --u: calc(min(100cqw, 100cqh, 480px) / 400); }
 [data-plays="strings"] .ring { width: calc(400 * var(--u)); height: calc(400 * var(--u)); }

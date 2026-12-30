@@ -9,7 +9,7 @@
 
   inputs = {
     # One revision of Prosopon: the one that Cargo.toml names.
-    prosopon.url = "github:fulfilium/prosopon/b8e6f933cdb10bfb2c7bc5a4b546292ea298dc2a";
+    prosopon.url = "github:fulfilium/prosopon/305b7a38bd98cb6181e96184483d862e71982c65";
     nixpkgs.follows = "prosopon/nixpkgs";
     flake-utils.follows = "prosopon/flake-utils";
   };
@@ -29,8 +29,15 @@
           name = "flooper";
           src = ./web/page;
           inherit wasm;
-          assets = "${worklet}/web";
+          assets = pkgs.linkFarm "flooper-assets" {
+            "worklet.wasm" = "${worklet}/web/worklet.wasm";
+            string = string;
+          };
         };
+
+        # The page of one string, which stands at `/string/` beside the looper.
+        string-wasm = framework.wasmOf { crate = "string-page"; module = "string"; src = rust; };
+        string = framework.pageOf { name = "string"; src = ./web/string; wasm = string-wasm; };
 
         # The Linux program. The libraries of the sound card and of the desktop's fonts are linked when it is built; the window's libraries are opened when it
         # starts, so the wrapper puts them on its library path.
@@ -43,7 +50,7 @@
         };
       in
       {
-        packages = { default = page; inherit linux wasm worklet; };
+        packages = { default = page; inherit linux wasm worklet string-wasm; };
 
         # Serves the page on this machine alone: 127.0.0.1:8788, or the port that an argument names.
         apps.default = framework.appOf page;

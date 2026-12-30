@@ -15,9 +15,11 @@ mod key;
 mod math;
 mod page;
 mod places;
+pub mod record;
 mod scale;
 #[cfg(test)]
 mod tests;
+pub mod written;
 
 use clocked::{Circuit, Clock, Prev, Readout, Reset, Runner, Tick, Timed};
 

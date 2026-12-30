@@ -7,7 +7,8 @@
 //! down, and the rest when it leaves.
 
 use components::{
-    Chosen, Disclosure, Go, Shows, Tone, button, button_waiting, choice, heard_news, seen_only,
+    Chosen, Disclosure, Go, Shows, Telling, Tone, button, button_waiting, choice, heard_news, link,
+    seen_only, sentence,
 };
 use flooper::face::{Act, Face, Look, NO_ANSWER, PRIVATE, Sign, heard};
 use flooper::log::{Instrument, Last, Late, Loop, Phase, Rate, Source};
@@ -280,12 +281,19 @@ fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
     };
     let trouble = around.trouble.map(notice);
     let say = around.say.map(|words| view! { P "say" [words] });
-    let (plays, line, keys) = match around.strings {
+    let (plays, line, keys, other) = match around.strings {
         Some(strings) => {
             let line = view! { Div "line" [view! { Div {Role => "status"} [strings.line] }, strings.midi] };
-            ("strings", Some(line), Some(keys(strings.octave)))
+            let other =
+                view! { Div "other" [sentence(Telling::Note, link("One string", "string/"))] };
+            (
+                "strings",
+                Some(line),
+                Some(keys(strings.octave)),
+                Some(other),
+            )
         }
-        None => ("microphone", None, None),
+        None => ("microphone", None, None, None),
     };
     view! { Div "looper" {Role => "main", Data("look") => look, Data("plays") => plays} [
         view! { Div "corner" [around.corner] },
@@ -302,6 +310,7 @@ fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
         line,
         keys,
         view! { P "foot" [foot] },
+        other,
     ] }
 }
 

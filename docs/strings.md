@@ -231,9 +231,46 @@ It does not look ahead: that would take away the last cut, and cost the player a
 
 The example that writes the files, `cargo run --release -p flooper --example wav`, goes through it with the same factor. The factor is a guess until somebody has played: nobody has listened to it yet.
 
+## One string as equations
+
+`strings::written::lone()` is one string of a key with its first eight partials and its hammer, written in Prosopon's
+[language for circuits](https://github.com/fulfilium/prosopon/blob/main/docs/circuit-language.md). Compiled to WebAssembly it gives the samples of `Unison` with that one string times 128, which is its volume, bit for bit
+(`cargo test -p strings written`). The page at `/string/` plays it. **The looper does not:** its strings are the Rust that this note is about.
+
+What the page shows is what it plays. One value, the circuit, is read in five ways: its text; its diagram, which is `string_page::diagram::Diagram::of`; the module, from `Circuit::compile`;
+the sound, which `web/string/player.ts` makes with that module on the audio thread; and the signals, which the same script makes with the same module on the page.
+Each named value of the string itself is an output of the circuit, and one of them is heard; what stays inside a definition that it calls is not. With each stroke the audio thread sends the sample at which it began and what the circuit remembered just before, and the page plays the stroke again from there, as far as it has been heard.
+So the last output of what is drawn has the bits of what was heard. The scene `web/e2e/string.test.ts` takes the samples from the audio thread's own output, and compares them with that one by one.
+
+| Measured in Chromium on the machine above | |
+|---|---|
+| The module of the string | 3,409 bytes |
+| `Circuit::compile` in the page | 0.5 ms |
+| From a press to the message that the audio thread has the stroke, with a sound that slept until then | 25 ms, the median of seven |
+| 3 s of the string played again, with the least and the greatest of each signal for the pictures | 4 ms |
+| A tick with all named values as outputs, and with the heard one alone | 14.5 ns and 15.3 ns, so they cost nothing that shows |
+| A tick after a hundred seconds without a stroke | 550 ns: the numbers are subnormal by then |
+
+### What is missing before the looper's strings could be this circuit
+
+| | How much it is | What it takes |
+|---|---|---|
+| Groups | The 88 keys have 236 strings and 1,293 groups of eight partials. This circuit has one group. A string of the lowest key has 21 of them. | A value with two places, group and partial, and a sum over both. The language has one place in a value, and says of places inside places that nobody tried them. |
+| The size of one function | V8 refuses a function with more than 50,000 local variables. 220 keys of one group load, and 300 do not; six times as many groups as 220 are wanted. | A call that is compiled as a function or as a loop, and not written out at each place. |
+| A key at rest | Among 88 keys, one at rest takes 27 ns a tick, and alone it takes 14. The 88 take 2.4 µs of the 20.8 µs that a tick has. With all groups it would be about fifteen times that, if a group cost as much as this key. The Rust turns all 1,293 groups with the bridge and the body in 3.6 to 7.7 µs. | The same: one loop over the groups of all keys, as in `Bank::turn`. |
+| Silence | Below 10⁻¹⁸ the Rust writes zero, once in 512 samples. The circuit does not, and a tick then takes 550 ns and not 15. With 88 keys that is 48 µs, more than twice what a tick has. | An equation `if near(s) then 0 else s`, which the language can say today, and then this circuit has other bits than a `Unison` that is trimmed at other samples. Or a clock that ticks once in 512 samples. |
+| Bends and dampers | A finger moves the factors of its string each 32 samples, and between two of those they go along a line. That is a cosine, a sine and an exponential for each partial, 9,505 when all dampers fall. | A second clock in the circuit, which the language has, and a driver that plays two; `player.ts` plays one. The page takes the factors as inputs, so somebody has to work them out: today that is Rust. |
+| Several strings for a key | Up to three, which share a hammer and the bridge. | A sum over calls. It can be written out by hand today, three times. |
+| The bow | `Bow::step`, about 20 operations with one root. | Nothing: the language has what it needs. It is not written. |
+| The body | 169 modes, that is 22 groups more, and a second ear. | The same as the groups. |
+| Which key sounds | A key that has rung out takes no time in the Rust. | A clock for each key, or the choice of the language with a state that stands still. |
+
+The page has two lacks of its own. A definition that is opened shows signals only for what goes in and comes out, because what stays inside a call is no output of what is played. It takes a module that also gives the values inside its calls, or says where they stand, as `Compiled::kept`
+does for a delay. And the page shows the A below middle C alone, one key of 88: the others need no more than another list of numbers.
+
 ## What the person sees
 
-[`instrument.md`](instrument.md) says it, with a picture of each state.
+[`instrument.md`](instrument.md) says it, with a picture of each state. The page of one string has a hammer to press at the foot, softly, firmly or hard, and above it what this note calls the text, the diagram and the signals.
 
 *Behaviour:* one instrument and no settings. *Code:* one crate that knows nothing of a looper, a page or a keyboard.
 

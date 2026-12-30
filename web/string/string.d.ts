@@ -1,0 +1,47 @@
+// The module of `crates/string-page`, which the build puts beside the bundle.
+
+import type { Program } from "../prosopon/program"
+
+export default function init(input: { readonly module_or_path: URL | string }): Promise<unknown>
+
+/** The circuit that is played, and what was heard of its last stroke. */
+export class Played {
+  constructor(rate: number)
+  module(): Uint8Array<ArrayBuffer>
+  state(): Uint8Array
+  takes(): number
+  gives(): number
+  heard(): number
+  rest(): Uint8Array
+  /** What goes in at the sample of a stroke. */
+  stroke(velocity: number): Uint8Array
+  /** A stroke is heard from here on, and this went in at its sample. */
+  begin(act: Uint8Array): void
+  /** What came out at the next samples. */
+  hear(records: Uint8Array): void
+  /** For how many samples a stroke is drawn. */
+  drawn(): number
+  /** A list of `Greatest`, as JSON. */
+  greatest(): string
+  signal(props: string, wide: number, high: number, ink: number, zero: number): Uint32Array
+}
+
+/** The wires beside a line of the diagram, for a canvas. */
+export function wires(props: string, wide: number, high: number, ink: number): Uint32Array
+
+/** An ask that waits for a `T`, which `prosopon::Waits` writes as the ask alone. */
+type Waits<A, T> = A & { readonly waits?: (told: T) => void }
+
+/** What the program asks of this script: `app::Own`. */
+export type Own<A> =
+  | { readonly type: "Open"; readonly ask: Waits<A, "Ready" | "NoSound" | "NoCircuit"> }
+  | { readonly type: "Strike"; readonly ask: Waits<A, "Struck">; readonly velocity: number }
+
+/** The value of a signal that was furthest from zero, in words: `signal::Greatest`. */
+export type Greatest = { readonly signal: { readonly Input: number } | { readonly Output: number }; readonly words: string }
+
+/** How the program names its source of news. */
+export type From = Waits<"sound", readonly Greatest[]>
+
+/** The program, as the host's `run.Module` reads it. */
+export class StringPage extends Program {}

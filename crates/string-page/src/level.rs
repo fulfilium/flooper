@@ -1,0 +1,269 @@
+//! A definition as the page shows it: the circuit itself, or one that is called on the way to `hammer/power/exp`.
+
+use std::sync::{Arc, LazyLock};
+
+use strings::written::{WORDS, Words};
+
+use crate::STRING;
+use crate::diagram::{Diagram, Heard, Stands};
+use crate::signal::{Signal, inputs, outputs};
+
+/// Where the person is. The address holds it, so the way back of the browser is the way back here.
+#[derive(Clone)]
+pub struct Place {
+    /// The names of the calls that were opened, the last one innermost.
+    pub names: Vec<String>,
+    pub level: Level,
+}
+
+#[derive(Clone)]
+pub struct Level {
+    pub diagram: Arc<Diagram>,
+    /// What there is to see of each box.
+    seen: Vec<Seen>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Seen {
+    /// It is the same at every sample of every stroke.
+    Still,
+    Drawn(Signal),
+    /// It stays inside a definition that is called, and what is played does not give it out.
+    Inside,
+}
+
+/// One line of a diagram.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Line {
+    Box(usize),
+    /// A call. Its outputs that have a name of their own stand on the lines under it.
+    Call(usize),
+}
+
+static WHOLE: LazyLock<Level> = LazyLock::new(|| {
+    let diagram = Arc::new(Diagram::of(&STRING));
+    let mut seen = vec![Seen::Inside; diagram.boxes.len()];
+    let given = diagram.boxes.iter().zip(&mut seen);
+    for (shown, seen) in given {
+        if let Stands::Input(at) = shown.stands {
+            *seen = inputs()[at].map_or(Seen::Still, Seen::Drawn);
+        }
+    }
+    for (at, signal) in diagram.outputs.iter().zip(outputs()) {
+        seen[*at] = Seen::Drawn(signal);
+    }
+    Level { diagram, seen }
+});
+
+impl Place {
+    /// The place that an address names, `#hammer/power`, as far as there is one.
+    #[must_use]
+    pub fn read(hash: &str) -> Self {
+        let mut place = Self {
+            names: vec![],
+            level: WHOLE.clone(),
+        };
+        for name in hash.trim_start_matches('#').split('/') {
+            let calls = &place.level.diagram.calls;
+            let Some(at) = calls.iter().position(|call| call.diagram.name == name) else {
+                break;
+            };
+            place.level = place.level.open(at);
+            place.names.push(name.to_owned());
+        }
+        place
+    }
+
+    /// The address of the definition behind the call of `name` here.
+    #[must_use]
+    pub fn beyond(&self, name: &str) -> String {
+        let names: Vec<&str> = self
+            .names
+            .iter()
+            .map(String::as_str)
+            .chain([name])
+            .collect();
+        format!("#{}", names.join("/"))
+    }
+}
+
+impl Level {
+    /// What stands behind the call `at`. Its inputs and outputs are boxes here, so what is seen of those is seen there.
+    fn open(&self, at: usize) -> Level {
+        let call = &self.diagram.calls[at];
+        let diagram = call.diagram.clone();
+        let here = |at: Option<usize>| at.map_or(Seen::Inside, |at| self.seen[at]);
+        let mut seen = vec![Seen::Inside; diagram.boxes.len()];
+        for (shown, seen) in diagram.boxes.iter().zip(&mut seen) {
+            if let Stands::Input(input) = shown.stands {
+                *seen = here(call.inputs[input]);
+            }
+        }
+        for (at, outside) in diagram.outputs.iter().zip(&call.outputs) {
+            seen[*at] = here(*outside);
+        }
+        Level { diagram, seen }
+    }
+
+    /// The inputs that nothing changes, and the names of what hears them.
+    pub fn still(&self) -> impl Iterator<Item = (Line, Vec<&str>)> {
+        let still = self.diagram.boxes.iter().enumerate();
+        let still = still.filter(|(at, _)| self.seen[*at] == Seen::Still);
+        still.map(|(at, _)| {
+            let mut hears: Vec<&str> = vec![];
+            for to in &self.diagram.boxes {
+                if to.hears.iter().any(|wire| wire.from == at) {
+                    let name = match to.stands {
+                        Stands::Call(call) | Stands::Output(call) => {
+                            &self.diagram.calls[call].diagram.name
+                        }
+                        Stands::Input(_) | Stands::Here => &to.name,
+                    };
+                    if !hears.contains(&name.as_str()) {
+                        hears.push(name);
+                    }
+                }
+            }
+            (Line::Box(at), hears)
+        })
+    }
+
+    /// The lines of what changes, in the order in which a sample is worked out.
+    #[must_use]
+    pub fn lines(&self) -> Vec<Line> {
+        let mut lines = vec![];
+        for (at, shown) in self.diagram.boxes.iter().enumerate() {
+            match (self.seen[at], shown.stands) {
+                (Seen::Still, _) => {}
+                (Seen::Drawn(_) | Seen::Inside, Stands::Call(call)) => lines.push(Line::Call(call)),
+                (Seen::Drawn(_) | Seen::Inside, Stands::Output(call)) => {
+                    if !lines.contains(&Line::Call(call)) {
+                        lines.push(Line::Call(call));
+                    }
+                    lines.push(Line::Box(at));
+                }
+                (Seen::Drawn(_) | Seen::Inside, Stands::Input(_) | Stands::Here) => {
+                    lines.push(Line::Box(at));
+                }
+            }
+        }
+        lines
+    }
+
+    #[must_use]
+    pub fn seen(&self, line: Line) -> Seen {
+        match line {
+            Line::Box(at) => self.seen[at],
+            Line::Call(call) => {
+                let mut boxes = self.diagram.boxes.iter().zip(&self.seen);
+                let own = boxes.find(|(shown, _)| shown.stands == Stands::Call(call));
+                own.map_or(Seen::Inside, |(_, seen)| *seen)
+            }
+        }
+    }
+
+    #[must_use]
+    pub fn name(&self, line: Line) -> &str {
+        match line {
+            Line::Box(at) => &self.diagram.boxes[at].name,
+            Line::Call(call) => &self.diagram.calls[call].diagram.name,
+        }
+    }
+
+    /// Whether a stroke has a signal to draw here.
+    #[must_use]
+    pub fn draws(&self) -> bool {
+        self.seen.iter().any(|seen| matches!(seen, Seen::Drawn(_)))
+    }
+
+    /// What this definition is, in words.
+    #[must_use]
+    pub fn is(&self) -> &'static str {
+        words(&self.diagram.name).map_or("", |words| words.is)
+    }
+
+    /// What a line is, in words.
+    #[must_use]
+    pub fn word(&self, line: Line) -> &'static str {
+        let word = match line {
+            Line::Call(call) => words(&self.diagram.calls[call].diagram.name).map(|words| words.is),
+            Line::Box(at) => self.told(at),
+        };
+        word.unwrap_or_default()
+    }
+
+    /// The words of a name. One that goes into a call or comes out of it under the same name has the words it has there.
+    fn told(&self, at: usize) -> Option<&'static str> {
+        let name = &self.diagram.boxes[at].name;
+        named(&self.diagram.name, name).or_else(|| {
+            let mut calls = self.diagram.calls.iter();
+            calls.find_map(|call| {
+                let mut ends = call.inputs.iter().chain(&call.outputs);
+                let there = ends.any(|end| *end == Some(at));
+                there.then(|| named(&call.diagram.name, name)).flatten()
+            })
+        })
+    }
+
+    /// The wires between lines, as `(from, to, heard)`. Those from what never changes are left out.
+    #[must_use]
+    pub fn wires(&self, lines: &[Line]) -> Vec<(usize, usize, Heard)> {
+        let place = |line: Line| lines.iter().position(|other| *other == line);
+        let mut wires = vec![];
+        for (at, shown) in self.diagram.boxes.iter().enumerate() {
+            let to = match shown.stands {
+                Stands::Call(call) | Stands::Output(call) => Line::Call(call),
+                Stands::Input(_) | Stands::Here => Line::Box(at),
+            };
+            for wire in &shown.hears {
+                let from = match self.diagram.boxes[wire.from].stands {
+                    Stands::Call(call) => Line::Call(call),
+                    Stands::Output(_) | Stands::Input(_) | Stands::Here => Line::Box(wire.from),
+                };
+                if let (Some(from), Some(to)) = (place(from), place(to)) {
+                    wires.push((from, to, wire.heard));
+                }
+            }
+        }
+        wires.sort_unstable();
+        // Of two ways between the same lines, the one through no delay comes first.
+        wires.dedup_by_key(|(from, to, _)| (*from, *to));
+        wires
+    }
+}
+
+fn words(definition: &str) -> Option<&'static Words> {
+    WORDS.iter().find(|words| words.definition == definition)
+}
+
+fn named(definition: &str, name: &str) -> Option<&'static str> {
+    let mut names = words(definition)?.names.iter();
+    names.find(|(own, _)| *own == name).map(|(_, word)| *word)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_name_has_its_words() {
+        fn look(level: &Level) {
+            let Diagram {
+                name, boxes, calls, ..
+            } = &*level.diagram;
+            let words = words(name).expect("each definition has them");
+            for (at, shown) in boxes.iter().enumerate() {
+                let own = matches!(shown.stands, Stands::Call(_));
+                assert!(own || level.told(at).is_some(), "{name}: {}", shown.name);
+            }
+            for (told, _) in words.names {
+                let there = boxes.iter().any(|shown| shown.name == *told);
+                assert!(there, "{name} has no {told}");
+            }
+            for at in 0..calls.len() {
+                look(&level.open(at));
+            }
+        }
+        look(&WHOLE);
+    }
+}

@@ -14,4 +14,4 @@ jobs:
     uses: fulfilium/prosopon/.github/workflows/cache.yml@a55c608d09c359fd1cb9bb0e5c9d3a00ba381c61
     secrets: inherit
     with:
-      builds: ".#default .#linux .#wasm .#worklet"
+      builds: ".#default .#linux .#wasm .#string-wasm .#worklet"

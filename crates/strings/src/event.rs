@@ -8,6 +8,8 @@ impl Key {
     pub const COUNT: usize = 88;
     /// The number that MIDI gives the lowest key, A0.
     const LOWEST: u8 = 21;
+    /// The A below middle C.
+    pub const A3: Self = Self(57 - Self::LOWEST);
 
     /// The key of a MIDI note number, if this keyboard has it.
     #[must_use]

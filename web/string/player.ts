@@ -1,0 +1,70 @@
+// Plays the module of a circuit of numbers with one clock, a block at a time: on the audio thread for the ear, and on the
+// page once more for the eye. It knows one number of a record: the sample to hear.
+
+/** What `circuits::wasm::Compiled` says of the module. */
+export type Plan = {
+  /** What the circuit remembers before its first sample. */
+  readonly state: Uint8Array
+  /** How many bytes go in and come out at a sample. */
+  readonly takes: number
+  readonly gives: number
+  /** Where in what comes out the sample to hear stands. */
+  readonly heard: number
+  /** What goes in at a sample where nothing happens. */
+  readonly rest: Uint8Array
+}
+
+/** The samples of a block, as a browser asks for them. */
+export const BLOCK = 128
+
+const PAGE = 65536
+const aligned = (at: number): number => Math.ceil(at / 16) * 16
+
+export class Player {
+  /** What came out at each sample of the last block. */
+  readonly given: Uint8Array
+  readonly #state: Uint8Array
+  readonly #first: Uint8Array
+  readonly #samples: Float32Array
+  readonly #run: () => void
+
+  constructor(module: WebAssembly.Module, readonly plan: Plan) {
+    const exports = new WebAssembly.Instance(module, {}).exports as {
+      readonly memory: WebAssembly.Memory
+      readonly 0: (input: number, output: number, ticks: number) => void
+    }
+    const input = aligned(plan.state.length)
+    const output = aligned(input + BLOCK * plan.takes)
+    const { memory } = exports
+    memory.grow(Math.max(0, Math.ceil((output + BLOCK * plan.gives - memory.buffer.byteLength) / PAGE)))
+    const { buffer } = memory
+    this.#state = new Uint8Array(buffer, 0, plan.state.length)
+    this.#first = new Uint8Array(buffer, input, plan.takes)
+    this.given = new Uint8Array(buffer, output, BLOCK * plan.gives)
+    this.#samples = new Float32Array(buffer, output, (BLOCK * plan.gives) / 4)
+    this.#run = () => exports[0](input, output, BLOCK)
+    for (let n = 0; n < BLOCK; n++) new Uint8Array(buffer, input + n * plan.takes, plan.takes).set(plan.rest)
+    this.from(plan.state)
+  }
+
+  /** What the circuit remembers now. */
+  state(): Uint8Array {
+    return this.#state.slice()
+  }
+
+  from(state: Uint8Array): void {
+    this.#state.set(state)
+  }
+
+  /** The next block, with `act` at its first sample. */
+  block(act: Uint8Array = this.plan.rest): void {
+    this.#first.set(act)
+    this.#run()
+  }
+
+  /** Writes the samples of the last block to `out`. */
+  hear(out: Float32Array): void {
+    const { heard, gives } = this.plan
+    for (let n = 0; n < BLOCK; n++) out[n] = this.#samples[(n * gives + heard) / 4]!
+  }
+}
