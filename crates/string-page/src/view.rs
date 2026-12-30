@@ -1,5 +1,5 @@
-//! What a person sees: the string's equations, its diagram with the signals of the stroke that was heard last, and at the
-//! foot the three ways to strike it. A definition that is opened stands on the same page with the same foot.
+//! What a person sees: the equations of the strings and their hammer, its diagram with the signals of the stroke that was heard last, and at the
+//! foot the three ways to strike them. A definition that is opened stands on the same page with the same foot.
 
 use components::{
     Back, Go, Shows, Telling, button, button_waiting, halves, heard_only, link, page as whole,
@@ -12,7 +12,7 @@ use viewtree::{Node, Tag, When, view};
 use crate::app::{Asked, How, Lack, Model, Msg, Stage};
 use crate::diagram::{Heard, Stands};
 use crate::level::{Line, Place};
-use crate::signal::{Greatest, Signal, WINDOWS};
+use crate::signal::{Greatest, Shape, Signal, WINDOWS};
 use crate::wires::{Side, Wires, side};
 
 type Page = Node<Msg>;
@@ -20,13 +20,10 @@ type Page = Node<Msg>;
 pub fn page(model: &Model) -> Page {
     let Place { names, level } = &model.place;
     let (title, back) = match names.as_slice() {
-        [] => (
-            "One string",
-            Back::To("Looper".into(), Go::Link("../".into())),
-        ),
+        [] => ("One key", Back::To("Looper".into(), Go::Link("../".into()))),
         [only] => (
             only.as_str(),
-            Back::To("One string".into(), Go::Link("#".into())),
+            Back::To("One key".into(), Go::Link("#".into())),
         ),
         [before @ .., outer, last] => {
             let mut to: Vec<&str> = before.iter().map(String::as_str).collect();
@@ -36,8 +33,9 @@ pub fn page(model: &Model) -> Page {
         }
     };
     let about = if names.is_empty() {
-        "A felt hammer strikes a string, which sounds as several tones at once: its partials. The equations below are what \
-         sounds. The looper makes its own strings another way."
+        "This is the A below middle C. A felt hammer strikes its three strings. Each sounds as many tones at once, its \
+         partials. All three pull the bridge, and the bridge moves all three. The equations below are what sounds. The \
+         looper makes its own strings another way."
     } else {
         level.is()
     };
@@ -70,7 +68,7 @@ fn equations(text: &str) -> Page {
 
 /// The signs of the language that a name does not explain: how each looks in the text, an example, and what it means. The
 /// page says those that stand in the text.
-const NOTATION: [(&str, &str, &str); 6] = [
+const NOTATION: [(&str, &str, &str); 10] = [
     (
         "delay ",
         "delay 0 x",
@@ -79,9 +77,29 @@ const NOTATION: [(&str, &str, &str); 6] = [
     (
         "[n]",
         "x[n]",
-        "is the x of one partial. The line holds for each of them.",
+        "is one of the numbers of x: that of a partial, or that of a string. The line holds for each of them.",
     ),
-    ("sum n:", "sum n: x[n]", "adds the x of all partials."),
+    ("sum n:", "sum n: x[n]", "adds all numbers of x."),
+    (
+        "sum n in string:",
+        "sum n in string: x[n]",
+        "adds the x of the partials of each string.",
+    ),
+    (
+        "[string[n]]",
+        "x[string[n]]",
+        "is the x of the string that the partial belongs to.",
+    ),
+    (
+        "runs ",
+        "runs 40 (3)",
+        "says which partials belong to which string: the first 40 to the first, the next 40 to the second, and so on, for 3 strings.",
+    ),
+    (
+        ", _",
+        "x, _ = hammer(y)",
+        "names the first of the numbers that hammer gives. A _ stands for one that is not used here.",
+    ),
     (
         ": f64",
         "f64",
@@ -114,7 +132,7 @@ fn terms(note: &'static str, terms: Vec<(&str, String)>) -> Option<Page> {
     })
 }
 
-/// What strikes the string, or why nothing does.
+/// What strikes the strings, or why nothing does.
 fn foot(stage: &Stage) -> Page {
     let without = |words| view! { Div "foot" [sentence(Telling::Status, words)] };
     match stage {
@@ -130,7 +148,7 @@ fn foot(stage: &Stage) -> Page {
         Stage::Ready(_) => strikes(vec![windows(), picture("played", Signal::HEARD)], strike),
         Stage::Lacks(Lack::Sound) => without("This browser gives this page no sound.".into()),
         Stage::Lacks(Lack::Circuit) => without("This browser cannot play this circuit.".into()),
-        Stage::Broke => without(components::Sentence::from([
+        Stage::Broke(_) => without(components::Sentence::from([
             "The sound does not run. ".into(),
             link("Open this page again", ""),
             ".".into(),
@@ -140,14 +158,14 @@ fn foot(stage: &Stage) -> Page {
 
 /// What stands over the buttons until a stroke was heard.
 fn first() -> Vec<Page> {
-    vec![sentence(Telling::Read, "Strike the string:")]
+    vec![sentence(Telling::Read, "Strike the strings:")]
 }
 
 /// The three ways to strike, under what was heard last.
 fn strikes(played: Vec<Page>, shown: impl Fn(How) -> Page) -> Page {
     view! { Div "foot" [
         view! { Div "played" [played] },
-        view! { Div "strikes" {Role => "group", AriaLabel => "Strike the string"} [Vec::from(How::ALL.map(shown))] },
+        view! { Div "strikes" {Role => "group", AriaLabel => "Strike the strings"} [Vec::from(How::ALL.map(shown))] },
     ] }
 }
 
@@ -173,14 +191,14 @@ fn windows() -> Page {
 fn diagram(place: &Place, stage: &Stage) -> Page {
     let level = &place.level;
     let begins = || {
-        let words = "Strike the string, and its signals appear here.";
+        let words = "Strike the strings, and their signals appear here.";
         level.draws().then(|| sentence(Telling::Note, words))
     };
     let (last, begins): (&[Greatest], _) = match stage {
         Stage::Opening(_) => (&[], begins()),
         Stage::Ready(heard) if heard.is_empty() => (&[], begins()),
-        Stage::Ready(heard) => (heard, None),
-        Stage::Lacks(_) | Stage::Broke => (&[], None),
+        Stage::Ready(heard) | Stage::Broke(heard) => (heard, None),
+        Stage::Lacks(_) => (&[], None),
     };
     let lines = level.lines();
     let wires = level.wires(&lines);
@@ -222,12 +240,22 @@ fn diagram(place: &Place, stage: &Stage) -> Page {
             "Where a picture has a gap there is no value: the number that went to the logarithm was not above zero.",
         )
     });
+    let partials = (!last.is_empty() && level.partials()).then(|| {
+        sentence(
+            Telling::Note,
+            "A picture of many rows has one for each partial, string by string, with the lowest partial at the foot. Each \
+             fainter shade is half as strong as the one before. The picture does not tell above zero from below: in the \
+             10 ms, the lowest rows are faint for a moment whenever their partial passes zero. A row that stays faint is a \
+             partial that the stroke hardly moves.",
+        )
+    });
     view! { Div "diagram" [
         begins,
         gaps,
+        partials,
         sentence(
             Telling::Note,
-            "A line at the left brings a value at once, and one at the right brings it a sample later.",
+            "A wire at the left brings a value at once, and one at the right brings it a sample later.",
         ),
         view! { Div "lines" [drawn] },
         still,
@@ -299,6 +327,10 @@ fn parts<M>(
 /// Where the script draws the signal.
 fn picture<M>(key: &str, signal: Signal) -> Node<M> {
     let props = serde_json::to_string(&signal).unwrap_or_default();
-    let lanes = if signal.lanes() > 1 { "several" } else { "one" };
-    view! { Span "signal" {Data("lanes") => lanes} [foreign("signal", key, props)] }
+    let (kind, shape) = match signal.shape() {
+        Shape::Lines(1) => ("lines", "line"),
+        Shape::Lines(_) => ("lines", "lines"),
+        Shape::Partials => ("partials", "partials"),
+    };
+    view! { Span "signal" {Data("shape") => shape} [foreign(kind, key, props)] }
 }

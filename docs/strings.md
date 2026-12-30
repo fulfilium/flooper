@@ -231,51 +231,69 @@ It does not look ahead: that would take away the last cut, and cost the player a
 
 The example that writes the files, `cargo run --release -p flooper --example wav`, goes through it with the same factor. The factor is a guess until somebody has played: nobody has listened to it yet.
 
-## One string as equations
+## The strings and hammers as one circuit
 
-`strings::written::lone()` is one string of a key with its first eight partials and its hammer, written in Prosopon's
-[language for circuits](https://github.com/fulfilium/prosopon/blob/main/docs/circuit-language.md). Compiled to WebAssembly it gives the samples of `Unison` with that one string times 128, which is its volume, bit for bit
-(`cargo test -p strings written`). The page at `/string/` plays it. **The looper does not:** its strings are the Rust that this note is about.
+`strings::written::struck` is the strings and the hammers of some keys, or of all, written once in Prosopon's
+[language for circuits](https://github.com/fulfilium/prosopon/blob/main/docs/circuit-language.md). A piano is the sum of what its keys pull at the bridge, and each key feels that sum one sample later. One key is a sum of one term, so it needs no definition of its own.
+What differs between one key and 88 is who belongs to whom: the partials of a string, the strings of a key, the partials of a key. `Stringing` holds those three maps and makes them together from one list of keys. The page at `/string/` plays the A below middle C, with its three strings and all their partials. **The looper does not play this circuit:** its strings are the Rust that this note is about.
+
+*Law* (`cargo test -p strings written`): compiled to WebAssembly, the circuit gives the samples of the Rust times 128, bit for bit, for a key with one string in two directions, one with two strings, one with three, and for all 88 keys together. The test adds the pulls of the Rust's 88 keys in the order of the circuit's `sum`, eight at a time. The looper adds them key after key.
+In a draft that alone set the two at most 8.5·10⁻⁸ apart, before the factor of 128, where the greatest sample was 0.055.
+
+**Silence** is an equation, `trim`: at each sample, what lies between −10⁻¹⁸ and 10⁻¹⁸ is zero. The Rust looks for such numbers once in 512 samples, so near that limit the two part. The test strikes the highest key and waits until the circuit gives exactly zero, 1.7 s later; until then the test allows 10⁻¹² between it and the Rust, and there were 2.2·10⁻¹⁶.
+In a draft the A had the bits of the Rust for 24 s after a stroke, and was then at most 1.9·10⁻¹⁴ from it.
 
 What the page shows is what it plays. One value, the circuit, is read in five ways: its text; its diagram, which is `string_page::diagram::Diagram::of`; the module, from `Circuit::compile`, which is played for the ear;
 the sound, which `web/string/player.ts` makes with that module on the audio thread; and the signals, which the same script makes on the page with a second module, of `Circuit::opened`.
-The second module gives the same outputs, and after them each named value inside the calls, so a person who opens `hammer`, `power` or `ln` sees each box that a stroke changes. Inside `power` and `ln` there is no value where the first input is not above zero. The picture of 10 ms has a gap there. A mark of the picture of 3 s stands for many samples, and shows those that have a value. With each stroke the audio thread sends the sample at which it began and what the circuit remembered just before, and the page plays the stroke again from there, as far as it has been heard.
-So the last output of what is drawn has the bits of what was heard. The scene `web/e2e/string.test.ts` takes the samples from the audio thread's own output, and compares them with that one by one.
+The second module gives the same output, and after it each named value, also those inside the calls, so a person who opens `hammer`, `power` or `ln` sees each box that a stroke changes. Inside `power` and `ln` there is no value where the first input is not above zero. The picture of 10 ms has a gap there. A mark of the picture of 3 s stands for many samples, and shows those that have a value. With each stroke the audio thread sends the sample at which it began and what the circuit remembered just before, and the page plays the stroke again from there, as far as it has been heard.
+So what is drawn has the bits of what was heard. The scene `web/e2e/string.test.ts` takes the samples from the audio thread's own output, and compares them with that one by one. A hard stroke reaches 0.53 there, so the factor of 128 leaves room.
 
-| Measured in Chromium on the machine above | |
+A signal with a place for each partial is drawn as a picture with one row for each, string by string, the lowest partial at the foot. The A has 38 partials a string and 40 places, so the two upper rows of each string stay empty. Each fainter shade is half as strong as the one before. It draws how far a value is from zero, and not on which side. In the picture of 10 ms the lowest partials swing only a few times, so their rows are faint for a moment at each passage through zero.
+
+### What it takes
+
+| Sizes | |
 |---|---|
-| The module of the string, and the one for the pictures, with 48 outputs for 11 | 3,282 and 3,616 bytes |
-| `Circuit::compile` in the page | 0.5 ms |
-| From a press to the message that the audio thread has the stroke, with a sound that slept until then | 25 ms, the median of seven |
-| 3 s of the string played again for the pictures, spread over the frames of those 3 s | 88 ms of the page's thread, and 46 ms with the module of the string alone: medians of seven, on four cores of a cloud machine |
-| A tick of each of the two modules in node, as Prosopon #262 measured it | 12.6 ns and 92.7 ns |
-| A tick of the string with its own named values as outputs, and with the heard one alone | 14.5 ns and 15.3 ns, so they cost nothing that shows |
-| A tick after a hundred seconds without a stroke | 550 ns: the numbers are subnormal by then |
+| The module of one key, and the one for the pictures, with 52 outputs for 1 | 4,575 and 5,447 bytes |
+| The module of all 88 keys: 236 strings, 10,344 places for partials | 34,176 bytes |
+| What goes into 88 keys at each sample | 129,312 bytes, of which a stroke changes 704 |
 
-The sizes are those of the compiler of Prosopon e856a624. The other times in Chromium are older than that compiler.
+A tick of the 88 keys and of the looper's strings, in µs a sample: the median of blocks of 128 samples, and the slowest block. At 48 kHz there are 20.8 µs. In node 22, on four cores of a cloud machine; `crates/strings/examples/circuit/main.rs` says how to run it.
 
-### What is missing before the looper's strings could be this circuit
+| | One key, circuit | 88 keys, circuit | The looper's strings with body, WebAssembly | The same, native |
+|---|---|---|---|---|
+| At rest | 0.08 / 1.9 | 8.8 / 52 | 0.01 / 2.8 | 0.00 / 0.3 |
+| Ten keys held | | 9.7 / 15 | 1.5 / 15 | 1.0 / 2.4 |
+| All struck once | 0.08 / 0.6 | 9.9 / 21 | 5.2 / 8.9 | 4.2 / 5.7 |
+| All struck ten times a second | 0.08 / 1.9 | 13.9 / 23 | 5.5 / 9.3 | 4.3 / 6.0 |
+| 100 s after a stroke | 0.08 / 0.8 | 9.7 / 11 | | |
 
-Neither the size of the circuit nor its time, as long as no number of it is subnormal, is among them. `Sheet::call_each` calls a definition at each of many places, each with its own state, and compiles it as one loop. A map, `Spans`, says which key each partial belongs to,
-so each of 88 hammers hears the sum of the partials of its own key, also where keys have different numbers of them ([`docs/circuit-language.md`, §4](https://github.com/fulfilium/prosopon/blob/main/docs/circuit-language.md)).
-In Prosopon's measurement ([§7](https://github.com/fulfilium/prosopon/blob/main/docs/circuit-language.md)), with the numbers of the looper, 88 hammers on 236 strings and 10,344 partials are a module of 35,581 bytes whose largest function has 796 local variables, where V8 allows 50,000.
-It takes 1.6 times the time of the Rust while all keys are at rest, where no key of that Rust sleeps, and 0.45 times while all are struck again and again: 8.9 µs and 12.6 µs of the 20.8 µs that a tick has. That is without body and dampers.
+So the circuit takes 1.9 to 2.5 times as long as the looper's strings in WebAssembly when all are struck, although it has no body. At rest it takes nearly the same as when it rings, and the looper takes nothing. **Its slowest blocks are over the time that there is.** The one of 52 µs is in the first seconds, while V8 still compiles. Another run had one of 45 µs where all keys are struck ten times a second.
+Before silence was in, a tick of the A took 6 µs once its numbers were subnormal.
 
-| | How much it is | What it takes |
+The 88 keys are measured on one clock: the record of 129,312 bytes is there for each sample of a block, 16 MB, filled once and read again for each block. The first step below that touches the engine takes that away.
+
+While a stroke of 3 s is drawn, the page's thread works for 0.3 s to 0.7 s of them, on a phone's window and on a wide one, wherever the page is scrolled. The page keeps its 60 frames a second and its sound never waits. The page with one string of eight partials took 0.96 s. Two things brought that down. A picture far from the screen is not drawn, though all of them are heard, so that they are whole when one scrolls to them. And the picture of the partials is an image, painted again only when it has a new mark.
+
+### What remains before the looper plays it
+
+The looper plays the Rust until the last step, so no step before it deletes Rust that sounds.
+
+| | Step | What it takes, and what goes |
 |---|---|---|
-| The strings and their hammers as one circuit | 1,293 groups of eight partials. This page's string has eight places in each of `cos`, `sin`, `touch` and `bridge`, and `call_each` takes a definition of one place each. | The partials as one long signal, a mode called at each place, and one call of the hammer for all keys with a `Spans` map between them. The language has all of it. It is not written. |
-| Silence | Below 10⁻¹⁸ the Rust writes zero, once in 512 samples. The circuit does not, and a tick then takes 550 ns and not 15. At 550 ns a key, 88 keys are 48 µs, more than twice what a tick has. | An equation `if near(s) then 0 else s`, which the language can say today, and then this circuit has other bits than a `Unison` that is trimmed at other samples. Or a clock that ticks once in 512 samples. |
-| Bends and dampers | A finger moves the factors of its string each 32 samples, and between two of those they go along a line. That is a cosine, a sine and an exponential for each partial, 9,505 when all dampers fall. | A second clock in the circuit, which the language has, and a driver that plays two; `player.ts` plays one. The page takes the factors as inputs, so somebody has to work them out: today that is Rust. |
-| Several strings for a key | Up to three, which share a hammer and the bridge. | The partials of all of them are one run of the map, so its sum is what the hammer hears. It is not written. |
-| The bow | `Bow::step`, about 20 operations with one root. | Nothing: the language has what it needs. It is not written. |
-| The body | 169 modes, which the bridge drives, and a second ear. | A mode called at 169 places and a weighted sum for each ear. The language has both. It is not written. |
-| Which key sounds | A key that has rung out takes no time in the Rust. | A compiled circuit skips a side of an `if` that none of eight places needs, so a hammer at rest costs little. Its partials still turn. A clock for each key, or the choice of the language with a state that stands still. |
+| 1 | A whole key, and all of them, with silence | Done: this section. |
+| 2 | A host for a compiled circuit in both of the looper's audio threads, the browser's and the Linux program's, tried with the 88 keys | The numbers of the strings get a clock of their own, which ticks when they change, as `Tuning` in [§4](https://github.com/fulfilium/prosopon/blob/main/docs/circuit-language.md) of the language's document. They are then read once, and not 16 MB a block. The step measures the slowest block and not only the mean, in both threads and with all keys struck. The Linux program has no engine for WebAssembly today. If none is fast enough, the second thing to try is to write the circuit out as Rust or machine code when the program is built: it is data, so that needs no second definition. |
+| 3 | Bends, the place of the finger, and dampers | They move the numbers on the clock of step 2. Between two of its ticks, 32 samples apart in the Rust, the numbers go along a line. A cosine, a sine and an exponential for each partial, 9,505 when all dampers fall, stay in Rust. |
+| 4 | The bow | `Bow::step`, about 20 operations with one root. The language has what it needs. |
+| 5 | The body and the second ear | A mode called at 169 places, and a weighted sum for each ear. The language has both. |
+| 6 | Which key sounds | At rest the 88 keys take 9 µs and the Rust nothing. A key of the Rust sleeps below 3·10⁻⁷ if it is damped or all others are quiet too, which is another rule than `trim`. A clock for each key would say it, or a state that stands still. |
+| 7 | The looper plays the module | The steps of `Strings`, `Unison`, `Bank`, `Head`, `Flight`, `Bow` and `Body` go, and with them the comparison. The laws about pitch, decay and level in `tests.rs` then judge the module. What works out the numbers of a key, a bend and a damper stays in Rust. |
 
-The page has one lack of its own. It shows the A below middle C alone, one key of 88: the others need no more than another list of numbers.
+The page shows the A below middle C alone. The others need no more than another key in its list.
 
 ## What the person sees
 
-[`instrument.md`](instrument.md) says it, with a picture of each state. The page of one string has a hammer to press at the foot, softly, firmly or hard, and above it what this note calls the text, the diagram and the signals.
+[`instrument.md`](instrument.md) says it, with a picture of each state. The page of one key has a hammer to press at the foot, softly, firmly or hard, and above it what this note calls the text, the diagram and the signals.
 
 *Behaviour:* one instrument and no settings. *Code:* one crate that knows nothing of a looper, a page or a keyboard.
 

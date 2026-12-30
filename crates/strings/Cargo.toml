@@ -21,5 +21,11 @@ wasmi = { version = "1.1", default-features = false, features = ["simd"] }
 name = "browser"
 crate-type = ["cdylib"]
 
+# The looper's strings, for `examples/circuit/ticks.mjs`.
+[[example]]
+name = "looper"
+path = "examples/circuit/looper.rs"
+crate-type = ["cdylib"]
+
 [lints]
 workspace = true

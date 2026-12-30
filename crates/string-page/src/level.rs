@@ -7,8 +7,8 @@ use circuits::Inside;
 use strings::written::{WORDS, Words};
 
 use crate::diagram::{Diagram, Heard, Stands};
-use crate::signal::{Signal, only_above};
-use crate::{OPENED, STRING};
+use crate::signal::{Shape, Signal, only_above};
+use crate::{CIRCUIT, OPENED};
 
 /// Where the person is. The address holds it, so the way back of the browser is the way back here.
 #[derive(Clone)]
@@ -21,7 +21,7 @@ pub struct Place {
 #[derive(Clone)]
 pub struct Level {
     pub diagram: Arc<Diagram>,
-    /// Which value of the opened string each of its layers is.
+    /// Which value of the opened circuit each of its layers is.
     inside: &'static Inside,
 }
 
@@ -41,7 +41,7 @@ pub enum Line {
 }
 
 static WHOLE: LazyLock<Level> = LazyLock::new(|| Level {
-    diagram: Arc::new(Diagram::of(&STRING)),
+    diagram: Arc::new(Diagram::of(&CIRCUIT)),
     inside: &OPENED.1,
 });
 
@@ -174,6 +174,14 @@ impl Level {
         let above = only_above();
         let mut layers = self.inside.values().values();
         layers.any(|layer| above.contains_key(layer))
+    }
+
+    /// Whether a picture here has a row for each partial.
+    #[must_use]
+    pub fn partials(&self) -> bool {
+        let lines = self.lines().into_iter();
+        let mut signals = lines.filter_map(|line| self.signal(line));
+        signals.any(|signal| matches!(signal.shape(), Shape::Partials))
     }
 
     /// What this definition is, in words.

@@ -1,4 +1,4 @@
-//! The page of one string. The circuit that it plays is [`STRING`], and the equations, the diagram, the signals and the
+//! The page of one key. The circuit that it plays is [`CIRCUIT`], and the equations, the diagram, the signals and the
 //! module for the audio thread are readings of that value.
 
 use std::sync::LazyLock;
@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 use circuits::Inside;
 use circuits::numbers::Circuit;
 use strings::Key;
-use strings::written::{Lone, lone};
+use strings::written::{Stringing, Struck};
 
 pub mod app;
 pub mod diagram;
@@ -17,13 +17,20 @@ pub mod signal;
 mod view;
 pub mod wires;
 
-pub static STRING: LazyLock<Circuit<Lone>> = LazyLock::new(lone);
+/// The key that sounds is the A below middle C. This is how many places its strings have together: 40 each.
+pub const PLACES: usize = 120;
+pub const STRINGS: usize = 3;
 
-/// The same string, which gives out each value inside its calls too. It is played once more for what is drawn.
-pub static OPENED: LazyLock<(Circuit<Lone>, Inside)> = LazyLock::new(|| STRING.opened());
+pub static KEY: LazyLock<Stringing<PLACES, STRINGS, 1>> =
+    LazyLock::new(|| Stringing::new([Key::A3]).expect("the sizes of this key"));
+/// What it is as a circuit.
+pub type OneKey = Struck<PLACES, STRINGS, 1>;
 
-/// The string that sounds: the A below middle C.
-pub const KEY: Key = Key::A3;
+pub static CIRCUIT: LazyLock<Circuit<OneKey>> = LazyLock::new(|| KEY.struck());
+
+/// The same circuit, which gives out each named value of its equations and inside its calls too. It is played once more for
+/// what is drawn.
+pub static OPENED: LazyLock<(Circuit<OneKey>, Inside)> = LazyLock::new(|| CIRCUIT.opened());
 
 #[cfg(target_arch = "wasm32")]
 viewtree::export_element!(StringPage = app::Page);

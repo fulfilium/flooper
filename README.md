@@ -25,8 +25,8 @@ Under the disc you choose what you play: "Microphone" or "Strings". The strings 
 page, or play the letters A to L. "Use a MIDI keyboard" asks the browser for the keyboards that are plugged in. A finger that slides to a side bends its note, and one that
 slides up bows it. An MPE keyboard does the same with its own fingers. What you play goes into the loop as you hear it.
 
-"One string", beside the strings, leads to another page. There you strike one string with a hammer, hear it, and read the equations that
-make that sound, with a diagram of them and the signals of the stroke you just heard. It is one string of its own and not the instrument that the looper plays.
+"One key", beside the strings, leads to another page. There you strike the three strings of one key with a hammer, hear it, and read the equations that
+make that sound, with a diagram of them and the signals of the stroke you just heard. It is one key of its own and not the instrument that the looper plays.
 
 If your layers come round late, open "Do layers sound late?". While a layer plays, "Earlier" and "Later" move it until it is in time. When the
 loop is stopped, the page can also play five clicks and hear when they come back in through the microphone. Either way every later layer is
@@ -106,10 +106,10 @@ No metronome, no effects, no several tracks, no tempo, no sharing, no export and
 | `crates/flooper` | The log of what the player decided, the audio thread's circuits, the ring, and what the looper says and offers in each state. No driver is in it. |
 | `crates/flooper-page` | The page's program: what stands, what it does with the browser, and the looper's picture as HTML. |
 | `crates/flooper-worklet` | The looper as the module of the browser's audio thread. |
-| `crates/strings` | Struck strings, computed: events in, two channels of samples out. The looper's audio thread plays them and records them. `written.rs` is one string of them as a circuit that can be read, for the page of one string. |
+| `crates/strings` | Struck strings, computed: events in, two channels of samples out. The looper's audio thread plays them and records them. `written.rs` is the strings and hammers of one key or of all as a circuit that can be read. The page of one key plays it. |
 | `crates/mpe` | What the hands on a MIDI keyboard do, with MPE: bytes in, events out. |
 | `web/page` | The page's script: the microphone, the audio clock and the worklet, the hands on its keys and on MIDI keyboards, and what the device keeps. |
-| `crates/string-page` | The page of one string: the reading of a circuit as a diagram, what a person sees of it, and the pictures of its signals. |
+| `crates/string-page` | The page of one key: the reading of a circuit as a diagram, what a person sees of it, and the pictures of its signals. |
 | `web/string` | That page's script: the player of a circuit's module, on the audio thread and on the page. |
 | `web/e2e` | The scenes that a browser plays; `scripts/scene.sh` runs them. |
 | `crates/flooper-linux` | The Linux program: the window, which shows the page's picture, the sound card and the MIDI keyboards. |

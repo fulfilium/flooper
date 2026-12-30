@@ -1,6 +1,6 @@
 [package]
 name = "string-page"
-description = "The page of one string: what a person strikes, hears and reads, from the one circuit that plays"
+description = "The page of one key: what a person strikes, hears and reads, from the one circuit that plays"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

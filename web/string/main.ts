@@ -1,4 +1,4 @@
-// The page of one string: the framework's host over the program of `crates/string-page`, and the sound as what performs its
+// The page of one key: the framework's host over the program of `crates/string-page`, and the sound as what performs its
 // own effects.
 
 import canvas from "../prosopon/canvas"
@@ -7,6 +7,7 @@ import plain from "../prosopon/plain"
 import sources from "../prosopon/sources"
 import type { Sub } from "../wire/generated/prosopon"
 import type { Handle } from "../wire/generated/viewtree"
+import pixels from "./pixels"
 import sound from "./sound"
 import init, { type From, type Own, StringPage, wires } from "./string.js"
 
@@ -40,18 +41,45 @@ const own: effects.Own<Own<Handle>> = {
 
 const NOTHING = new Uint32Array()
 
+const pictures = canvas.parts({
+  lines: {
+    reading: ({ props, wide, high, ink }) => playing?.played.lines(props, wide, high, ink("--signal"), ink("--zero")) ?? NOTHING,
+  },
+  wires: ({ props, wide, high, ink }) => wires(props, wide, high, ink("--wire")),
+})
+const partials = pixels.parts(() => playing?.played ?? null)
+const partsOf = (kind: string): typeof pictures => (kind === "partials" ? partials : pictures)
+
+// No picture is drawn that has no height. So one that is far from the screen has none: a phone's thread cannot draw all of
+// them.
+const near = new IntersectionObserver(
+  seen => {
+    for (const { target, isIntersecting } of seen) (target as HTMLElement).style.height = isIntersecting ? "100%" : "0"
+  },
+  // A picture without height stands where its upper edge was, which can be above the screen while its foot is on it. Below, the
+  // foot of the page covers it.
+  { rootMargin: "100% 0px 0px" },
+)
+const parts: typeof pictures = {
+  draw: (kind, ...placed) => {
+    const picture = partsOf(kind).draw(kind, ...placed)
+    near.observe(picture as Element)
+    return picture
+  },
+  refresh: (picture, kind, ...placed) => partsOf(kind).refresh(picture, kind, ...placed),
+  gone: (picture, kind, ...placed) => {
+    near.unobserve(picture as Element)
+    partsOf(kind).gone(picture, kind, ...placed)
+  },
+}
+
 plain.mount<never, Sub<never, never, From>, never, Own<Handle>>({
   page: "string",
   make: flags => new StringPage(flags),
   flags: () => JSON.stringify(location.hash),
   address: sources.address,
   own,
-  parts: canvas.parts({
-    signal: {
-      reading: ({ props, wide, high, ink }) => playing?.played.signal(props, wide, high, ink("--signal"), ink("--zero")) ?? NOTHING,
-    },
-    wires: ({ props, wide, high, ink }) => wires(props, wide, high, ink("--wire")),
-  }),
+  parts,
   listen: (ask: Handle, source, send) => {
     if (source.type !== "Stream") return () => {}
     const say = sources.says(source.from, ask, send)

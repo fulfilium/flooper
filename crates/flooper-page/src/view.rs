@@ -284,8 +284,7 @@ fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
     let (plays, line, keys, other) = match around.strings {
         Some(strings) => {
             let line = view! { Div "line" [view! { Div {Role => "status"} [strings.line] }, strings.midi] };
-            let other =
-                view! { Div "other" [sentence(Telling::Note, link("One string", "string/"))] };
+            let other = view! { Div "other" [sentence(Telling::Note, link("One key", "string/"))] };
             (
                 "strings",
                 Some(line),

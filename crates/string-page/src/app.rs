@@ -23,8 +23,8 @@ pub enum Stage {
     /// It sounds at a press. What was heard of the last stroke so far is here; before the first there is nothing.
     Ready(Vec<Greatest>),
     Lacks(Lack),
-    /// The audio thread ended by itself.
-    Broke,
+    /// The audio thread ended by itself. What was heard of the last stroke stays.
+    Broke(Vec<Greatest>),
 }
 
 /// What was asked of a sound that was not ready.
@@ -176,7 +176,7 @@ impl Program for Page {
                 match before {
                     Stage::Opening(Asked::Stroke(how)) => vec![strike(how)],
                     Stage::Opening(Asked::Nothing) => vec![],
-                    Stage::Ready(_) | Stage::Lacks(_) | Stage::Broke => {
+                    Stage::Ready(_) | Stage::Lacks(_) | Stage::Broke(_) => {
                         model.stage = before;
                         vec![]
                     }
@@ -188,7 +188,7 @@ impl Program for Page {
                     vec![]
                 }
                 Stage::Ready(_) => vec![strike(how)],
-                Stage::Lacks(_) | Stage::Broke => vec![],
+                Stage::Lacks(_) | Stage::Broke(_) => vec![],
             },
             Msg::Heard(greatest) => {
                 if let Stage::Ready(heard) = &mut model.stage {
@@ -201,7 +201,11 @@ impl Program for Page {
                 vec![]
             }
             Msg::Broke => {
-                model.stage = Stage::Broke;
+                let heard = match &mut model.stage {
+                    Stage::Ready(heard) | Stage::Broke(heard) => std::mem::take(heard),
+                    Stage::Opening(_) | Stage::Lacks(_) => vec![],
+                };
+                model.stage = Stage::Broke(heard);
                 vec![]
             }
             Msg::Moved(hash) => {
@@ -218,7 +222,7 @@ impl Program for Page {
     fn subscriptions(model: &Model) -> Subs<Slot, Self::Sub> {
         let sound = match model.stage {
             Stage::Ready(_) => Some(prosopon::says(Stream::Sound, (), "sound")),
-            Stage::Opening(_) | Stage::Lacks(_) | Stage::Broke => None,
+            Stage::Opening(_) | Stage::Lacks(_) | Stage::Broke(_) => None,
         };
         sound.into_iter().collect()
     }

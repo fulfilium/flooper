@@ -7,10 +7,9 @@ use clocked::{Clock, Tick};
 use crate::bank::{Bank, Course, Factors, LOOK, PIECE, Pose};
 use crate::contact::{Bow, Flight, Head};
 use crate::event::{Bend, Finger, Key, Place, Share, Speed};
-use crate::math::{LANES, exp};
+use crate::math::exp;
 use crate::places::Places;
-use crate::scale::{Strung, strung};
-use crate::written::Numbers;
+use crate::scale::strung;
 
 /// Which fingers hold the key, and which of them the strings hear.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -91,9 +90,9 @@ const FALLS: (f32, f32) = (0.01, 0.1);
 
 #[derive(Clone)]
 pub struct Unison {
-    courses: Vec<Course>,
+    pub courses: Vec<Course>,
     groups: Range<usize>,
-    head: Head,
+    pub head: Head,
     /// Where the hammer strikes when no finger lies elsewhere, as a part of the length.
     struck: f32,
     /// How much of a damper lies on the strings when nothing holds it: one, or none where there is no damper.
@@ -113,7 +112,7 @@ pub struct Unison {
     fast: f32,
     falls: f32,
     /// How much speed an impulse of one gives the strings at the finger.
-    give: f64,
+    pub give: f64,
     look: u32,
     level: Level,
 }
@@ -122,27 +121,6 @@ impl Unison {
     pub fn new<C: Clock>(key: Key, bank: &mut Bank<C>, rate: f64) -> Self {
         let strung = strung(key);
         let courses = bank.add(&strung, rate);
-        Self::of(&strung, courses, bank, rate)
-    }
-
-    /// One string of `key` with its first eight partials alone, held down so that no damper lies on it, and its numbers.
-    pub fn alone<C: Clock>(key: Key, bank: &mut Bank<C>, rate: f64) -> (Self, Numbers) {
-        let mut strung = strung(key);
-        strung.wires.truncate(1);
-        let mut course = bank.add(&strung, rate).remove(0);
-        course.groups.end = course.groups.start + 1;
-        course.partials = course.partials.min(LANES);
-        let (group, bridge) = (course.groups.start, course.bridge);
-        let mut made = Self::of(&strung, vec![course], bank, rate);
-        made.down(Finger::ALL[0], Hand::REST, Whole::REST);
-        made.wake(0, bank);
-        let (cos, sin, touch) = bank.group(group);
-        let Head { mass, root, half } = made.head;
-        let felt = (mass, root, half, made.give, 1.0 / rate);
-        (made, (cos, sin, touch, bridge, felt))
-    }
-
-    fn of<C: Clock>(strung: &Strung, courses: Vec<Course>, bank: &mut Bank<C>, rate: f64) -> Self {
         let groups = courses[0].groups.start..courses[courses.len() - 1].groups.end;
         let struck = strung.struck as f32;
         let damper = if strung.damper > 0.0 { 1.0 } else { 0.0 };
@@ -156,7 +134,7 @@ impl Unison {
         let mut made = Self {
             courses,
             groups,
-            head: Head::new(strung),
+            head: Head::new(&strung),
             struck,
             damper,
             held: Held::Free,

@@ -1,5 +1,5 @@
-// The page of one string, on a phone: strike it, hear it, read its equations, open a definition, strike again; then each
-// other state that a person can meet, pictured. What is drawn is what was played: the last output of the circuit that the
+// The page of one key, on a phone: strike it, hear it, read its equations, open a definition, strike again; then each
+// other state that a person can meet, pictured. What is drawn is what was played: the first output of the circuit that the
 // page runs once more has the bits of the samples that the audio thread gave, which are tapped where they go to the
 // loudspeaker.
 
@@ -100,7 +100,7 @@ const equation = (): Promise<string> => page.evaluate(`document.querySelector(".
 scene("strike, hear, read, open a definition, strike again", async () => {
   await ready()
   await picture("before")
-  assert.ok((await equation()).startsWith("string("))
+  assert.ok((await equation()).startsWith("strings("))
 
   await strike("Firmly")
   await struck(1)
@@ -171,9 +171,11 @@ scene("strokes before the sound is ready: the last one sounds, once", async () =
   await struck(1)
   await drawn()
   assert.equal(await page.evaluate("strokes.length"), 1)
-  const { differ, loud } = await judge(0)
-  assert.equal(differ, 0)
-  assert.ok(loud > 0.2, "it is the hard one")
+  const hard = await judge(0)
+  console.log(`a hard stroke: ${JSON.stringify(hard)}`)
+  assert.equal(hard.differ, 0)
+  assert.ok(hard.loud > 0.2, "it is the hard one")
+  assert.ok(hard.greatest < 1, "the browser cuts nothing off")
 })
 
 scene("the phone takes the sound away", async () => {
@@ -209,7 +211,7 @@ for (const [name, lacks, words] of [
     await page.navigate(string)
     await says(words)
     await picture(name)
-    assert.ok((await equation()).startsWith("string("), "it can be read all the same")
+    assert.ok((await equation()).startsWith("strings("), "it can be read all the same")
     await page.evaluate(`sessionStorage.removeItem("lacks")`)
   })
 }
