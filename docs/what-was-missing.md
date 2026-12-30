@@ -3,10 +3,10 @@
 This is the list of places where writing this looper needed a guess, a look into a library's source, a piece written by hand that looks general, or a
 way around something. It was kept from the first hour, and is now in the order of cost: first what a person would have heard, then what had to be
 written, then what had to be looked up. A number is the name of an entry and not its place, because the libraries' own pull requests name them.
-The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, 50 with those in the window, 53 to 58 with the page of one string, 59 with the design of a whole key as a circuit, 60 with a trial of the first press on that page, and 61 with the measurement of all keys on the audio threads. They stand together near the end.
+The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, 50 with those in the window, 53 to 58 with the page of one string, 59 with the design of a whole key as a circuit, 60 with a trial of the first press on that page, 61 with the measurement of all keys on the audio threads, and 62 with a trial of keys that sleep. They stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Thirty-eight of the 61 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Thirty-eight of the 62 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -667,6 +667,17 @@ from `circuits::Definition`, which came with this page.
   that number again for every four places. The same loops in C, which look it up once for each run, gave the same bits and took 6.2 µs a sample in place of 8.9; 1.6 µs of the 2.7 came from this alone.
 - **Did:** nothing here; the looper does not play the circuit. As a trial I moved the look-ups to the beginning of each run by hand in the module's text. It gave the same bits in all four states of [`strings.md`](strings.md#what-it-takes), was 108 bytes shorter, and took 6.9 µs in place of 7.4 in V8 and 8.5 in place of 9.4 in wasmtime.
 - **Would serve:** a loop over places that reads a row through `along` stops at the end of each run, as the loop of a sum over runs does already, and reads the owner's value once there. *Law:* the module gives the bits of `run`, which is the law that the compiler has.
+
+### 62. A loop reads a run that nobody hears
+
+- **Wanted:** a key that does not sound to take no time, so that the circuit of all 88 keys has room at rest and while a few keys sound. The equations say it with `if sounds then … else 0`, as section 4 of `docs/circuit-language.md` advises.
+- **Looked:** the module that `Circuit::compile` makes at `e856a624`, and `wasm/order.rs` and `wasm/block.rs`. The compiler tests a side of a choice for every eight places, after the loop has loaded all rows that it hears. A truth of a key that is read `along` its partials becomes a row of 10,344 truths. A delay writes its row at every tick, also when the value is the one that it holds.
+  So the `if` saves arithmetic, and the row passes in each sample go from 10 to 19: 13 to 17 µs a sample in place of 9, in all four states of [`strings.md`](strings.md#which-key-sounds-tried-and-not-built).
+- **Did:** nothing here; the looper plays its Rust. As a trial I compiled the circuit with the truth of each key and without the `if`s, and changed that module's text by hand to do what they say. Each of the two loops over the partials asks the truth of the key once, at the beginning of a run, and goes to the run's end when it is false. When it was true a tick before, the two delays of that run are set to zero first. It gave the samples of the circuit with the `if`s, but for the sign of a zero, which I did not compare, and took 1.7 µs at rest and 3.2 with ten keys held and the others damped.
+- **Would serve:** section 4 of that document says when a place can be left out: when what wakes it is 0 and each delay gets its first value again. This asks it for a run at a time. A loop over places in runs goes past a run when everything that it works out there is `if t then … else c`, with `t` a truth of the run's owner read through `along`, and `c` a constant. It asks `t` before it reads any row. A sum over the run is then the sum of `c`, which the compiler works out, with the sign of its zero. A delay that takes such a value, and whose first value is `c`, is written in the first tick in which `t` is false and in none after it, so the module remembers one truth for each run.
+  It is the same place in the loop at which [entry 61](#61-a-run-looks-up-its-owners-value-for-every-four-places) would look up the owner's value. The compiler has to see that a call such as `trim` gives `c` for `c`; in the trial I saw that myself. The language stays as it is.
+  *Law:* the module gives the bits of `run`, which is the law that the compiler has.
+  *Another use:* a synthesizer with 64 voices of 32 partials, of which four sound; a mixer whose muted tracks are runs of filters.
 
 ## What this adds to the list of lalia
 
