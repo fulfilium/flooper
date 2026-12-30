@@ -317,9 +317,51 @@ The compiler could do that for every circuit: it is [entry 61](what-was-missing.
 - **The browser's: not safely.** On a quiet machine it can, with 0 to 3 late blocks a minute, and each may be a click. When the machine slows down it is late: in one run of ten seconds 579 of 3,750 blocks were, and of the looper's strings never more than 5.
 - **The Linux program's: not known.** This machine is too uneven, and too slow after a sleep, to say what a computer with a sound card would do. What it did here would not do. The engine is not the first thing in the way: where the machine was quiet, wasmtime took a tenth to a quarter longer than V8.
 - **The cause is the same in both.** The circuit computes all 10,344 places at every sample, also at rest. The looper's strings compute only the keys that sound, so most of the time they have nearly all of the 20.8 µs left. The circuit has 12 left at best. The body, the dampers and the bow must go into those, and so must every bad moment of the machine.
-- **Are the steps below worth it? Step 6 is, and the others only after it.** It gives the room back at rest and while a few keys sound. While all keys sound it gives nothing, and there the circuit takes, in the browser on a quiet machine, 1.6 times what the looper's strings take, with less in it. If step 6 cannot be said in the language, the looper should keep its Rust.
+- **Are the steps below worth it? Step 6 is, and the others only after it.** The language can say step 6, and today that makes the circuit slower in every state: [the next section](#which-key-sounds-tried-and-not-built) has the rule and the figures. The looper keeps its Rust until the compiler can go past a key that sleeps. While all keys sound step 6 gives nothing, and there the circuit takes, in the browser on a quiet machine, 1.6 times what the looper's strings take, with less in it.
 
 While a stroke of 3 s is drawn, the page's thread works for 0.3 s to 0.7 s of them, on a phone's window and on a wide one, wherever the page is scrolled. The page keeps its 60 frames a second and its sound never waits. The page with one string of eight partials took 0.96 s. Two things brought that down. A picture far from the screen is not drawn, though all of them are heard, so that they are whole when one scrolls to them. And the picture of the partials is an image, painted again only when it has a new mark.
+
+### Which key sounds: tried, and not built
+
+A key **moves** while its hammer flies or its strings hold energy. It **sounds** if it moves, or if it is open and any key moves. A key that does not sound is a still string: all its numbers are zero. Per key, with `open` a truth on `Tuning` that says that no damper lies on it:
+
+```
+moves   = if strike > 0 then true else delay false moved
+any     = (sum n: if moves[n] then 1 else 0) > 0
+sounds  = if moves then true else if open then any else false
+energy  = sum of after² + s² over the partials of the key
+moved   = if flying then true else energy > 9.000001e-14
+```
+
+`turn`, `s` and `after` are then `if sounds then … else 0`. The limit is the square of 3·10⁻⁷, the number of the Rust's `QUIET`. The Rust compares the greatest `|v|` or `|s|` with it. The energy is one plain sum, it is cheaper to compute, and it gives the better bound.
+
+*What wakes a key:* its own hammer, in the same sample; the bridge, if the key is open, since the stroke of any key makes `any` true in the same sample and the bridge pulls one sample later; and a damper that goes up while another key moves. So no key wakes late.
+It wakes as a still string. Keeping the numbers that it had would let an old, quiet vibration go on from where it was left.
+
+*Bits.* The Rust's parts (`Unison::step`, `Bank::trim`, `Bank::silence`), called by this rule, gave the samples of the circuit bit for bit: all 88 keys for 60,000 samples and the eight highest for 250,000, with all keys open and with two thirds of the damped ones closed. So the comparison can stay exact.
+The looper's own `Strings` looks at a key once in 512 samples. To copy that the circuit would need a counter and an answer for each key, and an order among the keys.
+
+*The difference from the circuit that never sleeps,* with all keys open. A key can then fall asleep only when no key moves, so what is lost is at most 3·10⁻⁷·√88 = 2.8·10⁻⁶, as the length of the vector of all `v` and `s`.
+Until the next stroke no sample makes a difference longer: the bridge takes from each partial its share of one common pull, which shortens a vector as long as the squares of the shares sum to less than 2, and they sum to 0.11; then each pair turns and shrinks. The output is at most 128·0.33 times that length. So the two differ by at most 1.2·10⁻⁴, 78 dB below full scale.
+What I measured is far less, since nothing lines up like that: 7.1·10⁻⁸ in 90 s after all keys were struck, and 4.0·10⁻⁸ in 170 s after ten were. A hammer that touches the string later is not in the bound. That a damped key at rest does not hear the bridge at all is not in it either. The looper leaves that out today, and the numbers of the dampers in step 3 have to say how much it is.
+
+**How long it takes,** in the browser as [above](#what-it-takes), 4 s for each figure, median in µs a sample. The machine was quiet; the fixed sums took 1.64 to 1.67. The trial is not in the repository.
+
+| | At rest | Ten keys held, the others damped | Ten keys held, all open | All struck once |
+|---|---|---|---|---|
+| The looper's strings and body | 0.0 | 1.5 | 5.4 | 5.6 |
+| The circuit today | 9.0 | 8.9 | 8.8 | 8.8 |
+| **With the rule, as compiled today** | **13.3** | **15.4** | **16.4** | **16.5** |
+| One truth for all keys together, `if any` | 4.0 | 13.5 | 13.1 | 12.9 |
+| With the rule, its module changed by hand to go past keys that do not sound | 1.7 | 3.2 | 10.2 | 10.2 |
+| The same, and past their hammers | 1.5 | 3.3 | 10.1 | 10.1 |
+
+The last two rows gave the samples of the third for 10 to 20 s; only the sign of a zero was not compared.
+
+- **Why the `if` costs time.** It saves arithmetic, and the time goes into reading and writing memory. A loop over the partials reads all its rows, 41 kB each, before it asks whether eight places are heard. Today's circuit goes over such a row ten times in each sample. With the rule it goes 19 times even at rest, because the truth of each partial is a row too, and so are values that wait between two loops.
+- **What a compiler would have to do** is [entry 62](what-was-missing.md#62-a-loop-reads-a-run-that-nobody-hears): ask once for each key, before it reads anything of that key. The language needs no new word.
+- **What is left at rest,** 1.5 µs: the 88 truths and their sum, a round for each of the 236 strings in two loops that finds that its key does not sound, and the sums over those strings at the bridge. I read these in the module and did not time them one by one. The hammers' eleven rounds were 0.3 more.
+- **What it costs when everything sounds:** 1.3 µs, for the energy and the questions.
 
 ### What remains before the looper plays it
 
@@ -329,7 +371,7 @@ The looper plays the Rust until the last step, so no step before it deletes Rust
 |---|---|---|
 | 1 | A whole key, and all of them, with silence | Done: this section. |
 | 2 | All keys on both of the looper's audio threads, the browser's and the Linux program's, as a trial | Done: [above](#what-it-takes). The numbers of the strings have a clock of their own, `Tuning`. No host for all keys stays in the program. |
-| 6 | Which key sounds. **It comes before steps 3 to 5**, because it decides whether there is time for them | At rest the 88 keys take 9 µs and the Rust nothing. A key of the Rust sleeps below 3·10⁻⁷ if it is damped, or if all others are quiet too, which is another rule than `trim`. A clock for each key would say it, or a state that stands still. Without dampers every key is open and hears the bridge, so while ten keys are held none of the other 78 may sleep, and the step would help only at rest. So it takes one fact of step 3 early: which keys are damped, a truth for each key, on `Tuning`. The numbers of the dampers stay in step 3. *Its law:* a circuit whose keys sleep does not have the bits of the one that never sleeps, so the row needs a bound on the difference between the two, as `trim` has one. |
+| 6 | Which key sounds. **It comes before steps 3 to 5**, because it decides whether there is time for them | Designed and measured: [above](#which-key-sounds-tried-and-not-built). It waits for [entry 62](what-was-missing.md#62-a-loop-reads-a-run-that-nobody-hears), and until then the circuit does not have it. It takes one fact of step 3 early: which keys are damped, a truth for each key, on `Tuning`. Without it every key is open, and the step would help only at rest. The numbers of the dampers stay in step 3. |
 | 3 | Bends, the place of the finger, and dampers | They move the numbers on the clock of step 2. Between two of its ticks, 32 samples apart in the Rust, the numbers go along a line. A cosine, a sine and an exponential for each partial, 9,505 when all dampers fall, stay in Rust. |
 | 4 | The bow | `Bow::step`, about 20 operations with one root. The language has what it needs. |
 | 5 | The body and the second ear | A mode called at 169 places, and a weighted sum for each ear. The language has both. |
