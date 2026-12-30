@@ -240,7 +240,7 @@ What differs between one key and 88 is who belongs to whom: the partials of a st
 *Law* (`cargo test -p strings written`): compiled to WebAssembly, the circuit gives the samples of the Rust times 128, bit for bit, for a key with one string in two directions, one with two strings, one with three, and for all 88 keys together. The test adds the pulls of the Rust's 88 keys in the order of the circuit's `sum`, eight at a time. The looper adds them key after key.
 In a draft that alone set the two at most 8.5·10⁻⁸ apart, before the factor of 128, where the greatest sample was 0.055.
 
-**Silence** is an equation, `quiet`: at each sample, what lies between −10⁻¹⁸ and 10⁻¹⁸ is zero. The Rust looks for such numbers once in 512 samples, so near that limit the two part. The test strikes the highest key and waits until the circuit gives exactly zero, 1.7 s later; until then the test allows 10⁻¹² between it and the Rust, and there were 2.2·10⁻¹⁶.
+**Silence** is an equation, `trim`: at each sample, what lies between −10⁻¹⁸ and 10⁻¹⁸ is zero. The Rust looks for such numbers once in 512 samples, so near that limit the two part. The test strikes the highest key and waits until the circuit gives exactly zero, 1.7 s later; until then the test allows 10⁻¹² between it and the Rust, and there were 2.2·10⁻¹⁶.
 In a draft the A had the bits of the Rust for 24 s after a stroke, and was then at most 1.9·10⁻¹⁴ from it.
 
 What the page shows is what it plays. One value, the circuit, is read in five ways: its text; its diagram, which is `string_page::diagram::Diagram::of`; the module, from `Circuit::compile`, which is played for the ear;
@@ -286,7 +286,7 @@ The looper plays the Rust until the last step, so no step before it deletes Rust
 | 3 | Bends, the place of the finger, and dampers | They move the numbers on the clock of step 2. Between two of its ticks, 32 samples apart in the Rust, the numbers go along a line. A cosine, a sine and an exponential for each partial, 9,505 when all dampers fall, stay in Rust. |
 | 4 | The bow | `Bow::step`, about 20 operations with one root. The language has what it needs. |
 | 5 | The body and the second ear | A mode called at 169 places, and a weighted sum for each ear. The language has both. |
-| 6 | Which key sounds | At rest the 88 keys take 9 µs and the Rust nothing. A key of the Rust sleeps below 3·10⁻⁷ if it is damped or all others are quiet too, which is another rule than `quiet`. A clock for each key would say it, or a state that stands still. |
+| 6 | Which key sounds | At rest the 88 keys take 9 µs and the Rust nothing. A key of the Rust sleeps below 3·10⁻⁷ if it is damped or all others are quiet too, which is another rule than `trim`. A clock for each key would say it, or a state that stands still. |
 | 7 | The looper plays the module | The steps of `Strings`, `Unison`, `Bank`, `Head`, `Flight`, `Bow` and `Body` go, and with them the comparison. The laws about pitch, decay and level in `tests.rs` then judge the module. What works out the numbers of a key, a bend and a damper stays in Rust. |
 
 The page shows the A below middle C alone. The others need no more than another key in its list.
