@@ -385,7 +385,7 @@ mod tests {
             .expect("exported");
         memory.grow(&mut store, 2).expect("there is more");
         let whole = |size: usize| i32::try_from(size).expect("a size");
-        let input = compiled.state.len();
+        let input = compiled.free;
         let output = (input + BLOCK * clock.inputs.size).next_multiple_of(16);
         let (_, out) = clock.outputs.rows[0];
         let inputs: Vec<Given> = inputs.collect();

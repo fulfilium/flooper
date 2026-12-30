@@ -9,6 +9,7 @@ export class Played {
   constructor(rate: number)
   module(): Uint8Array<ArrayBuffer>
   state(): Uint8Array
+  freeFrom(): number
   takes(): number
   gives(): number
   heard(): number
