@@ -600,6 +600,7 @@ from `circuits::Definition`, which came with this page.
 - **Looked:** `circuits::wasm::Record` has for each row its kind and the place where it begins. `Circuit<F>` knows the types of the inputs and the outputs, and gives them to nobody as values.
 - **Did:** `strings::record`, 81 lines: a trait `Flat` for numbers, arrays and tuples, and a function that writes one by a `Record`. Its order of the rows is the order that the circuit happens to have, and only the law of the samples holds the two together.
 - **Would serve:** `Compiled<F>`, and on its clocks `write(&F::In::Value, &mut [u8])` and `read(&[u8]) -> F::Out::Value`, made by the same trait that makes the layers.
+- **Served** by Prosopon #260: `Compiled<S, F>` has `write` and `read`, and each row of a `Record` says its `Lane`. `strings::record` is deleted.
 
 ### 54. What stays inside a call cannot be seen
 

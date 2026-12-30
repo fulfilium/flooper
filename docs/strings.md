@@ -244,27 +244,31 @@ So the last output of what is drawn has the bits of what was heard. The scene `w
 
 | Measured in Chromium on the machine above | |
 |---|---|
-| The module of the string | 3,279 bytes |
+| The module of the string | 3,282 bytes |
 | `Circuit::compile` in the page | 0.5 ms |
 | From a press to the message that the audio thread has the stroke, with a sound that slept until then | 25 ms, the median of seven |
 | 3 s of the string played again, with the least and the greatest of each signal for the pictures | 4 ms |
 | A tick with all named values as outputs, and with the heard one alone | 14.5 ns and 15.3 ns, so they cost nothing that shows |
 | A tick after a hundred seconds without a stroke | 550 ns: the numbers are subnormal by then |
 
+The size of the module is that of the compiler of Prosopon c682eba8. The times are older than that compiler.
+
 ### What is missing before the looper's strings could be this circuit
 
-The size of the circuit is not among them. `Sheet::call_each` calls a definition at each of many places, each with its own state, and compiles it as one loop. In Prosopon's measurement ([`docs/circuit-language.md`, §7](https://github.com/fulfilium/prosopon/blob/main/docs/circuit-language.md)), the 1,293 groups of the looper's strings, so called and added up, are a module of 1,281 bytes whose largest function has 58 local variables, where V8 allows 50,000. It takes 1.58 times the time of the Rust while all strings are at rest and 1.57 times while they sound, which on that machine are 9.8 µs and 9.7 µs of the 20.8 µs that a tick has. That is the turn of the modes and their sum, without hammers, body and dampers.
+Neither the size of the circuit nor its time is among them. `Sheet::call_each` calls a definition at each of many places, each with its own state, and compiles it as one loop. A map, `Spans`, says which key each partial belongs to,
+so each of 88 hammers hears the sum of the partials of its own key, also where keys have different numbers of them ([`docs/circuit-language.md`, §4](https://github.com/fulfilium/prosopon/blob/main/docs/circuit-language.md)).
+In Prosopon's measurement ([§7](https://github.com/fulfilium/prosopon/blob/main/docs/circuit-language.md)), with the numbers of the looper, 88 hammers on 236 strings and 10,344 partials are a module of 35,581 bytes whose largest function has 796 local variables, where V8 allows 50,000.
+It takes 1.6 times the time of the Rust while all keys are at rest, where no key of that Rust sleeps, and 0.45 times while all are struck again and again: 8.9 µs and 12.6 µs of the 20.8 µs that a tick has. That is without body and dampers.
 
 | | How much it is | What it takes |
 |---|---|---|
-| A hammer for each key | The 88 keys have 236 strings and 1,293 groups of eight partials, and keys have different numbers of groups. A string of the lowest key has 21. | A hammer hears the sum of the partials of its own key alone. A call can add the places inside each of its own places, but it must have the same number inside each, and an input with places inside those of a call cannot be written ([§4](https://github.com/fulfilium/prosopon/blob/main/docs/circuit-language.md)). So no sum over the partials of one key can be said. |
-| The string of this page at many places | Its inputs `cos`, `sin`, `touch` and `bridge` have eight places each. | `call_each` takes a definition whose inputs and outputs have one place each, so this circuit cannot be given to it, only written out once for each key with `call`. The partials have to be written as a definition of one mode. |
+| The strings and their hammers as one circuit | 1,293 groups of eight partials. This page's string has eight places in each of `cos`, `sin`, `touch` and `bridge`, and `call_each` takes a definition of one place each. | The partials as one long signal, a mode called at each place, and one call of the hammer for all keys with a `Spans` map between them. The language has all of it. It is not written. |
 | Silence | Below 10⁻¹⁸ the Rust writes zero, once in 512 samples. The circuit does not, and a tick then takes 550 ns and not 15. At 550 ns a key, 88 keys are 48 µs, more than twice what a tick has. | An equation `if near(s) then 0 else s`, which the language can say today, and then this circuit has other bits than a `Unison` that is trimmed at other samples. Or a clock that ticks once in 512 samples. |
 | Bends and dampers | A finger moves the factors of its string each 32 samples, and between two of those they go along a line. That is a cosine, a sine and an exponential for each partial, 9,505 when all dampers fall. | A second clock in the circuit, which the language has, and a driver that plays two; `player.ts` plays one. The page takes the factors as inputs, so somebody has to work them out: today that is Rust. |
-| Several strings for a key | Up to three, which share a hammer and the bridge. | The hammer hears the partials of all of them: the same sum over one key. For one key it can be written out by hand today, three times. |
+| Several strings for a key | Up to three, which share a hammer and the bridge. | The partials of all of them are one run of the map, so its sum is what the hammer hears. It is not written. |
 | The bow | `Bow::step`, about 20 operations with one root. | Nothing: the language has what it needs. It is not written. |
 | The body | 169 modes, which the bridge drives, and a second ear. | A mode called at 169 places and a weighted sum for each ear. The language has both. It is not written. |
-| Which key sounds | A key that has rung out takes no time in the Rust. | A call at many places works out both sides of an `if` for each place, so a key that rests saves nothing there. A clock for each key, or the choice of the language with a state that stands still. |
+| Which key sounds | A key that has rung out takes no time in the Rust. | A compiled circuit skips a side of an `if` that none of eight places needs, so a hammer at rest costs little. Its partials still turn. A clock for each key, or the choice of the language with a state that stands still. |
 
 The page has two lacks of its own. A definition that is opened shows signals only for what goes in and comes out, because what stays inside a call is no output of what is played. It takes a module that also gives the values inside its calls, or says where they stand, as `Compiled::kept`
 does for a delay. And the page shows the A below middle C alone, one key of 88: the others need no more than another list of numbers.
