@@ -628,15 +628,16 @@ from `circuits::Definition`, which came with this page.
 ### 57. A canvas is drawn at each frame
 
 - **Wanted:** some fifty small pictures that change while a string sounds, for three seconds after a press, and then stand still.
-- **Looked:** `canvas.parts` calls its function at each frame, for each canvas, as long as the page is open.
-- **Did:** each picture is worked out at each frame, also when nothing sounds. That is 2.6 ms of a frame on the page's thread, the median in Chromium on the machine of `strings.md`.
-- **Would serve:** a canvas that says when it wants to be drawn again, as a program's `subscriptions` say it.
+- **Looked:** `canvas.parts` calls its function at each frame, for each canvas, as long as the page is open, also where the canvas is not on the screen. What it draws are rectangles; a picture with a colour for each pixel is a rectangle for each.
+- **Did:** the page has a canvas of its own, `web/string/pixels.ts`. It takes the pixels from the page's program, and paints only when there is a new mark, another size or another colour. A canvas that is far from the screen has no height, so nothing is played or drawn for it.
+  With `canvas.parts` the page's thread worked 1.8 s to 2.4 s of the 3 s of a stroke, and with this 0.3 s to 0.7 s.
+- **Would serve:** in `prosopon/canvas`, a source that says which version of its picture stands, so that the same version is not painted again; a canvas off the screen that is not asked; and `pixels` beside the rectangles, bytes of colour with a width.
 
 ### 58. A definition does not say where it has a value
 
 - **Wanted:** no picture of a value inside `ln` or `power` at a sample where the number that goes in is not above zero.
 - **Looked:** the doc comments in `circuits::numbers`. `ln` and `power` have a value "where it is a normal number above 0", and `Circuit::opened` gives any number elsewhere. Neither `Definition` nor `Inside` says so as a value.
-- **Did:** a list of the two names, `["ln", "power"]`, in `string_page::signal`. It is right only while no other definition that the string calls has such a limit. The string calls `hammer`, `power`, `ln` and `exp`, and of these only `ln` and `power` have one; no law checks that.
+- **Did:** a list of the two names, `["ln", "power"]`, in `string_page::signal`. It is right only while no other definition that the key calls has such a limit. The key calls `quiet`, `hammer`, `power`, `ln` and `exp`, and of these only `ln` and `power` have one; no law checks that.
 - **Would serve:** an output of the opened circuit for each definition with a limit, a truth that says whether it has a value there, and `Inside::defined() -> Option<Id>` that names it. *Law:* where it is true, the values are those of the definition.
 
 ### 59. Two maps do not make a third
@@ -644,7 +645,7 @@ from `circuits::Definition`, which came with this page.
 - **Wanted:** the partials of a string and the strings of a key as two maps, and from them the map of the partials of a key. The bridge hears the partials of each string,
   weighted by that string, and then the strings of each key. The hammer hears all partials of its key in one sum.
 - **Looked:** `circuits::Spans` at `e856a624`. It has `new`, `whole`, `run` and `owner`, and nothing that takes a second map.
-- **Did:** in a draft, a third `Spans::new` with the lengths added up by hand. `new` checks that all lengths together are the partials there are. It cannot check that a key of the third map ends where a string
+- **Did:** a third `Spans::new` with the lengths added up by hand, in the one constructor of `strings::written::Stringing`, which keeps the three maps to itself. `new` checks that all lengths together are the partials there are. It cannot check that a key of the third map ends where a string
   of the first does, so a wrong third map compiles.
 - **Would serve:** `Spans<MANY, MIDDLE>::then(name, &Spans<MIDDLE, FEW>) -> Spans<MANY, FEW>`, which cannot fail. *Law:* `a.then(name, &b).owner(place) == b.owner(a.owner(place))` for every place.
 

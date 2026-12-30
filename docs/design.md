@@ -581,5 +581,5 @@ right.
 4. **Layers, undo, and the loop kept on the device.** First undo and the moves by ear, on two tapes; then the loop in the browser's storage.
 5. **`what-was-missing.md`, finished**, in the order of what each entry cost.
 
-Beside the looper stands a second page, at `/string/`, which the choice "Strings" links to. It plays one string from its equations, on an audio thread and with a sound of its own, and it shares with the looper the build, the
+Beside the looper stands a second page, at `/string/`, which the choice "Strings" links to. It plays the strings of one key from their equations, on an audio thread and with a sound of its own, and it shares with the looper the build, the
 server and the crate `strings`. The looper does not play what it shows: [`strings.md`](strings.md) says what is missing for that.
