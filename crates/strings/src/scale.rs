@@ -36,6 +36,14 @@ const DAMPER: f64 = 0.1;
 /// The highest key with a damper.
 const DAMPED: f64 = 89.0;
 
+impl Key {
+    /// Whether a damper lies on this key's strings when nothing holds it: the highest keys have none.
+    #[must_use]
+    pub fn damped(self) -> bool {
+        strung(self).damper > 0.0
+    }
+}
+
 /// No partial after the third is higher, in hertz.
 const HIGHEST: f64 = 10_000.0;
 

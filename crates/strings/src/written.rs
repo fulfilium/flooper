@@ -13,7 +13,7 @@ use crate::contact::Head;
 use crate::key::{Hand, Unison, Whole};
 use crate::math::LANES;
 use crate::scale::strung;
-use crate::{Finger, Key, Rate};
+use crate::{Finger, Key, Rate, key};
 
 /// What a definition is, and each name in its equations, in plain English.
 pub struct Words {
@@ -37,18 +37,23 @@ type Felt<S> = (S, S, S, S, S);
 const FELT: Felt<&str> = ("mass", "root", "half", "give", "second");
 
 /// What of the strings and hammers stays the same from strike to strike: `cos`, `sin` and `touch` of each place, `bridge` of
-/// each string, and what each key's hammer is made of. A place is one partial of one string, or none, and then it is zero.
+/// each string, what each key's hammer is made of, and whether each key is `open`: no damper lies wholly on its strings. A place
+/// is one partial of one string, or none, and then it is zero.
 pub type Numbers<const PLACES: usize, const STRINGS: usize, const KEYS: usize> = (
     [f32; PLACES],
     [f32; PLACES],
     [f32; PLACES],
     [f32; STRINGS],
     Felt<[f64; KEYS]>,
+    [bool; KEYS],
 );
-/// What the hammer does: `push`, `force`, `pressed` and `speed`.
-type Blow<S> = (S, S, S, S);
-const BLOW: Blow<&str> = ("push", "force", "pressed", "speed");
-type Hammer = On<Sound, (Felt<f64>, f64, f64), Blow<f64>>;
+/// What the hammer does: `push`, `force`, `pressed` and `speed`, and whether it `flies`.
+type Blow<S, T> = (S, S, S, S, T);
+const BLOW: Blow<&str, &str> = ("push", "force", "pressed", "speed", "flies");
+type Hammer = On<Sound, (Felt<f64>, f64, f64), Blow<f64, bool>>;
+/// Which keys are worked out: from each key's strike, whether its strings still moved, and whether it is open.
+type Sounding<const KEYS: usize> =
+    On<Sound, ([f64; KEYS], [bool; KEYS], [bool; KEYS]), [bool; KEYS]>;
 /// The circuit of the strings and hammers of some keys. At a sample the speed of each key's hammer that is thrown at that
 /// sample goes in, or zero, and what is heard comes out.
 pub type Struck<const PLACES: usize, const STRINGS: usize, const KEYS: usize> = (
@@ -59,6 +64,10 @@ pub type Struck<const PLACES: usize, const STRINGS: usize, const KEYS: usize> = 
 /// The strings of the looper are as quiet as this, and `flooper::loud` is where they get their volume. A power of two leaves
 /// each bit of a sample but those of its exponent.
 const LOUD: f32 = 128.0;
+
+/// A key whose partials have less than this, as the sum of the squares of how fast they move and how far they are out, moves no
+/// more: the square of what the Rust compares the greatest of them with.
+const QUIET: f32 = key::QUIET * key::QUIET;
 
 const EXP: Words = Words {
     definition: "exp",
@@ -237,7 +246,10 @@ fn hammer() -> Circuit<Hammer> {
                 }
                 let left = choose(flies, speed - push / mass, 0.0);
                 let flew = choose(flies, pressed.above(-0.002), false);
-                ((flew, left, pressed, winding), (push, force, pressed, speed))
+                (
+                    (flew, left, pressed, winding),
+                    (push, force, pressed, speed, flies),
+                )
             },
         )
     })
@@ -277,6 +289,45 @@ fn trim() -> Circuit<Trim> {
     Circuit::<Trim>::new("trim", names, |_, (after, s)| (trimmed(after), trimmed(s)))
 }
 
+const SOUNDING: Words = Words {
+    definition: "sounding",
+    is: "Which keys sound. A key that does not is still, and nothing of its strings is worked out.",
+    names: &[
+        (
+            "strike",
+            "Your press: the speed of the hammer at the sample when it is thrown, in metres a second.",
+        ),
+        (
+            "moved",
+            "Whether the strings or the hammer were still moving when the last sample ended.",
+        ),
+        (
+            "open",
+            "Whether the damper is off the strings, at least in part, so that they can ring with the others.",
+        ),
+        (
+            "moves",
+            "Whether the key moves of itself: your hammer is thrown now, or it was still moving.",
+        ),
+        ("any", "Whether some key moves of itself."),
+        (
+            "sounds",
+            "Whether the key sounds: it moves of itself, or it is open while some key does.",
+        ),
+    ],
+};
+
+fn sounding<const KEYS: usize>() -> Circuit<Sounding<KEYS>> {
+    let names = (("strike", "moved", "open"), "sounds");
+    Circuit::<Sounding<KEYS>>::new("sounding", names, |_, (strike, moved, open)| {
+        named! {
+            let moves = choose(strike.above(0.0), true, moved);
+            let any = choose(moves, 1.0_f32, 0.0).sum().above(0.0);
+        }
+        choose(moves, true, choose(open, any.each(), false))
+    })
+}
+
 const STRINGS: Words = Words {
     definition: "strings",
     is: "The strings of a key, and the hammer that strikes them.",
@@ -301,6 +352,14 @@ const STRINGS: Words = Words {
             "strike",
             "Your press: the speed of the hammer at the sample when it is thrown, in metres a second.",
         ),
+        (
+            "open",
+            "Whether the damper is off the strings, at least in part, so that they can ring with the others.",
+        ),
+        (
+            "sounds",
+            "Whether the strings are worked out now. When they are not, they are still.",
+        ),
         ("v", "How fast each partial moves when the sample begins."),
         (
             "kick",
@@ -316,6 +375,14 @@ const STRINGS: Words = Words {
             "after",
             "How fast each partial moves after the push of the hammer.",
         ),
+        (
+            "energy",
+            "How strongly the strings move: the squares of how fast each partial moves and how far it is out, added up.",
+        ),
+        (
+            "moved",
+            "Whether the strings or the hammer still move when this sample ends.",
+        ),
         ("bridged", "The pull of all strings on the bridge."),
         (
             "out",
@@ -325,7 +392,7 @@ const STRINGS: Words = Words {
 };
 
 /// The words of each definition that the page shows: those here, and `exp`, `ln` and `power` of `circuits::numbers`.
-pub const WORDS: [Words; 6] = [STRINGS, HAMMER, TRIM, POWER, EXP, LN];
+pub const WORDS: [Words; 7] = [STRINGS, SOUNDING, HAMMER, TRIM, POWER, EXP, LN];
 
 /// Which places belong to which string, and which strings to which key.
 pub struct Stringing<const PLACES: usize, const STRINGS: usize, const KEYS: usize> {
@@ -373,9 +440,9 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
         (bank, unisons)
     }
 
-    /// The numbers of these keys when no damper lies on them.
+    /// The numbers of these keys when no damper lies on them, and which of them are `open` to the others.
     #[must_use]
-    pub fn numbers(&self, rate: Rate) -> Numbers<PLACES, STRINGS, KEYS> {
+    pub fn numbers(&self, rate: Rate, open: [bool; KEYS]) -> Numbers<PLACES, STRINGS, KEYS> {
         let (bank, unisons) = self.held(rate);
         let zero = [0.0; PLACES];
         let (mut cos, mut sin, mut touch) = (zero, zero, zero);
@@ -400,21 +467,28 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
                 from += places(key);
             }
         }
-        (cos, sin, touch, bridges, felt.into())
+        (cos, sin, touch, bridges, felt.into(), open)
     }
 
     /// The strings of these keys, and a hammer for each key. A partial is a pair of numbers that turns, and all strings pull
     /// one bridge, which moves each of them a sample later.
     #[must_use]
     pub fn struck(&self) -> Circuit<Struck<PLACES, STRINGS, KEYS>> {
-        let (hammer, trim) = (hammer(), trim());
+        let (sounding, hammer, trim) = (sounding(), hammer(), trim());
         // What the clock of the numbers gives has these names, and what a sample hears of it has the short ones.
         let felt = ("new_mass", "new_root", "new_half", "new_give", "new_second");
-        let numbers = ("new_cos", "new_sin", "new_touch", "new_bridge", felt);
+        let numbers = (
+            "new_cos",
+            "new_sin",
+            "new_touch",
+            "new_bridge",
+            felt,
+            "new_open",
+        );
         Circuit::<Struck<PLACES, STRINGS, KEYS>>::new(
             "strings",
             (("strike", "out"), (numbers, ())),
-            |p, (strike, (cos, sin, touch, bridge, (mass, root, half, give, second)))| {
+            |p, (strike, (cos, sin, touch, bridge, (mass, root, half, give, second), open))| {
                 named! {
                     let cos = latest(0.0).of(cos);
                     let sin = latest(0.0).of(sin);
@@ -425,26 +499,33 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
                     let half = latest(0.0).of(half);
                     let give = latest(0.0).of(give);
                     let second = latest(0.0).of(second);
+                    let open = latest(false).of(open);
                 }
                 let felt = (mass, root, half, give, second);
                 let out = p.feedback(
-                    (delay(0.0), delay(0.0), delay(0.0_f32)),
-                    |(fast, far, bridged)| {
+                    (delay(0.0), delay(0.0), delay(0.0_f32), delay(false)),
+                    |(fast, far, bridged, moved)| {
+                        let sounds = p.call(&sounding, (strike, moved, open));
+                        // Of each partial, the truth of its key.
+                        let heard = sounds.along(&self.whose);
                         named! {
                             let v = fast;
                             let kick = bridge * bridged.each();
                             let hit = far - kick.along(&self.string);
-                            let turn = v * cos - hit * sin;
-                            let s = v * sin + hit * cos;
-                            let swing = (touch * turn).sums(&self.whose).wide();
+                            let turn = choose(heard, v * cos - hit * sin, 0.0);
+                            let s = choose(heard, v * sin + hit * cos, 0.0);
+                            // The choice stands around the product: `touch * 0` is no constant for the compiler.
+                            let swing = choose(heard, touch * turn, 0.0).sums(&self.whose).wide();
                         }
-                        let (push, ..) = p.call_each(&hammer, (felt, strike, swing));
+                        let (push, .., flies) = p.call_each(&hammer, (felt, strike, swing));
                         named! {
-                            let after = turn + touch * push.narrow().along(&self.whose);
+                            let after = choose(heard, turn + touch * push.narrow().along(&self.whose), 0.0);
+                            let energy = (after * after + s * s).sums(&self.whose);
+                            let moved = choose(flies, true, energy.above(QUIET));
                             let bridged = (bridge * s.sums(&self.string)).sums(&self.key).sum();
                         }
                         let (fast, far) = p.call_each(&trim, (after, s));
-                        ((fast, far, bridged), bridged * LOUD)
+                        ((fast, far, bridged, moved), bridged * LOUD)
                     },
                 );
                 (out, ())
@@ -461,11 +542,12 @@ mod tests {
     use super::*;
     use crate::Speed;
 
-    /// The samples of the compiled circuit, `strikes` for each, and whether it then remembers what it did before the first.
+    /// The samples of the compiled circuit, one for the strikes and the open keys of each, and whether it then remembers what
+    /// it did before the first.
     fn compiled<const PLACES: usize, const STRINGS: usize, const KEYS: usize>(
         stringing: &Stringing<PLACES, STRINGS, KEYS>,
         rate: Rate,
-        strikes: impl Iterator<Item = [f64; KEYS]>,
+        played: impl Iterator<Item = ([f64; KEYS], [bool; KEYS])>,
     ) -> (Vec<f32>, bool) {
         let compiled = stringing.struck().compile();
         let [sound, tuning] = &compiled.clocks[..] else {
@@ -490,12 +572,19 @@ mod tests {
             .grow(&mut store, end.div_ceil(1 << 16) as u64)
             .expect("there is more");
         let whole = |size: usize| i32::try_from(size).expect("a size");
-        let record = &mut memory.data_mut(&mut store)[input..output];
-        compiled.write::<Tuning, _>(stringing.numbers(rate), record);
-        tune.call(&mut store, (whole(input), whole(output), 1))
-            .expect("nothing in it traps");
-        let first = memory.data(&store)[..compiled.state.len()].to_vec();
-        let samples = strikes.map(|strike| {
+        let mut tuned = None;
+        let mut first = Vec::new();
+        let samples = played.map(|(strike, open)| {
+            if tuned != Some(open) {
+                let record = &mut memory.data_mut(&mut store)[input..output];
+                compiled.write::<Tuning, _>(stringing.numbers(rate, open), record);
+                tune.call(&mut store, (whole(input), whole(output), 1))
+                    .expect("nothing in it traps");
+                if tuned.is_none() {
+                    first = memory.data(&store)[..compiled.state.len()].to_vec();
+                }
+                tuned = Some(open);
+            }
             let record = &mut memory.data_mut(&mut store)[input..output];
             compiled.write::<Sound, _>(strike, record);
             tick.call(&mut store, (whole(input), whole(output), 1))
@@ -506,89 +595,168 @@ mod tests {
         (samples, memory.data(&store).starts_with(&first))
     }
 
-    /// The samples of the Rust for these keys, `strikes` for each.
+    /// What a key does in a sample.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    enum Does {
+        /// It is still: nothing of it is worked out.
+        Sleeps,
+        /// Its hammer is thrown or flies, or its strings still move.
+        Moves,
+        /// It was still and is open, and another key moves.
+        Answers,
+    }
+
+    /// The samples of the Rust for these keys, called by the rule of the circuit, and what each key does in each.
     fn rust<const PLACES: usize, const STRINGS: usize, const KEYS: usize>(
         stringing: &Stringing<PLACES, STRINGS, KEYS>,
         rate: Rate,
-        strikes: impl Iterator<Item = [f64; KEYS]>,
-    ) -> Vec<f32> {
+        played: impl Iterator<Item = ([f64; KEYS], [bool; KEYS])>,
+    ) -> (Vec<f32>, Vec<[Does; KEYS]>) {
         let second = 1.0 / f64::from(rate.get());
         let (mut bank, mut unisons) = stringing.held(rate);
         let (mut runner, mut force) = (Runner::new(Sound), 0.0);
-        let samples = strikes.map(|strike| {
+        let mut moved = [false; KEYS];
+        let samples = played.map(|(strike, open)| {
             let tick = runner.tick();
+            let of_itself: [bool; KEYS] = std::array::from_fn(|k| strike[k] > 0.0 || moved[k]);
+            let any = of_itself.contains(&true);
+            let does = std::array::from_fn(|k| match (of_itself[k], open[k] && any) {
+                (true, _) => Does::Moves,
+                (false, true) => Does::Answers,
+                (false, false) => Does::Sleeps,
+            });
             // The circuit adds the pulls of the keys in eight lanes, and then the lanes.
             let mut lanes = [-0.0; LANES];
-            for (k, (unison, speed)) in unisons.iter_mut().zip(strike).enumerate() {
-                if speed > 0.0 {
-                    unison.strike(Speed::new(speed as f32).expect("a speed"));
-                }
-                lanes[k % LANES] += unison.step(tick, &mut bank, force, second);
-                unison.looked(&mut bank);
+            for (k, unison) in unisons.iter_mut().enumerate() {
+                let groups = unison.courses[0].groups.start
+                    ..unison.courses.last().expect("a course").groups.end;
+                lanes[k % LANES] += match does[k] {
+                    Does::Sleeps => {
+                        unison.sleep(&mut bank);
+                        moved[k] = false;
+                        0.0
+                    }
+                    Does::Moves | Does::Answers => {
+                        if strike[k] > 0.0 {
+                            unison.strike(Speed::new(strike[k] as f32).expect("a speed"));
+                        }
+                        let flies = unison.fed();
+                        let pull = unison.step(tick, &mut bank, force, second);
+                        moved[k] = flies || bank.squares(groups.clone()) > QUIET;
+                        bank.trim(groups);
+                        pull
+                    }
+                };
             }
             force = lanes.into_iter().sum();
-            LOUD * force
+            (LOUD * force, does)
         });
-        samples.collect()
+        samples.unzip()
     }
 
-    /// The circuit of these keys gives the samples of the Rust.
+    /// The circuit of these keys gives the samples of the Rust. Answers what each key did.
     fn law<const PLACES: usize, const STRINGS: usize, const KEYS: usize>(
-        keys: [Key; KEYS],
+        stringing: &Stringing<PLACES, STRINGS, KEYS>,
         rate: u32,
-        samples: usize,
-    ) {
-        let stringing = Stringing::<PLACES, STRINGS, KEYS>::new(keys).expect("the sizes of these");
+        played: impl Iterator<Item = ([f64; KEYS], [bool; KEYS])> + Clone,
+    ) -> (bool, Vec<[Does; KEYS]>) {
         let rate = Rate::new(rate).expect("a rate");
-        // For each key a soft stroke, a hard one while that rings, and one while its hammer is still on the string.
-        let strikes = |t: usize| {
-            std::array::from_fn(|k| {
-                [(0, 0.5), (1_801, 5.0), (1_850, 2.0)]
-                    .into_iter()
-                    .find_map(|(at, speed)| (t == at + 200 + 7 * k).then_some(speed))
-                    .unwrap_or(0.0)
-            })
-        };
-        let strikes = || (0..samples).map(strikes);
-        let (heard, _) = compiled(&stringing, rate, strikes());
-        let apart = rust(&stringing, rate, strikes())
+        let (heard, rests) = compiled(stringing, rate, played.clone());
+        let (rust, does) = rust(stringing, rate, played);
+        let apart = rust
             .iter()
             .zip(heard)
             .position(|(rust, heard)| rust.to_bits() != heard.to_bits());
-        assert_eq!(apart, None, "{keys:?} at {rate:?}");
+        assert_eq!(apart, None, "{:?} at {rate:?}", stringing.keys);
+        (rests, does)
+    }
+
+    /// For each key a soft stroke, a hard one while that rings, and one while its hammer is still on the string.
+    fn strokes<const KEYS: usize>(t: usize) -> [f64; KEYS] {
+        std::array::from_fn(|k| {
+            [(0, 0.5), (1_801, 5.0), (1_850, 2.0)]
+                .into_iter()
+                .find_map(|(at, speed)| (t == at + 200 + 7 * k).then_some(speed))
+                .unwrap_or(0.0)
+        })
     }
 
     fn key(number: u8) -> Key {
         Key::midi(number).expect("on the keyboard")
     }
 
+    fn of<const PLACES: usize, const STRINGS: usize, const KEYS: usize>(
+        keys: [u8; KEYS],
+    ) -> Stringing<PLACES, STRINGS, KEYS> {
+        Stringing::new(keys.map(key)).expect("the sizes of these keys")
+    }
+
     #[test]
     fn the_compiled_strings_of_a_key_give_the_samples_of_the_rust() {
+        let held = |samples| (0..samples).map(|t| (strokes(t), [true]));
         // One string that moves in two directions, two strings, and three.
-        law::<320, 2, 1>([key(24)], 48_000, 24_000);
-        law::<192, 2, 1>([key(40)], 48_000, 24_000);
-        law::<120, 3, 1>([key(57)], 48_000, 48_000);
-        law::<120, 3, 1>([key(57)], 44_100, 48_000);
+        law(&of::<320, 2, 1>([24]), 48_000, held(24_000));
+        law(&of::<192, 2, 1>([40]), 48_000, held(24_000));
+        law(&of::<120, 3, 1>([57]), 48_000, held(48_000));
+        law(&of::<120, 3, 1>([57]), 44_100, held(48_000));
         // At 16 kHz some of its places have no partial.
-        law::<120, 3, 1>([key(57)], 16_000, 24_000);
+        law(&of::<120, 3, 1>([57]), 16_000, held(24_000));
     }
 
     #[test]
     fn the_compiled_strings_of_all_keys_give_the_samples_of_the_rust() {
         let keys: Vec<Key> = Key::all().collect();
-        law::<10_344, 236, 88>(keys.try_into().expect("88"), 48_000, 4_000);
+        let stringing = Stringing::<10_344, 236, 88>::new(keys.try_into().expect("88"))
+            .expect("the sizes of all keys");
+        // Every third key has its damper on the strings, and it goes up half way.
+        let open = |t: usize| std::array::from_fn(|k| k % 3 != 0 || t >= 2_000);
+        law(
+            &stringing,
+            48_000,
+            (0..4_000).map(|t| (strokes(t), open(t))),
+        );
     }
+
+    #[test]
+    fn keys_that_sleep_and_wake_give_the_samples_of_the_rust() {
+        let stringing = of::<192, 12, 4>([57, 105, 107, 108]);
+        // A high key is touched so softly that in its first samples the strings get less than what counts as motion. Then a low
+        // key rings on, a high one is struck while it does, and the high one again when it is still.
+        let speed = |t, k| match (t, k) {
+            (10, 1) => 1.0 / 512.0,
+            (100, 0) => 0.5,
+            (200 | 60_000, 1) => 0.25,
+            _ => 0.0,
+        };
+        // Of the two keys that nothing strikes, one is open from the start, and the damper of the other goes up later.
+        let open = |t| [false, false, true, t >= 3_000];
+        let played = (0..64_000).map(|t| (std::array::from_fn(|k| speed(t, k)), open(t)));
+        let (_, does) = law(&stringing, 48_000, played);
+        let first = |k: usize, when: &dyn Fn(usize, Does, Does) -> bool| {
+            (1..does.len()).find(|&t| when(t, does[t - 1][k], does[t][k]))
+        };
+        let others_move = |t: usize, k| (0..4).any(|j| j != k && does[t][j] == Does::Moves);
+        let damped_sleeps = first(1, &|t, was, is| {
+            was == Does::Moves && is == Does::Sleeps && others_move(t, 1)
+        });
+        let hammer_wakes = first(1, &|t, was, is| {
+            was == Does::Sleeps && is == Does::Moves && speed(t, 1) > 0.0
+        });
+        let damper_wakes = first(3, &|t, was, is| {
+            was == Does::Sleeps && is == Does::Answers && !open(t - 1)[3] && open(t)[3]
+        });
+        let stroke_wakes = first(2, &|t, was, is| {
+            was == Does::Sleeps && is == Does::Answers && speed(t, 1) > 0.0
+        });
+        let events = [damped_sleeps, hammer_wakes, damper_wakes, stroke_wakes];
+        assert!(events.iter().all(Option::is_some), "{events:?}");
+    }
+
     #[test]
     fn a_struck_key_comes_to_rest() {
-        let (key, rate) = (key(108), Rate::new(48_000).expect("a rate"));
-        let stringing = Stringing::<24, 3, 1>::new([key]).expect("the sizes of this key");
-        let strikes = || (0..100_000).map(|t| [if t == 0 { 5.0 } else { 0.0 }]);
-        let (heard, rests) = compiled(&stringing, rate, strikes());
+        let held = (0..100_000).map(|t| ([if t == 0 { 5.0 } else { 0.0 }], [true]));
+        let (rests, does) = law(&of::<24, 3, 1>([108]), 48_000, held);
         assert!(rests);
-        let apart = rust(&stringing, rate, strikes()).into_iter().zip(heard);
-        let apart = apart
-            .map(|(rust, heard)| (rust - heard).abs())
-            .fold(0.0, f32::max);
-        assert!(apart < 1e-12, "{apart}");
+        assert_eq!(does.last(), Some(&[Does::Sleeps]));
     }
 }

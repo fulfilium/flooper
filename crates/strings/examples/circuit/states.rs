@@ -1,4 +1,4 @@
-//! What the hands do while the strings are timed. The circuit hears the strokes alone.
+//! What the hands do while the strings are timed. The circuit hears the strokes, and which keys are open.
 
 use strings::Key;
 
@@ -47,6 +47,14 @@ impl State {
                 .collect(),
             Self::Once => all(1),
             Self::Again => all(SECONDS * RATE as usize / AGAIN),
+        }
+    }
+
+    /// Whether the pedal keeps the dampers up.
+    pub fn pedal(self) -> bool {
+        match self {
+            Self::Rest | Self::Ten => false,
+            Self::TenOpen | Self::Once | Self::Again => true,
         }
     }
 }

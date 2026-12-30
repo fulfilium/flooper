@@ -22,7 +22,7 @@ fn looper(state: State) -> Player {
     };
     let keys: Vec<Key> = Key::all().collect();
     let strokes = state.strokes().into_iter().map(|(at, key)| (at, keys[key]));
-    let pedal = pedal(state).then_some((0, Event::Pedal(Share::ALL)));
+    let pedal = state.pedal().then_some((0, Event::Pedal(Share::ALL)));
     let strokes: Vec<_> = match state {
         State::Rest | State::Ten | State::TenOpen => strokes
             .zip(0..)
@@ -42,14 +42,6 @@ fn looper(state: State) -> Player {
     };
     let events = pedal.into_iter().chain(strokes).collect();
     Player::new(Rate::new(RATE).expect("a rate"), &Performance::new(events))
-}
-
-/// Whether the pedal keeps the dampers up.
-fn pedal(state: State) -> bool {
-    match state {
-        State::Rest | State::Ten => false,
-        State::TenOpen | State::Once | State::Again => true,
-    }
 }
 
 /// Begins one of the states of `State::ALL`.
