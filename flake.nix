@@ -35,7 +35,7 @@
           };
         };
 
-        # The page of one string, which stands at `/string/` beside the looper.
+        # The page of one key, which stands at `/string/` beside the looper.
         string-wasm = framework.wasmOf { crate = "string-page"; module = "string"; src = rust; };
         string = framework.pageOf { name = "string"; src = ./web/string; wasm = string-wasm; };
 

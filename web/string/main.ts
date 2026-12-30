@@ -1,4 +1,4 @@
-// The page of one string: the framework's host over the program of `crates/string-page`, and the sound as what performs its
+// The page of one key: the framework's host over the program of `crates/string-page`, and the sound as what performs its
 // own effects.
 
 import canvas from "../prosopon/canvas"

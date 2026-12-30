@@ -195,7 +195,7 @@ enum Kept {
         /// Over all places.
         reach: Reach,
     },
-    Partials(Field),
+    Partials(Box<Field>),
 }
 
 /// One signal, and where its row stands in a record.
@@ -243,7 +243,7 @@ impl Traced {
                 *reach = Reach::NONE;
                 places.fill(Trace::default());
             }
-            Kept::Partials(field) => *field = Field::NONE,
+            Kept::Partials(field) => **field = Field::NONE,
         }
     }
 
@@ -303,7 +303,7 @@ impl Traces {
                     above: above.get(layer).and_then(|of| rows.get(of)).copied(),
                     reach: Reach::NONE,
                 },
-                Shape::Partials => Kept::Partials(Field::NONE),
+                Shape::Partials => Kept::Partials(Box::new(Field::NONE)),
             };
             Some(Traced { signal, at, kept })
         });
@@ -380,7 +380,7 @@ impl Traces {
     pub fn field(&self, signal: Signal) -> Option<&Field> {
         let mut own = self.signals.iter().filter(|trace| trace.signal == signal);
         own.find_map(|trace| match &trace.kept {
-            Kept::Partials(field) => Some(field),
+            Kept::Partials(field) => Some(&**field),
             Kept::Lines { .. } => None,
         })
     }

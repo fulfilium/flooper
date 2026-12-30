@@ -125,7 +125,7 @@ fn positive(x: Wide<'_>) -> Wide<'_> {
 
 const HAMMER: Words = Words {
     definition: "hammer",
-    is: "A hammer of felt that flies at the string, is pressed against it, and falls back.",
+    is: "A hammer of felt that flies at the strings of a key, is pressed against them, and falls back.",
     names: &[
         ("mass", "The mass of the hammer, in kilograms."),
         ("root", "How hard the felt is."),
@@ -135,7 +135,7 @@ const HAMMER: Words = Words {
         ),
         (
             "give",
-            "How much speed a push of one newton second gives the string where the hammer strikes.",
+            "How much speed a push of one newton second gives the strings where the hammer strikes.",
         ),
         ("second", "How long a sample is, in seconds."),
         (
@@ -149,11 +149,11 @@ const HAMMER: Words = Words {
         ("struck", "Whether a hammer is thrown at this sample."),
         (
             "flies",
-            "Whether the hammer moves. It is caught two millimetres behind the string.",
+            "Whether the hammer moves. It is caught two millimetres behind the strings.",
         ),
         (
             "speed",
-            "The speed of the hammer, in metres a second, towards the string. Its weight pulls it back.",
+            "The speed of the hammer, in metres a second, towards the strings. Its weight pulls it back.",
         ),
         (
             "deep",
@@ -163,13 +163,13 @@ const HAMMER: Words = Words {
             "wound",
             "How much the felt is wound up like a spring when the sample begins. Half its square is energy, in joules.",
         ),
-        ("closing", "How fast hammer and string come together."),
+        ("closing", "How fast hammer and strings come together."),
         ("moved", "How much a push changes that speed."),
         (
             "middle",
             "How far the felt is pressed in in the middle of the sample, if nothing pushed.",
         ),
-        ("touches", "Whether the hammer touches the string."),
+        ("touches", "Whether the hammer touches the strings."),
         ("stiff", "How stiff the felt is at that depth."),
         (
             "slope",
@@ -179,14 +179,14 @@ const HAMMER: Words = Words {
             "pull",
             "The force between them, if the felt could also pull. Below zero, it lets go.",
         ),
-        ("force", "The force between hammer and string, in newtons."),
+        ("force", "The force between hammer and strings, in newtons."),
         (
             "push",
-            "The force times the length of the sample: what the string gets and the hammer loses.",
+            "The force times the length of the sample: what the strings get and the hammer loses.",
         ),
         (
             "mean",
-            "How fast hammer and string come together, after half the push.",
+            "How fast hammer and strings come together, after half the push.",
         ),
         (
             "turned",
@@ -198,7 +198,7 @@ const HAMMER: Words = Words {
         ),
         (
             "pressed",
-            "How far the felt is pressed in when the sample ends, in metres. Below zero, how far the hammer is from the string. It is zero again when the hammer is caught.",
+            "How far the felt is pressed in when the sample ends, in metres. Below zero, how far the hammer is from the strings. It is zero again when the hammer is caught.",
         ),
     ],
 };
