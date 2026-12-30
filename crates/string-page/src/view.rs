@@ -12,7 +12,7 @@ use viewtree::{Node, Tag, When, view};
 use crate::app::{Asked, How, Lack, Model, Msg, Stage};
 use crate::diagram::{Heard, Stands};
 use crate::level::{Line, Place};
-use crate::signal::{Greatest, Signal, WINDOWS};
+use crate::signal::{Greatest, Shape, Signal, WINDOWS};
 use crate::wires::{Side, Wires, side};
 
 type Page = Node<Msg>;
@@ -299,6 +299,10 @@ fn parts<M>(
 /// Where the script draws the signal.
 fn picture<M>(key: &str, signal: Signal) -> Node<M> {
     let props = serde_json::to_string(&signal).unwrap_or_default();
-    let lanes = if signal.lanes() > 1 { "several" } else { "one" };
-    view! { Span "signal" {Data("lanes") => lanes} [foreign("signal", key, props)] }
+    let (kind, shape) = match signal.shape() {
+        Shape::Lines(1) => ("lines", "line"),
+        Shape::Lines(_) => ("lines", "lines"),
+        Shape::Partials => ("partials", "partials"),
+    };
+    view! { Span "signal" {Data("shape") => shape} [foreign(kind, key, props)] }
 }

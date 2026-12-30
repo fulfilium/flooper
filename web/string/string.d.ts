@@ -28,7 +28,10 @@ export class Played {
   drawn(): number
   /** A list of `Greatest`, as JSON. */
   greatest(): string
-  signal(props: string, wide: number, high: number, ink: number, zero: number): Uint32Array
+  lines(props: string, wide: number, high: number, ink: number, zero: number): Uint32Array
+  marks(props: string, wide: number): number
+  pixels(props: string, wide: number): Uint8Array
+  across(wide: number): number
 }
 
 /** The wires beside a line of the diagram, for a canvas. */

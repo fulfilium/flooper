@@ -8,9 +8,9 @@ use strings::{Rate, Speed};
 use wasm_bindgen::JsError;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::signal::{Inks, Signal, Traces, WINDOWS};
+use crate::signal::{Field, Inks, Signal, Traces, WINDOWS, across};
 use crate::wires::{Wires, draw};
-use crate::{KEY, OPENED, OneKey, STRINGS};
+use crate::{CIRCUIT, KEY, OPENED, OneKey};
 
 #[wasm_bindgen]
 pub struct Played {
@@ -41,7 +41,7 @@ impl Played {
     #[wasm_bindgen(constructor)]
     pub fn new(rate: u32) -> Result<Played, JsError> {
         let rate = Rate::new(rate).ok_or_else(|| fault("no sound card has this rate"))?;
-        let compiled = STRINGS.compile();
+        let compiled = CIRCUIT.compile();
         let opened = OPENED.0.compile();
         Ok(Played {
             rate,
@@ -130,8 +130,8 @@ impl Played {
         serde_json::to_string(&self.traces.greatest()).map_err(fault)
     }
 
-    /// The picture of a signal for a canvas.
-    pub fn signal(
+    /// The picture of a signal of few values for a canvas.
+    pub fn lines(
         &self,
         props: &str,
         wide: f32,
@@ -142,7 +142,30 @@ impl Played {
         let signal: Signal = serde_json::from_str(props).map_err(fault)?;
         Ok(self
             .traces
-            .draw(signal, wide, high, Inks { signal: ink, zero }))
+            .lines(signal, wide, high, Inks { signal: ink, zero }))
+    }
+
+    /// How many marks the picture of a signal of all partials has.
+    pub fn marks(&self, props: &str, wide: u16) -> Result<usize, JsError> {
+        Ok(self.field(props)?.marks(wide))
+    }
+
+    /// The picture of a signal of all partials, as `ImageData` takes it.
+    pub fn pixels(&self, props: &str, wide: u16) -> Result<Vec<u8>, JsError> {
+        Ok(self.field(props)?.pixels(wide))
+    }
+
+    /// How many pixels that picture is wide.
+    pub fn across(&self, wide: u16) -> usize {
+        across(wide)
+    }
+}
+
+impl Played {
+    fn field(&self, props: &str) -> Result<&Field, JsError> {
+        let signal: Signal = serde_json::from_str(props).map_err(fault)?;
+        let field = self.traces.field(signal);
+        field.ok_or_else(|| fault("this signal is no field of partials"))
     }
 }
 

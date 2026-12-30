@@ -26,7 +26,9 @@
 .word { grid-column: 1 / -1; color: var(--note); font-size: .75rem; }
 .greatest { font-size: .75rem; font-variant-numeric: tabular-nums; }
 .signal { display: block; height: 40px; margin-top: 2px; }
-.signal[data-lanes="several"] { height: 88px; }
+.signal[data-shape="lines"] { height: 88px; }
+/* A pixel for each of 40 places of three strings, and four between two of them. */
+.signal[data-shape="partials"] { height: 128px; color: var(--signal); }
 
 .same { margin-top: var(--s-apart); }
 .missing { padding: 20px; }
