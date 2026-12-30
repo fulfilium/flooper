@@ -5,7 +5,7 @@
 //! `docs/strings.md` says what is missing for that.
 
 use circuits::numbers::{Circuit, Signal};
-use circuits::{On, Spans, choose, delay, named};
+use circuits::{On, Spans, choose, delay, latest, named};
 use clocked::Clock;
 
 use crate::bank::{Bank, FLOOR};
@@ -26,6 +26,10 @@ pub struct Words {
 pub struct Sound;
 impl Clock for Sound {}
 
+/// The clock of the [`Numbers`]. It ticks when they are given, and they hold until its next tick.
+pub struct Tuning;
+impl Clock for Tuning {}
+
 type Wide<'p> = Signal<'p, Sound, f64>;
 
 /// What a hammer is made of, `give` of the string that it touches, and how long a sample is.
@@ -41,18 +45,16 @@ pub type Numbers<const PLACES: usize, const STRINGS: usize, const KEYS: usize> =
     [f32; STRINGS],
     Felt<[f64; KEYS]>,
 );
-/// What goes in at a sample. The last is the speed of each key's hammer that is thrown at that sample, or zero.
-pub type Given<const PLACES: usize, const STRINGS: usize, const KEYS: usize> =
-    (Numbers<PLACES, STRINGS, KEYS>, [f64; KEYS]);
 /// What the hammer does: `push`, `force`, `pressed` and `speed`.
 type Blow<S> = (S, S, S, S);
 const BLOW: Blow<&str> = ("push", "force", "pressed", "speed");
 type Hammer = On<Sound, (Felt<f64>, f64, f64), Blow<f64>>;
-/// The name of the one input that a stroke changes: the last of [`Given`]. All others are [`Numbers`].
-pub const STRIKE: &str = "strike";
-/// The circuit of the strings and hammers of some keys. What comes out is what is heard.
-pub type Struck<const PLACES: usize, const STRINGS: usize, const KEYS: usize> =
-    On<Sound, Given<PLACES, STRINGS, KEYS>, f32>;
+/// The circuit of the strings and hammers of some keys. At a sample the speed of each key's hammer that is thrown at that
+/// sample goes in, or zero, and what is heard comes out.
+pub type Struck<const PLACES: usize, const STRINGS: usize, const KEYS: usize> = (
+    On<Sound, [f64; KEYS], f32>,
+    On<Tuning, Numbers<PLACES, STRINGS, KEYS>, ()>,
+);
 
 /// The strings of the looper are as quiet as this, and `flooper::loud` is where they get their volume. A power of two leaves
 /// each bit of a sample but those of its exponent.
@@ -406,13 +408,26 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
     #[must_use]
     pub fn struck(&self) -> Circuit<Struck<PLACES, STRINGS, KEYS>> {
         let (hammer, trim) = (hammer(), trim());
-        let given = (("cos", "sin", "touch", "bridge", FELT), STRIKE);
+        // What the clock of the numbers gives has these names, and what a sample hears of it has the short ones.
+        let felt = ("new_mass", "new_root", "new_half", "new_give", "new_second");
+        let numbers = ("new_cos", "new_sin", "new_touch", "new_bridge", felt);
         Circuit::<Struck<PLACES, STRINGS, KEYS>>::new(
             "strings",
-            (given, "out"),
-            |p, (numbers, strike)| {
-                let (cos, sin, touch, bridge, felt) = numbers;
-                p.feedback(
+            (("strike", "out"), (numbers, ())),
+            |p, (strike, (cos, sin, touch, bridge, (mass, root, half, give, second)))| {
+                named! {
+                    let cos = latest(0.0).of(cos);
+                    let sin = latest(0.0).of(sin);
+                    let touch = latest(0.0).of(touch);
+                    let bridge = latest(0.0).of(bridge);
+                    let mass = latest(0.0).of(mass);
+                    let root = latest(0.0).of(root);
+                    let half = latest(0.0).of(half);
+                    let give = latest(0.0).of(give);
+                    let second = latest(0.0).of(second);
+                }
+                let felt = (mass, root, half, give, second);
+                let out = p.feedback(
                     (delay(0.0), delay(0.0), delay(0.0_f32)),
                     |(fast, far, bridged)| {
                         named! {
@@ -431,7 +446,8 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
                         let (fast, far) = p.call_each(&trim, (after, s));
                         ((fast, far, bridged), bridged * LOUD)
                     },
-                )
+                );
+                (out, ())
             },
         )
     }
@@ -452,8 +468,8 @@ mod tests {
         strikes: impl Iterator<Item = [f64; KEYS]>,
     ) -> (Vec<f32>, bool) {
         let compiled = stringing.struck().compile();
-        let [clock] = &compiled.clocks[..] else {
-            panic!("one clock")
+        let [sound, tuning] = &compiled.clocks[..] else {
+            panic!("two clocks")
         };
         let engine = Engine::default();
         let module = Module::new(&engine, &compiled.bytes).expect("valid");
@@ -462,26 +478,32 @@ mod tests {
             .instantiate_and_start(&mut store, &module)
             .expect("needs nothing");
         let memory = instance.get_memory(&store, "memory").expect("exported");
-        let tick = instance
-            .get_typed_func::<(i32, i32, i32), ()>(&store, "0")
-            .expect("exported");
+        let [tick, tune] = ["0", "1"].map(|clock| {
+            instance
+                .get_typed_func::<(i32, i32, i32), ()>(&store, clock)
+                .expect("exported")
+        });
         let input = compiled.free;
-        let output = (input + clock.inputs.size).next_multiple_of(16);
-        let end = output + clock.outputs.size;
+        let output = (input + sound.inputs.size.max(tuning.inputs.size)).next_multiple_of(16);
+        let end = output + sound.outputs.size;
         memory
             .grow(&mut store, end.div_ceil(1 << 16) as u64)
             .expect("there is more");
         let whole = |size: usize| i32::try_from(size).expect("a size");
-        let numbers = stringing.numbers(rate);
+        let record = &mut memory.data_mut(&mut store)[input..output];
+        compiled.write::<Tuning, _>(stringing.numbers(rate), record);
+        tune.call(&mut store, (whole(input), whole(output), 1))
+            .expect("nothing in it traps");
+        let first = memory.data(&store)[..compiled.state.len()].to_vec();
         let samples = strikes.map(|strike| {
             let record = &mut memory.data_mut(&mut store)[input..output];
-            compiled.write::<Sound, _>((numbers, strike), record);
+            compiled.write::<Sound, _>(strike, record);
             tick.call(&mut store, (whole(input), whole(output), 1))
                 .expect("nothing in it traps");
             compiled.read::<Sound, _>(&memory.data(&store)[output..end])
         });
         let samples = samples.collect();
-        (samples, memory.data(&store).starts_with(&compiled.state))
+        (samples, memory.data(&store).starts_with(&first))
     }
 
     /// The samples of the Rust for these keys, `strikes` for each.

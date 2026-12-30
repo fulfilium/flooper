@@ -12,7 +12,8 @@ export class Played {
   openedModule(): Uint8Array<ArrayBuffer>
   openedFreeFrom(): number
   openedGives(): number
-  state(): Uint8Array
+  remembers(): number
+  numbers(): Uint8Array
   freeFrom(): number
   takes(): number
   gives(): number

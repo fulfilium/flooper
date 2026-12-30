@@ -33,7 +33,7 @@ export namespace sound {
     }
     const { sampleRate: rate } = context
     const played = new Played(rate)
-    const plan: Plan = { state: played.state(), free: played.freeFrom(), takes: played.takes(), gives: played.gives(), heard: played.heard(), rest: played.rest() }
+    const plan: Plan = { remembers: played.remembers(), numbers: played.numbers(), free: played.freeFrom(), takes: played.takes(), gives: played.gives(), heard: played.heard(), rest: played.rest() }
     const [module, opened] = await Promise.all([
       WebAssembly.compile(played.module()).catch(() => null),
       WebAssembly.compile(played.openedModule()).catch(() => null),
@@ -58,7 +58,19 @@ export namespace sound {
     const coming: Heard[] = []
     let tell = (_: readonly Greatest[]): void => {}
     let said = ""
-    node.port.onmessage = ({ data }: MessageEvent<Heard>) => void coming.push(data)
+    // How many strokes were sent and not yet told of. The first of them may have fallen on the strings already, so the stroke
+    // that is drawn goes no further. While the phone has the sound, no word comes: the pictures stand still, and the word
+    // comes when the sound runs again. When the audio thread ended, it never comes, and the page says that the sound does not
+    // run.
+    let sent = 0
+    const send = (act: Uint8Array): void => {
+      node.port.postMessage(act)
+      sent++
+    }
+    node.port.onmessage = ({ data }: MessageEvent<Heard>) => {
+      coming.push(data)
+      sent--
+    }
     const follow = (): void => {
       requestAnimationFrame(follow)
       const now = (context.currentTime - (context.outputLatency || context.baseLatency || 0)) * rate
@@ -68,7 +80,7 @@ export namespace sound {
         again.from(heard.state)
         played.begin()
       }
-      if (stroke === null) return
+      if (stroke === null || sent > 0) return
       const upto = Math.min(now - stroke.heard.frame, drawn)
       if (stroke.blocks * BLOCK >= upto) return
       for (; stroke.blocks * BLOCK < upto; stroke.blocks++) {
@@ -87,12 +99,12 @@ export namespace sound {
       played,
       strike: async velocity => {
         const act = played.stroke(velocity)
-        if (runs()) return node.port.postMessage(act)
+        if (runs()) return send(act)
         // Chromium may leave out some blocks just after the first, so a stroke goes to a thread that runs. Of several that
         // wait, the last is the one.
         next = { act, until: performance.now() + PATIENCE }
         await context.resume().catch(() => {})
-        if (next !== null && runs() && performance.now() < next.until) node.port.postMessage(next.act)
+        if (next !== null && runs() && performance.now() < next.until) send(next.act)
         next = null
       },
       tell: told => (tell = told),

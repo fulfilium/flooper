@@ -1,7 +1,7 @@
 //! The signals of the circuit that is played, for the stroke that was heard last: what each value was, first over some
 //! milliseconds and then over some seconds.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::convert::Infallible;
 use std::ops::Range;
 use std::sync::LazyLock;
@@ -14,7 +14,6 @@ use prosopon::Never;
 use scene::{Affine, Item, Rect, Scene};
 use serde::{Deserialize, Serialize};
 use strings::Rate;
-use strings::written::STRIKE;
 
 use crate::{CIRCUIT, OPENED, OneKey, PLACES, STRINGS};
 
@@ -27,15 +26,19 @@ impl Signal {
     /// What comes out of the loudspeaker.
     pub const HEARD: Self = Self(0);
 
-    /// The signal of a layer of the opened circuit, or none for an input that no stroke changes.
+    /// The signal of a layer of the opened circuit, or none for a number that no stroke changes: one of another clock than that
+    /// of the samples, or what a sample hears of it.
     #[must_use]
     pub fn of(layer: Id) -> Option<Self> {
         static CHANGING: LazyLock<BTreeMap<Id, Signal>> = LazyLock::new(|| {
-            let still = CIRCUIT.inputs().filter(|(_, name)| *name != STRIKE);
-            let still: BTreeSet<Id> = still.map(|(id, _)| OPENED.1.values()[&id]).collect();
+            let clocks = crate::clocks_of_outputs(&CIRCUIT);
             let outputs = OPENED.0.outputs().enumerate();
+            let changes = |layer| {
+                let mut hears = OPENED.0.parts(layer).into_iter().chain([layer]);
+                hears.all(|layer| clocks.contains(&OPENED.0.layer(layer).clock))
+            };
             outputs
-                .filter(|(_, (layer, _))| !still.contains(layer))
+                .filter(|(_, (layer, _))| changes(*layer))
                 .map(|(at, (layer, _))| (layer, Signal(at)))
                 .collect()
         });

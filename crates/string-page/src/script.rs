@@ -3,7 +3,7 @@
 
 use circuits::numbers::Numbers;
 use circuits::wasm::Compiled;
-use strings::written::Sound;
+use strings::written::{Sound, Tuning};
 use strings::{Rate, Speed};
 use wasm_bindgen::JsError;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -30,8 +30,7 @@ impl Played {
     /// What goes in at a sample: the speed of a hammer that is thrown at it, or zero.
     fn record(&self, strike: f64) -> Vec<u8> {
         let mut record = vec![0; self.takes()];
-        let given = (KEY.numbers(self.rate), [strike]);
-        self.compiled.write::<Sound, _>(given, &mut record);
+        self.compiled.write::<Sound, _>([strike], &mut record);
         record
     }
 }
@@ -71,8 +70,17 @@ impl Played {
         self.opened.clocks[0].outputs.size
     }
 
-    pub fn state(&self) -> Vec<u8> {
-        self.compiled.state.clone()
+    /// How many bytes of the module's memory, from the first on, are what the circuit remembers.
+    pub fn remembers(&self) -> usize {
+        self.compiled.state.len()
+    }
+
+    /// What goes in once, before the first sample: the numbers of the strings and the hammer.
+    pub fn numbers(&self) -> Vec<u8> {
+        let mut record = vec![0; self.compiled.clocks[1].inputs.size];
+        let numbers = KEY.numbers(self.rate);
+        self.compiled.write::<Tuning, _>(numbers, &mut record);
+        record
     }
 
     /// Where in the module's memory the blocks may begin. JavaScript's `free` of a class is its destructor.
