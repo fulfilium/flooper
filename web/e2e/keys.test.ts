@@ -73,7 +73,7 @@ scene("each in turn", async () => {
     { name: "the same sums", work: sums },
     ...all.states.flatMap(({ name }, state) => [
       { name: `the looper's strings and body, ${name}`, work: `async () => ({ type: "Looper", module: ${module("looper")}, state: ${state} })` },
-      { name: `the circuit, ${name}`, work: `async () => ({ type: "Circuit", module: ${module("all")}, plan: { ...all.plan, numbers: all.states[${state}].numbers }, speed: all.speed, strokes: all.states[${state}].strokes })` },
+      { name: `the circuit, ${name}`, work: `async () => ({ type: "Circuit", module: ${module("all")}, plan: { ...all.plan, numbers: all.states[${state}].numbers }, speed: all.speed, strokes: all.states[${state}].strokes, tuner: ${module("tuner")}, rows: all.rows, state: ${state} })` },
     ]),
   ].map(work => ({ ...work, turns: [] as Timed[] }))
   for (let round = 0; round < ROUNDS; round++) for (const { work, turns } of works) turns.push(await timed(all, work))
