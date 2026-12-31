@@ -14,7 +14,7 @@ use std::path::Path;
 use record::{ROWS, lay};
 use states::{RATE, SECONDS, SPEED, State};
 use strings::written::{Stringing, Tick, Tuning};
-use strings::{Finger, Key, Rate, Share};
+use strings::{Event, Finger, Key, Rate, Share};
 
 fn main() {
     let to = std::env::args().nth(1).expect("the name of a directory");
@@ -54,7 +54,11 @@ fn main() {
     // The module of the tuner lays the numbers out by these rows. In these no row is all zeros: the dampers have begun to fall.
     let mut tuner = stringing.tuner(rate, [true; 88], Share::NONE);
     for key in Key::all() {
-        tuner.up(key, Finger::ALL[0], Share::NONE);
+        tuner.hear(Event::Up {
+            key,
+            finger: Finger::ALL[0],
+            slowness: Share::NONE,
+        });
     }
     let (_, Tick::Others(&moving)) = tuner.next(1, [true; 88]) else {
         panic!("a piece begins")
