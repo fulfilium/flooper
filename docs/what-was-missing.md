@@ -6,7 +6,7 @@ written, then what had to be looked up. A number is the name of an entry and not
 The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, 50 with those in the window, 53 to 58 with the page of one string, 59 with the design of a whole key as a circuit, 60 with a trial of the first press on that page, 61 with the measurement of all keys on the audio threads, and 62 with a trial of keys that sleep. They stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Forty of the 62 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Forty-one of the 63 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -659,6 +659,10 @@ from `circuits::Definition`, which came with this page.
 - **Would serve:** nothing stood there before the first drawing of the document, so `stay.since` gives negative infinity for what that drawing puts there, and for nothing else. A page that another page of the same document opens, and one that comes back, also have a first look,
   but there something else stood under the finger. I read this in the code and did not try it.
   *Law:* a press on the first page of a document counts at once, and a press on a page that took another's place counts after 500 ms.
+- **Served** by Prosopon #264: nothing is new until a control has stood in the document, so the first drawing takes a press at once. A scene on each page presses as soon as the button is there.
+  A press right after a move inside a page is still dropped, and a person can meet that: at `/string/`, a box pressed within half a second of opening another or of going back; at `/`, a key within half a second of choosing "Strings".
+  "Softly", "Firmly" and "Hard" stay where they are, and take it at once.
+  A page that loads itself again, as the looper does when another tab keeps a loop before this one has sounded, takes a press at once too, though the finger may have been aimed at what stood there before.
 
 ### 61. A run looks up its owner's value for every four places
 

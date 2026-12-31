@@ -4,13 +4,13 @@
 
 import assert from "node:assert/strict"
 import { join } from "node:path"
-import { SHOTS, stands } from "../harness/harness"
+import { SHOTS } from "../harness/harness"
 import { built } from "./built"
 import { named } from "./named"
 import { TAPPED, TAPS } from "./tap"
 
 // A finger is all that this browser believes to have.
-const { address, microphone, page, scene } = await built("hands", ["--blink-settings=primaryHoverType=1,availableHoverTypes=1,primaryPointerType=2,availablePointerTypes=2"])
+const { address, microphone, middle, page, scene } = await built("hands", ["--blink-settings=primaryHoverType=1,availableHoverTypes=1,primaryPointerType=2,availablePointerTypes=2"])
 
 await page.beforeEveryDocument(TAPS)
 await page.beforeEveryDocument(`
@@ -78,8 +78,6 @@ const strike = async (note: number, ms: number): Promise<void> => {
 // The fingers that are down, and at the end those that are lifted.
 const touch = (step: "touchStart" | "touchMove" | "touchEnd", ...fingers: readonly (readonly [id: number, at: Point])[]): Promise<unknown> =>
   page["command"]("Input.dispatchTouchEvent", { type: step, touchPoints: fingers.map(([id, [x, y]]) => ({ x, y, id })) })
-const middle = (part: string): Promise<Point> =>
-  page.evaluate(`(({ x, y, width, height }) => [x + width / 2, y + height / 2])(document.querySelector(${JSON.stringify(part)}).getBoundingClientRect())`)
 const lit = (): Promise<readonly number[]> => page.evaluate(`[...document.querySelectorAll(".key[data-down]")].map(key => Number(key.dataset.note))`)
 
 const strings = async (): Promise<void> => {
@@ -158,12 +156,12 @@ scene("a person plays the strings into the loop with a finger, and undo takes a 
 // The keyboard of the page is line 0, and its first finger has channel 1.
 scene("each finger holds its own key, and presses nothing else wherever it goes", async () => {
   await strings()
-  // The keys have only just come, and a finger is not yet on what it could have aimed at.
+  // The keys have only just come, and the page drops a raw press on what is new for half a second.
   await page.waitFor("document.querySelector('.keys') !== null")
-  await stands()
+  await pass(500)
   await said()
   const [low, high] = [await on(48), await on(60)]
-  const [disc, stop] = [await middle(".disc"), await middle(".place + .place")]
+  const [disc, stop] = [await middle('document.querySelector(".disc")'), await middle('document.querySelector(".place + .place")')]
   await touch("touchStart", [1, low])
   await touch("touchStart", [1, low], [2, high])
   await page.waitFor("document.querySelectorAll('.key[data-down]').length === 2")
