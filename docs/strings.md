@@ -338,9 +338,20 @@ The states in which nothing bends ran the same module before and after, so their
 **The circuit cannot play a bend of all in time.** It takes more than half of its time in nearly every block, and was late 10 and 17 times as often as the Rust in the same run. In two runs with the `touch` of the sample before remembered as well, it took 18.1 µs both times and was late 801 and 1,318 times, and the Rust 16 and 32.
 
 *Where the time goes,* in node, on the same module and numbers, with scripts that are not in the repository. With all keys open a sample took 5.0 to 5.7 µs, and 15.3 to 16.9 while the bend went. The `Tuner` alone took 2.7 to 3.3 µs a sample. A tick of `Tuning` alone, with numbers that had not changed, took 5.7 to 6.1 µs. A build without the walk was only 1 to 2 µs faster under the bend. So most of the time comes with each tick: it writes again what every sample takes from `Tuning`, also all that a bend leaves alone.
-No equation avoids this. An equation cannot say that a number is the one that it was, and the walk cannot be on the clock of the samples, where it took 18 µs with all keys still ([entry 68](what-was-missing.md#68-a-number-that-goes-along-a-line-has-no-word-of-its-own-and-no-equation-knows-that-a-clock-has-ticked)). A third clock for the numbers that a bend leaves alone is not an equation; it changes what a player of the module must do, and I did not try it.
+No equation avoids this. An equation cannot say that a number is the one that it was, and the walk cannot be on the clock of the samples, where it took 18 µs with all keys still ([entry 68](what-was-missing.md#68-a-number-that-goes-along-a-line-has-no-word-of-its-own-and-no-equation-knows-that-a-clock-has-ticked)).
 
-**Do these figures speak for going on?** Not to the bow, yet. A bend is the first thing that changes the numbers at every sample for as long as a finger likes, and there the circuit takes about 7 µs a sample more than the Rust. The dampers move the same numbers, but their fall is over soon. A bow adds to a circuit that is already late under a bend. What has to come first is a tick that costs no more than what it changes. The looper keeps playing its Rust, and no step before the last one deletes Rust that sounds.
+**A clock for the walk alone** would leave out of a bend's tick what the bend does not change. I built it and did not take it, because it gains little. The compiler also keeps each factor twice, once for the walk and once for the sample to read, on one clock as on two. In node, with scripts that are not in the repository and on a different machine from the figures above, with all keys bending:
+
+| µs | A tick that walks | A sample, with its share of the ticks |
+|---|---|---|
+| `main`, one clock `Tuning` | 7.8 to 8.5 | 22.0 to 22.7 |
+| `main`, each factor kept once | 5.6 to 5.8 | 20.1 to 20.6 |
+| A clock for the walk | 6.4 to 6.9 | 21.5 to 22.1 |
+| A clock for the walk, each factor kept once | 4.4 to 4.7 | 19.3 to 19.9 |
+
+"Kept once" is a hand edit of the module's text, in which the sample reads the walk's own rows. All four gave the same heard samples bit for bit for this state. The laws of `strings::written` were not run on them, and the browser's audio thread was not measured ([entry 71](what-was-missing.md#71-a-value-that-one-clock-delays-and-another-reads-is-kept-twice)).
+
+**Do these figures speak for going on?** Not to the bow, yet. A bend is the first thing that changes the numbers at every sample for as long as a finger likes, and there the circuit takes about 7 µs a sample more than the Rust. The dampers move the same numbers, but their fall is over soon. A bow adds to a circuit that is already late under a bend. What has to come first is a tick that costs no more than what it changes. Keeping each factor once and a clock for the walk together took about an eighth off a sample in node. In the browser the circuit would have to lose about two fifths to be level with the Rust, so I do not expect the two to be enough, and the figures do not speak for the bow. The looper keeps playing its Rust, and no step before the last one deletes Rust that sounds.
 
 **Where the time goes,** with ten keys held and all open, measured on the circuit that asked at every sample whether a key still moved. A scratch scene took parts out of the circuit one after another, and played what was left in turns, five rounds, in two runs.
 

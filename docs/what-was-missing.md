@@ -588,7 +588,7 @@ A few lines each, once it was known.
 
 - **Wanted:** the `cos` and `sin` of each of 10,344 places to go along a line, one addition each sample, while the damper of its key moves, as `Bank::turn` adds them, and a key whose damper stands to cost what it cost without this.
 - **Looked:** `latest`, `delay`, `choose` and `along` at `3a0b246`, and the module; `4495145` changes neither `circuits` nor `clocked`. There is no ramp, and no truth that says that a clock has ticked. A delayed sum on the clock of the samples ran over every place at every sample and gave the loop over the partials new arrays to read: with all keys open the circuit took about 17.7 µs a sample on the audio thread, where it takes 6.5.
-- **Did:** the sum stands on the clock `Tuning`, which the caller ticks at every sample while a damper, a bend or a finger moves (`strings::written::Tick`). A tick that brings the same numbers as the last one cannot be told from a new one, so a truth for each key, `piece`, changes its value each time a piece of its way begins, and the circuit compares it with its value at the tick before. Each tick also copies the `touch`, which only a finger's place changes, the `bridge` and the hammers, which did not change. A bend of all that does not pause ticks at every sample, and [the circuit is then late](strings.md#what-it-takes) in many blocks.
+- **Did:** the sum stands on the clock `Tuning`, which the caller ticks at every sample while a damper, a bend or a finger moves (`strings::written::Tick`). A tick that brings the same numbers as the last one cannot be told from a new one, so a truth for each key, `piece`, changes its value each time a piece of its way begins, and the circuit compares it with its value at the tick before. Each tick also copies the `touch`, which only a finger's place changes, the `bridge` and the hammers, which did not change. A bend of all that does not pause ticks at every sample, and [the circuit is then late](strings.md#what-it-takes) in many blocks. A clock for the walk alone would leave those numbers out of the tick, and [entry 71](#71-a-value-that-one-clock-delays-and-another-reads-is-kept-twice) says why it was not taken.
 - **Would serve:** a number on a clock that is `from + slope` added once for each tick of another clock since it was given, and that costs nothing where `slope` is zero; a truth that is true at the first tick after a tick of the input; and a tick that copies only the numbers that are others. *Law:* it gives the bits of the delayed sum `feedback(delay(0), |x| if ticked then from + slope else x + slope)`.
 
 ### 69. A module that is not the compiler's cannot write what a circuit takes
@@ -747,6 +747,25 @@ from `circuits::Definition`, which came with this page.
 - **Did:** nothing here. By hand in the module's text I counted the samples in a global and put `trim` inside an `if`, asked once for eight places. It gave the bits of the circuit in Node. In Chromium, two runs: 8.63 µs where the circuit took 13.67 and 13.52, and 27 and 22 late blocks where it had 587 and 309. The same as a counter in the equations gave the same bits and took 11.1 and 11.2 µs where the circuit takes 13.3 and 13.4; in Node 13.1 where it takes 10.5. For the energy and the sum I only took the part out of the equations.
 - **Would serve:** a side of a choice by a truth of the whole, or of a run's owner, costs one test where it is false, and a sum whose terms are all chosen so is not walked. *Law:* `sums(if t.along(s) then x else 0, s) == if t then sums(x, s) else 0`.
 - **Served** by Prosopon #267: a compiled loop asks a truth of the whole circuit once, and has its code for each answer. `strings::written::struck` counts to 512 and calls `trim` with that truth. With ten keys held and all open the circuit took 6.7 and 6.5 µs a sample in Chromium, where it took 10.1 ([`strings.md`](strings.md#what-it-takes)). The energy was still worked out at every sample, by choice; since a key that sounds moves until a look finds it still, it is heard only when a sample is due, and the same choice leaves it out ([`strings.md`](strings.md#which-key-sounds)). Leaving out the sum that the hammer reads gained nothing in a trial.
+
+### 71. A value that one clock delays and another reads is kept twice
+
+- **Wanted:** each factor that the walk of [entry 68](#68-a-number-that-goes-along-a-line-has-no-word-of-its-own-and-no-equation-knows-that-a-clock-has-ticked) keeps, in one row that the walk writes and the sample reads.
+- **Looked:** the module that `Circuit::compile` makes at `4495145`, as WebAssembly text. The walk keeps each factor in the row of its `delay`, and writes the same bits into a second row, which the sample reads. In the module each `delay` and each crossing of the circuit written out has a row of its own. The reading of which delays are the same (`circuit-language.md`) would part these two, because their clocks differ. This circuit keeps 2 rows for one value:
+
+  ```rust
+  type Two = (On<Sound, (), f32>, On<Walk, f32, ()>);
+  Circuit::<Two>::new("two", (((), "heard"), ("by", ())), |p, ((), by)| {
+      let walked = p.feedback(delay(0.0_f32), |walked| (walked + by, walked + by));
+      (latest(0.0).of(walked), ())
+  })
+  ```
+
+  Feeding the loop back by `latest::<Walk, _, _, _>` keeps 2 rows too. It is the same `delay`, written another way.
+- **Did:** nothing here. By hand in the module's text I had the sample read the walk's own rows and took out the writes of the copies. In Node, with all 88 keys bending, a tick of `Tuning` then took 5.6 to 5.8 µs where it took 7.8 to 8.5, and a sample 20.1 to 20.6 µs where it took 22.0 to 22.7. The samples of that state were the same bit for bit.
+
+  I also tried a clock `Walk` for the walk alone. `Tuning` ticks when numbers are given. `Walk` ticks once after each such tick, and before each sample while something moves. Before one sample the order is `Tuning`, `Walk`, sample. The samples of the bend of all were those of `main`, so `latest` means what is needed here. With the factors kept once, a tick of `Walk` took 4.4 to 4.7 µs, against 5.6 to 5.8 for the one clock, and a tick of `Tuning` with other numbers, which `Walk` now follows, 10.2 to 10.9 µs. That is too little for a second clock that each player of the module has to tick, so the circuit keeps one. [`strings.md`](strings.md#what-it-takes) has all four figures.
+- **Would serve:** one row for a `delay x a` on clock `k` and a `latest x a` that another clock reads from `k`. *Law:* at every tick of every clock, in every order of ticks, the two hold the same bits: `x` before the first tick of `k`, then `a` at its last tick.
 
 ## What this adds to the list of lalia
 
