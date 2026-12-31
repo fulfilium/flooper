@@ -318,6 +318,15 @@ impl<C: Clock> Bank<C> {
         self.groups[groups].iter_mut().for_each(Reset::reset);
     }
 
+    /// The sum of the squares of each `v` and `s` of these groups, added in the order of [`Bank::speed`].
+    #[cfg(test)]
+    pub(crate) fn squares(&self, groups: Range<usize>) -> f32 {
+        self.groups[groups]
+            .iter()
+            .map(|group| group.v * group.v + group.s * group.s)
+            .sum()
+    }
+
     /// In joules.
     pub fn energy(&self) -> f64 {
         let square = |x: &Lane| x.iter().map(|&x| f64::from(x) * f64::from(x)).sum::<f64>();

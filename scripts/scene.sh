@@ -4,7 +4,7 @@
 #   nix develop --command scripts/scene.sh            what CI plays: the laws of the same samples, the strings under the hands, a loop the whole way, and the page of one key
 #   nix develop --command scripts/scene.sh minute     a minute of play, and what the page measured
 #   nix develop --command scripts/scene.sh late       the longest audio block when presses arrive late
-#   nix develop --command scripts/scene.sh keys       a block of all 88 keys as one circuit on the audio thread, beside the looper's strings, a minute for each state
+#   nix develop --command scripts/scene.sh keys       a block of all 88 keys as one circuit on the audio thread, beside the looper's strings, in turns (ROUNDS=5)
 #
 # The harness is Prosopon's ($PROSOPON), of the revision that the page is built with. The scenes are checked and bundled
 # beside it, in a new directory. $PROSOPON_E2E_SHOTS names where the pictures go. The microphone is a file.

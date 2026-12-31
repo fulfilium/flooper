@@ -78,7 +78,8 @@ impl Played {
     /// What goes in once, before the first sample: the numbers of the strings and the hammer.
     pub fn numbers(&self) -> Vec<u8> {
         let mut record = vec![0; self.compiled.clocks[1].inputs.size];
-        let numbers = KEY.numbers(self.rate);
+        // The page's one key is held, so no damper lies on it.
+        let numbers = KEY.numbers(self.rate, [true]);
         self.compiled.write::<Tuning, _>(numbers, &mut record);
         record
     }

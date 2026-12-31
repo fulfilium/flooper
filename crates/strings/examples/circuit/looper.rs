@@ -11,7 +11,7 @@ thread_local! {
     static PLAYER: RefCell<Player> = RefCell::new(looper(State::Rest));
 }
 
-/// The looper's strings and body in one of the states. The pedal keeps the dampers up where all keys are struck.
+/// The looper's strings and body in one of the states.
 fn looper(state: State) -> Player {
     let hammer = Hammer::Flies(Speed::new(SPEED).expect("a speed"));
     let finger = |n| Finger::new(n).expect("a finger");
@@ -22,14 +22,14 @@ fn looper(state: State) -> Player {
     };
     let keys: Vec<Key> = Key::all().collect();
     let strokes = state.strokes().into_iter().map(|(at, key)| (at, keys[key]));
-    let events = match state {
-        State::Rest | State::Ten => strokes
+    let pedal = state.pedal().then_some((0, Event::Pedal(Share::ALL)));
+    let strokes: Vec<_> = match state {
+        State::Rest | State::Ten | State::TenOpen => strokes
             .zip(0..)
             .map(|((at, key), n)| (at, down(key, finger(n))))
             .collect(),
-        State::Once | State::Again => {
-            let pedal = std::iter::once((0, Event::Pedal(Share::ALL)));
-            let strokes = strokes.flat_map(|(at, key)| {
+        State::Once | State::Again => strokes
+            .flat_map(|(at, key)| {
                 let (finger, slowness) = (finger(0), Share::NONE);
                 let up = Event::Up {
                     key,
@@ -37,10 +37,10 @@ fn looper(state: State) -> Player {
                     slowness,
                 };
                 [(at, down(key, finger)), (at + 1, up)]
-            });
-            pedal.chain(strokes).collect()
-        }
+            })
+            .collect(),
     };
+    let events = pedal.into_iter().chain(strokes).collect();
     Player::new(Rate::new(RATE).expect("a rate"), &Performance::new(events))
 }
 

@@ -77,7 +77,7 @@ pub enum Level {
 }
 
 /// The greatest `|v|` or `|s|` of a string that nobody hears. The softest strike of a pianist makes thousands of times as much.
-const QUIET: f32 = 3.0e-7;
+pub(crate) const QUIET: f32 = 3.0e-7;
 /// The seconds in which all but `1/e` of the way to a bend or a place is gone, and the distance that is gone at once.
 const SETTLES: f64 = 0.0019;
 const NEAR: f32 = 1.0e-3;
@@ -123,7 +123,7 @@ impl Unison {
         let courses = bank.add(&strung, rate);
         let groups = courses[0].groups.start..courses[courses.len() - 1].groups.end;
         let struck = strung.struck as f32;
-        let damper = if strung.damper > 0.0 { 1.0 } else { 0.0 };
+        let damper = if key.damped() { 1.0 } else { 0.0 };
         let pose = Pose {
             bend: 0.0,
             damper,

@@ -69,7 +69,7 @@ prints how long the longest audio block takes when presses arrive a second late.
 nix develop --command scripts/scene.sh keys
 ```
 
-takes ten minutes, and prints how long a block takes on the browser's audio thread when all 88 keys are one circuit, beside the looper's strings and body ([`strings.md`](docs/strings.md#what-it-takes)).
+takes ten minutes, and prints how long a block takes on the browser's audio thread when all 88 keys are one circuit, beside the looper's strings and body, and how many blocks were slow ([`strings.md`](docs/strings.md#what-it-takes)).
 
 ```
 nix develop --command cargo run --release -p flooper-linux --example measure 60
