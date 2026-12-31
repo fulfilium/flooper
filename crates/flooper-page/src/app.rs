@@ -2,6 +2,7 @@
 
 use clocked::{Crosses, Permission, Sends};
 use components::disclosure::Fold;
+use components::{Keyboard, Pressed};
 use flooper::leak::Room;
 use flooper::log::{
     Back, Instrument, Late, Log, Opened, Phase, Press, Rate, Sample, Session, TAPE, Wall,
@@ -204,6 +205,7 @@ pub struct Model {
     pub stage: Stage,
     /// "Do layers sound late?"
     pub late: Fold,
+    pub keyboard: Keyboard,
 }
 
 #[derive(Clone)]
@@ -239,6 +241,8 @@ pub enum Msg {
     Placed(u32, Place),
     /// Move the last layer by ear to where it lies on a device that is this late, and take this device for one.
     Move(Late, Moment),
+    /// A key, or a press of what has one.
+    Keys(Pressed<Msg>),
 }
 
 /// The audio clock as it began, and the sample heard when it did.
@@ -709,18 +713,23 @@ impl Program for Flooper {
     type Effect = Effect;
     type Flags = Before;
     type Slot = Slot;
-    type Sub = prosopon::Sub<Never, Never, Waits<&'static str, News>>;
+    type Sub = prosopon::Sub<Never, Waits<&'static str, News>>;
 
     fn init(Before(log): Before) -> (Model, Vec<Effect>) {
         let model = Model {
             stage: Stage::Silent(Box::new(log), Quiet::Ready),
             late: Fold::Shut,
+            keyboard: Keyboard::default(),
         };
         (model, Vec::new())
     }
 
     fn update(model: &mut Model, msg: Msg) -> Vec<Effect> {
         match msg {
+            Msg::Keys(pressed) => match model.keyboard.heard(pressed) {
+                Some(msg) => Self::update(model, msg),
+                None => Vec::new(),
+            },
             Msg::Begin(press) => model.silent(|quiet| {
                 *quiet = Quiet::Asked(press);
                 vec![Effect::Other(Own::Microphone {

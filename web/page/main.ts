@@ -58,7 +58,7 @@ const own: effects.Own<Own<Handle>> = {
   Loop: loop => kept.keep(loop, playing!.piece),
 }
 
-plain.mount<never, Sub<never, never, From>, never, Own<Handle>>({
+plain.mount<never, Sub<never, From>, never, Own<Handle>>({
   page: "flooper",
   make: flags => new FlooperPage(flags),
   flags: () => JSON.stringify(kept.held?.events() ?? []),
