@@ -10,7 +10,7 @@ import { built } from "./built"
 import { named } from "./named"
 import { TAPPED, TAPS } from "./tap"
 
-const { address, page, scene } = await built("string")
+const { address, middle, page, scene } = await built("string")
 
 await page.beforeEveryDocument(TAPS)
 // What the page draws from is what the module gives on the page's own thread, so it is read there. A record that
@@ -163,9 +163,7 @@ scene("strokes before the sound is ready: the last one sounds, once", async () =
   await page.untilHeld()
   // The first press on the page, raw and as soon as the button is there, so that nothing presses again for it.
   await page.waitFor(`${named("Softly")} !== undefined`)
-  const softly = await page.evaluate<readonly [number, number]>(`(({ x, y, width, height }) => [x + width / 2, y + height / 2])(${named("Softly")}.getBoundingClientRect())`)
-  await page.pointer("Down", softly, "Finger")
-  await page.pointer("Up", softly, "Finger")
+  await page.drag([await middle(named("Softly"))], "Finger")
   await page.waitFor(`${named("Softly")}.matches("[data-waiting]")`)
   await strike("Hard")
   await page.waitFor(`${named("Hard")}.matches("[data-waiting]")`)

@@ -662,6 +662,7 @@ from `circuits::Definition`, which came with this page.
 - **Served** by Prosopon #264: nothing is new until a control has stood in the document, so the first drawing takes a press at once. A scene on each page presses as soon as the button is there.
   A press right after a move inside a page is still dropped, and a person can meet that: at `/string/`, a box pressed within half a second of opening another or of going back; at `/`, a key within half a second of choosing "Strings".
   "Softly", "Firmly" and "Hard" stay where they are, and take it at once.
+  A page that loads itself again, as the looper does when another tab keeps a loop before this one has sounded, takes a press at once too, though the finger may have been aimed at what stood there before.
 
 ### 61. A run looks up its owner's value for every four places
 

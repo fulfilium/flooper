@@ -511,8 +511,9 @@ scene("a button acts when the finger comes down, and what stands under the finge
 })
 
 // Raw presses, which nothing aims again: each comes as soon as a hand would give it, the first as soon as the page is open.
-scene("presses on the disc in quick succession are all taken, from the first one on the page on", async () => {
+scene("presses on the disc in quick succession are all taken, the first one on the page too", async () => {
   await fresh()
+  await page.waitFor('document.querySelector(".disc") !== null')
   const disc = await middle('document.querySelector(".disc")')
   const tap = async (): Promise<void> => {
     await page.pointer("Down", disc, "Finger")
