@@ -598,6 +598,13 @@ A few lines each, once it was known.
 - **Did:** `examples/circuit/record.rs` writes the rows itself, from the places that the page passes in, and `examples/circuit/main.rs` checks it against `write` on numbers in which no row is all zeros.
 - **Would serve:** the places of the rows as a value of their own, which can be sent to another module and writes there: `Layout<T>::write(&T::Value, &mut [u8])`. *Law:* it gives the bytes of `Compiled::write`.
 
+### 70. A value that is read once a run is written at every sample
+
+- **Wanted:** `sounds` of `strings::written::struck`, a truth for each of the 88 keys, as it is after the last sample before the `Tuner` is asked again, for that is all that is read.
+- **Looked:** `circuits` and `circuits::wasm` at `4495145`. Each value that a circuit gives out is written at every sample of a run.
+- **Did:** the circuit writes 352 bytes of truths at every sample, 45 kB a block of 128 samples, and `web/string/player.ts` hands the last record to the caller.
+- **Would serve:** an output that a run writes once, after its last sample. *Law:* it is the last record of the same output written at every sample.
+
 ## The keys that play the strings
 
 ### 44. A press at the release counts one finger

@@ -256,8 +256,8 @@ A signal with a place for each partial is drawn as a picture with one row for ea
 
 | Sizes | |
 |---|---|
-| The module of one key, and the one for the pictures, which gives out every named value | 7,702 and 8,872 bytes |
-| The module of all 88 keys: 236 strings, 10,344 places for partials | 31,690 bytes |
+| The module of one key, and the one for the pictures, which gives out every named value | 7,709 and 8,871 bytes |
+| The module of all 88 keys: 236 strings, 10,344 places for partials | 31,679 bytes |
 | What goes into 88 keys on the clock `Tuning`, and at each sample | 212,416 and 704 bytes |
 | The same for one key | 2,480 and 8 bytes |
 
@@ -270,21 +270,21 @@ Each cell holds three runs, `first; second; third`. A number is the median µs a
 
 | | Circuit before | Circuit | Looper's strings |
 |---|---|---|---|
-| At rest | 1.2, 16, 2, 1; 1.4, 8, 1, 1; 1.7, 32, 9, 3 | 1.3, 13, 4, 2; 1.2, 6, 1, 1; 1.6, 44, 11, 6 | 0.0, 3, 0, 0; 0.0, 2, 0, 0; 0.0, 4, 0, 0 |
-| Ten keys held, the others damped, the 19 without dampers open | 2.2, 11, 3, 0; 2.9, 14, 4, 0; 3.0, 17, 5, 0 | 2.5, 11, 1, 0; 2.4, 12, 2, 0; 2.9, 26, 12, 1 | 2.0, 10, 1, 0; 1.9, 25, 1, 1; 2.1, 9, 0, 0 |
-| Ten keys held, all open (the sustain pedal) | 6.4, 29, 237, 5; 6.6, 30, 900, 7; 8.2, 79, 1,972, 41 | 6.8, 37, 1,045, 8; 6.6, 31, 512, 16; 6.7, 34, 647, 9 | 6.6, 254, 678, 20; 6.7, 27, 411, 5; 6.9, 33, 807, 19 |
-| All struck once | 6.5, 23, 160, 3; 6.9, 31, 1,246, 11; 7.7, 46, 1,626, 34 | 6.8, 33, 1,207, 13; 6.6, 36, 655, 41; 6.8, 29, 1,094, 10 | 6.7, 22, 607, 3; 6.7, 39, 571, 9; 6.8, 38, 817, 22 |
-| All struck ten times a second | 6.6, 19, 116, 0; 7.1, 31, 1,204, 5; 8.4, 60, 2,265, 25 | 6.9, 36, 867, 10; 7.0, 51, 1,169, 20; 7.2, 47, 1,422, 10 | 7.8, 32, 1,495, 19; 8.0, 31, 1,982, 12; 8.3, 153, 2,571, 29 |
-| All struck once a second, and every damper falls at once | 6.4, 20, 124, 0; 6.5, 23, 380, 2; 7.7, 49, 1,771, 31 | 6.7, 33, 772, 17; 6.7, 33, 896, 42; 6.8, 30, 1,213, 40 | 7.0, 38, 803, 43; 7.0, 32, 709, 32; 7.3, 55, 1,115, 58 |
+| At rest | 1.1, 44, 5, 3; 1.3, 5, 0, 0; 1.2, 17, 1, 0 | 1.2, 8, 1, 1; 1.2, 22, 6, 2; 1.2, 8, 1, 1 | 0.0, 2, 0, 0; 0.0, 2, 0, 0; 0.0, 3, 0, 0 |
+| Ten keys held, the others damped, the 19 without dampers open | 2.2, 10, 3, 1; 2.2, 16, 3, 0; 2.3, 46, 16, 4 | 2.4, 19, 6, 0; 2.4, 14, 1, 0; 2.4, 23, 7, 1 | 1.8, 67, 5, 1; 1.8, 13, 2, 0; 1.8, 10, 0, 0 |
+| Ten keys held, all open (the sustain pedal) | 6.3, 24, 213, 3; 6.3, 33, 310, 7; 6.5, 34, 535, 12 | 6.6, 30, 674, 3; 6.5, 80, 170, 9; 6.5, 21, 172, 1 | 6.5, 15, 110, 0; 6.5, 35, 298, 8; 6.5, 44, 191, 8 |
+| All struck once | 6.4, 42, 228, 2; 6.5, 27, 332, 6; 6.5, 34, 403, 14 | 6.8, 27, 916, 6; 6.5, 300, 135, 2; 6.5, 47, 221, 4 | 6.8, 48, 802, 13; 6.5, 27, 151, 8; 6.5, 26, 178, 7 |
+| All struck ten times a second | 6.7, 31, 324, 2; 6.7, 28, 426, 3; 6.7, 31, 434, 7 | 7.0, 22, 980, 4; 6.7, 27, 243, 4; 6.8, 31, 410, 5 | 7.6, 36, 967, 6; 7.4, 26, 259, 3; 7.4, 31, 578, 14 |
+| All struck once a second, and every damper falls at once | 6.4, 57, 236, 15; 6.5, 18, 357, 0; 6.5, 52, 317, 11 | 6.7, 44, 805, 52; 6.6, 46, 411, 23; 6.5, 29, 398, 20 | 7.0, 32, 705, 36; 6.8, 43, 344, 32; 6.9, 30, 360, 34 |
 
-The browser left out no block of the circuit or of the looper's strings. Fixed sums, which are the same 1,050 multiplications and additions for each sample and need no memory, took 2.0 to 2.1 µs, with at most 2 late blocks in any run; the browser left out 24 to 28 blocks of theirs in each run, and I do not know why.
+The browser left out no block of the circuit or of the looper's strings. Fixed sums, which are the same 1,050 multiplications and additions for each sample and need no memory, took 2.0 µs, with at most 4 late blocks in any run; the browser left out 24 to 32 blocks of theirs in each run, and I do not know why.
 
-**What the dampers cost.** While no damper moves, the circuit costs what it did. The walk of a factor is on `Tuning`, which ticks only while something moves or a number changes. While one damper moves it ticks at every sample, and the walk goes over all places, also those of keys whose dampers stand. At rest, and with ten keys held and the others damped, the medians of the two circuits differ by less than the runs of one circuit do.
+**What the dampers cost.** While no damper moves, the walk of a factor does not run: it is on `Tuning`, which ticks only while something moves or a number changes. The circuit also writes out `sounds`, a truth for each key at every sample, 352 bytes, which the circuit before did not. While one damper moves `Tuning` ticks at every sample, and the walk goes over all places, also those of keys whose dampers stand. At rest the medians of the two circuits are alike. With ten keys held and the others damped the circuit now took 2.4 µs a sample in all three runs, and the circuit before 2.2 to 2.3. I take that for the writing of `sounds`, and I did not try it.
 In a draft the walk was on the clock of the samples, over all 10,344 places at every sample. With all keys open that took 18 µs a sample instead of 6.5, and at rest 1.9 instead of 1.4.
 
-*The fall of all dampers* is the Rust's worst block. Over the three runs the circuit was late 99 times and the Rust 133 times, with 2,881 and 2,627 blocks over half, and the circuit's median was 0.3 to 0.5 µs below the Rust's. The circuit works out no cosine there: the Rust's `aim` does that, in a second module beside it, and the module's time is in the circuit's figure.
+*The fall of all dampers* is the Rust's worst block. Over the three runs the circuit was late 95 times and the Rust 102 times, more often in the first run and less often in the other two, with 1,614 and 1,409 blocks over half. The circuit before, which lets no damper fall, was late 26 times. The circuit's median was 0.2 to 0.4 µs below the Rust's. The circuit works out no cosine there: the Rust's `aim` does that, in a second module beside it, and the module's time is in the circuit's figure.
 
-*Late blocks in the other states* do not tell the two circuits apart. With all keys open and with all struck, the circuit was late more often than the circuit before in the first two pairs of runs, and less often in the third.
+*Late blocks in the other states* do not tell the two circuits apart: summed over three runs the circuit was late 4, 1, 13, 12 and 13 times, and the circuit before 3, 5, 22, 22 and 12 times, in the order of the table. With all struck once and ten times a second it took more than half of its time in more blocks.
 
 **What asking only when a look is due gained,** an earlier step ([which key sounds](#which-key-sounds)): with all keys open the median was 1.6 to 2.1 µs a sample less in three pairs of runs.
 
@@ -316,9 +316,9 @@ In a draft the walk was on the clock of the samples, over all 10,344 places at e
 - wasmtime added 0.78 MB to the program, and 51 kB of machine code for the 88 keys. The code was ready 0.1 to 0.3 ms after it was asked for, and the audio thread allocated nothing.
 - Before silence was in, a tick of the A took 6 µs once its numbers were subnormal.
 
-**Can the browser's audio thread play the circuit of all keys safely? Not on this machine, and the looper's Rust cannot either.** With the sustain pedal down every key is open, so ten held notes cost what all keys cost. That is common in playing. In the three runs, of 11,250 blocks each, 8, 16 and 9 took longer than they last with ten keys held, 13, 41 and 10 with all keys struck once, and 10, 20 and 10 with all struck ten times a second.
-The looper's strings in the same runs had 20, 5 and 19; 3, 9 and 22; 19, 12 and 29. So the circuit was late no more often in two of these rows, and with all struck once it was late more often. Each late block may be a click, and the bow and the body are not yet in the circuit.
-With the dampers down it is another matter: at rest and with ten keys held and the others damped, at most 6 blocks of 11,250 were late.
+**Can the browser's audio thread play the circuit of all keys safely? Not on this machine, and the looper's Rust cannot either.** With the sustain pedal down every key is open, so ten held notes cost what all keys cost. That is common in playing. In the three runs, of 11,250 blocks each, 3, 9 and 1 took longer than they last with ten keys held, 6, 2 and 4 with all keys struck once, and 4, 4 and 5 with all struck ten times a second.
+The looper's strings in the same runs had 0, 8 and 8; 13, 8 and 7; 6, 3 and 14. Each late block may be a click, and the bow and the body are not yet in the circuit.
+With the dampers down it is another matter: at rest and with ten keys held and the others damped, at most 2 blocks of 11,250 were late.
 The Linux program's thread is **not known**: this machine is too uneven, and too slow after a sleep, to say what a computer with a sound card would do.
 
 **Do these figures speak for going on?** For the bends and the place of the finger, yes. They move the same numbers along the same kind of line, and the fall of every damper, which moves the most of them at once, is late no more often than in the Rust. For the bow and the body they say less. The circuit's median is now about the Rust's or below it, while the Rust does more, so each part that is added takes the circuit towards the slower side, and only a measure with the part in says how far. No step before the last one deletes Rust that sounds.
@@ -339,7 +339,7 @@ The Linux program's thread is **not known**: this machine is too uneven, and too
 - **Next come the hammers and the sum that they read.** The Rust works out a hammer only while one flies. In a trial, leaving that sum out while no hammer flies gained nothing.
 - **WebAssembly itself** does not keep the circuit behind: with all these parts out it takes 3.2 to 3.3 µs, where the Rust takes 5.4.
 
-**Can the circuit reach the Rust's time on the audio thread?** In the median it does: with all keys open and with all struck once it took from 0.2 µs a sample less to 0.2 µs more than the looper's strings in the same run, and with all struck ten times a second or all dampers falling it took less in every run. The looper's time has the bow and the body in it, which would add to the circuit's.
+**Can the circuit reach the Rust's time on the audio thread?** In the median it does: with all keys open and with all struck once it took from 0.1 µs a sample less to 0.1 µs more than the looper's strings in the same run, and with all struck ten times a second or all dampers falling it took less in every run. The looper's time has the bow and the body in it, which would add to the circuit's.
 
 While a stroke of 3 s is drawn, the page's thread works for 0.3 s to 0.7 s of them, on a phone's window and on a wide one, wherever the page is scrolled. The page keeps its 60 frames a second and its sound never waits. The page with one string of eight partials took 0.96 s. Two things brought that down. A picture far from the screen is not drawn, though all of them are heard, so that they are whole when one scrolls to them. And the picture of the partials is an image, painted again only when it has a new mark.
 
