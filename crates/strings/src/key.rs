@@ -123,7 +123,7 @@ impl Unison {
         let courses = bank.add(&strung, rate);
         let groups = courses[0].groups.start..courses[courses.len() - 1].groups.end;
         let struck = strung.struck as f32;
-        let damper = if strung.damper > 0.0 { 1.0 } else { 0.0 };
+        let damper = if key.damped() { 1.0 } else { 0.0 };
         let pose = Pose {
             bend: 0.0,
             damper,

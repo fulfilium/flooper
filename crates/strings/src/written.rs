@@ -1,7 +1,7 @@
 //! The strings and the hammers of some keys, or of all, written in the language of circuits: the equations of [`crate::bank`],
-//! [`crate::contact`] and [`crate::math`]. Their samples are those of that Rust times 128, bit for bit until a partial comes near
-//! [`FLOOR`], because the Rust looks for such partials only once in 512 samples. With many keys that is so if their pulls are added
-//! in the order of the circuit's `sum`; the looper has another. The instrument does not play it:
+//! [`crate::contact`] and [`crate::math`]. Their samples are those of that Rust times 128, bit for bit until a key falls still or
+//! a partial comes near [`FLOOR`], because the circuit looks for both at every sample and the looper's Rust once in 512. With
+//! many keys that is so if their pulls are added in the order of the circuit's `sum`; the looper has another. The instrument does not play it:
 //! `docs/strings.md` says what is missing for that.
 
 use circuits::numbers::{Circuit, Signal};
@@ -440,7 +440,8 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
         (bank, unisons)
     }
 
-    /// The numbers of these keys when no damper lies on them, and which of them are `open` to the others.
+    /// The numbers of the strings as they are with no damper on them, and which keys are `open`, so that they may answer the
+    /// others.
     #[must_use]
     pub fn numbers(&self, rate: Rate, open: [bool; KEYS]) -> Numbers<PLACES, STRINGS, KEYS> {
         let (bank, unisons) = self.held(rate);
