@@ -30,8 +30,8 @@ pub struct Words {
 pub struct Sound;
 impl Clock for Sound {}
 
-/// The clock of the [`Numbers`]. It ticks when a [`Tuner`] gives them, before the sample at which they change, and they hold
-/// until its next tick.
+/// The clock of the [`Numbers`]. It ticks when a [`Tuner`] says, before a sample, and what it gives the samples holds until
+/// its next tick: once when the numbers are others, and at every sample while a damper moves.
 pub struct Tuning;
 impl Clock for Tuning {}
 
@@ -44,8 +44,8 @@ const FELT: Felt<&str> = ("mass", "root", "half", "give", "second");
 /// Where the factors of the rotations are and where they go: `cos` and `sin` of each place, how far each of them goes in one
 /// sample, whether each key's damper is `moving`, and its `piece`, which changes each time a piece of its way begins.
 ///
-/// While a key stands still its `cos` and `sin` are the factors. While it moves they are where the piece begins, and the factor
-/// of the n-th sample of the piece is that with the slope added n times.
+/// While a key stands still its `cos` and `sin` are the factors. While it moves they are where the piece begins, and at the
+/// n-th tick of the piece the factor is that with the slope added n times.
 pub type Way<const PLACES: usize, const KEYS: usize> = (
     [f32; PLACES],
     [f32; PLACES],
@@ -316,7 +316,18 @@ fn trim() -> Circuit<Trim> {
     })
 }
 
-type Slide = On<Sound, (f32, f32, bool, bool), f32>;
+type Slide = On<Tuning, (f32, f32, bool, bool), f32>;
+
+/// What a caller of [`Tuner::next`] does with the clock [`Tuning`] before the first of the samples it names.
+#[derive(Clone, Copy)]
+pub enum Tick<'t, N> {
+    /// No tick: nothing moves and no number is another.
+    No,
+    /// A tick with the numbers as they are: a damper moves.
+    Again,
+    /// A tick with these numbers.
+    Others(&'t N),
+}
 
 const SLIDE: Words = Words {
     definition: "slide",
@@ -331,24 +342,21 @@ const SLIDE: Words = Words {
             "How far the factor goes in one sample while the damper moves.",
         ),
         ("moving", "Whether the damper moves."),
-        (
-            "begins",
-            "Whether a piece of the way begins at this sample.",
-        ),
-        ("at", "The factor in this sample, while the damper moves."),
-        ("factor", "The factor in this sample."),
+        ("begins", "Whether a piece of the way begins at this tick."),
+        ("factor", "The factor from this tick on."),
     ],
 };
 
-/// What [`Bank::turn`] does to the factors of the rotations: it adds the slope before each turn.
+/// What [`Bank::turn`] does to the factors of the rotations: it adds the slope before each turn. So the clock of this ticks
+/// at every sample while the damper moves.
 fn slide() -> Circuit<Slide> {
     let names = (("from", "slope", "moving", "begins"), "factor");
     Circuit::<Slide>::new("slide", names, |p, (from, slope, moving, begins)| {
         p.feedback(delay(0.0_f32), |walked| {
             named! {
-                let at = choose(moving, choose(begins, from, walked) + slope, 0.0);
+                let factor = choose(moving, choose(begins, from, walked) + slope, from);
             }
-            (at, choose(moving, at, from))
+            (factor, factor)
         })
     })
 }
@@ -396,26 +404,6 @@ const STRINGS: Words = Words {
     definition: "strings",
     is: "The strings of a key, and the hammer that strikes them.",
     names: &[
-        (
-            "from_cos",
-            "cos while the damper stands still, and where a piece of its way begins while it moves.",
-        ),
-        ("from_sin", "The same for sin."),
-        (
-            "cos_slope",
-            "How far cos goes in one sample while the damper moves.",
-        ),
-        ("sin_slope", "The same for sin."),
-        ("moving", "Whether the damper of the key moves."),
-        (
-            "piece",
-            "Changes each time a piece of the damper's way begins.",
-        ),
-        ("before", "piece in the sample before."),
-        (
-            "begins",
-            "Whether a piece of the damper's way begins at this sample.",
-        ),
         (
             "cos",
             "How far each partial turns in a sample, and how much it loses: the part that stays.",
@@ -574,9 +562,9 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize> Tuner<PLACES,
         }
     }
 
-    /// The next samples, at most `most` of them, which is above 0: how many they are, and the numbers, if they are others from
-    /// the first of these samples on. No hand may act before the last of them has passed.
-    pub fn next(&mut self, most: u32) -> (u32, Option<&Numbers<PLACES, STRINGS, KEYS>>) {
+    /// The next samples, at most `most` of them, which is above 0: how many they are, and what the clock [`Tuning`] does before
+    /// the first of them. While a damper moves they are one. No hand may act before the last of them has passed.
+    pub fn next(&mut self, most: u32) -> (u32, Tick<'_, Numbers<PLACES, STRINGS, KEYS>>) {
         let mut changed = false;
         let mut samples = most;
         for k in 0..KEYS {
@@ -586,9 +574,6 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize> Tuner<PLACES,
                 unison.go(&mut self.bank);
             }
             let (left, open) = (unison.left(), unison.answers());
-            if left > 0 {
-                samples = samples.min(left);
-            }
             // A piece begins, or the last one has ended.
             if begins || (left == 0 && self.numbers.0.4[k]) {
                 self.numbers.0.5[k] ^= begins;
@@ -598,10 +583,19 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize> Tuner<PLACES,
             changed |= self.numbers.4[k] != open;
             self.numbers.4[k] = open;
         }
+        let moves = self.numbers.0.4.contains(&true);
+        if moves {
+            samples = 1;
+        }
         for unison in &mut self.unisons {
             unison.pass(samples, &mut self.bank);
         }
-        (samples, changed.then_some(&self.numbers))
+        let tick = match (changed, moves) {
+            (true, _) => Tick::Others(&self.numbers),
+            (false, true) => Tick::Again,
+            (false, false) => Tick::No,
+        };
+        (samples, tick)
     }
 }
 
@@ -718,12 +712,6 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
             |p, (strike, (way, touch, bridge, (mass, root, half, give, second), open))| {
                 let (from_cos, from_sin, cos_slope, sin_slope, moving, piece) = way;
                 named! {
-                    let from_cos = latest(0.0).of(from_cos);
-                    let from_sin = latest(0.0).of(from_sin);
-                    let cos_slope = latest(0.0).of(cos_slope);
-                    let sin_slope = latest(0.0).of(sin_slope);
-                    let moving = latest(false).of(moving);
-                    let piece = latest(false).of(piece);
                     let touch = latest(0.0).of(touch);
                     let bridge = latest(0.0).of(bridge);
                     let mass = latest(0.0).of(mass);
@@ -740,8 +728,8 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
                 }
                 let (moving, begins) = (moving.along(&self.whose), begins.along(&self.whose));
                 named! {
-                    let cos = p.call_each(&slide, (from_cos, cos_slope, moving, begins));
-                    let sin = p.call_each(&slide, (from_sin, sin_slope, moving, begins));
+                    let cos = latest(0.0).of(p.call_each(&slide, (from_cos, cos_slope, moving, begins)));
+                    let sin = latest(0.0).of(p.call_each(&slide, (from_sin, sin_slope, moving, begins)));
                 }
                 let out = p.feedback(
                     (
@@ -873,8 +861,12 @@ mod tests {
                     .iter()
                     .position(|next| !next.acts.is_empty());
                 let most = to_act.map_or(u32::MAX, |samples| samples as u32 + 1);
-                let (samples, new) = tuner.next(most);
-                numbers = new.copied().unwrap_or(numbers);
+                let (samples, told) = tuner.next(most);
+                match told {
+                    Tick::No => {}
+                    Tick::Again => given = None,
+                    Tick::Others(new) => (numbers, given) = (*new, None),
+                }
                 left = samples;
             }
             left -= 1;
@@ -885,7 +877,7 @@ mod tests {
                 compiled.write::<Tuning, _>(record, bytes);
                 tune.call(&mut store, (whole(input), whole(output), 1))
                     .expect("nothing in it traps");
-                if given.is_none() {
+                if first.is_empty() {
                     first = memory.data(&store)[..compiled.state.len()].to_vec();
                 }
                 given = Some(record);

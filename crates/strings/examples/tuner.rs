@@ -11,7 +11,7 @@ use std::cell::RefCell;
 
 use record::{ROWS, lay};
 use states::{RATE, State};
-use strings::written::{Stringing, Tuner};
+use strings::written::{Stringing, Tick, Tuner};
 use strings::{Event, Key, Rate};
 
 struct Hands {
@@ -61,7 +61,8 @@ pub extern "C" fn numbers() -> *const u8 {
     with(|hands| hands.record.as_ptr())
 }
 
-/// The next samples, at most `most`: how many they are, and below zero if the numbers are others from the first of them on.
+/// The next samples, at most `most`: four times how many they are, and then 0 for no tick of the numbers before the first of
+/// them, 1 for a tick with the numbers as they are, and 2 for a tick with others.
 #[unsafe(no_mangle)]
 pub extern "C" fn next(most: i32) -> i32 {
     with(|hands| {
@@ -85,10 +86,16 @@ pub extern "C" fn next(most: i32) -> i32 {
             .get(hands.heard)
             .map_or(usize::MAX, |&(at, _)| at - hands.at);
         let most = usize::try_from(most).expect("a count").min(to_event);
-        let (samples, numbers) = hands.tuner.next(u32::try_from(most).expect("a count"));
-        let changed = numbers.map(|numbers| lay(numbers, &hands.rows, &mut hands.record));
+        let (samples, tick) = hands.tuner.next(u32::try_from(most).expect("a count"));
+        let tick = match tick {
+            Tick::No => 0,
+            Tick::Again => 1,
+            Tick::Others(numbers) => {
+                lay(numbers, &hands.rows, &mut hands.record);
+                2
+            }
+        };
         hands.at += samples as usize;
-        let samples = i32::try_from(samples).expect("a count");
-        if changed.is_some() { -samples } else { samples }
+        i32::try_from(samples).expect("a count") * 4 + tick
     })
 }

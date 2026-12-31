@@ -12,23 +12,28 @@ pub const ROWS: usize = 14;
 pub fn lay(numbers: &All, rows: &[usize; ROWS], record: &mut [u8]) {
     let ((cos, sin, cos_slope, sin_slope, moving, piece), touch, bridge, felt, open) = numbers;
     let mut rows = rows.iter();
-    let mut row = |bytes: &mut dyn Iterator<Item = u8>| {
+    let mut words = |words: &mut dyn Iterator<Item = [u8; 4]>| {
         let from = *rows.next().expect("a row for each array");
-        for (to, byte) in record[from..].iter_mut().zip(bytes) {
-            *to = byte;
+        for (to, word) in record[from..].as_chunks_mut::<4>().0.iter_mut().zip(words) {
+            *to = word;
         }
     };
     for floats in [cos, sin, cos_slope, sin_slope] {
-        row(&mut floats.iter().flat_map(|x| x.to_le_bytes()));
+        words(&mut floats.iter().map(|x| x.to_le_bytes()));
     }
     for truths in [moving, piece] {
-        row(&mut truths.iter().flat_map(|&x| u32::from(x).to_le_bytes()));
+        words(&mut truths.iter().map(|&x| u32::from(x).to_le_bytes()));
     }
-    row(&mut touch.iter().flat_map(|x| x.to_le_bytes()));
-    row(&mut bridge.iter().flat_map(|x| x.to_le_bytes()));
+    words(&mut touch.iter().map(|x| x.to_le_bytes()));
+    words(&mut bridge.iter().map(|x| x.to_le_bytes()));
     let (mass, root, half, give, second) = felt;
     for wide in [mass, root, half, give, second] {
-        row(&mut wide.iter().flat_map(|x| x.to_le_bytes()));
+        // Two words are one number of 64 bits.
+        words(&mut wide.iter().flat_map(|x| {
+            let bytes = x.to_le_bytes();
+            let (low, high) = bytes.split_at(4);
+            [low, high].map(|half| half.try_into().expect("four bytes"))
+        }));
     }
-    row(&mut open.iter().flat_map(|&x| u32::from(x).to_le_bytes()));
+    words(&mut open.iter().map(|&x| u32::from(x).to_le_bytes()));
 }

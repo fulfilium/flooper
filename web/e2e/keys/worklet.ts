@@ -41,8 +41,9 @@ const begun = (work: Work): Block => {
       laid.set(plan.numbers)
       const hands: Hands = (most, numbers) => {
         const told = tuner.next(most)
-        if (told < 0) numbers.set(laid)
-        return told
+        const samples = told >> 2
+        if ((told & 3) === 2) numbers.set(laid)
+        return (told & 3) === 0 ? samples : -samples
       }
       // A `Player` strikes at the first sample of a block.
       const acts = new Map<number, Float64Array>()
