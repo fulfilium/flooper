@@ -52,7 +52,7 @@ pub type Numbers<const PLACES: usize, const STRINGS: usize, const KEYS: usize> =
 type Blow<S, T> = (S, S, S, S, T);
 const BLOW: Blow<&str, &str> = ("push", "force", "pressed", "speed", "flies");
 type Hammer = On<Sound, (Felt<f64>, f64, f64), Blow<f64, bool>>;
-/// Which keys are worked out: from each key's strike, whether its strings still moved, and whether it is open.
+/// Which keys are worked out: from each key's strike, whether it went on moving, and whether it is open.
 type Sounding<const KEYS: usize> =
     On<Sound, ([f64; KEYS], [bool; KEYS], [bool; KEYS]), [bool; KEYS]>;
 /// The circuit of the strings and hammers of some keys. At a sample the speed of each key's hammer that is thrown at that
@@ -808,7 +808,7 @@ mod tests {
         let stringing = of::<48, 6, 2>([107, 108]);
         let rate = Rate::new(48_000).expect("a rate");
         let (heard, _) = rust(&stringing, rate, played(usize::MAX));
-        // The first pull is the first sound, and it moves the first key in the sample after it.
+        // The first pull is the first sound. In the next sample the first key has sounded, so it goes on moving.
         let damped = heard.iter().position(|&out| out != 0.0).expect("a sound") + 2;
         let (_, does) = law(&stringing, 48_000, played(damped));
         // The stroke woke the keyboard, so the looks are whole counts of samples after it.

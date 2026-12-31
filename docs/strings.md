@@ -278,7 +278,7 @@ Each cell holds three runs, `first; second; third`. A number is the median µs a
 
 The browser left out no block of the looper's strings, and 8 blocks in one run of the circuit. Fixed sums, which are the same 1,050 multiplications and additions for each sample and need no memory, took 2.5 to 2.6 µs, with at most 3 late blocks. The browser left out 40 to 48 blocks of the fixed sums in each run, and I do not know why.
 
-**What asking only when a look is due gains.** With all keys open the median is 1.6 to 2.0 µs a sample less, in each of the three pairs of runs. Blocks over half are fewer in eight of the nine rows of those pairs. Late blocks are fewer in six of the nine: in all three rows of the second and third pair, and in none of the first. The slowest block is not better. So the median gain is sure, and the gain in late blocks is likely, but the machine's own unevenness is as large as it.
+**What asking only when a look is due gains.** With all keys open the median is 1.6 to 2.1 µs a sample less, in each of the three pairs of runs. Blocks over half are fewer in eight of the nine rows of those pairs. Late blocks are fewer in six of the nine: in all three rows of the second and third pair, and in none of the first. The slowest block is not better. So the median gain is sure, and the gain in late blocks is likely, but the machine's own unevenness is as large as it.
 
 *One pass over the partials,* measured on the circuit that looked at every sample. The circuit once went over the partials twice. With one loop and all keys open the medians were the same and the late blocks 42 to 61% fewer in two runs. I do not know why.
 
@@ -309,7 +309,7 @@ The browser left out no block of the looper's strings, and 8 blocks in one run o
 - Before silence was in, a tick of the A took 6 µs once its numbers were subnormal.
 
 **Can the browser's audio thread play the circuit of all keys safely? No.** With the sustain pedal down every key is open, so ten held notes cost what all keys cost. That is common in playing. In the three runs, of 18,750 blocks, 146, 67 and 19 took longer than they last with ten keys held, 130, 41 and 26 with all keys struck once, and 403, 17 and 28 with all struck ten times a second.
-The looper's strings in the same runs had 16, 22 and 13; 25, 12 and 7; 61, 19 and 36. So the circuit still has more late blocks than the Rust in most rows, though its median is the Rust's. Each late block may be a click, and the dampers, the bow and the body are not yet in.
+The looper's strings in the same runs had 16, 22 and 13; 25, 12 and 7; 61, 19 and 36. So the circuit still has more late blocks than the Rust in most rows, though its median is within 0.5 µs of the Rust's. Each late block may be a click, and the dampers, the bow and the body are not yet in.
 With the dampers down it is another matter: at rest and with ten keys held and the others damped, at most one block of 18,750 was late.
 The Linux program's thread is **not known**: this machine is too uneven, and too slow after a sleep, to say what a computer with a sound card would do.
 
@@ -329,7 +329,7 @@ The Linux program's thread is **not known**: this machine is too uneven, and too
 - **Next come the hammers and the sum that they read.** The Rust works out a hammer only while one flies. In a trial, leaving that sum out while no hammer flies gained nothing.
 - **WebAssembly itself** does not keep the circuit behind: with all these parts out it takes 3.2 to 3.3 µs, where the Rust takes 5.4.
 
-**Can the circuit reach the Rust's time on the audio thread?** In the median it now does: with all keys open it took from 0.5 µs a sample less to 0.4 µs more than the looper's strings in the same run. The looper's time has the dampers, the bow and the body in it, which would add to the circuit's. So the circuit is still behind by about what they cost, and by the late blocks above, and I do not know a change that closes either.
+**Can the circuit reach the Rust's time on the audio thread?** In the median it nearly does: with all keys open it took from 0.5 µs a sample less to 0.4 µs more than the looper's strings in the same run, and with all keys struck once it was the slower one in all three runs. The looper's time has the dampers, the bow and the body in it, which would add to the circuit's. So the circuit is still behind by about what they cost, and by the late blocks above, and I do not know a change that closes either.
 
 While a stroke of 3 s is drawn, the page's thread works for 0.3 s to 0.7 s of them, on a phone's window and on a wide one, wherever the page is scrolled. The page keeps its 60 frames a second and its sound never waits. The page with one string of eight partials took 0.96 s. Two things brought that down. A picture far from the screen is not drawn, though all of them are heard, so that they are whole when one scrolls to them. And the picture of the partials is an image, painted again only when it has a new mark.
 
@@ -354,9 +354,9 @@ A closed key that was struck goes on hearing the bridge until a look finds its o
 A key wakes as a still string. Keeping the numbers that it had would let an old, quiet vibration go on from where it was left.
 
 *When a key falls asleep.* At the first look that finds it still. The energy of one key does not only fall: the bridge can lift it over the limit again, and a key that is over it at a look moves until a later one. In a trial on the Rust side of the law, this rule against a look at every sample, open keys and the keyboard as a whole fell asleep at most 511 samples later, and one closed key 3,136 samples later. No sample had a key asleep that the older rule kept awake.
-A key that only answers and was found still loses what it has if its damper goes down in the next sample: less than the limit and one pull of the bridge. It was so for every key that the bridge had just woken, while each sample was a look; now it takes a pull that arrives in the one sample of 512.
+A key that only answers and was found still loses what it has if its damper goes down in the next sample: less than the limit and one pull of the bridge. It was so for every key that the bridge had just woken, while each sample was a look; now a look has to find the key still, one sample of 512, and the damper has to go down in the sample after it.
 
-*Rest.* All keys are looked at in the same sample, so none that only answers can keep another awake. Until the next stroke the energy of all strings only falls, so from the first look after it is below the limit every key is found still, and in the next sample nothing sounds.
+*Rest.* All keys are looked at in the same sample, so none that only answers can keep another awake. Until the next stroke, once no hammer flies, the energy of all strings only falls, so from the first look after it is below the limit every key is found still, and in the next sample nothing sounds.
 
 *The difference from the circuit that never sleeps,* with all keys open. A key can then fall asleep only when no key moves, so what is lost is at most 3·10⁻⁷·√88 = 2.8·10⁻⁶, as the length of the vector of all `v` and `s`.
 Until the next stroke no sample makes a difference longer: the bridge takes from each partial its share of one common pull, which shortens a vector as long as the squares of the shares sum to less than 2, and they sum to 0.11; then each pair turns and shrinks. The output is at most 128·0.33 times that length. So the two differ by at most 1.2·10⁻⁴, 78 dB below full scale, for each time that the strings fell asleep.
