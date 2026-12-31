@@ -584,6 +584,13 @@ A few lines each, once it was known.
 - **Did:** `web/page/main.ts` drops the repeats of Enter on the disc.
 - **Would serve:** the kit drops a held key's repeats at every button, whenever it acts.
 
+### 68. A number that goes along a line has no word of its own, and no equation knows that a clock has ticked
+
+- **Wanted:** the `cos` and `sin` of each of 10,344 places to go along a line, one addition each sample, while the damper of its key moves, as `Bank::turn` adds them, and a key whose damper stands to cost what it cost without this.
+- **Looked:** `latest`, `delay`, `choose` and `along` at `3a0b246`, and the module. There is no ramp, and no truth that says that a clock has ticked. A delayed sum on the clock of the samples ran over every place at every sample and gave the loop over the partials new arrays to read: with all keys open the circuit took about 17.7 µs a sample on the audio thread, where it takes 6.5.
+- **Did:** the sum stands on the clock `Tuning`, which the caller ticks at every sample while a damper moves (`strings::written::Tick`). A tick that brings the same numbers as the last one cannot be told from a new one, so a truth for each key, `piece`, changes its value each time a piece of its way begins, and the circuit compares it with its value at the tick before. Each tick also copies the `touch`, the `bridge` and the hammers, which did not change.
+- **Would serve:** a number on a clock that is `from + slope` added once for each tick of another clock since it was given, and that costs nothing where `slope` is zero; and a truth that is true at the first tick after a tick of the input. *Law:* it gives the bits of the delayed sum `feedback(delay(0), |x| if ticked then from + slope else x + slope)`.
+
 ## The keys that play the strings
 
 ### 44. A press at the release counts one finger
@@ -726,13 +733,6 @@ from `circuits::Definition`, which came with this page.
 - **Did:** nothing here. By hand in the module's text I counted the samples in a global and put `trim` inside an `if`, asked once for eight places. It gave the bits of the circuit in Node. In Chromium, two runs: 8.63 µs where the circuit took 13.67 and 13.52, and 27 and 22 late blocks where it had 587 and 309. The same as a counter in the equations gave the same bits and took 11.1 and 11.2 µs where the circuit takes 13.3 and 13.4; in Node 13.1 where it takes 10.5. For the energy and the sum I only took the part out of the equations.
 - **Would serve:** a side of a choice by a truth of the whole, or of a run's owner, costs one test where it is false, and a sum whose terms are all chosen so is not walked. *Law:* `sums(if t.along(s) then x else 0, s) == if t then sums(x, s) else 0`.
 - **Served** by Prosopon #267: a compiled loop asks a truth of the whole circuit once, and has its code for each answer. `strings::written::struck` counts to 512 and calls `trim` with that truth. With ten keys held and all open the circuit took 6.7 and 6.5 µs a sample in Chromium, where it took 10.1 ([`strings.md`](strings.md#what-it-takes)). The energy was still worked out at every sample, by choice; since a key that sounds moves until a look finds it still, it is heard only when a sample is due, and the same choice leaves it out ([`strings.md`](strings.md#which-key-sounds)). Leaving out the sum that the hammer reads gained nothing in a trial.
-
-### 66. A number that goes along a line has no word of its own, and no equation knows that a clock has ticked
-
-- **Wanted:** the `cos` and `sin` of each of 10,344 places to go along a line, one addition each sample, while the damper of its key moves, as `Bank::turn` adds them, and a key whose damper stands to cost what it cost without this.
-- **Looked:** `latest`, `delay`, `choose` and `along` at `3a0b246`, and the module. There is no ramp, and no truth that says that a clock has ticked. A delayed sum on the clock of the samples ran over every place at every sample and gave the loop over the partials new arrays to read: with all keys open the circuit took about 17.7 µs a sample on the audio thread, where it takes 6.5.
-- **Did:** the sum stands on the clock `Tuning`, which the caller ticks at every sample while a damper moves (`strings::written::Tick`). A tick that brings the same numbers as the last one cannot be told from a new one, so a truth for each key, `piece`, changes its value each time a piece of its way begins, and the circuit compares it with its value at the tick before. Each tick also copies the `touch`, the `bridge` and the hammers, which did not change.
-- **Would serve:** a number on a clock that is `from + slope` added once for each tick of another clock since it was given, and that costs nothing where `slope` is zero; and a truth that is true at the first tick after a tick of the input. *Law:* it gives the bits of the delayed sum `feedback(delay(0), |x| if ticked then from + slope else x + slope)`.
 
 ## What this adds to the list of lalia
 

@@ -386,7 +386,7 @@ A partial has `cos`, `sin`, `cos_slope` and `sin_slope` on `Tuning`, and its key
 factor = if moving then (if begins then from else walked) + slope else from
 ```
 
-`walked` is the factor of the tick before, and `begins` is that `piece` is another than then. An equation cannot know that a clock has ticked, so `Tuning` ticks at every sample while a damper moves ([entry 66](what-was-missing.md#66-a-number-that-goes-along-a-line-has-no-word-of-its-own-and-no-equation-knows-that-a-clock-has-ticked)).
+`walked` is the factor of the tick before, and `begins` is that `piece` is another than then. An equation cannot know that a clock has ticked, so `Tuning` ticks at every sample while a damper moves ([entry 68](what-was-missing.md#68-a-number-that-goes-along-a-line-has-no-word-of-its-own-and-no-equation-knows-that-a-clock-has-ticked)).
 
 **Who gives the ticks.** A `Tuner` has the strings of the Rust under the hands and turns none of them. Its factors go by the Rust's own `Bank::aim` and `Bank::arrive`, so no formula is written twice. Before the next sample it answers one of three things: no tick, a tick with the numbers as they are, or a tick with other numbers.
 The tick after the last piece gives the end as `cos` and `sin` of a damper that stands, so the end has the bits of `arrive`, not those of 32 additions. `open` is `asked.damper < 1`, as in `Unison::answers`: it changes when the hand acts, not when the damper gets there.
