@@ -504,14 +504,22 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
                 }
                 let felt = (mass, root, half, give, second);
                 let out = p.feedback(
-                    (delay(0.0), delay(0.0), delay(0.0_f32), delay(false)),
-                    |(fast, far, bridged, moved)| {
+                    (delay(0.0), delay(0.0), delay(0.0_f32), delay(0.0_f32), delay(false)),
+                    |(turned, was_out, pushed, bridged, moved)| {
                         let sounds = p.call(&sounding, (strike, moved, open));
                         // Of each partial, the truth of its key.
                         let heard = sounds.along(&self.whose);
+                        // The push of the last sample's hammer goes into the speed here, so that one loop does both. The pull is
+                        // named first: it is a loop over the strings, and between two loops over the partials it keeps them apart.
                         named! {
-                            let v = fast;
                             let kick = bridge * bridged.each();
+                        }
+                        let after = turned + touch * pushed.along(&self.whose);
+                        let (fast, far) = p.call_each(&trim, (after, was_out));
+                        named! {
+                            let after = after;
+                            let v = fast;
+                            let energy = choose(heard, v * v + far * far, 0.0).sums(&self.whose);
                             let hit = far - kick.along(&self.string);
                             let turn = choose(heard, v * cos - hit * sin, 0.0);
                             let s = choose(heard, v * sin + hit * cos, 0.0);
@@ -520,13 +528,11 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
                         }
                         let (push, .., flies) = p.call_each(&hammer, (felt, strike, swing));
                         named! {
-                            let after = choose(heard, turn + touch * push.narrow().along(&self.whose), 0.0);
-                            let energy = (after * after + s * s).sums(&self.whose);
+                            let push = push.narrow();
                             let moved = choose(flies, true, energy.above(QUIET));
                             let bridged = (bridge * s.sums(&self.string)).sums(&self.key).sum();
                         }
-                        let (fast, far) = p.call_each(&trim, (after, s));
-                        ((fast, far, bridged, moved), bridged * LOUD)
+                        ((turn, s, push, bridged, moved), bridged * LOUD)
                     },
                 );
                 (out, ())
@@ -642,8 +648,9 @@ mod tests {
                             unison.strike(Speed::new(strike[k] as f32).expect("a speed"));
                         }
                         let flies = unison.fed();
-                        let pull = unison.step(tick, &mut bank, force, second);
+                        // Of the strings as the sample begins.
                         moved[k] = flies || bank.squares(groups.clone()) > QUIET;
+                        let pull = unison.step(tick, &mut bank, force, second);
                         bank.trim(groups);
                         pull
                     }
