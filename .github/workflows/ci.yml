@@ -42,16 +42,17 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       # cargo takes a crate for fresh when rustc reports the same version, whatever linker and system libraries compiled it.
-      # So no cache of another nixpkgs is taken.
+      # So a cache is taken only from a flake that differs from this one in nothing but Prosopon's revision.
       - name: Name the caches to restore
         id: keys
+        shell: bash
         env:
           NAME: ${{ matrix.name }}
-          HASHES: ${{ hashFiles('flake.nix', 'flake.lock') }}-${{ hashFiles('Cargo.lock') }}
+          LOCKS: ${{ hashFiles('flake.nix', 'flake.lock') }}-${{ hashFiles('Cargo.lock') }}
         run: |
-          nixpkgs=$(jq -er .nodes.nixpkgs.locked.rev flake.lock)
-          echo "nixpkgs=ci-$NAME-$nixpkgs-" >> "$GITHUB_OUTPUT"
-          echo "locks=ci-$NAME-$nixpkgs-$HASHES-" >> "$GITHUB_OUTPUT"
+          flake=$({ jq 'del(.nodes.prosopon)' flake.lock; sed -E 's/[0-9a-f]{40}//g' flake.nix; } | sha256sum | cut -c-64)
+          echo "flake=ci-$NAME-$flake-" >> "$GITHUB_OUTPUT"
+          echo "locks=ci-$NAME-$flake-$LOCKS-" >> "$GITHUB_OUTPUT"
       # What a run before this one compiled. It only saves time.
       - name: Restore what was compiled
         id: cache
@@ -65,8 +66,8 @@ jobs:
           key: ${{ steps.keys.outputs.locks }}${{ github.sha }}
           restore-keys: |
             ${{ steps.keys.outputs.locks }}
-            ${{ steps.keys.outputs.nixpkgs }}
-      # The default branch saves only what this lock file builds. From a cache of another one it uses the Nix builds alone,
+            ${{ steps.keys.outputs.flake }}
+      # The default branch saves nothing that other lock files built. From a cache of others it uses the Nix builds alone,
       # which it gathers again by name before it saves them.
       - name: Drop what cargo would save again
         if: github.ref == 'refs/heads/main' && !startsWith(steps.cache.outputs.cache-matched-key, steps.keys.outputs.locks)
