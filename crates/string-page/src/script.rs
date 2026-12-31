@@ -4,7 +4,7 @@
 use circuits::numbers::Numbers;
 use circuits::wasm::Compiled;
 use strings::written::{Sound, Tuning};
-use strings::{Rate, Speed};
+use strings::{Rate, Share, Speed};
 use wasm_bindgen::JsError;
 use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -79,7 +79,7 @@ impl Played {
     pub fn numbers(&self) -> Vec<u8> {
         let mut record = vec![0; self.compiled.clocks[1].inputs.size];
         // The page's one key is held, so no damper lies on it.
-        let numbers = KEY.numbers(self.rate, [true]);
+        let numbers = *KEY.tuner(self.rate, [true], Share::NONE).numbers();
         self.compiled.write::<Tuning, _>(numbers, &mut record);
         record
     }

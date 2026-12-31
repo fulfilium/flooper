@@ -12,14 +12,7 @@ use std::path::Path;
 
 use states::{RATE, SECONDS, SPEED, State};
 use strings::written::{Stringing, Tuning};
-use strings::{Key, Rate};
-
-/// Which keys are open: those that are held, those that have no damper, and all with the pedal.
-fn open(state: State, keys: &[Key; 88]) -> [bool; 88] {
-    let strokes = state.strokes();
-    let held = |key| strokes.iter().any(|&(_, struck)| struck == key);
-    std::array::from_fn(|key| state.pedal() || !keys[key].damped() || held(key))
-}
+use strings::{Key, Rate, Share};
 
 fn main() {
     let to = std::env::args().nth(1).expect("the name of a directory");
@@ -46,10 +39,18 @@ fn main() {
             .collect();
         format!(r#"{{"name":"{name}","strokes":{strokes:?}}}"#)
     });
-    // One record of numbers for each state, since the keys that are open differ.
+    // One record of numbers for each state, since the dampers differ.
     let numbers = State::ALL.map(|state| {
         let mut numbers = vec![0; tuning.inputs.size];
-        compiled.write::<Tuning, _>(stringing.numbers(rate, open(state, &keys)), &mut numbers);
+        let strokes = state.strokes();
+        let held = std::array::from_fn(|key| strokes.iter().any(|&(_, struck)| struck == key));
+        let pedal = if state.pedal() {
+            Share::ALL
+        } else {
+            Share::NONE
+        };
+        let all = *stringing.tuner(rate, held, pedal).numbers();
+        compiled.write::<Tuning, _>(all, &mut numbers);
         numbers
     });
     // The one output is the sample to hear.
