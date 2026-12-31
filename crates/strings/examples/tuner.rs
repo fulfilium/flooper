@@ -21,6 +21,8 @@ struct Hands {
     at: usize,
     rows: [usize; ROWS],
     record: Vec<u8>,
+    /// A word for each key: not 0 where the circuit worked the key out in its last sample.
+    sounded: [u32; 88],
 }
 
 thread_local! {
@@ -46,6 +48,7 @@ pub extern "C" fn begin(state: usize, size: usize) {
         at: 0,
         rows: [0; ROWS],
         record: vec![0; size],
+        sounded: [0; 88],
     }));
 }
 
@@ -59,6 +62,12 @@ pub extern "C" fn row(n: usize, at: usize) {
 #[unsafe(no_mangle)]
 pub extern "C" fn numbers() -> *const u8 {
     with(|hands| hands.record.as_ptr())
+}
+
+/// Where the circuit's `sounds` of its last sample is to be copied.
+#[unsafe(no_mangle)]
+pub extern "C" fn sounded() -> *mut u8 {
+    with(|hands| hands.sounded.as_mut_ptr().cast())
 }
 
 /// The next samples, at most `most`: four times how many they are, and then 0 for no tick of the numbers before the first of
@@ -86,7 +95,10 @@ pub extern "C" fn next(most: i32) -> i32 {
             .get(hands.heard)
             .map_or(usize::MAX, |&(at, _)| at - hands.at);
         let most = usize::try_from(most).expect("a count").min(to_event);
-        let (samples, tick) = hands.tuner.next(u32::try_from(most).expect("a count"));
+        let sounded = hands.sounded.map(|word| word != 0);
+        let (samples, tick) = hands
+            .tuner
+            .next(u32::try_from(most).expect("a count"), sounded);
         let tick = match tick {
             Tick::No => 0,
             Tick::Again => 1,

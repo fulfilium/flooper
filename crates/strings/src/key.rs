@@ -288,9 +288,16 @@ impl Unison {
         self.level = Level::Sounds;
         // Not all on the same sample.
         self.look = LOOK - 5 * at as u32;
-        if self.pose != self.asked {
+        self.settle(bank);
+    }
+
+    /// Puts strings that are silent where they were asked to be, at once, if they are not there. Answers whether it did.
+    pub fn settle<C: Clock>(&mut self, bank: &mut Bank<C>) -> bool {
+        let away = self.pose != self.asked;
+        if away {
             self.place(bank);
         }
+        away
     }
 
     /// Whether the next piece of the way begins at this sample.

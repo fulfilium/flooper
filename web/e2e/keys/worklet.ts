@@ -11,7 +11,7 @@ declare function registerProcessor(name: string, processor: new (options: { read
 
 type Work =
   /** Each stroke is a sample and the key that is struck there. `tuner.rs` gives the numbers, in the state with this place. */
-  | { readonly type: "Circuit"; readonly module: WebAssembly.Module; readonly plan: Plan; readonly speed: number; readonly strokes: readonly (readonly [number, number])[]; readonly tuner: WebAssembly.Module; readonly rows: readonly number[]; readonly state: number }
+  | { readonly type: "Circuit"; readonly module: WebAssembly.Module; readonly plan: Plan; readonly speed: number; readonly strokes: readonly (readonly [number, number])[]; readonly tuner: WebAssembly.Module; readonly rows: readonly number[]; readonly sounds: number; readonly state: number }
   /** `looper.rs`, in the state with this place in `State::ALL`. */
   | { readonly type: "Looper"; readonly module: WebAssembly.Module; readonly state: number }
   /** The same sums at each sample. Where they take long, the machine did something else meanwhile. */
@@ -25,21 +25,23 @@ type Block = (out: Float32Array, number: number) => void
 const begun = (work: Work): Block => {
   switch (work.type) {
     case "Circuit": {
-      const { module, plan, speed, strokes, rows, state } = work
+      const { module, plan, speed, strokes, rows, sounds, state } = work
       const player = new Player(module, plan)
       const tuner = new WebAssembly.Instance(work.tuner, {}).exports as {
         readonly memory: WebAssembly.Memory
         readonly begin: (state: number, size: number) => void
         readonly row: (n: number, at: number) => void
         readonly numbers: () => number
+        readonly sounded: () => number
         readonly next: (most: number) => number
       }
       tuner.begin(state, plan.numbers.length)
       rows.forEach((at, n) => tuner.row(n, at))
       const laid = new Uint8Array(tuner.memory.buffer, tuner.numbers(), plan.numbers.length)
-      // The tuner changes the rows of the keys that change, so the whole record is copied.
-      laid.set(plan.numbers)
-      const hands: Hands = (most, numbers) => {
+      // A word for each of the 88 keys, which stands after the sample to hear.
+      const sounded = new Uint8Array(tuner.memory.buffer, tuner.sounded(), 88 * 4)
+      const hands: Hands = (most, numbers, gave) => {
+        sounded.set(gave.subarray(sounds, sounds + sounded.length))
         const told = tuner.next(most)
         const samples = told >> 2
         if ((told & 3) === 2) numbers.set(laid)

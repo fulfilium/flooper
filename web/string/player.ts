@@ -24,9 +24,10 @@ export const BLOCK = 128
 
 /**
  * Says how many of the next samples, at most `most`, come before the second clock can tick again: below zero if it ticks
- * before the first of them, and then `numbers` holds what goes in.
+ * before the first of them, and then `numbers` holds what goes in. `gave` is what came out at the sample before, all zero
+ * before the first.
  */
-export type Hands = (most: number, numbers: Uint8Array) => number
+export type Hands = (most: number, numbers: Uint8Array, gave: Uint8Array) => number
 
 const still: Hands = most => most
 
@@ -84,7 +85,9 @@ export class Player {
   block(act: Uint8Array = this.plan.rest, hands: Hands = still): void {
     this.#first.set(act)
     for (let from = 0; from < BLOCK; ) {
-      const told = hands(BLOCK - from, this.#numbers)
+      const last = (from || BLOCK) - 1
+      const gave = this.given.subarray(last * this.plan.gives, (last + 1) * this.plan.gives)
+      const told = hands(BLOCK - from, this.#numbers, gave)
       if (told < 0) this.#tune()
       const samples = Math.abs(told)
       this.#run(from, samples)

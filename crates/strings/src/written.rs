@@ -75,7 +75,7 @@ type Sounding<const KEYS: usize> =
 /// The circuit of the strings and hammers of some keys. At a sample the speed of each key's hammer that is thrown at that
 /// sample goes in, or zero, and what is heard comes out.
 pub type Struck<const PLACES: usize, const STRINGS: usize, const KEYS: usize> = (
-    On<Sound, [f64; KEYS], f32>,
+    On<Sound, [f64; KEYS], (f32, [bool; KEYS])>,
     On<Tuning, Numbers<PLACES, STRINGS, KEYS>, ()>,
 );
 
@@ -563,19 +563,26 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize> Tuner<PLACES,
     }
 
     /// The next samples, at most `most` of them, which is above 0: how many they are, and what the clock [`Tuning`] does before
-    /// the first of them. While a damper moves they are one. No hand may act before the last of them has passed.
-    pub fn next(&mut self, most: u32) -> (u32, Tick<'_, Numbers<PLACES, STRINGS, KEYS>>) {
+    /// the first of them. While a damper moves they are one. No hand may act before the last of them has passed. `sounded` is
+    /// which keys the circuit worked out in its last sample, and none before the first: the others are silent, so as in the
+    /// Rust's [`Unison::wake`] their dampers are at once where they were asked to be.
+    pub fn next(
+        &mut self,
+        most: u32,
+        sounded: [bool; KEYS],
+    ) -> (u32, Tick<'_, Numbers<PLACES, STRINGS, KEYS>>) {
         let mut changed = false;
         let mut samples = most;
-        for k in 0..KEYS {
+        for (k, sounded) in sounded.into_iter().enumerate() {
             let unison = &mut self.unisons[k];
+            let settled = !sounded && unison.settle(&mut self.bank);
             let begins = unison.due();
             if begins {
                 unison.go(&mut self.bank);
             }
             let (left, open) = (unison.left(), unison.answers());
-            // A piece begins, or the last one has ended.
-            if begins || (left == 0 && self.numbers.0.4[k]) {
+            // A piece begins, the last one has ended, or a silent key is where it was asked to be.
+            if begins || settled || (left == 0 && self.numbers.0.4[k]) {
                 self.numbers.0.5[k] ^= begins;
                 self.give(k);
                 changed = true;
@@ -708,7 +715,7 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
         let numbers = (way, "new_touch", "new_bridge", felt, "new_open");
         Circuit::<Struck<PLACES, STRINGS, KEYS>>::new(
             "strings",
-            (("strike", "out"), (numbers, ())),
+            (("strike", ("out", "sounds")), (numbers, ())),
             |p, (strike, (way, touch, bridge, (mass, root, half, give, second), open))| {
                 let (from_cos, from_sin, cos_slope, sin_slope, moving, piece) = way;
                 named! {
@@ -768,7 +775,7 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
                             let moved = choose(flies, true, choose(due.each(), energy.above(QUIET), sounds));
                             let bridged = (bridge * s.sums(&self.string)).sums(&self.key).sum();
                         }
-                        (((turn, s, push, bridged), (moved, counted)), bridged * LOUD)
+                        (((turn, s, push, bridged), (moved, counted)), (bridged * LOUD, sounds))
                     },
                 );
                 (out, ())
@@ -846,6 +853,7 @@ mod tests {
         let mut tuner = stringing.tuner(rate, [true; KEYS], Share::NONE);
         let mut numbers = *tuner.numbers();
         let (mut left, mut given) = (0, None);
+        let mut sounded = [false; KEYS];
         let mut first = Vec::new();
         let samples = played.iter().enumerate().map(|(t, sample)| {
             for &act in &sample.acts {
@@ -861,7 +869,7 @@ mod tests {
                     .iter()
                     .position(|next| !next.acts.is_empty());
                 let most = to_act.map_or(u32::MAX, |samples| samples as u32 + 1);
-                let (samples, told) = tuner.next(most);
+                let (samples, told) = tuner.next(most, sounded);
                 match told {
                     Tick::No => {}
                     Tick::Again => given = None,
@@ -886,7 +894,9 @@ mod tests {
             compiled.write::<Sound, _>(sample.strike, bytes);
             tick.call(&mut store, (whole(input), whole(output), 1))
                 .expect("nothing in it traps");
-            compiled.read::<Sound, _>(&memory.data(&store)[output..end])
+            let (heard, sounds) = compiled.read::<Sound, _>(&memory.data(&store)[output..end]);
+            sounded = sounds;
+            heard
         });
         let samples = samples.collect();
         (samples, memory.data(&store).starts_with(&first))
@@ -921,6 +931,7 @@ mod tests {
         let mut whole = Whole::REST;
         let mut moved = [false; KEYS];
         let mut counted = 0;
+        let mut slept = [true; KEYS];
         let samples = played.iter().map(|sample| {
             let tick = runner.tick();
             for &act in &sample.acts {
@@ -936,6 +947,12 @@ mod tests {
                             unison.lift(whole);
                         }
                     }
+                }
+            }
+            // As a key that wakes in the Rust.
+            for (unison, slept) in unisons.iter_mut().zip(slept) {
+                if slept {
+                    unison.settle(&mut bank);
                 }
             }
             let strike = sample.strike;
@@ -987,6 +1004,7 @@ mod tests {
                 };
             }
             force = lanes.into_iter().sum();
+            slept = does.map(|does| does == Does::Sleeps);
             (LOUD * force, does)
         });
         samples.unzip()
@@ -1142,30 +1160,34 @@ mod tests {
         // Two keys with dampers on one and on three strings, and one with no damper, which answers them.
         let stringing = of::<336, 8, 3>([40, 57, 105]);
         let acts = |t| match t {
-            // One comes up at once and one slowly, and its stroke catches the first on the way.
+            // One comes up at once and one slowly.
             2_000 => vec![Act::Up(0, Share::NONE), Act::Up(1, Share::ALL)],
-            // And a key that sleeps with its damper half way is struck again.
+            // New strokes catch the one that came up first on its way.
             2_300 | 6_020 => vec![Act::Down(0)],
-            // Both come up under a half pedal, so their dampers come to lie half down, and then the pedal does.
+            // The other is struck again when it has long been still.
+            60_000 => vec![Act::Down(1)],
+            // Under a half pedal the damper of the other comes to lie half down, and that of the first when it comes up.
             4_000 => vec![Act::Pedal(share(0.5))],
-            4_010 => vec![Act::Up(0, share(0.5)), Act::Up(1, Share::NONE)],
+            4_010 => vec![Act::Up(0, share(0.5))],
             6_000 | 9_500 => vec![Act::Pedal(Share::NONE)],
             6_021 => vec![Act::Up(0, Share::ALL)],
             9_000 => vec![Act::Pedal(Share::ALL)],
             _ => Vec::new(),
         };
         let speed = |t, k| match (t, k) {
-            (100, 0 | 1) | (2_300 | 6_020, 0) => 2.0,
+            (100, 0 | 1) | (2_300 | 6_020, 0) | (60_000, 1) => 2.0,
             _ => 0.0,
         };
-        let played: Vec<Sample<3>> = (0..12_000)
+        let played: Vec<Sample<3>> = (0..62_000)
             .map(|t| Sample {
                 strike: std::array::from_fn(|k| speed(t, k)),
                 acts: acts(t),
                 open: None,
             })
             .collect();
-        law(&stringing, 48_000, &played);
+        let (_, does) = law(&stringing, 48_000, &played);
+        // The other key slept, so its stroke wakes it.
+        assert_eq!(does[59_999][1], Does::Sleeps);
         law(&stringing, 44_100, &played);
 
         // All dampers of the keyboard fall in one sample.

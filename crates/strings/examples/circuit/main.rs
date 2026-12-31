@@ -13,8 +13,8 @@ use std::path::Path;
 
 use record::{ROWS, lay};
 use states::{RATE, SECONDS, SPEED, State};
-use strings::written::{Stringing, Tuning};
-use strings::{Key, Rate};
+use strings::written::{Stringing, Tick, Tuning};
+use strings::{Finger, Key, Rate, Share};
 
 fn main() {
     let to = std::env::args().nth(1).expect("the name of a directory");
@@ -49,15 +49,26 @@ fn main() {
         let mut numbers = vec![0; tuning.inputs.size];
         let all = *stringing.tuner(rate, state.held(), state.pedal()).numbers();
         compiled.write::<Tuning, _>(all, &mut numbers);
-        // The module of the tuner lays the numbers out by these rows.
-        let mut laid = vec![0; tuning.inputs.size];
-        lay(&all, &rows, &mut laid);
-        assert!(numbers == laid, "the rows are not those of the numbers");
         numbers
     });
-    // The one output is the sample to hear.
+    // The module of the tuner lays the numbers out by these rows. In these no row is all zeros: the dampers have begun to fall.
+    let mut tuner = stringing.tuner(rate, [true; 88], Share::NONE);
+    for key in Key::all() {
+        tuner.up(key, Finger::ALL[0], Share::NONE);
+    }
+    let (_, Tick::Others(&moving)) = tuner.next(1, [true; 88]) else {
+        panic!("a piece begins")
+    };
+    let [mut written, mut laid] = [(); 2].map(|()| vec![0; tuning.inputs.size]);
+    compiled.write::<Tuning, _>(moving, &mut written);
+    lay(&moving, &rows, &mut laid);
+    assert!(written == laid, "the rows are not those of the numbers");
+    // The sample to hear comes out first, and then which keys sound.
+    let [(_, heard, _), (_, sounds, _)] = sound.outputs.rows[..] else {
+        panic!("two outputs")
+    };
     let all = format!(
-        r#"{{"plan":{{"remembers":{},"free":{},"takes":{},"gives":{},"heard":0}},"rows":{rows:?},"rate":{RATE},"seconds":{SECONDS},"speed":{SPEED},"states":[{}]}}"#,
+        r#"{{"plan":{{"remembers":{},"free":{},"takes":{},"gives":{},"heard":{heard}}},"sounds":{sounds},"rows":{rows:?},"rate":{RATE},"seconds":{SECONDS},"speed":{SPEED},"states":[{}]}}"#,
         compiled.state.len(),
         compiled.free,
         sound.inputs.size,

@@ -261,7 +261,7 @@ A signal with a place for each partial is drawn as a picture with one row for ea
 | What goes into 88 keys on the clock `Tuning`, and at each sample | 212,416 and 704 bytes |
 | The same for one key | 2,480 and 8 bytes |
 
-The numbers of the strings are written before the first sample, again when a hand changes which keys are open, and at the first tick of each [piece of a damper's way](#dampers-that-fall). While they came with each sample, a block of 128 samples of all keys read 16.5 MB.
+The numbers of the strings are written before the first sample, again when a hand changes which keys are open, at the first tick of each [piece of a damper's way](#dampers-that-fall), after the last, and when a silent key is put where its damper was asked to be. While they came with each sample, a block of 128 samples of all keys read 16.5 MB.
 
 **How long all 88 keys take on the browser's audio thread.** Chromium's AudioWorklet, blocks of 128 samples, played by `web/string/player.ts`. `scripts/scene.sh keys` plays each state for ten seconds, the circuit and the looper's strings one after another; `ROUNDS=3` makes that three times, 11,250 blocks for each row. At 48 kHz there are 20.8 µs for a sample. "Over half" and "over all" count the blocks that took more than half, and more than all, of the time that they last. The slowest block is the slowest after the first second, in which V8 still compiles. The machine is a cloud machine with four cores, which others share; a worker keeps one of them busy, because the audio thread needs it as a clock.
 The circuit has its dampers, and no body, no bow and no second ear. The looper's strings beside it are the Rust that plays today, with all of them.
@@ -279,7 +279,7 @@ Each cell holds three runs, `first; second; third`. A number is the median µs a
 
 The browser left out no block of the circuit or of the looper's strings. Fixed sums, which are the same 1,050 multiplications and additions for each sample and need no memory, took 2.0 to 2.1 µs, with at most 2 late blocks in any run; the browser left out 24 to 28 blocks of theirs in each run, and I do not know why.
 
-**What the dampers cost.** A key whose damper stands costs what it did. The walk of a factor is on `Tuning`, which ticks only while something moves or a number changes. At rest, and with ten keys held and the others damped, the medians of the two circuits differ by less than the runs of one circuit do.
+**What the dampers cost.** While no damper moves, the circuit costs what it did. The walk of a factor is on `Tuning`, which ticks only while something moves or a number changes. While one damper moves it ticks at every sample, and the walk goes over all places, also those of keys whose dampers stand. At rest, and with ten keys held and the others damped, the medians of the two circuits differ by less than the runs of one circuit do.
 In a draft the walk was on the clock of the samples, over all 10,344 places at every sample. With all keys open that took 18 µs a sample instead of 6.5, and at rest 1.9 instead of 1.4.
 
 *The fall of all dampers* is the Rust's worst block. Over the three runs the circuit was late 99 times and the Rust 133 times, with 2,881 and 2,627 blocks over half, and the circuit's median was 0.3 to 0.5 µs below the Rust's. The circuit works out no cosine there: the Rust's `aim` does that, in a second module beside it, and the module's time is in the circuit's figure.
@@ -392,9 +392,9 @@ factor = if moving then (if begins then from else walked) + slope else from
 The tick after the last piece gives the end as `cos` and `sin` of a damper that stands, so the end has the bits of `arrive`, not those of 32 additions. `open` is `asked.damper < 1`, as in `Unison::answers`: it changes when the hand acts, not when the damper gets there.
 The numbers are written once for each piece of a key, and the pieces of keys that start at the same sample run together. The page's hands act between two blocks, and a block of 128 samples is whole pieces. Hands that act at any sample could have the numbers written at every sample, 212 kB each time. That is not measured.
 
-*Law* (`cargo test -p strings dampers_that_fall`): the circuit gives the samples of the Rust bit for bit, at 48 and 44.1 kHz, for three keys whose dampers come up at once and slowly, are caught on the way by a new stroke and lie half down under a half pedal, and for all 88 keys when every damper falls in the same sample.
+*Law* (`cargo test -p strings dampers_that_fall`): the circuit gives the samples of the Rust bit for bit. At 48 and 44.1 kHz, two keys with dampers and one without: their dampers fall at once and slowly, are caught on the way by a new stroke and lie half down under a half pedal, and a key is struck after it has gone silent. At 48 kHz, all 88 keys when every damper falls in the same sample.
 
-*One difference from the looper.* The looper does not move the damper of a key that is still, and puts it where it was asked to be when the key wakes. The `Tuner` cannot know which keys sleep, so it moves every damper to the end of its way. The samples are the same, as a still string turns to nothing with any factors.
+*A key that was silent.* The looper does not move the damper of a key that is still, and puts it where it was asked to be when the key wakes. So the circuit gives out which keys it worked out, `sounds`, and the `Tuner` takes that of the sample before. A silent key is put there at once, by the code of `Unison::wake`. A damper that went there through a piece of 32 samples would still be on the way when the hammer of a new stroke arrives.
 
 ### What remains before the looper plays it
 
