@@ -688,6 +688,20 @@ from `circuits::Definition`, which came with this page.
 - **Did:** named `kick` first. A comment there says why, because the equations mean the same in either order.
 - **Would serve:** before the compiler puts loops together, it moves a layer as early as what it hears allows, when that lets two loops of the same length stand side by side. *Law:* the module gives the bits of `run`, which is the law that the compiler has. The order of layers that do not hear each other changes no value.
 
+### 64. A test of how small a number is takes four instructions and four constants
+
+- **Wanted:** `trim`, which makes a partial zero when `x < a` and `x > -a`, to cost little. With all 88 keys open it takes 5.0 µs a sample of 13.4 in Chromium ([`strings.md`](strings.md#what-it-takes)).
+- **Looked:** the module that `Circuit::compile` makes at `2ccf1256`, as WebAssembly text. For each four numbers it compares twice, with a constant each, and chooses twice, with a zero each, all written inside the loop over the places.
+- **Did:** nothing here. By hand in the module's text I wrote the two comparisons as one of `f32x4.abs x`, and in another trial read the two constants from mutable globals. Each gave the bits of the circuit in Node. In Chromium they took 2.05 and 2.4 µs off, and together 3.0. Reading the constants from globals gained nothing in Node 22. Writing the choices with zero as `v128.and` and `v128.andnot` gained nothing.
+- **Would serve:** the compiler writes `x < a` and `x > -a` of one `x` as `abs(x) < a`, and a constant in a loop so that the engine reads it and does not make it. *Law:* `x < a ∧ x > −a ⟺ |x| < a`, for every `x`, NaN too; the module gives the bits of `run`.
+
+### 65. Work that is wanted now and then is done at every sample
+
+- **Wanted:** what the looper's Rust does once in 512 samples, `trim` and the energy of a key, and what it does only while a hammer flies, the sum that the hammer reads, to take no time otherwise. In Chromium they take about 2.0, 1.7 and 1.2 µs a sample of 13.4, after [entry 64](#64-a-test-of-how-small-a-number-is-takes-four-instructions-and-four-constants).
+- **Looked:** `wasm/order.rs` and `wasm/block.rs` at `2ccf1256`, and the module. A run is gone past only when all that is worked out in it is chosen by its owner's truth, so one sum among other work is worked out for every run, and a truth of the whole instrument that guards `trim` must be read `each`, a row of 10,344 truths.
+- **Did:** nothing. As a trial `trim` ran once in 512 samples by a counter in the equations. It gave the same bits. In Chromium it took 11.1 and 11.2 µs where the circuit takes 13.3 and 13.4; in Node 13.1 where it takes 10.5.
+- **Would serve:** a side of a choice by a truth of the whole, or of a run's owner, costs one test where it is false, and a sum whose terms are all chosen so is not walked. *Law:* `sums(if t.along(s) then x else 0, s) == if t then sums(x, s) else 0`.
+
 ## What this adds to the list of lalia
 
 - **Its 12, a press has no time.** The looper needed two things of a press that its page was not told: when the finger came down, and to act then and not
