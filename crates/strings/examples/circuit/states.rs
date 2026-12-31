@@ -3,7 +3,7 @@
 
 #![allow(dead_code, reason = "each example takes its own part of the states")]
 
-use strings::{Event, Finger, Hammer, Key, Share, Speed};
+use strings::{Bend, Event, Finger, Hammer, Key, Share, Speed};
 
 pub const RATE: u32 = 48_000;
 /// How long each state is played at each of its turns.
@@ -15,6 +15,11 @@ const APART: usize = 50;
 /// All keys are struck in one sample, held by the pedal, and in the middle of this time all their dampers fall in one.
 const FALL: usize = 375 * 128;
 const UP: usize = 200 * 128;
+/// The bend of all goes from its middle up and down, this far, and is another one at each block of the page: the strings
+/// glide towards it far longer than a block, so they are never still.
+const BENT: f32 = 2.0;
+const BLOCK: usize = 128;
+const SWING: usize = 375;
 
 #[derive(Clone, Copy)]
 pub enum State {
@@ -25,16 +30,19 @@ pub enum State {
     Once,
     Again,
     Fall,
+    /// All struck once, while the bend of all moves.
+    Bending,
 }
 
 impl State {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Rest,
         Self::Ten,
         Self::TenOpen,
         Self::Once,
         Self::Again,
         Self::Fall,
+        Self::Bending,
     ];
 
     /// Each stroke in the order of time: its sample, and its key, counted from the lowest.
@@ -53,7 +61,7 @@ impl State {
                 .take(10)
                 .map(|key| (0, key))
                 .collect(),
-            Self::Once => all(1),
+            Self::Once | Self::Bending => all(1),
             Self::Again => all(SECONDS * RATE as usize / AGAIN),
             Self::Fall => {
                 let strokes = (0..SECONDS * RATE as usize / FALL).map(|n| n * FALL);
@@ -67,7 +75,7 @@ impl State {
     pub fn pedal(self) -> Share {
         match self {
             Self::Rest | Self::Ten => Share::NONE,
-            Self::TenOpen | Self::Once | Self::Again | Self::Fall => Share::ALL,
+            Self::TenOpen | Self::Once | Self::Again | Self::Fall | Self::Bending => Share::ALL,
         }
     }
 
@@ -75,7 +83,7 @@ impl State {
     pub fn held(self) -> [bool; 88] {
         let strokes = match self {
             Self::Rest | Self::Ten | Self::TenOpen => self.strokes(),
-            Self::Once | Self::Again | Self::Fall => vec![],
+            Self::Once | Self::Again | Self::Fall | Self::Bending => vec![],
         };
         std::array::from_fn(|key| strokes.iter().any(|&(_, struck)| struck == key))
     }
@@ -97,7 +105,7 @@ impl State {
                     (at, down)
                 })
                 .collect(),
-            Self::Once | Self::Again | Self::Fall => strokes
+            Self::Once | Self::Again | Self::Fall | Self::Bending => strokes
                 .flat_map(|((at, key), _)| {
                     let (key, finger, slowness) = (keys[key], finger(0), Share::NONE);
                     let down = Event::Down {
@@ -122,6 +130,16 @@ impl State {
                 ]
             });
             events.extend(pedals);
+        }
+        if matches!(self, Self::Bending) {
+            let bends = (0..SECONDS * RATE as usize / BLOCK).map(|n| {
+                // A triangle: one swing up and down in this many blocks.
+                #[allow(clippy::cast_precision_loss, reason = "a count below a few hundred")]
+                let turn = (n % SWING) as f32 / SWING as f32;
+                let by = BENT * (1.0 - 4.0 * ((turn + 0.25).fract() - 0.5).abs());
+                (n * BLOCK, Event::BendAll(Bend::nearest(by)))
+            });
+            events.extend(bends);
         }
         events.sort_by_key(|&(at, _)| at);
         events

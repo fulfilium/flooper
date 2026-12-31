@@ -34,6 +34,7 @@ fn main() {
             State::Once => "all struck once",
             State::Again => "all struck ten times a second",
             State::Fall => "all struck once a second, and all dampers fall at once",
+            State::Bending => "all struck once, all open, and the bend of all never pauses",
         };
         let strokes: Vec<[usize; 2]> = state
             .strokes()
