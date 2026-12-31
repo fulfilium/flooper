@@ -1,9 +1,9 @@
 //! The strings and the hammers of some keys, or of all, written in the language of circuits: the equations of [`crate::bank`],
 //! [`crate::contact`] and [`crate::math`]. Their samples are those of that Rust times 128, bit for bit until a key falls still or
 //! a partial comes near [`FLOOR`]: the circuit looks for a still key at every sample and the looper's Rust once in [`LOOK`], and
-//! both look for faint partials once in [`LOOK`], but the circuit at all strings at once and the looper at each in its turn. With
-//! many keys that is so if their pulls are added in the order of the circuit's `sum`; the looper has another. The instrument does not play it:
-//! `docs/strings.md` says what is missing for that.
+//! both look for faint partials once in [`LOOK`], but the circuit at all strings at once and the looper at each key in its turn.
+//! With many keys that is so if their pulls are added in the order of the circuit's `sum`; the looper has another. The
+//! instrument does not play it: `docs/strings.md` says what is missing for that.
 
 use circuits::numbers::{Circuit, Signal};
 use circuits::{On, Spans, choose, delay, latest, named};
@@ -791,6 +791,13 @@ mod tests {
         });
         let events = [damped_sleeps, hammer_wakes, damper_wakes, stroke_wakes];
         assert!(events.iter().all(Option::is_some), "{events:?}");
+    }
+
+    #[test]
+    fn partials_near_the_floor_become_zero_when_those_of_the_rust_do() {
+        // So soft a stroke that all it gives is near [`FLOOR`]: in a louder sound a partial that small is lost in the sum.
+        let played = (0..3_000).map(|t| ([if t == 0 { 1.0 / 4_096.0 } else { 0.0 }], [true]));
+        law(&of::<120, 3, 1>([57]), 48_000, played);
     }
 
     #[test]
