@@ -265,7 +265,10 @@ const TRIM: Words = Words {
             "after",
             "How fast each partial moved after the push of the hammer, in the sample before.",
         ),
-        ("s", "How far each partial was out after its turn, in the sample before."),
+        (
+            "s",
+            "How far each partial was out after its turn, in the sample before.",
+        ),
         (
             "fast",
             "How fast each partial moves when this sample begins, or zero.",
@@ -504,7 +507,13 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
                 }
                 let felt = (mass, root, half, give, second);
                 let out = p.feedback(
-                    (delay(0.0), delay(0.0), delay(0.0_f32), delay(0.0_f32), delay(false)),
+                    (
+                        delay(0.0),
+                        delay(0.0),
+                        delay(0.0_f32),
+                        delay(0.0_f32),
+                        delay(false),
+                    ),
                     |(turned, out_before, pushed, bridged, moved)| {
                         let sounds = p.call(&sounding, (strike, moved, open));
                         // Of each partial, the truth of its key.
@@ -512,7 +521,7 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
                         named! {
                             // Named first: a loop over the strings, which would keep two loops over the partials apart.
                             let kick = bridge * bridged.each();
-                            // The push of the last hammer goes into the speed here, so that one loop over the partials does all.
+                            // The hammer's push of the sample before goes into the speed here, so that one loop over the partials does all.
                             let after = turned + touch * pushed.along(&self.whose);
                         }
                         let (fast, far) = p.call_each(&trim, (after, out_before));
