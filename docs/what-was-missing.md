@@ -3,10 +3,10 @@
 This is the list of places where writing this looper needed a guess, a look into a library's source, a piece written by hand that looks general, or a
 way around something. It was kept from the first hour, and is now in the order of cost: first what a person would have heard, then what had to be
 written, then what had to be looked up. A number is the name of an entry and not its place, because the libraries' own pull requests name them.
-The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, 50 with those in the window, 53 to 58 with the page of one string, 59 with the design of a whole key as a circuit, 60 with a trial of the first press on that page, 61 with the measurement of all keys on the audio threads, 62 with a trial of keys that sleep, and 64 and 65 with a search for where the time of all keys goes. They stand together near the end.
+The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, 50 with those in the window, 53 to 58 with the page of one string, 59 with the design of a whole key as a circuit, 60 with a trial of the first press on that page, 61 with the measurement of all keys on the audio threads, 62 with a trial of keys that sleep, 64 and 65 with a search for where the time of all keys goes, and 66 and 67 with the page's keys as a list. They stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Forty-two of the 65 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Forty-two of the 67 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -291,7 +291,8 @@ Nothing was wrong here, but the piece is general, and it stands in this reposito
 - **Looked:** `press.ts` hears keys on the button. `prosopon::keys` hears them on the page, and has no moment.
 - **Did:** `web/page/keys.ts`: a click on the disc with the moment of the key.
 - **Would serve:** a button that names its key, as `aria-keyshortcuts` does, and is pressed by it with the same moment.
-- **Served** by Prosopon #154: `components::Tone::keyed`. The disc names Space and Enter, and `keys.ts` is gone.
+- **Served** by Prosopon #154, and since #268 by `components::Offers`: the disc's keys are a list of what the page offers, and
+  `Keys::button_as` draws the disc from it. `keys.ts` is gone.
 
 ### 26. A press takes a function that can hold nothing
 
@@ -565,6 +566,24 @@ A few lines each, once it was known.
 - **Did:** `Midi::of` leaks the sentence, some tens of bytes each time that a keyboard that plays comes or goes.
 - **Would serve:** `Clone` in the place of `Copy`. The memo knows a layer by the hash of its content, and an `Arc<str>` clones without a piece of the heap, so a frame still allocates nothing.
 
+### 66. A list of what keys do is read only by a page
+
+- **Wanted:** the window's keys, `command` in `flooper-linux`, as a list of the same kind as the page's.
+- **Looked:** `components::Offers` and `Keyboard` of #268. The one public reading of a list by a key is `Keys::rows()`, which needs a
+  `Keyboard` and the type of the page's messages for a press. A command that the list holds comes with a browser's `Moment`.
+- **Did:** left `command` as it is.
+- **Would serve:** a reading of a list by a key with no page and no moment, such as `Offers::answer(&self, Stroke)`, which gives
+  the message or why it cannot be done now.
+
+### 67. A held Enter presses a focused button again and again
+
+- **Wanted:** a held key acts once, also on a silent page, where the disc acts at the release.
+- **Looked:** `pressed` in `web/src/prosopon/press.ts`. For `When::Down` it drops the key's repeats. For `When::Release` it hears the
+  browser's click, and a browser clicks a button that has the focus at each repeat of Enter. After a refusal, each asked for the
+  microphone again.
+- **Did:** `web/page/main.ts` drops the repeats of Enter on the disc.
+- **Would serve:** the kit drops a held key's repeats at every button, whenever it acts.
+
 ## The keys that play the strings
 
 ### 44. A press at the release counts one finger
@@ -584,8 +603,9 @@ A few lines each, once it was known.
 ### 46. The ring of the focus names a button that Space does not press
 
 - **Wanted:** "Higher" pressed with the mouse, then letters, and Space for the disc.
-- **Looked:** `shortcuts` in `web/src/prosopon/press.ts`. Space goes to the disc, because the mouse and not the keyboard gave "Higher" its focus. The browser draws its ring around "Higher" at the first letter all the same.
-- **Did:** nothing. Space presses the disc, and the ring stands around "Higher" until something else is pressed.
+- **Looked:** `theirs` in `web/src/prosopon/press.ts`. Space goes to the disc, because the mouse and not the keyboard gave "Higher" its focus. The browser draws its ring around "Higher" at the first letter all the same.
+- **Did:** nothing. Space presses the disc, and the ring stands around "Higher" until something else is pressed. It is so with
+  `components::Offers` of #268 too: looked at again in the browser with a mouse, then a letter, then Space.
 - **Would serve:** no ring from the kit where a key that a button names would not go to the element with the focus.
 
 ## The page of one string

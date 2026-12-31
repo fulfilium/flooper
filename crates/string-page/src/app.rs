@@ -156,7 +156,7 @@ impl Program for Page {
     type Effect = Effect;
     type Flags = Hash;
     type Slot = Slot;
-    type Sub = prosopon::Sub<Never, Never, Waits<&'static str, Vec<Greatest>>>;
+    type Sub = prosopon::Sub<Never, Waits<&'static str, Vec<Greatest>>>;
 
     fn init(Hash(hash): Hash) -> (Model, Vec<Effect>) {
         let model = Model {
