@@ -6,7 +6,7 @@ written, then what had to be looked up. A number is the name of an entry and not
 The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, 50 with those in the window, 53 to 58 with the page of one string, 59 with the design of a whole key as a circuit, 60 with a trial of the first press on that page, 61 with the measurement of all keys on the audio threads, 62 with a trial of keys that sleep, and 64 and 65 with a search for where the time of all keys goes. They stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Forty-one of the 65 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Forty-two of the 65 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -694,7 +694,7 @@ from `circuits::Definition`, which came with this page.
 
 ### 64. A test of how small a number is takes four instructions and four constants
 
-- **Wanted:** `trim`, which makes a partial zero when `x < a` and `x > -a`, to cost little. With all 88 keys open it takes 5.1 µs a sample of 13.4 in Chromium ([`strings.md`](strings.md#what-it-takes)).
+- **Wanted:** `trim`, which makes a partial zero when `x < a` and `x > -a`, to cost little. With all 88 keys open it took 5.1 µs a sample of 13.4 in Chromium while it ran at every sample. Since [entry 65](#65-work-that-is-wanted-now-and-then-is-done-at-every-sample) was served it runs once in 512 samples, so the circuit of all keys gains little from this now.
 - **Looked:** the module that `Circuit::compile` makes at `2ccf1256`, as WebAssembly text. For each four numbers it compares twice, with a constant each, and chooses twice, with a zero each, all written inside the loop over the places.
 - **Did:** nothing here. By hand in the module's text I wrote the two comparisons as one of `f32x4.abs x`, and in another trial read the two constants from mutable globals. Each gave the bits of the circuit in Node. In Chromium they took 2.05 and 2.4 µs off, and together 3.0. Reading the constants from globals gained nothing in Node 22. Writing the choices with zero as `v128.and` and `v128.andnot` gained nothing.
 - **Would serve:** the compiler writes `x < a` and `x > -a` of one `x` as `abs(x) < a`, and a constant in a loop so that the engine reads it and does not make it. *Law:* `x < a ∧ x > −a ⟺ |x| < a`, for every `x`, NaN too; the module gives the bits of `run`.
@@ -705,6 +705,7 @@ from `circuits::Definition`, which came with this page.
 - **Looked:** `wasm/order.rs` and `wasm/block.rs` at `2ccf1256`, and the module. A run is gone past only when all that is worked out in it is chosen by its owner's truth, so one sum among other work is worked out for every run, and a truth of the whole instrument that guards `trim` must be read `each`, a row of 10,344 truths.
 - **Did:** nothing here. By hand in the module's text I counted the samples in a global and put `trim` inside an `if`, asked once for eight places. It gave the bits of the circuit in Node. In Chromium, two runs: 8.63 µs where the circuit took 13.67 and 13.52, and 27 and 22 late blocks where it had 587 and 309. The same as a counter in the equations gave the same bits and took 11.1 and 11.2 µs where the circuit takes 13.3 and 13.4; in Node 13.1 where it takes 10.5. For the energy and the sum I only took the part out of the equations.
 - **Would serve:** a side of a choice by a truth of the whole, or of a run's owner, costs one test where it is false, and a sum whose terms are all chosen so is not walked. *Law:* `sums(if t.along(s) then x else 0, s) == if t then sums(x, s) else 0`.
+- **Served** by Prosopon #267: a compiled loop asks a truth of the whole circuit once, and has its code for each answer. `strings::written::struck` counts to 512 and calls `trim` with that truth. With ten keys held and all open the circuit took 6.7 and 6.5 µs a sample in Chromium, where it took 10.1 ([`strings.md`](strings.md#what-it-takes)). The energy is still worked out at every sample, by choice. Leaving out the sum that the hammer reads gained nothing in a trial.
 
 ## What this adds to the list of lalia
 
