@@ -41,6 +41,17 @@ jobs:
             run: scripts/scene.sh
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      # cargo takes a crate for fresh when rustc reports the same version, whatever linker and system libraries compiled it.
+      # So no cache of another nixpkgs is taken.
+      - name: Name the caches to restore
+        id: keys
+        env:
+          NAME: ${{ matrix.name }}
+          HASHES: ${{ hashFiles('flake.nix', 'flake.lock') }}-${{ hashFiles('Cargo.lock') }}
+        run: |
+          nixpkgs=$(jq -er .nodes.nixpkgs.locked.rev flake.lock)
+          echo "nixpkgs=ci-$NAME-$nixpkgs-" >> "$GITHUB_OUTPUT"
+          echo "locks=ci-$NAME-$nixpkgs-$HASHES-" >> "$GITHUB_OUTPUT"
       # What a run before this one compiled. It only saves time.
       - name: Restore what was compiled
         id: cache
@@ -51,8 +62,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ci-${{ matrix.name }}-${{ hashFiles('flake.nix', 'flake.lock') }}-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
-          restore-keys: ci-${{ matrix.name }}-${{ hashFiles('flake.nix', 'flake.lock') }}-${{ hashFiles('Cargo.lock') }}-
+          key: ${{ steps.keys.outputs.locks }}${{ github.sha }}
+          restore-keys: |
+            ${{ steps.keys.outputs.locks }}
       - run: mkdir -p "$HOME/nix-cache"
       - uses: cachix/install-nix-action@2126ae7fc54c9df00dd18f7f18754393182c73cd # v31.9.1
         with:
