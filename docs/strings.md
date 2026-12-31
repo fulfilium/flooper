@@ -237,7 +237,7 @@ The example that writes the files, `cargo run --release -p flooper --example wav
 [language for circuits](https://github.com/fulfilium/prosopon/blob/main/docs/circuit-language.md). A piano is the sum of what its keys pull at the bridge, and each key feels that sum one sample later. One key is a sum of one term, so it needs no definition of its own.
 What differs between one key and 88 is who belongs to whom: the partials of a string, the strings of a key, the partials of a key. `Stringing` holds those three maps and makes them together from one list of keys. The page at `/string/` plays the A below middle C, with its three strings and all their partials. **The looper does not play this circuit:** its strings are the Rust that this note is about.
 
-*Law* (`cargo test -p strings written`): compiled to WebAssembly, the circuit gives the samples of the Rust times 128, bit for bit, for a key with one string in two directions, one with two strings, one with three, and for all 88 keys together, with all keys open and with every third damper down. [Dampers that fall](#dampers-that-fall) have a law of their own. The test adds the pulls of the Rust's 88 keys in the order of the circuit's `sum`, eight at a time. The looper adds them key after key.
+*Law* (`cargo test -p strings written`): compiled to WebAssembly, the circuit gives the samples of the Rust times 128, bit for bit, for a key with one string in two directions, one with two strings, one with three, and for all 88 keys together, with all keys open and with every third damper down. [The strings under the hands](#the-strings-under-the-hands), with dampers, bends and the place of the finger, have laws of their own. The test adds the pulls of the Rust's 88 keys in the order of the circuit's `sum`, eight at a time. The looper adds them key after key.
 In a draft that alone set the two at most 8.5·10⁻⁸ apart, before the factor of 128, where the greatest sample was 0.055.
 The Rust side of the comparison follows the rule of [which key sounds](#which-key-sounds), with the Rust's own parts: `Unison::step`, `Bank::trim` and `Bank::silence`. One case holds four keys, of which a damped one falls asleep while others ring, is woken by its own hammer, another by its damper going up and a third by another key's stroke. The test fails if one of these did not happen. In another a damper goes down just after the bridge pulled its key, which keeps its vibration until the next look.
 
@@ -261,7 +261,7 @@ A signal with a place for each partial is drawn as a picture with one row for ea
 | What goes into 88 keys on the clock `Tuning`, and at each sample | 212,416 and 704 bytes |
 | The same for one key | 2,480 and 8 bytes |
 
-The numbers of the strings are written before the first sample, again when a hand changes which keys are open, at the first tick of each [piece of a damper's way](#dampers-that-fall), after the last, and when a silent key is put where its damper was asked to be. While they came with each sample, a block of 128 samples of all keys read 16.5 MB.
+The numbers of the strings are written before the first sample, again when a hand changes which keys are open, at the first tick of each [piece of a key's way](#the-strings-under-the-hands), after the last, and when a silent key is put where its damper, bend and finger were asked to be. While they came with each sample, a block of 128 samples of all keys read 16.5 MB.
 
 **How long all 88 keys take on the browser's audio thread.** Chromium's AudioWorklet, blocks of 128 samples, played by `web/string/player.ts`. `scripts/scene.sh keys` plays each state for ten seconds, the circuit and the looper's strings one after another; `ROUNDS=3` makes that three times, 11,250 blocks for each row. At 48 kHz there are 20.8 µs for a sample. "Over half" and "over all" count the blocks that took more than half, and more than all, of the time that they last. The slowest block is the slowest after the first second, in which V8 still compiles. The machine is a cloud machine with four cores, which others share; a worker keeps one of them busy, because the audio thread needs it as a clock.
 The circuit has its dampers, and no body, no bow and no second ear. The looper's strings beside it are the Rust that plays today, with all of them.
@@ -321,7 +321,26 @@ The looper's strings in the same runs had 0, 8 and 8; 13, 8 and 7; 6, 3 and 14. 
 With the dampers down it is another matter: at rest and with ten keys held and the others damped, at most 2 blocks of 11,250 were late.
 The Linux program's thread is **not known**: this machine is too uneven, and too slow after a sleep, to say what a computer with a sound card would do.
 
-**Do these figures speak for going on?** For the bends and the place of the finger, yes. They move the same numbers along the same kind of line, and the fall of every damper, which moves the most of them at once, is late no more often than in the Rust. For the bow and the body they say less. The circuit's median is now about the Rust's or below it, while the Rust does more, so each part that is added takes the circuit towards the slower side, and only a measure with the part in says how far. No step before the last one deletes Rust that sounds.
+**Bends.** A `Tuner` now hears a bend, and the module of the circuit is the one that the figures above are of, byte for byte. `scripts/scene.sh keys` has one state more: all keys struck once and all open, while the bend of all goes up and down two semitones and never pauses, a new bend with each block. Runs of the program before and after this took turns, twice each, within 30 minutes. A cell holds the two runs, in the same four numbers as above.
+
+| | Circuit before | Circuit | Looper's strings |
+|---|---|---|---|
+| At rest | 1.2, 7, 1, 1; 1.2, 31, 5, 2 | 1.6, 16, 5, 1; 1.1, 16, 2, 1 | 0.0, 3, 1, 1; 0.0, 4, 0, 0 |
+| Ten keys held, the others damped | 2.2, 40, 7, 1; 2.3, 18, 5, 0 | 2.4, 36, 15, 1; 2.2, 35, 10, 5 | 2.0, 20, 5, 0; 1.8, 17, 2, 1 |
+| Ten keys held, all open | 6.3, 46, 367, 18; 6.4, 32, 474, 9 | 6.5, 69, 981, 10; 6.2, 28, 125, 1 | 6.4, 192, 671, 173; 6.2, 32, 77, 1 |
+| All struck once | 6.5, 50, 392, 10; 6.4, 26, 490, 4 | 6.5, 35, 1092, 20; 6.3, 96, 405, 3 | 6.4, 44, 529, 14; 6.2, 22, 211, 3 |
+| All struck ten times a second | 6.7, 49, 753, 15; 6.5, 30, 152, 6 | 6.6, 40, 736, 33; 6.5, 142, 439, 6 | 7.2, 36, 1115, 19; 7.1, 36, 749, 8 |
+| All struck once a second, and every damper falls at once | 6.4, 37, 544, 24; 6.3, 27, 296, 6 | 6.7, 44, 1490, 78; 6.3, 30, 416, 20 | 6.9, 39, 906, 51; 6.7, 34, 376, 30 |
+| **All open, and the bend of all never pauses** | it does not bend | **17.6, 331, 11232, 1809; 17.5, 41, 11248, 260** | **10.8, 48, 7296, 173; 10.3, 38, 4876, 15** |
+
+The states in which nothing bends ran the same module before and after, so their differences are the machine's: the looper's strings, which this does not change either, differ as much.
+
+**The circuit cannot play a bend of all in time.** It takes more than half of its time in nearly every block, and was late 10 and 17 times as often as the Rust in the same run. In two runs with the `touch` of the sample before remembered as well, it took 18.1 µs both times and was late 801 and 1,318 times, and the Rust 16 and 32.
+
+*Where the time goes,* in node, on the same module and numbers, with scripts that are not in the repository. With all keys open a sample took 5.0 to 5.7 µs, and 15.3 to 16.9 while the bend went. The `Tuner` alone took 2.7 to 3.3 µs a sample. A tick of `Tuning` alone, with numbers that had not changed, took 5.7 to 6.1 µs. A build without the walk was only 1 to 2 µs faster under the bend. So most of the time comes with each tick: it writes again what every sample takes from `Tuning`, also all that a bend leaves alone.
+No equation avoids this. An equation cannot say that a number is the one that it was, and the walk cannot be on the clock of the samples, where it took 18 µs with all keys still ([entry 68](what-was-missing.md#68-a-number-that-goes-along-a-line-has-no-word-of-its-own-and-no-equation-knows-that-a-clock-has-ticked)). A third clock for the numbers that a bend leaves alone is not an equation; it changes what a player of the module must do, and I did not try it.
+
+**Do these figures speak for going on?** Not to the bow, yet. A bend is the first thing that changes the numbers at every sample for as long as a finger likes, and there the circuit takes about 7 µs a sample more than the Rust. The dampers move the same numbers, but their fall is over soon. A bow adds to a circuit that is already late under a bend. What has to come first is a tick that costs no more than what it changes. The looper keeps playing its Rust, and no step before the last one deletes Rust that sounds.
 
 **Where the time goes,** with ten keys held and all open, measured on the circuit that asked at every sample whether a key still moved. A scratch scene took parts out of the circuit one after another, and played what was left in turns, five rounds, in two runs.
 
@@ -375,26 +394,35 @@ What the design's trial measured, with a look at every sample, is far less, sinc
 *What a damped key at rest leaves out.* The looper leaves it out, and so does the circuit, and it is far more than sleeping costs. In a trial on the Rust side of the law, at 48 kHz, ten keys from C2 to E5 were held and struck at 5 m/s and the other 78 let go, once by the rule and once with all 88 keys hearing the bridge through their damped factors.
 In 3 s no sample of the two differed by more than 23 dB under the peak of the sound, and their difference held 22 dB less energy than the sound. Struck at 2 m/s the figures were 24 and 22 dB, and with one C4 alone 21 and 19 dB. The trial is not in the repository.
 
-### Dampers that fall
+### The strings under the hands
 
-A damper takes energy from each partial: it raises the loss, so the pair of numbers shrinks more in each turn. So it changes `cos` and `sin` of each partial, and neither `touch` nor `bridge`.
+A damper takes energy from each partial: it raises the loss, so the pair of numbers shrinks more in each turn. A bend changes the pitch of each partial. Both change `cos` and `sin`, and neither `touch` nor `bridge`. The place of the finger moves where the hammer strikes: it changes `touch` of each partial and the key's `give`, and nothing else.
 
-**What the numbers on `Tuning` mean.** A factor is a function of the sample number. While the damper stands it is a constant. While the damper moves it goes in pieces of 32 samples (`bank::PIECE`): at the n-th sample of a piece it is `from` with `slope` added n times, each addition rounded to an `f32`, as `Bank::turn` adds it.
+**What the numbers on `Tuning` mean.** A factor is a function of the sample number. While its key keeps still it is a constant. While the damper, the bend or the finger moves it goes in pieces of 32 samples (`bank::PIECE`): at the n-th sample of a piece it is `from` with `slope` added n times, each addition rounded to an `f32`, as `Bank::turn` adds it.
 A partial has `cos`, `sin`, `cos_slope` and `sin_slope` on `Tuning`, and its key has `moving` and `piece`, which changes each time a piece begins. One definition, `slide`, walks one factor, and is called for both:
 
 ```
 factor = if moving then (if begins then from else walked) + slope else from
 ```
 
-`walked` is the factor of the tick before, and `begins` is that `piece` is another than then. An equation cannot know that a clock has ticked, so `Tuning` ticks at every sample while a damper moves ([entry 68](what-was-missing.md#68-a-number-that-goes-along-a-line-has-no-word-of-its-own-and-no-equation-knows-that-a-clock-has-ticked)).
+`walked` is the factor of the tick before, and `begins` is that `piece` is another than then. An equation cannot know that a clock has ticked, so `Tuning` ticks at every sample while a key moves ([entry 68](what-was-missing.md#68-a-number-that-goes-along-a-line-has-no-word-of-its-own-and-no-equation-knows-that-a-clock-has-ticked)).
 
-**Who gives the ticks.** A `Tuner` has the strings of the Rust under the hands and turns none of them. Its factors go by the Rust's own `Bank::aim` and `Bank::arrive`, so no formula is written twice. Before the next sample it answers one of three things: no tick, a tick with the numbers as they are, or a tick with other numbers.
-The tick after the last piece gives the end as `cos` and `sin` of a damper that stands, so the end has the bits of `arrive`, not those of 32 additions. `open` is `asked.damper < 1`, as in `Unison::answers`: it changes when the hand acts, not when the damper gets there.
-The numbers are written once for each piece of a key, and the pieces of keys that start at the same sample run together. The page's hands act between two blocks, and a block of 128 samples is whole pieces. Hands that act at any sample could have the numbers written at every sample, 212 kB each time. That is not measured.
+`touch` and `give` do not go along a line. They change in one step, when a piece begins (`Bank::touch`), and hold until the next.
 
-*Law* (`cargo test -p strings dampers_that_fall`): the circuit gives the samples of the Rust bit for bit. At 48 and 44.1 kHz, two keys with dampers and one without: their dampers fall at once and slowly, are caught on the way by a new stroke and lie half down under a half pedal, and a key is struck after it has gone silent. At 48 kHz, all 88 keys when every damper falls in the same sample.
+**Which `touch` a push meets.** In the Rust a push that the hammer makes at sample n reaches each partial as far as `touch` of sample n says. The circuit adds that push to the speeds at sample n+1, with the `touch` of that sample. While `touch` keeps still the two are the same. A finger that slides changes it, so **while a finger slides with its hammer on the string, the circuit does not give the samples of the Rust**: in a test at 48 kHz the two part at sample 5,010, where the finger slid.
+One more equation mends it, `reached = delay 0 (if heard then touch else 0)` in place of `touch` in the push, and the law then holds. It is not in the circuit, because [a bend costs too much](#what-it-takes) for this step to stand. It is in the repository's history, in the commit "Bends and the finger's place move the strings in the circuit of all keys".
 
-*A key that was silent.* The looper does not move the damper of a key that is still, and puts it where it was asked to be when the key wakes. So the circuit gives out which keys it worked out, `sounds`, and the `Tuner` takes that of the sample before. A silent key is put there at once, by the code of `Unison::wake`. A damper that went there through a piece of 32 samples would still be on the way when the hammer of a new stroke arrives.
+**Who gives the ticks.** A `Tuner` has the strings of the Rust under the hands, turns none of them and flies no hammer. It hears each event by the same `Hands` as the looper's `Strings`. Its factors, `touch` and `give` go by the Rust's own `Bank::aim`, `Bank::arrive` and `Bank::touch`, so no formula is written twice. When an event throws a hammer it answers the key and the speed, which is the circuit's `strike`.
+Before the next sample it answers one of three things: no tick, a tick with the numbers as they are, or a tick with other numbers.
+The tick after the last piece gives the end as `cos` and `sin` of strings that keep still, so the end has the bits of `arrive`, not those of 32 additions. `open` is `asked.damper < 1`, as in `Unison::answers`: it changes when the hand acts, not when the damper gets there.
+The numbers are written once for each piece of a key, and the pieces of keys that start at the same sample run together. The page's hands act between two blocks, and a block of 128 samples is whole pieces. A bend glides towards where it was asked over many pieces. Hands that act at any sample could have the numbers written at every sample, 212 kB each time. That is not measured.
+
+*Laws* (`cargo test -p strings written`): the circuit gives the samples of the Rust bit for bit.
+`dampers_that_fall_give_the_samples_of_the_rust`: at 48 and 44.1 kHz, two keys with dampers and one without, whose dampers fall at once and slowly, are caught on the way by a new stroke and lie half down under a half pedal, and a key that is struck after it has gone silent; at 48 kHz, all 88 keys when every damper falls in the same sample.
+`bends_give_the_samples_of_the_rust`: at both rates, a bend of one finger and of all, a second finger that takes a key and leaves it, a bend while a damper falls, and a silent key that is bent and slid and then struck; at 48 kHz, all 88 keys struck under a bend of all.
+
+*A key that was silent.* The looper does not move the damper, the bend or the finger's place of a key that is still, and puts them where they were asked to be when the key wakes. So the circuit gives out which keys it worked out, `sounds`, and the `Tuner` takes that of the sample before. A silent key is put there at once, by the code of `Unison::wake`. A damper that went there through a piece of 32 samples would still be on the way when the hammer of a new stroke arrives.
+One corner is not as in the looper: a key that falls asleep during the last piece of its way. The looper's strings stop there, and finish that piece when the key wakes, at most 31 samples. The `Tuner` and the Rust side of the law let it run to its end while the key is silent.
 
 ### What remains before the looper plays it
 
@@ -404,9 +432,9 @@ The looper plays the Rust until the last step, so no step before it deletes Rust
 |---|---|---|
 | 1 | A whole key, and all of them, with silence | Done: this section. |
 | 2 | All keys on both of the looper's audio threads, the browser's and the Linux program's, as a trial | Done: [above](#what-it-takes). The numbers of the strings have a clock of their own, `Tuning`. No host for all keys stays in the program. |
-| 6 | Which key sounds. **It came before steps 3 to 5**, because it decides whether there is time for them | Done: [above](#which-key-sounds). It took one fact of step 3a early: which keys are damped, a truth for each key, on `Tuning`. While all keys sound it leaves no key out, and there the circuit is [not safe](#what-it-takes) on the browser's audio thread, so steps 3b to 5 wait for a [measure that says they may go on](#what-it-takes). |
-| 3a | Dampers | Done: [above](#dampers-that-fall). |
-| 3b | Bends and the place of the finger | They move the numbers on the clock of step 2 along a line, as the dampers do. A cosine, a sine and an exponential for each partial stay in Rust. They change `touch` too, which the dampers leave as it is. The circuit adds the push of a sample with the `touch` of the next one, so the law has to say which `touch` is meant. |
+| 6 | Which key sounds. **It came before steps 3 to 5**, because it decides whether there is time for them | Done: [above](#which-key-sounds). It took one fact of step 3a early: which keys are damped, a truth for each key, on `Tuning`. While all keys sound it leaves no key out, and there the circuit is [not safe](#what-it-takes) on the browser's audio thread, so steps 3b to 5 wait for a [measure that says they may go on](#what-it-takes). After the figures for step 3b they still do. |
+| 3a | Dampers | Done: [above](#the-strings-under-the-hands). |
+| 3b | Bends and the place of the finger | **Not done.** A `Tuner` hears them, and bends give the samples of the Rust bit for bit, [with no new equation](#the-strings-under-the-hands). A bend of all that does not pause makes the circuit [late far more often than the Rust](#what-it-takes), and a finger that slides while its hammer is on the string is a sample early. |
 | 4 | The bow | `Bow::step`, about 20 operations with one root. The language has what it needs. |
 | 5 | The body and the second ear | A mode called at 169 places, and a weighted sum for each ear. The language has both. |
 | 7 | The looper plays the module | The steps of `Strings`, `Unison`, `Bank`, `Head`, `Flight`, `Bow` and `Body` go, and with them the comparison. The laws about pitch, decay and level in `tests.rs` then judge the module. What works out the numbers of a key, a bend and a damper stays in Rust. |
