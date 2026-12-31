@@ -1,6 +1,6 @@
 //! The strings of all keys under the hands as a module, for the scene `web/e2e/keys.test.ts`: on the audio thread it gives the
-//! circuit its numbers, out of the Rust's own strings, as the hands of one state of `circuit/states.rs` move the dampers and the bends. It
-//! imports nothing.
+//! circuit its numbers, out of the Rust's own strings, as the hands of one state of `circuit/states.rs` move the dampers and the
+//! bends. It imports nothing.
 
 #[path = "circuit/record.rs"]
 mod record;

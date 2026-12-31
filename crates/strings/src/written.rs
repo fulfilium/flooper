@@ -1,6 +1,6 @@
 //! The strings and the hammers of some keys, or of all, written in the language of circuits: the equations of [`crate::bank`],
 //! [`crate::contact`] and [`crate::math`]. Their samples are those of that Rust times 128, bit for bit until a key falls still or
-//! a partial comes near [`FLOOR`]: both look for still keys and for faint partials once in [`LOOK`], but the circuit at all
+//! a partial comes near [`FLOOR`], while no finger's place moves under a flying hammer: both look for still keys and for faint partials once in [`LOOK`], but the circuit at all
 //! keys in one sample and the looper at each key in its turn.
 //! With many keys that is so if their pulls are added in the order of the circuit's `sum`; the looper has another. The
 //! instrument does not play it: `docs/strings.md` says what is missing for that.
@@ -490,8 +490,8 @@ pub struct Stringing<const PLACES: usize, const STRINGS: usize, const KEYS: usiz
 /// factors, `touch` and `give` go where the hands ask, by the Rust's own [`Bank::aim`], [`Bank::arrive`] and [`Bank::touch`],
 /// a piece at a time.
 ///
-/// The circuit's push meets the `touch` of the sample after the hammer's: while a finger slides with its hammer on the string,
-/// the samples are not the Rust's (`docs/strings.md`, "The strings under the hands").
+/// The circuit's push meets the `touch` of the sample after the hammer's: while the place of a key's finger moves with a hammer on
+/// the string, the samples are not the Rust's (`docs/strings.md`, "The strings under the hands").
 pub struct Tuner<const PLACES: usize, const STRINGS: usize, const KEYS: usize> {
     places: [usize; KEYS],
     bank: Bank<Sound>,
@@ -1223,6 +1223,9 @@ mod tests {
             // A second finger takes the key, with what it did before, and leaves it to the first one.
             6_000 => vec![bend(4, -1.0), slide(4, -0.5), down(57, 4, None)],
             6_500 => vec![up(57, 4, 0.0)],
+            // A finger slides with no hammer on the string, and strikes where it then is, when `touch` keeps still again.
+            6_600 => vec![slide(2, 0.6)],
+            7_800 => vec![down(57, 2, Some(2.0))],
             // A bend while a damper falls.
             8_000 => vec![up(40, 1, 1.0)],
             8_100 => vec![bend_all(3.0)],
