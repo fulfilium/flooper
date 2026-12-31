@@ -33,11 +33,7 @@ cp target/wasm32-unknown-unknown/wasm-release/examples/browser.wasm "$tree/site/
 # All keys as one circuit, and the looper's strings beside it.
 if [[ " $* " == *" keys "* ]]; then
   mkdir "$tree/site/keys"
-  cp web/e2e/keys/{index.html,isolated.js} "$tree/site/keys/"
-  esbuild "$tree/e2e/keys/worklet.ts" --bundle --format=esm --target=es2022 --log-level=warning --outfile="$tree/site/keys/worklet.js"
-  cargo run --locked --quiet --release -p strings --example circuit "$tree/site/keys"
-  cargo build --locked --quiet --profile wasm-release --target wasm32-unknown-unknown -p strings --example looper --example tuner
-  cp target/wasm32-unknown-unknown/wasm-release/examples/{looper,tuner}.wasm "$tree/site/keys/"
+  scripts/keys-built.sh "$tree/site/keys"
 fi
 export FLOOPER_SITE="$tree/site"
 
