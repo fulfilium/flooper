@@ -13,16 +13,16 @@ flooper = { path = "crates/flooper" }
 mpe = { path = "crates/mpe" }
 strings = { path = "crates/strings" }
 # One revision of Prosopon, the one `flake.nix` pins. The Prodrome is the one it is built with.
-components = { git = "https://github.com/fulfilium/prosopon", rev = "40cd36164fa1708b76f1211d1ec46a67781d139b" }
-prosopon = { git = "https://github.com/fulfilium/prosopon", rev = "40cd36164fa1708b76f1211d1ec46a67781d139b" }
-viewtree = { git = "https://github.com/fulfilium/prosopon", rev = "40cd36164fa1708b76f1211d1ec46a67781d139b", features = ["host"] }
-clocked = { git = "https://github.com/fulfilium/prosopon", rev = "40cd36164fa1708b76f1211d1ec46a67781d139b" }
-circuits = { git = "https://github.com/fulfilium/prosopon", rev = "40cd36164fa1708b76f1211d1ec46a67781d139b" }
-clocked-derive = { git = "https://github.com/fulfilium/prosopon", rev = "40cd36164fa1708b76f1211d1ec46a67781d139b" }
-scene = { git = "https://github.com/fulfilium/prosopon", rev = "40cd36164fa1708b76f1211d1ec46a67781d139b" }
-typeset = { git = "https://github.com/fulfilium/prosopon", rev = "40cd36164fa1708b76f1211d1ec46a67781d139b" }
-prodrome = { package = "prosopon-prodrome", git = "https://github.com/fulfilium/prosopon", rev = "40cd36164fa1708b76f1211d1ec46a67781d139b" }
-prodrome_json = { package = "prosopon-prodrome-json", git = "https://github.com/fulfilium/prosopon", rev = "40cd36164fa1708b76f1211d1ec46a67781d139b" }
+components = { git = "https://github.com/fulfilium/prosopon", rev = "3a0b246879508a850bc90b531498b15597487f7a" }
+prosopon = { git = "https://github.com/fulfilium/prosopon", rev = "3a0b246879508a850bc90b531498b15597487f7a" }
+viewtree = { git = "https://github.com/fulfilium/prosopon", rev = "3a0b246879508a850bc90b531498b15597487f7a", features = ["host"] }
+clocked = { git = "https://github.com/fulfilium/prosopon", rev = "3a0b246879508a850bc90b531498b15597487f7a" }
+circuits = { git = "https://github.com/fulfilium/prosopon", rev = "3a0b246879508a850bc90b531498b15597487f7a" }
+clocked-derive = { git = "https://github.com/fulfilium/prosopon", rev = "3a0b246879508a850bc90b531498b15597487f7a" }
+scene = { git = "https://github.com/fulfilium/prosopon", rev = "3a0b246879508a850bc90b531498b15597487f7a" }
+typeset = { git = "https://github.com/fulfilium/prosopon", rev = "3a0b246879508a850bc90b531498b15597487f7a" }
+prodrome = { package = "prosopon-prodrome", git = "https://github.com/fulfilium/prosopon", rev = "3a0b246879508a850bc90b531498b15597487f7a" }
+prodrome_json = { package = "prosopon-prodrome-json", git = "https://github.com/fulfilium/prosopon", rev = "3a0b246879508a850bc90b531498b15597487f7a" }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 proptest = "1"
 serde = { version = "1", features = ["derive"] }
