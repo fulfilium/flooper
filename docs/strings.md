@@ -277,19 +277,7 @@ Each cell holds two runs, `first; second`. A number is the median µs a sample, 
 
 The browser left out no block. Fixed sums, which are the same 1,050 multiplications and additions for each sample and need no memory, took 2.1 µs, with 1 and 2 late blocks.
 
-*One pass over the partials, against two.* The circuit used to go over the partials once to turn them and once more to add the push of the hammer. Now it adds the push of the sample before as it turns them. The module has one loop over the 10,344 places where it had two, and 18 vector loads and stores are written in it where the two had 32. The two circuits were measured in turns in the same hour. With two loops and then with one:
-
-| Median µs a sample, late blocks of 18,750; two runs | Two loops | One loop |
-|---|---|---|
-| At rest | 1.8, 1; 1.4, 1 | 1.4, 1; 1.2, 1 |
-| Ten keys held, the others damped | 4.3, 24; 3.6, 1 | 3.7, 0; 3.6, 1 |
-| Ten keys held, all open | 12.3, 1,967; 12.3, 1,561 | 12.5, 845; 12.4, 905 |
-| All struck once | 12.4, 2,123; 12.1, 1,756 | 12.6, 926; 12.5, 889 |
-| All struck ten times a second | 12.8, 2,205; 12.5, 2,736 | 12.7, 853; 12.9, 1,387 |
-
-With all keys open the median did not fall. The late blocks fell by 42 to 61% in both pairs of runs, and that is why the circuit has one loop now. I do not know why the slow blocks gained and the middle ones did not. The looper's strings, whose code did not change, also had fewer late blocks in some of the later runs, but by fewer than twenty and not by a thousand. The machine was slower than on the day of the older figures below: the looper's strings took 7.1 to 7.5 µs with ten keys held and all open, where they once took 5.5.
-
-*Older circuits, all with two loops.* Before the rule of which key sounds, the five states took 8.4, 8.4, 8.4, 8.6 and 9.8 µs. With it they took 1.0, 2.8, 9.6, 9.8 and 10.0. At rest the rule takes away seven eighths. While all keys sound it costs time, for the energy, the questions and what more is read.
+*One pass over the partials.* The circuit once went over them twice. With one loop and all keys open the medians were the same and the late blocks 42 to 61% fewer in two runs. I do not know why.
 
 **One play is not enough to measure.** One play of each state, one after another, once gave 14.5 µs for ten keys held and all open, in a trial where ten seconds in turns gave 9.7. I played single states for a minute each, six times, and took the median of every 5 s. Within one play, with the same samples, it moved between 9.5 and 10 µs and 14 to 15.5 µs, at different moments in different plays, with up to 409 of 1,875 blocks over half in the slow spells. So the slow figure belongs to the moment of the machine and not to the state. I do not know what the machine does then. In these plays the strings also fell asleep after about 55 s, and the time fell to 1.0 µs.
 
@@ -317,14 +305,29 @@ With all keys open the median did not fall. The late blocks fell by 42 to 61% in
 - wasmtime added 0.78 MB to the program, and 51 kB of machine code for the 88 keys. The code was ready 0.1 to 0.3 ms after it was asked for, and the audio thread allocated nothing.
 - Before silence was in, a tick of the A took 6 µs once its numbers were subnormal.
 
-**What another writer would gain,** measured on the circuit before the rule: the module, turned into C by `wasm2c` and compiled by clang, took 8.9 µs where wasmtime took 9.4. With the two loops over the partials written by hand in C it took 6.2, with the same bits in all four states.
-The hand copy left nothing out. Of the 2.7 µs, 1.6 came from one difference: the module looked up what a string hears of its hammer, and a key of the bridge, for every four places, and the copy looked it up once for each run. Prosopon now does that too ([entry 61](what-was-missing.md#61-a-run-looks-up-its-owners-value-for-every-four-places)). I do not know where the other 1.1 went.
-
 **Can the browser's audio thread play the circuit of all keys safely? No.** With the sustain pedal down every key is open, so ten held notes cost what all keys cost. That is common in playing. Of 18,750 blocks, 845 and 905 took longer than they last with ten keys held, 926 and 889 with all keys struck once, and 853 and 1,387 with all struck ten times a second. The looper's strings in the same runs had 6 to 22. Each late block may be a click, and the dampers, the bow and the body are not yet in.
 With the dampers down it is another matter: at rest and with ten keys held and the others damped, at most one block of 18,750 was late.
 The Linux program's thread is **not known**: this machine is too uneven, and too slow after a sleep, to say what a computer with a sound card would do.
 
-*What is left to make cheaper* is the one loop over the partials and what stands beside it. On a circuit with two loops, run in Node with ten keys held and all open, the energy and its question took about 1.0 µs of 8.0, `trim` about 1.0 and the hammers about 0.4. I have not taken the circuit with one loop apart in this way.
+**Where the time goes,** with ten keys held and all open. A scratch scene took parts out one by one. In these runs the whole took 1 µs more than above.
+
+| Median µs a sample on the audio thread | Two runs | What the part costs |
+|---|---|---|
+| The circuit | 13.48, 13.48 | |
+| Without `trim` | 8.40, 8.44 | 5.1 |
+| and without the energy | 6.63, 6.76 | 1.7 |
+| and without the hammers and the sum that they read | 4.73, 4.80 | 1.9 |
+| and without their push | 4.11, 4.14 | 0.6 |
+| and without the choices by key | 4.06, 4.03 | 0.1 |
+| The looper's strings and body | 7.12, 7.10 | |
+
+The parts add up to 9.4 µs, but the looper is only 6.4 below the circuit: what is left is 3.0 below the looper, 2.5 without its body, which is 0.5 of its 7.0 in Node. I did not take the Rust apart, so that is not explained.
+
+- **The equations ask for more than the Rust,** which trims and takes the energy once in 512 samples, works out a hammer only while one flies, and does not ask each key in each sample whether it sleeps. Of the hammers' 1.9, the sum that they read is 1.2. Of two equations that ask less, `trim` as one choice inside another took 14.6 µs against 13.3. `trim` once in 512 samples gave the same bits, 11.1 and 11.2 µs against 13.3 and 13.4, but 13.1 against 10.5 in Node. It is not built: its blocks over all, 13 and 15 against 31 and 33, lie near the 31 to 124 that the circuit gave that day, and the page would gain a counter.
+- **The compiler writes more than it must.** By hand in the module, `trim` once in 512 samples took 8.63 µs against 13.67 and 13.52, with the same bits in Node, and late blocks fell from 587 and 309 to 27 and 22 ([entry 65](what-was-missing.md#65-work-that-is-wanted-now-and-then-is-done-at-every-sample)). A cheaper test in `trim` took 3.0 µs off ([entry 64](what-was-missing.md#64-a-test-of-how-small-a-number-is-takes-four-instructions-and-four-constants)).
+- **WebAssembly itself** does not keep the circuit behind: its turn of the partials alone beats the Rust.
+
+**Can the circuit reach the Rust's time on the audio thread? Yes, by changes in Prosopon.** No change of its equations here is worth building today. First [entry 65](what-was-missing.md#65-work-that-is-wanted-now-and-then-is-done-at-every-sample) for `trim`: 8.6 µs by hand. Then the same for the energy (1.7), which would leave about 6.9, and for the sum that no hammer reads (1.2), about 5.7. Those are estimates from parts taken out. About 1.4 µs below the looper would be left for the dampers, bow and body.
 
 While a stroke of 3 s is drawn, the page's thread works for 0.3 s to 0.7 s of them, on a phone's window and on a wide one, wherever the page is scrolled. The page keeps its 60 frames a second and its sound never waits. The page with one string of eight partials took 0.96 s. Two things brought that down. A picture far from the screen is not drawn, though all of them are heard, so that they are whole when one scrolls to them. And the picture of the partials is an image, painted again only when it has a new mark.
 
