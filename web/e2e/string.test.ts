@@ -10,7 +10,7 @@ import { built } from "./built"
 import { named } from "./named"
 import { TAPPED, TAPS } from "./tap"
 
-const { address, page, scene } = await built("string")
+const { address, middle, page, scene } = await built("string")
 
 await page.beforeEveryDocument(TAPS)
 // What the page draws from is what the module gives on the page's own thread, so it is read there. A record that
@@ -161,7 +161,10 @@ scene("strokes before the sound is ready: the last one sounds, once", async () =
   const go = await page.holdRequests(["string/worklet.js"])
   await page.navigate(string)
   await page.untilHeld()
-  await strike("Softly")
+  // The first press on the page, raw and as soon as the button is there, so that nothing presses again for it.
+  await page.waitFor(`${named("Softly")} !== undefined`)
+  await page.drag([await middle(named("Softly"))], "Finger")
+  await page.waitFor(`${named("Softly")}.matches("[data-waiting]")`)
   await strike("Hard")
   await page.waitFor(`${named("Hard")}.matches("[data-waiting]")`)
   assert.equal(await page.evaluate(`${named("Softly")}.matches("[data-waiting]")`), false, "a press on it still counts")
