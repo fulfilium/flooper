@@ -381,7 +381,7 @@ const STRINGS: Words = Words {
         ("v", "How fast each partial moves when the sample begins."),
         (
             "energy",
-            "How strongly the strings move as the sample begins: the squares of how fast each partial moves and how far it is out, added up. It is asked only when due.",
+            "How strongly the strings move as the sample begins: the squares of how fast each partial moves and how far it is out, added up. It is read only when due.",
         ),
         (
             "hit",
