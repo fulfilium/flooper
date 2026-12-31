@@ -161,7 +161,12 @@ scene("strokes before the sound is ready: the last one sounds, once", async () =
   const go = await page.holdRequests(["string/worklet.js"])
   await page.navigate(string)
   await page.untilHeld()
-  await strike("Softly")
+  // The first press on the page, raw and as soon as the button is there, so that nothing presses again for it.
+  await page.waitFor(`${named("Softly")} !== undefined`)
+  const softly = await page.evaluate<readonly [number, number]>(`(({ x, y, width, height }) => [x + width / 2, y + height / 2])(${named("Softly")}.getBoundingClientRect())`)
+  await page.pointer("Down", softly, "Finger")
+  await page.pointer("Up", softly, "Finger")
+  await page.waitFor(`${named("Softly")}.matches("[data-waiting]")`)
   await strike("Hard")
   await page.waitFor(`${named("Hard")}.matches("[data-waiting]")`)
   assert.equal(await page.evaluate(`${named("Softly")}.matches("[data-waiting]")`), false, "a press on it still counts")

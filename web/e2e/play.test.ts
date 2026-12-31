@@ -512,18 +512,21 @@ scene("a button acts when the finger comes down, and what stands under the finge
   await says("Playing")
 })
 
-// Raw presses, which nothing aims again: each comes as soon as a hand would give it.
-scene("presses on the disc in quick succession are all taken, from the first recording on", async () => {
+// Raw presses, which nothing aims again: each comes as soon as a hand would give it, the first as soon as the page is open.
+scene("presses on the disc in quick succession are all taken, from the first one on the page on", async () => {
   await fresh()
   const disc = await middle(".disc")
-  await press("Press to record")
+  const tap = async (): Promise<void> => {
+    await page.pointer("Down", disc, "Finger")
+    await pass(80)
+    await page.pointer("Up", disc, "Finger")
+  }
+  await tap()
   for (const comes of ["Press to loop", "Press to add", "Press to finish", "Press to add", "Press to finish"]) {
     await says(comes)
     // A recording has a tenth of a second at least.
     await pass(150)
-    await page.pointer("Down", disc, "Finger")
-    await pass(80)
-    await page.pointer("Up", disc, "Finger")
+    await tap()
   }
   await says("Press to add")
 })
