@@ -523,6 +523,11 @@ scene("the loop closes as the finger lands or the key goes down, and what is hel
     }
     return () => page.key("Up", key)
   }
+  const focus = async (): Promise<void> => {
+    const reached = 'document.activeElement.matches(".press :focus-visible")'
+    for (let n = 0; n < 8 && !(await page.evaluate<boolean>(reached)); n++) await page.press("Tab")
+    assert.ok(await page.evaluate(reached), "Tab does not reach the disc")
+  }
   const ways = {
     finger: async (): Promise<() => Promise<void>> => {
       const disc = await middle('document.querySelector(".disc")')
@@ -533,12 +538,7 @@ scene("the loop closes as the finger lands or the key goes down, and what is hel
     space: held(" "),
     enter: held("Enter"),
     // The disc has the keyboard's focus, and so the key is the button's own.
-    "space on the focused disc": async (): Promise<() => Promise<void>> => {
-      const reached = 'document.activeElement.matches(".press :focus-visible")'
-      for (let n = 0; n < 8 && !(await page.evaluate<boolean>(reached)); n++) await page.press("Tab")
-      assert.ok(await page.evaluate(reached), "Tab does not reach the disc")
-      return held(" ")()
-    },
+    "space on the focused disc": async (): Promise<() => Promise<void>> => (await focus(), held(" ")()),
   }
   for (const [name, down] of Object.entries(ways)) {
     await fresh()
@@ -565,6 +565,17 @@ scene("the loop closes as the finger lands or the key goes down, and what is hel
   assert.equal(await page.evaluate("window.sounding === undefined"), true, "the sound began before the finger was lifted")
   await page.pointer("Up", disc, "Finger")
   await says("Recording")
+  // A held key asks once, also where it was refused and the disc can be pressed again while the key is still down.
+  for (const [key, focused] of [[" ", false], ["Enter", false], [" ", true], ["Enter", true]] as const) {
+    await fresh()
+    await page.waitFor('document.querySelector(".disc") !== null')
+    await microphone('(window.asks = (window.asks ?? 0) + 1, Promise.reject(new DOMException("no", "NotAllowedError")))')
+    if (focused) await focus()
+    const up = await held(key)()
+    await up()
+    await says("does not let this page use the microphone")
+    assert.equal(await page.evaluate("window.asks"), 1, `${JSON.stringify(key)}${focused ? " on the focused disc" : ""} asked again`)
+  }
 })
 
 // Raw presses, which nothing aims again: each comes as soon as a hand would give it, the first as soon as the page is open.

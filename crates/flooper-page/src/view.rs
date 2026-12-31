@@ -43,7 +43,8 @@ struct Disc {
 
 /// What a press on the disc does.
 enum Press {
-    /// This, in words, when a finger does that. A key does it as it goes down.
+    /// This, in words. `When` is a finger's, and also that of Space on a disc that has the keyboard's focus. Every other key
+    /// does it as it goes down.
     Does(&'static str, Can<Msg>, When),
     /// Nothing yet: the disc waits, and stays the same button.
     Waits,
