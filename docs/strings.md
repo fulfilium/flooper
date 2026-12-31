@@ -237,10 +237,11 @@ The example that writes the files, `cargo run --release -p flooper --example wav
 [language for circuits](https://github.com/fulfilium/prosopon/blob/main/docs/circuit-language.md). A piano is the sum of what its keys pull at the bridge, and each key feels that sum one sample later. One key is a sum of one term, so it needs no definition of its own.
 What differs between one key and 88 is who belongs to whom: the partials of a string, the strings of a key, the partials of a key. `Stringing` holds those three maps and makes them together from one list of keys. The page at `/string/` plays the A below middle C, with its three strings and all their partials. **The looper does not play this circuit:** its strings are the Rust that this note is about.
 
-*Law* (`cargo test -p strings written`): compiled to WebAssembly, the circuit gives the samples of the Rust times 128, bit for bit, for a key with one string in two directions, one with two strings, one with three, and for all 88 keys together. The test adds the pulls of the Rust's 88 keys in the order of the circuit's `sum`, eight at a time. The looper adds them key after key.
+*Law* (`cargo test -p strings written`): compiled to WebAssembly, the circuit gives the samples of the Rust times 128, bit for bit, for a key with one string in two directions, one with two strings, one with three, and for all 88 keys together, with all keys open and with every third damper down. The test adds the pulls of the Rust's 88 keys in the order of the circuit's `sum`, eight at a time. The looper adds them key after key.
 In a draft that alone set the two at most 8.5·10⁻⁸ apart, before the factor of 128, where the greatest sample was 0.055.
+The Rust side of the comparison follows the rule of [which key sounds](#which-key-sounds), with the Rust's own parts: `Unison::step`, `Bank::trim` and `Bank::silence`. One case holds four keys, of which a damped one falls asleep while others ring, is woken by its own hammer, another by its damper going up and a third by another key's stroke. The test fails if one of these did not happen.
 
-**Silence** is an equation, `trim`: at each sample, what lies between −10⁻¹⁸ and 10⁻¹⁸ is zero. The Rust looks for such numbers once in 512 samples, so near that limit the two part. The test strikes the highest key and waits until the circuit gives exactly zero, 1.7 s later; until then the test allows 10⁻¹² between it and the Rust, and there were 2.2·10⁻¹⁶.
+**Silence** is an equation, `trim`: at each sample, what lies between −10⁻¹⁸ and 10⁻¹⁸ is zero. The looper's Rust looks for such numbers once in 512 samples, so near that limit the two part; the Rust side of the law looks at every sample. The test strikes the highest key, whose strings fall asleep 0.6 s later and then give exactly zero.
 In a draft the A had the bits of the Rust for 24 s after a stroke, and was then at most 1.9·10⁻¹⁴ from it.
 
 What the page shows is what it plays. One value, the circuit, is read in five ways: its text; its diagram, which is `string_page::diagram::Diagram::of`; the module, from `Circuit::compile`, which is played for the ear;
@@ -254,37 +255,31 @@ A signal with a place for each partial is drawn as a picture with one row for ea
 
 | Sizes | |
 |---|---|
-| The module of one key, and the one for the pictures, which gives out every named value | 5,021 and 6,036 bytes |
-| The module of all 88 keys: 236 strings, 10,344 places for partials | 35,028 bytes |
-| What goes into 88 keys once, on the clock `Tuning`, and then at each sample | 128,608 and 704 bytes |
+| The module of one key, and the one for the pictures, which gives out every named value | 6,837 and 8,316 bytes |
+| The module of all 88 keys: 236 strings, 10,344 places for partials | 28,752 bytes |
+| What goes into 88 keys once, on the clock `Tuning`, and then at each sample | 128,960 and 704 bytes |
 | The same for one key | 1,504 and 8 bytes |
 
-The numbers of the strings are written once, before the first sample. While they came with each sample, a block of 128 samples of all keys read 16.5 MB.
+The numbers of the strings are written before the first sample, and again when a damper goes up or down. While they came with each sample, a block of 128 samples of all keys read 16.5 MB.
 
-**How long all 88 keys take, on both kinds of audio thread.** Each figure is in µs a sample; at 48 kHz there are 20.8. "Over half" and "late" count the blocks that took more than half, and more than all, of the time that they last. The machine is a cloud machine with four cores, which others share.
-The circuit has no body, no dampers and no bow. The looper's strings beside it are the Rust that plays today, with all three. The fixed sums are the same 1,050 multiplications and additions for each sample, and need no memory. They show where the machine did something else, and do not show where it is slow with memory. They compare only within one table, since the loop is not the same in both programs. In the browser a worker keeps one of the four cores busy, because the audio thread needs it as a clock.
+**How long all 88 keys take on the browser's audio thread.** Chromium's AudioWorklet, blocks of 128 samples, played by `web/string/player.ts`. `scripts/scene.sh keys` plays each state for ten seconds, the circuit and the looper's strings one after another, five rounds, 18,750 blocks for each row. At 48 kHz there are 20.8 µs for a sample. "Over half" and "over all" count the blocks that took more than half, and more than all, of the time that they last. The slowest block is the slowest after the first second, in which V8 still compiles. The machine is a cloud machine with four cores, which others share; a worker keeps one of them busy, because the audio thread needs it as a clock.
+The circuit has no body, no dampers and no bow. The looper's strings beside it are the Rust that plays today, with all three.
 
-*The browser:* Chromium's AudioWorklet, blocks of 128 samples, played by `web/string/player.ts` (`scripts/scene.sh keys`). First a minute for each row, 22,500 blocks:
-
-| A minute each | Circuit: median / slowest | over half, late | Looper's strings: median / slowest | over half, late |
+| | Circuit: median µs a sample / slowest block µs a sample | over half, over all | Looper's strings: median / slowest | over half, over all |
 |---|---|---|---|---|
-| At rest | 8.6 / 51 | 45, 2 | 0.0 / 3 | 0, 0 |
-| Ten keys held | 8.6 / 23 | 89, 1 | 1.5 / 14 | 2, 0 |
-| All struck once | 8.6 / 18 | 113, 0 | 5.5 / 45 | 25, 2 |
-| All struck ten times a second | 8.8 / 36 | 230, 3 | 5.6 / 15 | 10, 0 |
-| *Fixed sums, before and after* | | | 1.6 / 44 and 1.6 / 10 | 11, 10 and 0, 0 |
+| At rest | 1.0 / 15 | 1, 0 | 0.0 / 2 | 0, 0 |
+| Ten keys held, the others damped, the 19 without dampers open | 2.8 / 22 | 19, 1 | 1.6 / 9 | 1, 0 |
+| Ten keys held, all open (the sustain pedal) | 9.6 / 35 | 4,052, 82 | 5.5 / 23 | 56, 3 |
+| All struck once | 9.8 / 56 | 5,252, 111 | 5.3 / 25 | 95, 6 |
+| All struck ten times a second | 10.0 / 42 | 6,455, 213 | 6.3 / 30 | 704, 4 |
 
-The block of 51 µs is in the first second, while V8 still compiles. The browser left out no block of any of these rows but the sums, where 24 are missing: the audio thread has some time in hand, so a late block is not always a click. Three quarters of an hour later the same scene, three times with ten seconds for each row, 11,250 blocks together:
+The browser left out no block of these rows. Fixed sums, which are the same 1,050 multiplications and additions for each sample and need no memory, took 1.64 µs, with no block over half; they show that the machine was quiet.
 
-| Three times ten seconds | Circuit: the three medians / slowest | over half, late | Looper's strings: the three medians / slowest | over half, late |
-|---|---|---|---|---|
-| At rest | 9.5, 9.1, 14.6 / 76 | 5,852, 719 | 0.0 / 11 | 1, 0 |
-| Ten keys held | 9.2, 9.0, 14.3 / 307 | 5,005, 937 | 1.9, 1.6, 1.8 / 25 | 10, 1 |
-| All struck once | 10.3, 10.1, 14.2 / 80 | 6,090, 458 | 5.8, 5.8, 7.4 / 26 | 470, 11 |
-| All struck ten times a second | 12.9, 9.1, 9.2 / 369 | 4,793, 739 | 8.2, 6.0, 8.2 / 33 | 1,193, 12 |
-| *Fixed sums, 22,500 blocks* | | | 1.6 to 1.7 / 32 | 15, 4 |
+*The same circuit before it had the rule* took 8.4, 8.4, 8.4, 8.6 and 9.8 µs in these five states, with 567, 124, 79, 449 and 916 blocks over all. That was another run, on a worse moment of the machine, so its late blocks do not compare one to one with the table's. The medians do: at rest the rule takes away seven eighths, and while all keys sound it costs about 1.2 µs, for the energy, the questions and what more is read.
 
-*The Linux program's kind of thread:* blocks of 256 samples, each begun when a sound card would ask for it, with real-time priority. The engine is wasmtime 52, with the machine code made beforehand. A minute for each row, 11,250 blocks; the looper's strings played a minute directly before the circuit and one directly after, and their counts are of both. The host for this trial is not in the repository.
+**One play is not enough to measure.** One play of each state, one after another, once gave 14.5 µs for ten keys held and all open, where ten seconds in turns gave 9.7. I played single states for a minute each, six times, and took the median of every 5 s. Within one play, with the same samples, it moved between 9.5 and 10 µs and 14 to 15.5 µs, at different moments in different plays, with up to 409 of 1,875 blocks over half in the slow spells. So the slow figure belongs to the moment of the machine and not to the state. I do not know what the machine does then. In these plays the strings also fell asleep after about 55 s, and the time fell to 1.0 µs.
+
+*The Linux program's kind of thread,* measured on the circuit before it had the rule, and not since: blocks of 256 samples, each begun when a sound card would ask for it, with real-time priority. The engine is wasmtime 52, with the machine code made beforehand. A minute for each row, 11,250 blocks; the looper's strings played a minute directly before the circuit and one directly after, and their counts are of both. The host for this trial is not in the repository.
 
 | A minute each | Circuit: median / slowest | over half, late | Looper's strings: median before, after / slowest | over half, late |
 |---|---|---|---|---|
@@ -294,7 +289,7 @@ The block of 51 µs is in the first second, while V8 still compiles. The browser
 | All struck ten times a second | 9.6 / 211 | 305, 134 | 4.3, 4.4 / 14 | 4, 0 |
 | *Fixed sums, before and after* | | | 3.1, 3.2 / 10 | 0, 0 |
 
-- **The circuit does the same work at every moment, and the time it takes is not the same.** Three trials, ten seconds each and three times in turn, with all keys struck once. All gave the same samples. Medians, and late blocks of 1,875:
+- **The time a block takes depends on more than its work.** Trials on the circuit before the rule, ten seconds each and three times in turn, with all keys struck once, all with the same samples. Medians, and late blocks of 1,875:
 
   | How a block waits for its time | Medians | Late |
   |---|---|---|
@@ -305,64 +300,46 @@ The block of 51 µs is in the first second, while V8 still compiles. The browser
 
   So two things make it slow here: the machine, from one minute to the next, and the sleep between two blocks. I do not know the share of each, or whether a computer that is not shared does the same after a sleep. The looper's strings, which slept in the same way, had at most 17 late blocks. A loop of fixed sums over as many bytes as the circuit remembers and works in had 1, 12 and 0.
 - The blocks of 211 to 229 µs a sample are pauses of 54 to 59 ms. Linux takes the processor from a real-time thread for 50 ms when it was busy for 950 ms of a second, and a thread that is late is always busy.
-- wasmtime adds 0.78 MB to the program, and 51 kB of machine code for the 88 keys. The code is ready 0.1 to 0.3 ms after it is asked for, and the audio thread allocated nothing.
+- wasmtime added 0.78 MB to the program, and 51 kB of machine code for the 88 keys. The code was ready 0.1 to 0.3 ms after it was asked for, and the audio thread allocated nothing.
 - Before silence was in, a tick of the A took 6 µs once its numbers were subnormal.
 
-**What another writer would gain.** The module, turned into C by `wasm2c` and compiled by clang, takes 8.9 µs where wasmtime takes 9.4. With the two loops over the partials written by hand in C it takes 6.2, and gives the same bits in all four states.
-The hand copy leaves nothing out: it goes over the places as often, in the same order in memory, with `trim` and with the same rounding. Of the 2.7 µs, 1.6 come from one difference. The module looks up what a string hears of its hammer, and a key of the bridge, for every four places, and the copy looks it up once for each run. I do not know where the other 1.1 go.
-The compiler could do that for every circuit: it is [entry 61](what-was-missing.md#61-a-run-looks-up-its-owners-value-for-every-four-places). Done by hand in the module's own text it gained 7% in V8 and 9% in wasmtime, in blocks without a pause between them. Vectors of eight places, which WebAssembly does not have, bring the copy to 5.4.
+**What another writer would gain,** measured on the circuit before the rule: the module, turned into C by `wasm2c` and compiled by clang, took 8.9 µs where wasmtime took 9.4. With the two loops over the partials written by hand in C it took 6.2, with the same bits in all four states.
+The hand copy left nothing out. Of the 2.7 µs, 1.6 came from one difference: the module looked up what a string hears of its hammer, and a key of the bridge, for every four places, and the copy looked it up once for each run. Prosopon now does that too ([entry 61](what-was-missing.md#61-a-run-looks-up-its-owners-value-for-every-four-places)). I do not know where the other 1.1 went.
 
-**Can the looper's audio threads play the circuit of all keys?**
+**Can the browser's audio thread play the circuit of all keys safely? No.** With the sustain pedal down every key is open, so ten held notes cost what all keys cost: 9.6 µs a sample where the looper's strings take 5.5. That is common in playing. Of 18,750 blocks, 82 took longer than they last with ten keys held, 111 with all keys struck once and 213 with all struck ten times a second, against 3, 6 and 4 of the looper's strings in the same run; 22 to 34% took more than half. Each late block may be a click, and the dampers, the bow and the body are not yet in.
+With the dampers down it is another matter: at rest no block of 18,750 was late, and with ten keys held and the others damped one was.
+The Linux program's thread is **not known**: this machine is too uneven, and too slow after a sleep, to say what a computer with a sound card would do.
 
-- **The browser's: not safely.** On a quiet machine it can, with 0 to 3 late blocks a minute, and each may be a click. When the machine slows down it is late: in one run of ten seconds 579 of 3,750 blocks were, and of the looper's strings never more than 5.
-- **The Linux program's: not known.** This machine is too uneven, and too slow after a sleep, to say what a computer with a sound card would do. What it did here would not do. The engine is not the first thing in the way: where the machine was quiet, wasmtime took a tenth to a quarter longer than V8.
-- **The cause is the same in both.** The circuit computes all 10,344 places at every sample, also at rest. The looper's strings compute only the keys that sound, so most of the time they have nearly all of the 20.8 µs left. The circuit has 12 left at best. The body, the dampers and the bow must go into those, and so must every bad moment of the machine.
-- **Are the steps below worth it? Step 6 is, and the others only after it.** The language can say step 6, and today that makes the circuit slower in every state: [the next section](#which-key-sounds-tried-and-not-built) has the rule and the figures. The looper keeps its Rust until the compiler can go past a key that sleeps. While all keys sound step 6 gives nothing, and there the circuit takes, in the browser on a quiet machine, 1.6 times what the looper's strings take, with less in it.
+*The largest cost left* is the two loops over the partials while all sound. With the circuit of ten keys held and all open run in Node, nine rounds, I took parts out one at a time: the energy and its question took about 1.0 µs of 8.0, `trim` about 1.0, the hammers about 0.4, and the two loops most of the rest. The two loops read and write about 96 bytes for each place that sounds, about 1 MB for each sample of all keys; the second loop, the push, about a third of that.
+What would lower it is to say the second pass inside the first of the next sample: `v = delay 0 turn + touch * (delay 0 push)[key]`. That takes a pass away. I have not measured what it gains, and built none of it.
+What it would do to the rule, judged on paper: the energy of a sample is then known one sample later, so a key falls asleep one sample later, at a level far below the one that counts as motion. Nothing wakes later: a stroke counts at once, the bridge through `any`, and a flying hammer keeps its key awake. When a key falls asleep, the delayed turn and push must be zero. `trim` would come before the push is added, so bits near its limit would differ, the Rust side of the law would delay its energy in the same way, and each key would remember one more number.
 
 While a stroke of 3 s is drawn, the page's thread works for 0.3 s to 0.7 s of them, on a phone's window and on a wide one, wherever the page is scrolled. The page keeps its 60 frames a second and its sound never waits. The page with one string of eight partials took 0.96 s. Two things brought that down. A picture far from the screen is not drawn, though all of them are heard, so that they are whole when one scrolls to them. And the picture of the partials is an image, painted again only when it has a new mark.
 
-### Which key sounds: tried, and not built
+### Which key sounds
 
-A key **moves** while its hammer flies or its strings hold energy. It **sounds** if it moves, or if it is open and any key moves. A key that does not sound is a still string: all its numbers are zero. Per key, with `open` a truth on `Tuning` that is false while its damper is wholly down:
+A key **moves** while its hammer flies or its strings hold energy. It **sounds** if it moves, or if it is open and any key moves. A key that does not sound is a still string: all its numbers are zero. Per key, with `open` a truth on `Tuning` that is false while its damper is wholly down, the definition `sounding` and the energy after it are:
 
 ```
 moves   = if strike > 0 then true else delay false moved
-any     = (sum n: if moves[n] then 1 else 0) > 0
+any     = (sum n: if moves then 1 else 0) > 0
 sounds  = if moves then true else if open then any else false
 energy  = sum of after² + s² over the partials of the key
-moved   = if flying then true else energy > 9.000001e-14
+moved   = if flies then true else energy > 9.000001e-14
 ```
 
-`turn`, `s` and `after` are then `if sounds then … else 0`. The limit is the square of 3·10⁻⁷, the number of the Rust's `QUIET`. The Rust compares the greatest `|v|` or `|s|` with it. The energy is one plain sum, it is cheaper to compute, and it gives the better bound.
+`turn`, `s`, `swing` and `after` are then `if sounds then … else 0`. The limit is the square of 3·10⁻⁷, the number of the Rust's `QUIET`. The Rust compares the greatest `|v|` or `|s|` with it. The energy is one plain sum, it is cheaper to compute, and it gives the better bound. `sounding` costs nothing: the module is the same, byte for byte, with its equations written in place.
+The compiler goes past the run of a key that does not sound, and reads its owner's truth once for the run: Prosopon #263, [entries 61 and 62](what-was-missing.md#61-a-run-looks-up-its-owners-value-for-every-four-places).
 
 *What wakes a key:* its own hammer, in the same sample; the bridge, if the key is open, since the stroke of any key makes `any` true in the same sample and the bridge pulls one sample later; and a damper that goes up while another key moves. None of them wakes a key late.
 A closed key that was struck goes on hearing the bridge until its own energy is gone, and a closed key at rest does not hear it, as in the Rust.
 A key wakes as a still string. Keeping the numbers that it had would let an old, quiet vibration go on from where it was left.
 
-*Bits.* The Rust's parts (`Unison::step`, `Bank::trim`, `Bank::silence`), called by this rule, gave the samples of the circuit bit for bit: all 88 keys for 60,000 samples, with all open and with two thirds of the dampers down, and eight keys for 330,000, whose dampers went up and down on `Tuning` meanwhile. Among those eight, keys fell asleep closed while others rang, 11 times, and were woken by another key's stroke, by their own damper and by their own hammer. The highest key alone fell asleep with nothing else sounding. So the comparison can stay exact.
 The looper's own `Strings` looks at a key once in 512 samples. To copy that the circuit would need a counter and an answer for each key, and an order among the keys.
 
 *The difference from the circuit that never sleeps,* with all keys open. A key can then fall asleep only when no key moves, so what is lost is at most 3·10⁻⁷·√88 = 2.8·10⁻⁶, as the length of the vector of all `v` and `s`.
 Until the next stroke no sample makes a difference longer: the bridge takes from each partial its share of one common pull, which shortens a vector as long as the squares of the shares sum to less than 2, and they sum to 0.11; then each pair turns and shrinks. The output is at most 128·0.33 times that length. So the two differ by at most 1.2·10⁻⁴, 78 dB below full scale, for each time that the strings fell asleep.
-What I measured is far less, since nothing lines up like that: 7.1·10⁻⁸ in 90 s after all keys were struck, and 4.0·10⁻⁸ in 170 s after ten were. A hammer that touches the string later is not in the bound. That a damped key at rest does not hear the bridge at all is not in it either. The looper leaves that out today, and the numbers of the dampers in step 3 have to say how much it is.
-
-**How long it takes,** in the browser as [above](#what-it-takes), 4 s for each figure, median in µs a sample. The machine was quiet; the fixed sums took 1.64 to 1.67. The trial is not in the repository.
-
-| | At rest | Ten keys held, the others damped, and the 19 without dampers open | Ten keys held, all open | All struck once |
-|---|---|---|---|---|
-| The looper's strings and body | 0.0 | 1.5 | 5.4 | 5.6 |
-| The circuit today | 9.0 | 8.9 | 8.8 | 8.8 |
-| **With the rule, as compiled today** | **13.3** | **15.4** | **16.4** | **16.5** |
-| One truth for all keys together, `if any` | 4.0 | 13.5 | 13.1 | 12.9 |
-| The same rule, in a module changed by hand to go past keys that do not sound | 1.7 | 3.2 | 10.2 | 10.2 |
-| The same, and past their hammers | 1.5 | 3.3 | 10.1 | 10.1 |
-
-The module of the last two rows was compiled without the `if`s, and the edit by hand does what they say. It gave the samples of the third row for 20 s; only the sign of a zero was not compared.
-
-- **Why the `if` costs time.** It saves arithmetic, and the time goes into reading and writing memory. A loop over the partials reads all its rows, 41 kB each, before it asks whether eight places are heard. Today's circuit goes over such a row ten times in each sample. With the rule it goes 19 times even at rest, because the truth of each partial is a row too, and so are values that wait between two loops.
-- **What a compiler would have to do** is [entry 62](what-was-missing.md#62-a-loop-reads-a-run-that-nobody-hears): ask once for each key, before it reads anything of that key. The language needs no new word.
-- **What is left at rest,** 1.5 µs: the 88 truths and their sum, a round for each of the 236 strings in two loops that finds that its key does not sound, and the sums over those strings at the bridge. I read these in the module and did not time them one by one. The hammers' eleven rounds were 0.3 more.
-- **What it costs when everything sounds:** 1.3 µs, for the energy and the questions.
+What the design's trial measured is far less, since nothing lines up like that: 7.1·10⁻⁸ in 90 s after all keys were struck, and 4.0·10⁻⁸ in 170 s after ten were. A hammer that touches the string later is not in the bound. That a damped key at rest does not hear the bridge at all is not in it either. The looper leaves that out today, and the numbers of the dampers in step 3 have to say how much it is.
 
 ### What remains before the looper plays it
 
@@ -372,7 +349,7 @@ The looper plays the Rust until the last step, so no step before it deletes Rust
 |---|---|---|
 | 1 | A whole key, and all of them, with silence | Done: this section. |
 | 2 | All keys on both of the looper's audio threads, the browser's and the Linux program's, as a trial | Done: [above](#what-it-takes). The numbers of the strings have a clock of their own, `Tuning`. No host for all keys stays in the program. |
-| 6 | Which key sounds. **It comes before steps 3 to 5**, because it decides whether there is time for them | Designed and measured: [above](#which-key-sounds-tried-and-not-built). It waits for [entry 62](what-was-missing.md#62-a-loop-reads-a-run-that-nobody-hears), and until then the circuit does not have it. It takes one fact of step 3 early: which keys are damped, a truth for each key, on `Tuning`. Without it every key is open, and the step would help only at rest. The numbers of the dampers stay in step 3. |
+| 6 | Which key sounds. **It came before steps 3 to 5**, because it decides whether there is time for them | Done: [above](#which-key-sounds). It takes one fact of step 3 early: which keys are damped, a truth for each key, on `Tuning`. The numbers of the dampers stay in step 3. While all keys sound it gives nothing, and there the circuit is [not safe](#what-it-takes) on the browser's audio thread, so steps 3 to 5 wait for a cheaper loop. |
 | 3 | Bends, the place of the finger, and dampers | They move the numbers on the clock of step 2. Between two of its ticks, 32 samples apart in the Rust, the numbers go along a line. A cosine, a sine and an exponential for each partial, 9,505 when all dampers fall, stay in Rust. |
 | 4 | The bow | `Bow::step`, about 20 operations with one root. The language has what it needs. |
 | 5 | The body and the second ear | A mode called at 169 places, and a weighted sum for each ear. The language has both. |
