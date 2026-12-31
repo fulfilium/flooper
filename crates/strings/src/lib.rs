@@ -28,7 +28,7 @@ pub use page::Page;
 
 use bank::{Bank, LOOK};
 use body::Body;
-use key::{Hand, Level, Unison, Whole};
+use key::{Hands, Level, Unison};
 use places::Places;
 
 /// How many samples a second has: any number at which a card or a headset is played.
@@ -69,8 +69,7 @@ pub struct Strings<C> {
     keys: Vec<Unison>,
     /// The keys whose strings are computed. The others are silent.
     awake: Places,
-    hands: [Hand; Finger::COUNT],
-    whole: Whole,
+    hands: Hands,
     /// What the strings did to the bridge at the last sample.
     force: Prev<f32>,
     board: Board,
@@ -99,8 +98,7 @@ impl<C: Clock> Strings<C> {
             bank,
             keys,
             awake: Places::NONE,
-            hands: [Hand::REST; Finger::COUNT],
-            whole: Whole::REST,
+            hands: Hands::REST,
             force: Prev::new(0.0),
             board: Board::Rests,
             body: Body::new(hertz),
@@ -108,61 +106,10 @@ impl<C: Clock> Strings<C> {
     }
 
     fn hear(&mut self, event: Event) {
-        let whole = self.whole;
-        match event {
-            Event::Down {
-                key,
-                finger,
-                hammer,
-            } => {
-                let hand = self.hands[finger.index()];
-                let strings = &mut self.keys[key.index()];
-                strings.down(finger, hand, whole);
-                if let Hammer::Flies(speed) = hammer {
-                    strings.strike(speed);
-                }
-            }
-            Event::Up {
-                key,
-                finger,
-                slowness,
-            } => {
-                self.keys[key.index()].up(finger, slowness, &self.hands, whole);
-            }
-            Event::LetGo(finger) => {
-                for strings in &mut self.keys {
-                    strings.up(finger, Share::NONE, &self.hands, whole);
-                }
-            }
-            Event::Bend { finger, by } => self.hand(finger, |hand| hand.bend = by),
-            Event::Press { finger, depth } => self.hand(finger, |hand| hand.depth = depth),
-            Event::Slide { finger, to } => self.hand(finger, |hand| hand.place = to),
-            Event::BendAll(bend) => self.all(Whole { bend, ..whole }),
-            Event::Pedal(pedal) => self.all(Whole { pedal, ..whole }),
+        if let Some((at, speed)) = self.hands.hear(event, &mut self.keys) {
+            self.keys[at].strike(speed);
         }
         self.rouse();
-    }
-
-    fn hand(&mut self, finger: Finger, change: impl FnOnce(&mut Hand)) {
-        let hand = &mut self.hands[finger.index()];
-        let before = *hand;
-        change(hand);
-        if *hand == before {
-            return;
-        }
-        for strings in &mut self.keys {
-            if strings.hears(finger) {
-                strings.hear(*hand, self.whole);
-            }
-        }
-    }
-
-    fn all(&mut self, whole: Whole) {
-        if self.whole == whole {
-            return;
-        }
-        self.whole = whole;
-        self.keys.iter_mut().for_each(|strings| strings.lift(whole));
     }
 
     /// Wakes the strings that a hand feeds, and while anything sounds, those that answer.
@@ -247,8 +194,7 @@ impl<C: Clock> Reset for Strings<C> {
             strings.reset(&mut self.bank);
         }
         self.awake = Places::NONE;
-        self.hands = [Hand::REST; Finger::COUNT];
-        self.whole = Whole::REST;
+        self.hands = Hands::REST;
         self.force.reset();
         self.board = Board::Rests;
         self.body.silence();
