@@ -510,6 +510,63 @@ scene("a button acts when the finger comes down, and what stands under the finge
   await says("Playing")
 })
 
+// Each way holds the disc down long after it lands: a loop that closed as it was let go would be that much too long.
+const HELD = 600
+
+scene("the loop closes as the finger lands or the key goes down, and what is held acts once", async () => {
+  const held = (key: string) => async (): Promise<() => Promise<void>> => {
+    await page.key("Down", key)
+    // As a held key repeats.
+    for (let n = 0; n < 4; n++) {
+      await pass(HELD / 4)
+      await page.key("Repeat", key)
+    }
+    return () => page.key("Up", key)
+  }
+  const ways = {
+    finger: async (): Promise<() => Promise<void>> => {
+      const disc = await middle('document.querySelector(".disc")')
+      await page.pointer("Down", disc, "Finger")
+      await pass(HELD)
+      return () => page.pointer("Up", disc, "Finger")
+    },
+    space: held(" "),
+    enter: held("Enter"),
+    // The disc has the keyboard's focus, and so the key is the button's own.
+    "space on the focused disc": async (): Promise<() => Promise<void>> => {
+      const reached = 'document.activeElement.matches(".press :focus-visible")'
+      for (let n = 0; n < 8 && !(await page.evaluate<boolean>(reached)); n++) await page.press("Tab")
+      assert.ok(await page.evaluate(reached), "Tab does not reach the disc")
+      return held(" ")()
+    },
+  }
+  for (const [name, down] of Object.entries(ways)) {
+    await fresh()
+    await press("Press to record")
+    await says("Recording")
+    await pass(1_500)
+    const up = await down()
+    await says("Press to add")
+    await up()
+    await pass(4_000)
+    const heard = await page.evaluate<Heard>(LISTEN)
+    assert.ok(Math.abs(heard.closed) < 0.006 * heard.rate, `${name}: the loop closes ${heard.closed} samples from where it was pressed`)
+    assert.ok(heard.laterTurns > 0.5, `${name}: ${heard.laterTurns} later turns`)
+    // A second press would have added a layer.
+    assert.equal(heard.wrong, 0, name)
+    await says("Press to add")
+  }
+  // The browser asks for the microphone only at a whole press, so on a silent page the finger acts as it is lifted.
+  await fresh()
+  await page.waitFor('document.querySelector(".disc") !== null')
+  const disc = await middle('document.querySelector(".disc")')
+  await page.pointer("Down", disc, "Finger")
+  await pass(HELD)
+  assert.equal(await page.evaluate("window.sounding === undefined"), true, "the sound began before the finger was lifted")
+  await page.pointer("Up", disc, "Finger")
+  await says("Recording")
+})
+
 // Raw presses, which nothing aims again: each comes as soon as a hand would give it, the first as soon as the page is open.
 scene("presses on the disc in quick succession are all taken, the first one on the page too", async () => {
   await fresh()
