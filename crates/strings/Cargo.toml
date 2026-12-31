@@ -27,5 +27,10 @@ name = "looper"
 path = "examples/circuit/looper.rs"
 crate-type = ["cdylib"]
 
+# What gives the circuit its numbers in that scene.
+[[example]]
+name = "tuner"
+crate-type = ["cdylib"]
+
 [lints]
 workspace = true

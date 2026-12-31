@@ -1,12 +1,12 @@
 // Plays the module of a circuit of numbers with two clocks, a block at a time: on the audio thread for the ear, and on the
-// page for the eye. The first clock is that of the samples, and the second ticks once, before them. The player knows one number
-// of a record: the sample to hear.
+// page for the eye. The first clock is that of the samples, and the second ticks before the first of them, and then whenever the
+// caller says. The player knows one number of a record: the sample to hear.
 
 /** What `circuits::wasm::Compiled` says of the module. */
 export type Plan = {
   /** How many bytes the circuit remembers. They stand first in the memory. */
   readonly remembers: number
-  /** What goes in at the one tick of the second clock. */
+  /** What goes in at the tick of the second clock before the first sample. */
   readonly numbers: Uint8Array
   /** Where the blocks of input and output may begin, after the state and the rows that a tick works in. */
   readonly free: number
@@ -22,6 +22,15 @@ export type Plan = {
 /** The samples of a block, as a browser asks for them. */
 export const BLOCK = 128
 
+/**
+ * Says how many of the next samples, at most `most`, come before the second clock can tick again: below zero if it ticks
+ * before the first of them, and then `numbers` holds what goes in. `gave` is what came out at the sample before, all zero
+ * before the first.
+ */
+export type Hands = (most: number, numbers: Uint8Array, gave: Uint8Array) => number
+
+const still: Hands = most => most
+
 /** Ticks one clock, with a record for each tick. */
 type Ticks = (input: number, output: number, ticks: number) => void
 
@@ -34,7 +43,9 @@ export class Player {
   readonly #state: Uint8Array
   readonly #first: Uint8Array
   readonly #samples: Float32Array
-  readonly #run: () => void
+  readonly #numbers: Uint8Array
+  readonly #run: (from: number, samples: number) => void
+  readonly #tune: () => void
 
   constructor(module: WebAssembly.Module, readonly plan: Plan) {
     const exports = new WebAssembly.Instance(module, {}).exports as {
@@ -43,17 +54,21 @@ export class Player {
       readonly 1: Ticks
     }
     const input = plan.free
-    const output = aligned(input + Math.max(BLOCK * plan.takes, plan.numbers.length))
+    const output = aligned(input + BLOCK * plan.takes)
+    // The numbers stand apart from the samples, which a tick in the middle of a block must not change.
+    const tuning = aligned(output + BLOCK * plan.gives)
     const { memory } = exports
-    memory.grow(Math.max(0, Math.ceil((output + BLOCK * plan.gives - memory.buffer.byteLength) / PAGE)))
+    memory.grow(Math.max(0, Math.ceil((tuning + plan.numbers.length - memory.buffer.byteLength) / PAGE)))
     const { buffer } = memory
     this.#state = new Uint8Array(buffer, 0, plan.remembers)
     this.#first = new Uint8Array(buffer, input, plan.takes)
     this.given = new Uint8Array(buffer, output, BLOCK * plan.gives)
     this.#samples = new Float32Array(buffer, output, (BLOCK * plan.gives) / 4)
-    this.#run = () => exports[0](input, output, BLOCK)
-    new Uint8Array(buffer, input).set(plan.numbers)
-    exports[1](input, output, 1)
+    this.#numbers = new Uint8Array(buffer, tuning, plan.numbers.length)
+    this.#run = (from, samples) => exports[0](input + from * plan.takes, output + from * plan.gives, samples)
+    this.#tune = () => exports[1](tuning, output, 1)
+    this.#numbers.set(plan.numbers)
+    this.#tune()
     for (let n = 0; n < BLOCK; n++) new Uint8Array(buffer, input + n * plan.takes, plan.takes).set(plan.rest)
   }
 
@@ -66,10 +81,18 @@ export class Player {
     this.#state.set(state)
   }
 
-  /** The next block, with `act` at its first sample. */
-  block(act: Uint8Array = this.plan.rest): void {
+  /** The next block, with `act` at its first sample, and the numbers that the `hands` give. */
+  block(act: Uint8Array = this.plan.rest, hands: Hands = still): void {
     this.#first.set(act)
-    this.#run()
+    for (let from = 0; from < BLOCK; ) {
+      const last = (from || BLOCK) - 1
+      const gave = this.given.subarray(last * this.plan.gives, (last + 1) * this.plan.gives)
+      const told = hands(BLOCK - from, this.#numbers, gave)
+      if (told < 0) this.#tune()
+      const samples = Math.abs(told)
+      this.#run(from, samples)
+      from += samples
+    }
   }
 
   /** Writes the samples of the last block to `out`. */

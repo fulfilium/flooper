@@ -1,7 +1,7 @@
 // The audio thread of `web/e2e/keys.test.ts`: it plays one of three works and times each block. An audio thread has no fine
 // clock of its own, so it reads one that a worker writes into shared memory.
 
-import { BLOCK, Player, type Plan } from "../../string/player"
+import { BLOCK, type Hands, Player, type Plan } from "../../string/player"
 
 declare const currentFrame: number
 declare class AudioWorkletProcessor {
@@ -10,8 +10,8 @@ declare class AudioWorkletProcessor {
 declare function registerProcessor(name: string, processor: new (options: { readonly processorOptions: Options }) => AudioWorkletProcessor): void
 
 type Work =
-  /** Each stroke is a sample and the key that is struck there. */
-  | { readonly type: "Circuit"; readonly module: WebAssembly.Module; readonly plan: Plan; readonly speed: number; readonly strokes: readonly (readonly [number, number])[] }
+  /** Each stroke is a sample and the key that is struck there. `tuner.rs` gives the numbers, in the state with this place. */
+  | { readonly type: "Circuit"; readonly module: WebAssembly.Module; readonly plan: Plan; readonly speed: number; readonly strokes: readonly (readonly [number, number])[]; readonly tuner: WebAssembly.Module; readonly rows: readonly number[]; readonly sounds: number; readonly state: number }
   /** `looper.rs`, in the state with this place in `State::ALL`. */
   | { readonly type: "Looper"; readonly module: WebAssembly.Module; readonly state: number }
   /** The same sums at each sample. Where they take long, the machine did something else meanwhile. */
@@ -25,8 +25,28 @@ type Block = (out: Float32Array, number: number) => void
 const begun = (work: Work): Block => {
   switch (work.type) {
     case "Circuit": {
-      const { module, plan, speed, strokes } = work
+      const { module, plan, speed, strokes, rows, sounds, state } = work
       const player = new Player(module, plan)
+      const tuner = new WebAssembly.Instance(work.tuner, {}).exports as {
+        readonly memory: WebAssembly.Memory
+        readonly begin: (state: number, size: number) => void
+        readonly row: (n: number, at: number) => void
+        readonly numbers: () => number
+        readonly sounded: () => number
+        readonly next: (most: number) => number
+      }
+      tuner.begin(state, plan.numbers.length)
+      rows.forEach((at, n) => tuner.row(n, at))
+      const laid = new Uint8Array(tuner.memory.buffer, tuner.numbers(), plan.numbers.length)
+      // A word for each of the 88 keys, which stands after the sample to hear.
+      const sounded = new Uint8Array(tuner.memory.buffer, tuner.sounded(), 88 * 4)
+      const hands: Hands = (most, numbers, gave) => {
+        sounded.set(gave.subarray(sounds, sounds + sounded.length))
+        const told = tuner.next(most)
+        const samples = told >> 2
+        if ((told & 3) === 2) numbers.set(laid)
+        return (told & 3) === 0 ? samples : -samples
+      }
       // A `Player` strikes at the first sample of a block.
       const acts = new Map<number, Float64Array>()
       for (const [sample, key] of strokes) {
@@ -37,7 +57,7 @@ const begun = (work: Work): Block => {
       }
       return (out, number) => {
         const speeds = acts.get(number)
-        player.block(speeds === undefined ? undefined : new Uint8Array(speeds.buffer))
+        player.block(speeds === undefined ? undefined : new Uint8Array(speeds.buffer), hands)
         player.hear(out)
       }
     }

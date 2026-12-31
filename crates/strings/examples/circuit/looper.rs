@@ -4,8 +4,8 @@ mod states;
 
 use std::cell::RefCell;
 
-use states::{RATE, SPEED, State};
-use strings::{Event, Finger, Hammer, Key, Performance, Player, Rate, Share, Speed};
+use states::{RATE, State};
+use strings::{Event, Performance, Player, Rate};
 
 thread_local! {
     static PLAYER: RefCell<Player> = RefCell::new(looper(State::Rest));
@@ -13,34 +13,8 @@ thread_local! {
 
 /// The looper's strings and body in one of the states.
 fn looper(state: State) -> Player {
-    let hammer = Hammer::Flies(Speed::new(SPEED).expect("a speed"));
-    let finger = |n| Finger::new(n).expect("a finger");
-    let down = |key, finger| Event::Down {
-        key,
-        finger,
-        hammer,
-    };
-    let keys: Vec<Key> = Key::all().collect();
-    let strokes = state.strokes().into_iter().map(|(at, key)| (at, keys[key]));
-    let pedal = state.pedal().then_some((0, Event::Pedal(Share::ALL)));
-    let strokes: Vec<_> = match state {
-        State::Rest | State::Ten | State::TenOpen => strokes
-            .zip(0..)
-            .map(|((at, key), n)| (at, down(key, finger(n))))
-            .collect(),
-        State::Once | State::Again => strokes
-            .flat_map(|(at, key)| {
-                let (finger, slowness) = (finger(0), Share::NONE);
-                let up = Event::Up {
-                    key,
-                    finger,
-                    slowness,
-                };
-                [(at, down(key, finger)), (at + 1, up)]
-            })
-            .collect(),
-    };
-    let events = pedal.into_iter().chain(strokes).collect();
+    let pedal = (0, Event::Pedal(state.pedal()));
+    let events = std::iter::once(pedal).chain(state.events()).collect();
     Player::new(Rate::new(RATE).expect("a rate"), &Performance::new(events))
 }
 
