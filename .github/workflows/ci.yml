@@ -89,6 +89,7 @@ jobs:
           path: ${{ runner.temp }}/shots
           if-no-files-found: ignore
       - name: Gather the Nix builds to keep
+        if: github.ref == 'refs/heads/main'
         env:
           KEEP: ${{ matrix.keep }}
         run: |
@@ -98,6 +99,7 @@ jobs:
             nix copy --to "file://$HOME/nix-cache?compression=zstd" $KEEP
           fi
       - name: Save what was compiled
+        if: github.ref == 'refs/heads/main'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: *kept
