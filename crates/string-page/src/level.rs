@@ -195,7 +195,11 @@ impl Level {
     pub fn word(&self, line: Line) -> &'static str {
         let word = match line {
             Line::Call(call) => words(&self.diagram.calls[call].diagram.name).map(|words| words.is),
-            Line::Box(at) => self.told(at),
+            // The value of a call that has no name of its own is told as the call.
+            Line::Box(at) => match self.diagram.boxes[at].stands {
+                Stands::Call(call) => return self.word(Line::Call(call)),
+                Stands::Output(_) | Stands::Input(_) | Stands::Here => self.told(at),
+            },
         };
         word.unwrap_or_default()
     }
@@ -263,6 +267,9 @@ mod tests {
             for (at, shown) in boxes.iter().enumerate() {
                 let own = matches!(shown.stands, Stands::Call(_));
                 assert!(own || level.told(at).is_some(), "{name}: {}", shown.name);
+            }
+            for (line, _) in level.still() {
+                assert!(!level.word(line).is_empty(), "{name}: {}", level.name(line));
             }
             for (told, _) in words.names {
                 let there = boxes.iter().any(|shown| shown.name == *told);
