@@ -9,7 +9,7 @@ import { built } from "./built"
 import { NAMED, named } from "./named"
 import { TAPPED, TAPS } from "./tap"
 
-const { address, microphone, page, scene } = await built("play")
+const { address, microphone, middle, page, scene } = await built("play")
 
 await page.beforeEveryDocument(TAPS)
 // A device with no room, for as long as the scene says so, from before the page's first script.
@@ -19,8 +19,6 @@ await page.beforeEveryDocument(`
 const says = (words: string): Promise<void> => page.waitFor(`document.body.innerText.includes(${JSON.stringify(words)})`)
 const press = (words: string): Promise<void> => page.clickNode(named(words))
 const pass = (ms: number): Promise<void> => page.evaluate(`new Promise(passed => setTimeout(passed, ${ms}))`)
-const middle = async (part: string): Promise<readonly [number, number]> =>
-  page.evaluate(`(({ x, y, width, height }) => [x + width / 2, y + height / 2])(document.querySelector(${JSON.stringify(part)}).getBoundingClientRect())`)
 
 // Where the disc and the places stand, which is the same in every state, so that no finger finds another button.
 const PLACES = `JSON.stringify([".disc", ".place", ".place + .place", ".corner"].map(part => {
@@ -499,7 +497,7 @@ scene("a button acts when the finger comes down, and what stands under the finge
   await press("Press to record")
   await says("Recording")
   await pass(300)
-  const [disc, stop] = [await middle(".disc"), await middle(".place + .place")]
+  const [disc, stop] = [await middle('document.querySelector(".disc")'), await middle('document.querySelector(".place + .place")')]
   await page.pointer("Down", disc, "Finger")
   await says("Playing")
   await page.pointer("Up", disc, "Finger")
@@ -515,7 +513,7 @@ scene("a button acts when the finger comes down, and what stands under the finge
 // Raw presses, which nothing aims again: each comes as soon as a hand would give it, the first as soon as the page is open.
 scene("presses on the disc in quick succession are all taken, from the first one on the page on", async () => {
   await fresh()
-  const disc = await middle(".disc")
+  const disc = await middle('document.querySelector(".disc")')
   const tap = async (): Promise<void> => {
     await page.pointer("Down", disc, "Finger")
     await pass(80)
