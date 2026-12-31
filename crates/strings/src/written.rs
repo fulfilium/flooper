@@ -332,17 +332,17 @@ pub enum Tick<'t, N> {
 
 const SLIDE: Words = Words {
     definition: "slide",
-    is: "A factor of a partial's turn, which goes in a straight line while the damper or the bend moves.",
+    is: "A factor of a partial's turn, which goes in a straight line while the damper moves.",
     names: &[
         (
             "from",
-            "The factor while the string keeps still, and where a piece of its way begins while it moves.",
+            "The factor while the damper stands still, and where a piece of its way begins while it moves.",
         ),
         (
             "slope",
-            "How far the factor goes in one sample while the string's damper or bend moves.",
+            "How far the factor goes in one sample while the damper moves.",
         ),
-        ("moving", "Whether the damper or the bend moves."),
+        ("moving", "Whether the damper moves."),
         ("begins", "Whether a piece of the way begins at this tick."),
         ("factor", "The factor from this tick on."),
     ],
@@ -418,10 +418,6 @@ const STRINGS: Words = Words {
             "How well the hammer reaches each partial from where it strikes.",
         ),
         (
-            "reached",
-            "The same in the sample before, when the hammer pushed. A finger that slides moves where it strikes.",
-        ),
-        (
             "bridge",
             "How well each string and the bridge reach each other.",
         ),
@@ -493,6 +489,9 @@ pub struct Stringing<const PLACES: usize, const STRINGS: usize, const KEYS: usiz
 /// The strings of some keys under the hands, as the Rust has them, but no string of them turns and no hammer flies: only their
 /// factors, `touch` and `give` go where the hands ask, by the Rust's own [`Bank::aim`], [`Bank::arrive`] and [`Bank::touch`],
 /// a piece at a time.
+///
+/// The circuit's push meets the `touch` of the sample after the hammer's: while a finger slides with its hammer on the string,
+/// the samples are not the Rust's (`docs/strings.md`, "The strings under the hands").
 pub struct Tuner<const PLACES: usize, const STRINGS: usize, const KEYS: usize> {
     places: [usize; KEYS],
     bank: Bank<Sound>,
@@ -723,10 +722,8 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
                         named! {
                             // Named first: a loop over the strings, which would keep two loops over the partials apart.
                             let kick = bridge * bridged.each();
-                            // The hammer's push of the sample before goes into the speed here, so that one loop over the partials
-                            // does all. It reaches each partial as far as it did in that sample, before the finger may have slid.
-                            let reached = delay(0.0).of(choose(heard, touch, 0.0));
-                            let after = turned + reached * pushed.along(&self.whose);
+                            // The hammer's push of the sample before goes into the speed here, so that one loop over the partials does all.
+                            let after = turned + touch * pushed.along(&self.whose);
                         }
                         named! {
                             let awake = choose(sounds, 1.0_f32, 0.0).sum().above(0.0);
@@ -1203,7 +1200,7 @@ mod tests {
     }
 
     #[test]
-    fn bends_and_slides_give_the_samples_of_the_rust() {
+    fn bends_give_the_samples_of_the_rust() {
         let bend = |by, semitones| Event::Bend {
             finger: finger(by),
             by: Bend::semitones(semitones).expect("a bend"),
@@ -1222,11 +1219,7 @@ mod tests {
             1_000 => vec![bend(1, 1.5)],
             3_000 => vec![bend_all(-2.0)],
             3_200 => vec![bend_all(0.5)],
-            // The finger slides while its hammer is on the string.
             5_000 => vec![down(57, 2, Some(3.0))],
-            5_010 => vec![slide(2, 0.6)],
-            5_040 => vec![slide(2, -1.0)],
-            5_300 => vec![slide(2, 0.0)],
             // A second finger takes the key, with what it did before, and leaves it to the first one.
             6_000 => vec![bend(4, -1.0), slide(4, -0.5), down(57, 4, None)],
             6_500 => vec![up(57, 4, 0.0)],
@@ -1251,17 +1244,12 @@ mod tests {
         assert_eq!(does[150_199][0], Does::Sleeps);
         law(&stringing, 44_100, &played);
 
-        // All 88 keys: the finger that holds them slides while hammers fly, and the bend of all never pauses.
+        // All 88 keys, struck one a sample, and the bend of all never pauses.
         let stringing = all();
         let played: Vec<Sample<88>> = (0..1_600)
             .map(|t| Sample {
                 events: match t {
-                    50 => vec![
-                        down(stringing.keys[t].number(), 0, Some(2.0)),
-                        slide(0, 0.7),
-                    ],
                     0..88 => vec![down(stringing.keys[t].number(), 0, Some(2.0))],
-                    100 => vec![slide(0, -0.4)],
                     _ if t % 128 == 0 => vec![bend_all((t / 128 % 5) as f32 - 2.0)],
                     _ => Vec::new(),
                 },
