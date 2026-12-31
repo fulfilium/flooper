@@ -1,14 +1,15 @@
 //! The strings and the hammers of some keys, or of all, written in the language of circuits: the equations of [`crate::bank`],
 //! [`crate::contact`] and [`crate::math`]. Their samples are those of that Rust times 128, bit for bit until a key falls still or
-//! a partial comes near [`FLOOR`], because the circuit looks for both at every sample and the looper's Rust once in 512. With
-//! many keys that is so if their pulls are added in the order of the circuit's `sum`; the looper has another. The instrument does not play it:
-//! `docs/strings.md` says what is missing for that.
+//! a partial comes near [`FLOOR`]: the circuit looks for a still key at every sample and the looper's Rust once in [`LOOK`], and
+//! both look for faint partials once in [`LOOK`], but the circuit at all strings at once and the looper at each key in its turn.
+//! With many keys that is so if their pulls are added in the order of the circuit's `sum`; the looper has another. The
+//! instrument does not play it: `docs/strings.md` says what is missing for that.
 
 use circuits::numbers::{Circuit, Signal};
 use circuits::{On, Spans, choose, delay, latest, named};
 use clocked::Clock;
 
-use crate::bank::{Bank, FLOOR};
+use crate::bank::{Bank, FLOOR, LOOK};
 use crate::contact::Head;
 use crate::key::{Hand, Unison, Whole};
 use crate::math::LANES;
@@ -255,12 +256,13 @@ fn hammer() -> Circuit<Hammer> {
     })
 }
 
-type Trim = On<Sound, (f32, f32), (f32, f32)>;
+type Trim = On<Sound, (f32, f32, bool), (f32, f32)>;
 
 const TRIM: Words = Words {
     definition: "trim",
     is: "A partial that is far too faint to hear becomes zero. A processor is slow with numbers that are almost zero, and quick with zero.",
     names: &[
+        ("due", "Whether faint partials become zero at this sample."),
         (
             "after",
             "How fast each partial moved after the push of the hammer, in the sample before.",
@@ -271,11 +273,11 @@ const TRIM: Words = Words {
         ),
         (
             "fast",
-            "How fast each partial moves when this sample begins, or zero.",
+            "How fast each partial moves when this sample begins. When due, a faint one is zero.",
         ),
         (
             "far",
-            "How far each partial is out when this sample begins, or zero.",
+            "How far each partial is out when this sample begins. When due, a faint one is zero.",
         ),
     ],
 };
@@ -286,10 +288,15 @@ fn trimmed(x: Signal<'_, Sound, f32>) -> Signal<'_, Sound, f32> {
     choose(faint, 0.0, x)
 }
 
-/// What [`crate::bank::trim`] does, at each sample.
+/// What [`crate::bank::trim`] does, at the samples that are `due`.
 fn trim() -> Circuit<Trim> {
-    let names = (("after", "s"), ("fast", "far"));
-    Circuit::<Trim>::new("trim", names, |_, (after, s)| (trimmed(after), trimmed(s)))
+    let names = (("after", "s", "due"), ("fast", "far"));
+    Circuit::<Trim>::new("trim", names, |_, (after, s, due)| {
+        (
+            choose(due, trimmed(after), after),
+            choose(due, trimmed(s), s),
+        )
+    })
 }
 
 const SOUNDING: Words = Words {
@@ -387,6 +394,16 @@ const STRINGS: Words = Words {
             "Whether the hammer flies, or the strings still moved as the sample began.",
         ),
         ("bridged", "The pull of all strings on the bridge."),
+        ("awake", "Whether some key sounds."),
+        ("count", "The count of samples as the sample begins."),
+        (
+            "counted",
+            "The count as the sample ends: one more, or 0 again when it has gone all the way round. It stays 0 while no key sounds.",
+        ),
+        (
+            "due",
+            "Whether faint partials become zero at this sample: it is when the count is 0.",
+        ),
         (
             "out",
             "That pull, made loud enough for a loudspeaker. This is what you hear.",
@@ -508,13 +525,10 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
                 let felt = (mass, root, half, give, second);
                 let out = p.feedback(
                     (
-                        delay(0.0),
-                        delay(0.0),
-                        delay(0.0_f32),
-                        delay(0.0_f32),
-                        delay(false),
+                        (delay(0.0), delay(0.0), delay(0.0_f32), delay(0.0_f32)),
+                        (delay(false), delay(0.0_f32)),
                     ),
-                    |(turned, out_before, pushed, bridged, moved)| {
+                    |((turned, out_before, pushed, bridged), (moved, counted_before))| {
                         let sounds = p.call(&sounding, (strike, moved, open));
                         // Of each partial, the truth of its key.
                         let heard = sounds.along(&self.whose);
@@ -524,7 +538,13 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
                             // The hammer's push of the sample before goes into the speed here, so that one loop over the partials does all.
                             let after = turned + touch * pushed.along(&self.whose);
                         }
-                        let (fast, far) = p.call_each(&trim, (after, out_before));
+                        named! {
+                            let awake = choose(sounds, 1.0_f32, 0.0).sum().above(0.0);
+                            let count = counted_before;
+                            let counted = choose(awake, choose(count.below(LOOK as f32 - 1.0), count + 1.0, 0.0), 0.0);
+                            let due = count.below(1.0);
+                        }
+                        let (fast, far) = p.call_each(&trim, (after, out_before, due.each()));
                         named! {
                             let v = fast;
                             let energy = choose(heard, v * v + far * far, 0.0).sums(&self.whose);
@@ -540,7 +560,7 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
                             let moved = choose(flies, true, energy.above(QUIET));
                             let bridged = (bridge * s.sums(&self.string)).sums(&self.key).sum();
                         }
-                        ((turn, s, push, bridged, moved), bridged * LOUD)
+                        (((turn, s, push, bridged), (moved, counted)), bridged * LOUD)
                     },
                 );
                 (out, ())
@@ -631,6 +651,7 @@ mod tests {
         let (mut bank, mut unisons) = stringing.held(rate);
         let (mut runner, mut force) = (Runner::new(Sound), 0.0);
         let mut moved = [false; KEYS];
+        let mut counted = 0;
         let samples = played.map(|(strike, open)| {
             let tick = runner.tick();
             let of_itself: [bool; KEYS] = std::array::from_fn(|k| strike[k] > 0.0 || moved[k]);
@@ -640,6 +661,8 @@ mod tests {
                 (false, true) => Does::Answers,
                 (false, false) => Does::Sleeps,
             });
+            let awake = does.iter().any(|does| *does != Does::Sleeps);
+            counted = if awake { (counted + 1) % LOOK } else { 0 };
             // The circuit adds the pulls of the keys in eight lanes, and then the lanes.
             let mut lanes = [-0.0; LANES];
             for (k, unison) in unisons.iter_mut().enumerate() {
@@ -659,7 +682,9 @@ mod tests {
                         // Of the strings as the sample begins.
                         moved[k] = flies || bank.squares(groups.clone()) > QUIET;
                         let pull = unison.step(tick, &mut bank, force, second);
-                        bank.trim(groups);
+                        if counted == 0 {
+                            bank.trim(groups);
+                        }
                         pull
                     }
                 };
@@ -766,6 +791,13 @@ mod tests {
         });
         let events = [damped_sleeps, hammer_wakes, damper_wakes, stroke_wakes];
         assert!(events.iter().all(Option::is_some), "{events:?}");
+    }
+
+    #[test]
+    fn partials_near_the_floor_become_zero_when_those_of_the_rust_do() {
+        // So soft a stroke that all it gives is near [`FLOOR`]: in a louder sound a partial that small is lost in the sum.
+        let played = (0..3_000).map(|t| ([if t == 0 { 1.0 / 4_096.0 } else { 0.0 }], [true]));
+        law(&of::<120, 3, 1>([57]), 48_000, played);
     }
 
     #[test]
