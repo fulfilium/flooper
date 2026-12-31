@@ -65,6 +65,12 @@ jobs:
           key: ${{ steps.keys.outputs.locks }}${{ github.sha }}
           restore-keys: |
             ${{ steps.keys.outputs.locks }}
+            ${{ steps.keys.outputs.nixpkgs }}
+      # The default branch saves only what this lock file builds. From a cache of another one it uses the Nix builds alone,
+      # which it gathers again by name before it saves them.
+      - name: Drop what cargo would save again
+        if: github.ref == 'refs/heads/main' && !startsWith(steps.cache.outputs.cache-matched-key, steps.keys.outputs.locks)
+        run: rm -rf target "$HOME/.cargo/registry" "$HOME/.cargo/git"
       - run: mkdir -p "$HOME/nix-cache"
       - uses: cachix/install-nix-action@2126ae7fc54c9df00dd18f7f18754393182c73cd # v31.9.1
         with:
