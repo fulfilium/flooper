@@ -293,8 +293,35 @@ impl Unison {
         }
     }
 
+    /// Whether the next piece of the way begins at this sample.
+    pub fn due(&self) -> bool {
+        matches!(self.way, Way::There) && self.pose != self.asked
+    }
+
+    /// The samples of the piece that runs which are still to come: none when the strings are where they were sent.
+    pub fn left(&self) -> u32 {
+        match self.way {
+            Way::There => 0,
+            Way::Going(left) => left,
+        }
+    }
+
+    /// `samples` of the piece that runs have passed, no more than are [left](Unison::left). After the last one the factors
+    /// arrive.
+    #[inline]
+    pub fn pass<C: Clock>(&mut self, samples: u32, bank: &mut Bank<C>) {
+        if let Way::Going(left) = self.way {
+            self.way = if left <= samples {
+                bank.arrive(self.groups.clone());
+                Way::There
+            } else {
+                Way::Going(left - samples)
+            };
+        }
+    }
+
     /// The next piece of the way.
-    fn go<C: Clock>(&mut self, bank: &mut Bank<C>) {
+    pub fn go<C: Clock>(&mut self, bank: &mut Bank<C>) {
         let nearer = |at: f32, to: f32| {
             if (to - at).abs() < NEAR {
                 to
@@ -324,7 +351,7 @@ impl Unison {
         force: f32,
         second: f64,
     ) -> f32 {
-        if matches!(self.way, Way::There) && self.pose != self.asked {
+        if self.due() {
             self.go(bank);
         }
         let factors = match self.way {
@@ -336,14 +363,7 @@ impl Unison {
             answer += course.bridge
                 * bank.turn(tick, course.groups.clone(), course.bridge * force, factors);
         }
-        if let Way::Going(left) = self.way {
-            self.way = if left == 1 {
-                bank.arrive(self.groups.clone());
-                Way::There
-            } else {
-                Way::Going(left - 1)
-            };
-        }
+        self.pass(1, bank);
         if let Hammer::Flies(flight) = self.hammer {
             let string = bank.speed(self.groups.clone());
             let (impulse, flight) = flight.step(&self.head, string, self.give, second);

@@ -194,16 +194,21 @@ impl<C: Clock> Bank<C> {
         kick: f32,
         factors: Factors,
     ) -> f32 {
-        let modes = &mut self.groups[groups.clone()];
         match factors {
             Factors::Still => {}
-            Factors::Moving => {
-                for (mode, &(cos, sin)) in modes.iter_mut().zip(&self.slopes[groups]) {
-                    mode.turn = (mode.turn.0 + cos, mode.turn.1 + sin);
-                }
-            }
+            Factors::Moving => self.slide(groups.clone()),
         }
-        Together(modes).step(tick, kick)
+        Together(&mut self.groups[groups]).step(tick, kick)
+    }
+
+    /// Moves the factors one sample along the way that they were sent.
+    #[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
+    #[inline]
+    pub fn slide(&mut self, groups: Range<usize>) {
+        let modes = &mut self.groups[groups.clone()];
+        for (mode, &(cos, sin)) in modes.iter_mut().zip(&self.slopes[groups]) {
+            mode.turn = (mode.turn.0 + cos, mode.turn.1 + sin);
+        }
     }
 
     /// Sends the factors towards what `pose` makes them, to arrive in [`PIECE`] samples. A straight line between two rotations
@@ -282,6 +287,12 @@ impl<C: Clock> Bank<C> {
     pub fn group(&self, at: usize) -> (Lane, Lane, Lane) {
         let (Lanes(cos), Lanes(sin)) = self.groups[at].turn;
         (cos, sin, self.touches[at])
+    }
+
+    /// How far `cos` and `sin` of a group go in one sample while they move.
+    pub fn slopes(&self, at: usize) -> (Lane, Lane) {
+        let (Lanes(cos), Lanes(sin)) = self.slopes[at];
+        (cos, sin)
     }
 
     /// The speed of the string at the finger, in metres a second.
