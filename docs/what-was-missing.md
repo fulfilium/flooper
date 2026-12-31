@@ -681,6 +681,13 @@ from `circuits::Definition`, which came with this page.
   *Another use:* a synthesizer with 64 voices of 32 partials, of which four sound; a mixer whose muted tracks are runs of filters.
 - **Served** by Prosopon #263: a loop over places in runs goes past a run when its owner's truth is false and all that it leaves there is constant or heard by nobody. The circuit of all keys does so, and took 1.0 µs at rest where it took 8.4.
 
+### 63. A loop over strings keeps two loops over partials apart
+
+- **Wanted:** the circuit of all 88 keys to go over its 10,344 places for partials once in each sample. Two steps of it run over the places. Between them `kick`, a row of the 236 strings, is worked out, and the second step reads it.
+- **Looked:** the module that `Circuit::compile` makes at `2ccf1256`, and `wasm/order.rs`. The compiler puts loops of the same length together in the order in which the layers were made. `kick` hears only the sample before, so it could be worked out before both. It was named after the first step, and the module then had two loops over the places.
+- **Did:** named `kick` first. A comment there says why, because the equations mean the same in either order.
+- **Would serve:** before the compiler puts loops together, it moves a layer as early as what it hears allows, when that lets two loops of the same length stand side by side. *Law:* the module gives the bits of `run`, which is the law that the compiler has. The order of layers that do not hear each other changes no value.
+
 ## What this adds to the list of lalia
 
 - **Its 12, a press has no time.** The looper needed two things of a press that its page was not told: when the finger came down, and to act then and not
