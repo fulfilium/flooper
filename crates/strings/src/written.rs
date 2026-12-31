@@ -1,7 +1,7 @@
 //! The strings and the hammers of some keys, or of all, written in the language of circuits: the equations of [`crate::bank`],
 //! [`crate::contact`] and [`crate::math`]. Their samples are those of that Rust times 128, bit for bit until a key falls still or
-//! a partial comes near [`FLOOR`]: the circuit looks for a still key at every sample and the looper's Rust once in [`LOOK`], and
-//! both look for faint partials once in [`LOOK`], but the circuit at all strings at once and the looper at each key in its turn.
+//! a partial comes near [`FLOOR`]: both look for still keys and for faint partials once in [`LOOK`], but the circuit at all
+//! keys in one sample and the looper at each key in its turn.
 //! With many keys that is so if their pulls are added in the order of the circuit's `sum`; the looper has another. The
 //! instrument does not play it: `docs/strings.md` says what is missing for that.
 
@@ -66,8 +66,8 @@ pub type Struck<const PLACES: usize, const STRINGS: usize, const KEYS: usize> = 
 /// each bit of a sample but those of its exponent.
 const LOUD: f32 = 128.0;
 
-/// A key whose partials have less than this, as the sum of the squares of how fast they move and how far they are out, moves no
-/// more: the square of what the Rust compares the greatest of them with.
+/// A key whose partials have less than this, as the sum of the squares of how fast they move and how far they are out, is still
+/// when it is looked at: the square of what the Rust compares the greatest of them with.
 const QUIET: f32 = key::QUIET * key::QUIET;
 
 const EXP: Words = Words {
@@ -309,7 +309,7 @@ const SOUNDING: Words = Words {
         ),
         (
             "moved",
-            "Whether, in the last sample, the hammer flew or the strings still moved as it began.",
+            "Whether, in the last sample, the key went on moving.",
         ),
         (
             "open",
@@ -381,7 +381,7 @@ const STRINGS: Words = Words {
         ("v", "How fast each partial moves when the sample begins."),
         (
             "energy",
-            "How strongly the strings move as the sample begins: the squares of how fast each partial moves and how far it is out, added up.",
+            "How strongly the strings move as the sample begins: the squares of how fast each partial moves and how far it is out, added up. It is asked only when due.",
         ),
         (
             "hit",
@@ -391,7 +391,7 @@ const STRINGS: Words = Words {
         ("s", "How far each partial is out after its turn."),
         (
             "moved",
-            "Whether the hammer flies, or the strings still moved as the sample began.",
+            "Whether the key goes on moving: its hammer flies, or a look, when due, finds more energy than a still key has. Between two looks a key that sounds goes on moving.",
         ),
         ("bridged", "The pull of all strings on the bridge."),
         ("awake", "Whether some key sounds."),
@@ -402,7 +402,7 @@ const STRINGS: Words = Words {
         ),
         (
             "due",
-            "Whether faint partials become zero at this sample: it is when the count is 0.",
+            "Whether the strings are looked at in this sample: faint partials become zero, and each key learns whether it still moves. It is when the count is 0.",
         ),
         (
             "out",
@@ -557,7 +557,7 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
                         let (push, .., flies) = p.call_each(&hammer, (felt, strike, swing));
                         let push = push.narrow();
                         named! {
-                            let moved = choose(flies, true, energy.above(QUIET));
+                            let moved = choose(flies, true, choose(due.each(), energy.above(QUIET), sounds));
                             let bridged = (bridge * s.sums(&self.string)).sums(&self.key).sum();
                         }
                         (((turn, s, push, bridged), (moved, counted)), bridged * LOUD)
@@ -635,9 +635,9 @@ mod tests {
     enum Does {
         /// It is still: nothing of it is worked out.
         Sleeps,
-        /// Its hammer is thrown or flies, or its strings still move.
+        /// Its hammer is thrown or flies, or it goes on moving: it sounded, and no look has found it still since.
         Moves,
-        /// It was still and is open, and another key moves.
+        /// It was not moving and is open, and another key moves.
         Answers,
     }
 
@@ -662,6 +662,7 @@ mod tests {
                 (false, false) => Does::Sleeps,
             });
             let awake = does.iter().any(|does| *does != Does::Sleeps);
+            let due = counted == 0;
             counted = if awake { (counted + 1) % LOOK } else { 0 };
             // The circuit adds the pulls of the keys in eight lanes, and then the lanes.
             let mut lanes = [-0.0; LANES];
@@ -679,8 +680,8 @@ mod tests {
                             unison.strike(Speed::new(strike[k] as f32).expect("a speed"));
                         }
                         let flies = unison.fed();
-                        // Of the strings as the sample begins.
-                        moved[k] = flies || bank.squares(groups.clone()) > QUIET;
+                        // Of the strings as the sample begins, and between two looks a key that sounds goes on moving.
+                        moved[k] = flies || !due || bank.squares(groups.clone()) > QUIET;
                         let pull = unison.step(tick, &mut bank, force, second);
                         if counted == 0 {
                             bank.trim(groups);
@@ -794,6 +795,32 @@ mod tests {
     }
 
     #[test]
+    fn a_key_whose_damper_falls_after_the_bridge_pulled_it_moves_until_a_look() {
+        // The second key is struck so softly that the first, which only answers, stays far below what counts as motion.
+        let played = |damped: usize| {
+            (0..1_000).map(move |t| {
+                (
+                    [0.0, if t == 10 { 1.0 / 512.0 } else { 0.0 }],
+                    [t < damped, true],
+                )
+            })
+        };
+        let stringing = of::<48, 6, 2>([107, 108]);
+        let rate = Rate::new(48_000).expect("a rate");
+        let (heard, _) = rust(&stringing, rate, played(usize::MAX));
+        // The first pull is the first sound, and it moves the first key in the sample after it.
+        let damped = heard.iter().position(|&out| out != 0.0).expect("a sound") + 2;
+        let (_, does) = law(&stringing, 48_000, played(damped));
+        // The stroke woke the keyboard, so the looks are whole counts of samples after it.
+        let look = 10 + LOOK as usize;
+        assert!(damped < look);
+        assert_eq!(does[10][0], Does::Answers);
+        assert_eq!(does[damped][0], Does::Moves);
+        assert_eq!(does[look][0], Does::Moves);
+        assert_eq!(does[look + 1][0], Does::Sleeps);
+    }
+
+    #[test]
     fn partials_near_the_floor_become_zero_when_those_of_the_rust_do() {
         // So soft a stroke that all it gives is near [`FLOOR`]: in a louder sound a partial that small is lost in the sum.
         let played = (0..3_000).map(|t| ([if t == 0 { 1.0 / 4_096.0 } else { 0.0 }], [true]));
@@ -806,5 +833,10 @@ mod tests {
         let (rests, does) = law(&of::<24, 3, 1>([108]), 48_000, held);
         assert!(rests);
         assert_eq!(does.last(), Some(&[Does::Sleeps]));
+        // Beside a key that only answers: both are looked at in one sample, so neither keeps the other awake.
+        let held = (0..100_000).map(|t| ([0.0, if t == 0 { 5.0 } else { 0.0 }], [true; 2]));
+        let (rests, does) = law(&of::<48, 6, 2>([107, 108]), 48_000, held);
+        assert!(rests);
+        assert_eq!(does.last(), Some(&[Does::Sleeps; 2]));
     }
 }
