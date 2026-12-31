@@ -263,16 +263,16 @@ const TRIM: Words = Words {
     names: &[
         (
             "after",
-            "How fast each partial moves after the push of the hammer.",
+            "How fast each partial moved after the push of the hammer, in the sample before.",
         ),
-        ("s", "How far each partial is out after its turn."),
+        ("s", "How far each partial was out after its turn, in the sample before."),
         (
             "fast",
-            "How fast each partial moves when the sample ends, or zero.",
+            "How fast each partial moves when this sample begins, or zero.",
         ),
         (
             "far",
-            "How far each partial is out when the sample ends, or zero.",
+            "How far each partial is out when this sample begins, or zero.",
         ),
     ],
 };
@@ -299,7 +299,7 @@ const SOUNDING: Words = Words {
         ),
         (
             "moved",
-            "Whether the strings or the hammer were still moving when the last sample ended.",
+            "Whether, in the last sample, the hammer flew or the strings still moved as it began.",
         ),
         (
             "open",
@@ -360,10 +360,18 @@ const STRINGS: Words = Words {
             "sounds",
             "Whether the strings are worked out now. When they are not, they are still.",
         ),
-        ("v", "How fast each partial moves when the sample begins."),
         (
             "kick",
             "How far the bridge moves the partials of each string. All strings pulled it.",
+        ),
+        (
+            "after",
+            "How fast each partial moved after the push of the hammer, in the sample before.",
+        ),
+        ("v", "How fast each partial moves when the sample begins."),
+        (
+            "energy",
+            "How strongly the strings move as the sample begins: the squares of how fast each partial moves and how far it is out, added up.",
         ),
         (
             "hit",
@@ -372,16 +380,8 @@ const STRINGS: Words = Words {
         ("turn", "How fast each partial moves after its turn."),
         ("s", "How far each partial is out after its turn."),
         (
-            "after",
-            "How fast each partial moves after the push of the hammer.",
-        ),
-        (
-            "energy",
-            "How strongly the strings move: the squares of how fast each partial moves and how far it is out, added up.",
-        ),
-        (
             "moved",
-            "Whether the strings or the hammer still move when this sample ends.",
+            "Whether the hammer flies, or the strings still moved as the sample began.",
         ),
         ("bridged", "The pull of all strings on the bridge."),
         (
@@ -505,19 +505,18 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
                 let felt = (mass, root, half, give, second);
                 let out = p.feedback(
                     (delay(0.0), delay(0.0), delay(0.0_f32), delay(0.0_f32), delay(false)),
-                    |(turned, was_out, pushed, bridged, moved)| {
+                    |(turned, out_before, pushed, bridged, moved)| {
                         let sounds = p.call(&sounding, (strike, moved, open));
                         // Of each partial, the truth of its key.
                         let heard = sounds.along(&self.whose);
-                        // The push of the last sample's hammer goes into the speed here, so that one loop does both. The pull is
-                        // named first: it is a loop over the strings, and between two loops over the partials it keeps them apart.
                         named! {
+                            // Named first: a loop over the strings, which would keep two loops over the partials apart.
                             let kick = bridge * bridged.each();
+                            // The push of the last hammer goes into the speed here, so that one loop over the partials does all.
+                            let after = turned + touch * pushed.along(&self.whose);
                         }
-                        let after = turned + touch * pushed.along(&self.whose);
-                        let (fast, far) = p.call_each(&trim, (after, was_out));
+                        let (fast, far) = p.call_each(&trim, (after, out_before));
                         named! {
-                            let after = after;
                             let v = fast;
                             let energy = choose(heard, v * v + far * far, 0.0).sums(&self.whose);
                             let hit = far - kick.along(&self.string);
@@ -527,8 +526,8 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
                             let swing = choose(heard, touch * turn, 0.0).sums(&self.whose).wide();
                         }
                         let (push, .., flies) = p.call_each(&hammer, (felt, strike, swing));
+                        let push = push.narrow();
                         named! {
-                            let push = push.narrow();
                             let moved = choose(flies, true, energy.above(QUIET));
                             let bridged = (bridge * s.sums(&self.string)).sums(&self.key).sum();
                         }
