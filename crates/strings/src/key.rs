@@ -6,7 +6,7 @@ use clocked::{Clock, Tick};
 
 use crate::bank::{Bank, Course, Factors, LOOK, PIECE, Pose};
 use crate::contact::{Bow, Flight, Head};
-use crate::event::{Bend, Finger, Key, Place, Share, Speed};
+use crate::event::{Bend, Event, Finger, Hammer as Thrown, Key, Place, Share, Speed};
 use crate::math::exp;
 use crate::places::Places;
 use crate::scale::strung;
@@ -46,6 +46,85 @@ impl Whole {
         bend: Bend::NONE,
         pedal: Share::NONE,
     };
+}
+
+/// What the hands do now: what each finger does, and what reaches all strings.
+#[derive(Clone, Copy)]
+pub struct Hands {
+    fingers: [Hand; Finger::COUNT],
+    whole: Whole,
+}
+
+impl Hands {
+    pub const REST: Self = Self {
+        fingers: [Hand::REST; Finger::COUNT],
+        whole: Whole::REST,
+    };
+
+    /// What `event` does to `strings`, which are those of some keys, or of all. When it throws a hammer at the strings of one
+    /// of these keys, answers their place and the hammer's speed: throwing it is the caller's part.
+    pub fn hear(&mut self, event: Event, strings: &mut [Unison]) -> Option<(usize, Speed)> {
+        let whole = self.whole;
+        let at = |key| strings.iter().position(|strings| strings.key == key);
+        match event {
+            Event::Down {
+                key,
+                finger,
+                hammer,
+            } => {
+                let at = at(key)?;
+                strings[at].down(finger, self.fingers[finger.index()], whole);
+                if let Thrown::Flies(speed) = hammer {
+                    return Some((at, speed));
+                }
+            }
+            Event::Up {
+                key,
+                finger,
+                slowness,
+            } => {
+                let at = at(key)?;
+                strings[at].up(finger, slowness, &self.fingers, whole);
+            }
+            Event::LetGo(finger) => {
+                for strings in strings {
+                    strings.up(finger, Share::NONE, &self.fingers, whole);
+                }
+            }
+            Event::Bend { finger, by } => self.hand(finger, strings, |hand| hand.bend = by),
+            Event::Press { finger, depth } => {
+                self.hand(finger, strings, |hand| hand.depth = depth);
+            }
+            Event::Slide { finger, to } => self.hand(finger, strings, |hand| hand.place = to),
+            Event::BendAll(bend) => self.all(Whole { bend, ..whole }, strings),
+            Event::Pedal(pedal) => self.all(Whole { pedal, ..whole }, strings),
+        }
+        None
+    }
+
+    fn hand(&mut self, finger: Finger, strings: &mut [Unison], change: impl FnOnce(&mut Hand)) {
+        let hand = &mut self.fingers[finger.index()];
+        let before = *hand;
+        change(hand);
+        if *hand == before {
+            return;
+        }
+        for strings in strings {
+            if strings.hears(finger) {
+                strings.hear(*hand, self.whole);
+            }
+        }
+    }
+
+    fn all(&mut self, whole: Whole, strings: &mut [Unison]) {
+        if self.whole == whole {
+            return;
+        }
+        self.whole = whole;
+        for strings in strings {
+            strings.lift(whole);
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -90,6 +169,7 @@ const FALLS: (f32, f32) = (0.01, 0.1);
 
 #[derive(Clone)]
 pub struct Unison {
+    key: Key,
     pub courses: Vec<Course>,
     groups: Range<usize>,
     pub head: Head,
@@ -132,6 +212,7 @@ impl Unison {
         let piece = f64::from(PIECE) / rate;
         let fast = piece as f32 / FALLS.0;
         let mut made = Self {
+            key,
             courses,
             groups,
             head: Head::new(&strung),

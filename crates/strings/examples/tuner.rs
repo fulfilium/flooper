@@ -1,6 +1,6 @@
 //! The strings of all keys under the hands as a module, for the scene `web/e2e/keys.test.ts`: on the audio thread it gives the
-//! circuit its numbers, out of the Rust's own strings, as the hands of one state of `circuit/states.rs` move the dampers. It
-//! imports nothing.
+//! circuit its numbers, out of the Rust's own strings, as the hands of one state of `circuit/states.rs` move the dampers and the
+//! bends. It imports nothing.
 
 #[path = "circuit/record.rs"]
 mod record;
@@ -78,16 +78,8 @@ pub extern "C" fn next(most: i32) -> i32 {
         while let Some(&(at, event)) = hands.events.get(hands.heard)
             && at <= hands.at
         {
-            match event {
-                Event::Down { key, finger, .. } => hands.tuner.down(key, finger),
-                Event::Up {
-                    key,
-                    finger,
-                    slowness,
-                } => hands.tuner.up(key, finger, slowness),
-                Event::Pedal(pedal) => hands.tuner.pedal(pedal),
-                _ => unreachable!("a state has no other events"),
-            }
+            // The strokes go to the circuit with the samples, out of the same states.
+            hands.tuner.hear(event);
             hands.heard += 1;
         }
         let to_event = hands

@@ -1,12 +1,12 @@
 //! The strings and the hammers of some keys, or of all, written in the language of circuits: the equations of [`crate::bank`],
 //! [`crate::contact`] and [`crate::math`]. Their samples are those of that Rust times 128, bit for bit until a key falls still or
-//! a partial comes near [`FLOOR`]: both look for still keys and for faint partials once in [`LOOK`], but the circuit at all
+//! a partial comes near [`FLOOR`], while no finger's place moves under a flying hammer: both look for still keys and for faint partials once in [`LOOK`], but the circuit at all
 //! keys in one sample and the looper at each key in its turn.
 //! With many keys that is so if their pulls are added in the order of the circuit's `sum`; the looper has another. The
 //! instrument does not play it: `docs/strings.md` says what is missing for that.
 //!
-//! The dampers move in Rust. A [`Tuner`] has the strings of the Rust under the hands, and gives the circuit the numbers of each
-//! piece of a damper's way.
+//! The dampers, the bends and the finger's place move in Rust. A [`Tuner`] has the strings of the Rust under the hands, and
+//! gives the circuit the numbers of each piece of their way.
 
 use circuits::numbers::{Circuit, Signal};
 use circuits::{On, Spans, choose, delay, latest, named};
@@ -14,10 +14,10 @@ use clocked::Clock;
 
 use crate::bank::{Bank, FLOOR, LOOK};
 use crate::contact::Head;
-use crate::key::{Hand, Unison, Whole};
+use crate::key::{Hands, Unison};
 use crate::math::{LANES, Lane};
 use crate::scale::strung;
-use crate::{Finger, Key, Rate, Share, key};
+use crate::{Event, Finger, Hammer as Thrown, Key, Rate, Share, Speed, key};
 
 /// What a definition is, and each name in its equations, in plain English.
 pub struct Words {
@@ -31,7 +31,7 @@ pub struct Sound;
 impl Clock for Sound {}
 
 /// The clock of the [`Numbers`]. It ticks when a [`Tuner`] says, before a sample, and what it gives the samples holds until
-/// its next tick: once when the numbers are others, and at every sample while a damper moves.
+/// its next tick: once when the numbers are others, and at every sample while a damper, a bend or a finger moves.
 pub struct Tuning;
 impl Clock for Tuning {}
 
@@ -42,7 +42,8 @@ type Felt<S> = (S, S, S, S, S);
 const FELT: Felt<&str> = ("mass", "root", "half", "give", "second");
 
 /// Where the factors of the rotations are and where they go: `cos` and `sin` of each place, how far each of them goes in one
-/// sample, whether each key's damper is `moving`, and its `piece`, which changes each time a piece of its way begins.
+/// sample, whether each key is `moving` (its damper, its bend or its finger), and its `piece`, which changes each time a piece
+/// of its way begins.
 ///
 /// While a key stands still its `cos` and `sin` are the factors. While it moves they are where the piece begins, and at the
 /// n-th tick of the piece the factor is that with the slope added n times.
@@ -323,7 +324,7 @@ type Slide = On<Tuning, (f32, f32, bool, bool), f32>;
 pub enum Tick<'t, N> {
     /// No tick: nothing moves and no number is another.
     No,
-    /// A tick with the numbers as they are: a damper moves.
+    /// A tick with the numbers as they are: a key moves.
     Again,
     /// A tick with these numbers.
     Others(&'t N),
@@ -348,7 +349,7 @@ const SLIDE: Words = Words {
 };
 
 /// What [`Bank::turn`] does to the factors of the rotations: it adds the slope before each turn. So the clock of this ticks
-/// at every sample while the damper moves.
+/// at every sample while a damper or a bend moves.
 fn slide() -> Circuit<Slide> {
     let names = (("from", "slope", "moving", "begins"), "factor");
     Circuit::<Slide>::new("slide", names, |p, (from, slope, moving, begins)| {
@@ -485,69 +486,46 @@ pub struct Stringing<const PLACES: usize, const STRINGS: usize, const KEYS: usiz
     whose: Spans<PLACES, KEYS>,
 }
 
-/// The strings of some keys under the hands, as the Rust has them, but no string of them turns: only their factors go where the
-/// dampers are asked to be, by the Rust's own [`Bank::aim`] and [`Bank::arrive`], a piece at a time.
+/// The strings of some keys under the hands, as the Rust has them, but no string of them turns and no hammer flies: only their
+/// factors, `touch` and `give` go where the hands ask, by the Rust's own [`Bank::aim`], [`Bank::arrive`] and [`Bank::touch`],
+/// a piece at a time.
 ///
-/// It moves the damper of each key to the end of its way. The looper leaves a key that is still where it is, and puts its damper
-/// where it was asked to be when the key wakes.
+/// The circuit's push meets the `touch` of the sample after the hammer's: while the place of a key's finger moves with a hammer on
+/// the string, the samples are not the Rust's (`docs/strings.md`, "The strings under the hands").
 pub struct Tuner<const PLACES: usize, const STRINGS: usize, const KEYS: usize> {
-    keys: [Key; KEYS],
     places: [usize; KEYS],
     bank: Bank<Sound>,
     unisons: [Unison; KEYS],
-    whole: Whole,
+    hands: Hands,
     /// As they were given last.
     numbers: Numbers<PLACES, STRINGS, KEYS>,
 }
 
 impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize> Tuner<PLACES, STRINGS, KEYS> {
-    /// The strings of `key`, if it is one of these.
-    fn unison(&mut self, key: Key) -> Option<&mut Unison> {
-        let at = self.keys.iter().position(|&own| own == key)?;
-        Some(&mut self.unisons[at])
-    }
-
     /// The numbers from the next sample on, if no hand acts before it.
     #[must_use]
     pub fn numbers(&self) -> &Numbers<PLACES, STRINGS, KEYS> {
         &self.numbers
     }
 
-    /// `finger` takes the key.
-    pub fn down(&mut self, key: Key, finger: Finger) {
-        let whole = self.whole;
-        if let Some(unison) = self.unison(key) {
-            unison.down(finger, Hand::REST, whole);
-        }
+    /// What `event` does to the strings. When it throws a hammer at one of these keys, answers the key's place among them
+    /// and the hammer's speed: that is the circuit's `strike` of the next sample.
+    pub fn hear(&mut self, event: Event) -> Option<(usize, Speed)> {
+        self.hands.hear(event, &mut self.unisons)
     }
 
-    /// `finger` leaves the key. The damper falls the slower, the slower the key comes up.
-    pub fn up(&mut self, key: Key, finger: Finger, slowness: Share) {
-        let whole = self.whole;
-        if let Some(unison) = self.unison(key) {
-            unison.up(finger, slowness, &[Hand::REST; Finger::COUNT], whole);
-        }
-    }
-
-    /// The pedal is now at `pedal`.
-    pub fn pedal(&mut self, pedal: Share) {
-        self.whole.pedal = pedal;
-        for unison in &mut self.unisons {
-            unison.lift(self.whole);
-        }
-    }
-
-    /// Writes into the numbers where the factors of the `k`th key are, and how they go.
+    /// Writes into the numbers where the factors of the `k`th key are and how they go, its `touch` and its `give`.
     fn give(&mut self, k: usize) {
         let unison = &self.unisons[k];
-        let (cos, sin, cos_slope, sin_slope, moving, _) = &mut self.numbers.0;
+        let ((cos, sin, cos_slope, sin_slope, moving, _), touch, _, felt, _) = &mut self.numbers;
+        felt.3[k] = unison.give;
         moving[k] = unison.left() > 0;
         let mut from: usize = (0..k)
             .map(|k| self.unisons[k].courses.len() * self.places[k])
             .sum();
         for course in &unison.courses {
             for (group, at) in course.groups.clone().zip((from..).step_by(LANES)) {
-                let (c, s, _) = self.bank.group(group);
+                let (c, s, t) = self.bank.group(group);
                 let (to_cos, to_sin) = if moving[k] {
                     self.bank.slopes(group)
                 } else {
@@ -555,6 +533,7 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize> Tuner<PLACES,
                 };
                 cos[at..][..LANES].copy_from_slice(&c);
                 sin[at..][..LANES].copy_from_slice(&s);
+                touch[at..][..LANES].copy_from_slice(&t);
                 cos_slope[at..][..LANES].copy_from_slice(&to_cos);
                 sin_slope[at..][..LANES].copy_from_slice(&to_sin);
             }
@@ -563,9 +542,9 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize> Tuner<PLACES,
     }
 
     /// The next samples, at most `most` of them, which is above 0: how many they are, and what the clock [`Tuning`] does before
-    /// the first of them. While a damper moves they are one. No hand may act before the last of them has passed. `sounded` is
+    /// the first of them. While a key moves they are one. No hand may act before the last of them has passed. `sounded` is
     /// which keys the circuit worked out in its last sample, and none before the first: the others are silent, so as in the
-    /// Rust's [`Unison::wake`] their dampers are at once where they were asked to be.
+    /// Rust's [`Unison::wake`] their dampers, bends and places are at once where they were asked to be.
     pub fn next(
         &mut self,
         most: u32,
@@ -642,19 +621,22 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
     ) -> Tuner<PLACES, STRINGS, KEYS> {
         let second = 1.0 / f64::from(rate.get());
         let mut bank = Bank::new();
-        let whole = Whole {
-            pedal,
-            ..Whole::REST
-        };
-        let unisons = std::array::from_fn(|k| {
-            let mut unison = Unison::new(self.keys[k], &mut bank, f64::from(rate.get()));
-            unison.lift(whole);
-            if held[k] {
-                unison.down(Finger::ALL[0], Hand::REST, whole);
-            }
-            unison.wake(0, &mut bank);
-            unison
+        let mut unisons = self
+            .keys
+            .map(|key| Unison::new(key, &mut bank, f64::from(rate.get())));
+        let mut hands = Hands::REST;
+        let held = self.keys.into_iter().zip(held).filter(|&(_, held)| held);
+        let downs = held.map(|(key, _)| Event::Down {
+            key,
+            finger: Finger::ALL[0],
+            hammer: Thrown::Stays,
         });
+        for event in std::iter::once(Event::Pedal(pedal)).chain(downs) {
+            hands.hear(event, &mut unisons);
+        }
+        for unison in &mut unisons {
+            unison.wake(0, &mut bank);
+        }
         let zero = [0.0; PLACES];
         let still = [false; KEYS];
         let way = (zero, zero, zero, zero, still, still);
@@ -665,30 +647,20 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
             [[0.0; KEYS]; 5].into(),
             unisons.each_ref().map(Unison::answers),
         );
-        let (_, touch, bridges, felt, _) = &mut numbers;
-        let mut own = [[0.0; KEYS]; 5];
+        let (_, _, bridges, felt, _) = &mut numbers;
         let mut strings = bridges.iter_mut();
-        let mut from = 0;
-        for (k, (unison, key)) in unisons.iter().zip(self.keys).enumerate() {
+        for (k, unison) in unisons.iter().enumerate() {
             let Head { mass, root, half } = unison.head;
-            for (all, own) in own.iter_mut().zip([mass, root, half, unison.give, second]) {
-                all[k] = own;
-            }
+            (felt.0[k], felt.1[k], felt.2[k], felt.4[k]) = (mass, root, half, second);
             for (course, bridge) in unison.courses.iter().zip(&mut strings) {
                 *bridge = course.bridge;
-                for (group, at) in course.groups.clone().zip((from..).step_by(LANES)) {
-                    touch[at..][..LANES].copy_from_slice(&bank.group(group).2);
-                }
-                from += places(key);
             }
         }
-        *felt = own.into();
         let mut tuner = Tuner {
-            keys: self.keys,
             places: self.keys.map(places),
             bank,
             unisons,
-            whole,
+            hands,
             numbers,
         };
         for k in 0..KEYS {
@@ -790,34 +762,68 @@ mod tests {
     use wasmi::{Engine, Linker, Module, Store};
 
     use super::*;
-    use crate::Speed;
+    use crate::{Bend, Place};
 
-    /// What a hand does to the key at this place among the keys, or to all.
-    #[derive(Clone, Copy)]
-    enum Act {
-        Down(usize),
-        Up(usize, Share),
-        Pedal(Share),
-    }
-
-    /// What comes at a sample: the speed of each key's hammer that is thrown, what the hands do, and which keys are open where
-    /// a case says so in place of the dampers.
+    /// What comes at a sample: what the hands do, and which keys are open where a case says so in place of the dampers.
     struct Sample<const KEYS: usize> {
-        strike: [f64; KEYS],
-        acts: Vec<Act>,
+        events: Vec<Event>,
         open: Option<[bool; KEYS]>,
     }
 
-    /// Keys that are held all the time, with the strikes and the open keys of each sample.
+    fn finger(n: usize) -> Finger {
+        Finger::ALL[n]
+    }
+
+    /// `finger` takes the key of this MIDI number, and throws its hammer when a speed is given.
+    fn down(number: u8, by: usize, speed: Option<f32>) -> Event {
+        let hammer = speed.map_or(Thrown::Stays, |speed| {
+            Thrown::Flies(Speed::new(speed).expect("a speed"))
+        });
+        Event::Down {
+            key: key(number),
+            finger: finger(by),
+            hammer,
+        }
+    }
+
+    fn up(number: u8, by: usize, slowness: f32) -> Event {
+        Event::Up {
+            key: key(number),
+            finger: finger(by),
+            slowness: Share::new(slowness).expect("a share"),
+        }
+    }
+
+    /// Keys that are held all the time, with the strikes and the open keys of each sample: a strike is the finger that holds
+    /// the key going down again.
     fn held<const KEYS: usize>(
-        played: impl Iterator<Item = ([f64; KEYS], [bool; KEYS])>,
+        keys: [Key; KEYS],
+        played: impl Iterator<Item = ([f32; KEYS], [bool; KEYS])>,
     ) -> Vec<Sample<KEYS>> {
-        let sample = |(strike, open)| Sample {
-            strike,
-            acts: Vec::new(),
+        let sample = |(speeds, open): ([f32; KEYS], _)| Sample {
+            events: keys
+                .into_iter()
+                .zip(speeds)
+                .filter(|&(_, speed)| speed > 0.0)
+                .map(|(key, speed)| down(key.number(), 0, Some(speed)))
+                .collect(),
             open: Some(open),
         };
         played.map(sample).collect()
+    }
+
+    /// The speed of each key's hammer that is thrown at a sample, as the circuit takes it, with what `hear` does with each event.
+    fn strikes<const KEYS: usize>(
+        events: &[Event],
+        mut hear: impl FnMut(Event) -> Option<(usize, Speed)>,
+    ) -> [f64; KEYS] {
+        let mut strike = [0.0; KEYS];
+        for &event in events {
+            if let Some((k, speed)) = hear(event) {
+                strike[k] = f64::from(speed.get());
+            }
+        }
+        strike
     }
 
     /// The samples of the compiled circuit, with the numbers of a tuner under which every key starts held, and whether the
@@ -856,19 +862,12 @@ mod tests {
         let mut sounded = [false; KEYS];
         let mut first = Vec::new();
         let samples = played.iter().enumerate().map(|(t, sample)| {
-            for &act in &sample.acts {
-                let finger = Finger::ALL[0];
-                match act {
-                    Act::Down(k) => tuner.down(stringing.keys[k], finger),
-                    Act::Up(k, slowness) => tuner.up(stringing.keys[k], finger, slowness),
-                    Act::Pedal(pedal) => tuner.pedal(pedal),
-                }
-            }
+            let strike = strikes::<KEYS>(&sample.events, |event| tuner.hear(event));
             if left == 0 {
-                let to_act = played[t + 1..]
+                let to_event = played[t + 1..]
                     .iter()
-                    .position(|next| !next.acts.is_empty());
-                let most = to_act.map_or(u32::MAX, |samples| samples as u32 + 1);
+                    .position(|next| !next.events.is_empty());
+                let most = to_event.map_or(u32::MAX, |samples| samples as u32 + 1);
                 let (samples, told) = tuner.next(most, sounded);
                 match told {
                     Tick::No => {}
@@ -891,7 +890,7 @@ mod tests {
                 given = Some(record);
             }
             let bytes = &mut memory.data_mut(&mut store)[input..output];
-            compiled.write::<Sound, _>(sample.strike, bytes);
+            compiled.write::<Sound, _>(strike, bytes);
             tick.call(&mut store, (whole(input), whole(output), 1))
                 .expect("nothing in it traps");
             let (heard, sounds) = compiled.read::<Sound, _>(&memory.data(&store)[output..end]);
@@ -921,41 +920,29 @@ mod tests {
     ) -> (Vec<f32>, Vec<[Does; KEYS]>) {
         let second = 1.0 / f64::from(rate.get());
         let mut bank = Bank::new();
-        let mut unisons = stringing.keys.map(|key| {
-            let mut unison = Unison::new(key, &mut bank, f64::from(rate.get()));
-            unison.down(Finger::ALL[0], Hand::REST, Whole::REST);
+        let mut unisons = stringing
+            .keys
+            .map(|key| Unison::new(key, &mut bank, f64::from(rate.get())));
+        let mut hands = Hands::REST;
+        for key in stringing.keys {
+            hands.hear(down(key.number(), 0, None), &mut unisons);
+        }
+        for unison in &mut unisons {
             unison.wake(0, &mut bank);
-            unison
-        });
+        }
         let (mut runner, mut force) = (Runner::new(Sound), 0.0);
-        let mut whole = Whole::REST;
         let mut moved = [false; KEYS];
         let mut counted = 0;
         let mut slept = [true; KEYS];
         let samples = played.iter().map(|sample| {
             let tick = runner.tick();
-            for &act in &sample.acts {
-                let finger = Finger::ALL[0];
-                match act {
-                    Act::Down(k) => unisons[k].down(finger, Hand::REST, whole),
-                    Act::Up(k, slowness) => {
-                        unisons[k].up(finger, slowness, &[Hand::REST; Finger::COUNT], whole);
-                    }
-                    Act::Pedal(pedal) => {
-                        whole.pedal = pedal;
-                        for unison in &mut unisons {
-                            unison.lift(whole);
-                        }
-                    }
-                }
-            }
+            let strike = strikes::<KEYS>(&sample.events, |event| hands.hear(event, &mut unisons));
             // As a key that wakes in the Rust.
             for (unison, slept) in unisons.iter_mut().zip(slept) {
                 if slept {
                     unison.settle(&mut bank);
                 }
             }
-            let strike = sample.strike;
             let open = sample
                 .open
                 .unwrap_or(unisons.each_ref().map(Unison::answers));
@@ -977,7 +964,7 @@ mod tests {
                 lanes[k % LANES] += match does[k] {
                     Does::Sleeps => {
                         unison.sleep(&mut bank);
-                        // Its damper goes on.
+                        // Its way goes on.
                         if unison.due() {
                             unison.go(&mut bank);
                         }
@@ -1028,7 +1015,7 @@ mod tests {
     }
 
     /// For each key a soft stroke, a hard one while that rings, and one while its hammer is still on the string.
-    fn strokes<const KEYS: usize>(t: usize) -> [f64; KEYS] {
+    fn strokes<const KEYS: usize>(t: usize) -> [f32; KEYS] {
         std::array::from_fn(|k| {
             [(0, 0.5), (1_801, 5.0), (1_850, 2.0)]
                 .into_iter()
@@ -1041,6 +1028,11 @@ mod tests {
         Key::midi(number).expect("on the keyboard")
     }
 
+    fn all() -> Stringing<10_344, 236, 88> {
+        let keys: Vec<Key> = Key::all().collect();
+        Stringing::new(keys.try_into().expect("88")).expect("the sizes of all keys")
+    }
+
     fn of<const PLACES: usize, const STRINGS: usize, const KEYS: usize>(
         keys: [u8; KEYS],
     ) -> Stringing<PLACES, STRINGS, KEYS> {
@@ -1049,27 +1041,29 @@ mod tests {
 
     #[test]
     fn the_compiled_strings_of_a_key_give_the_samples_of_the_rust() {
-        let held = |samples| held((0..samples).map(|t| (strokes(t), [true])));
+        fn one<const PLACES: usize, const STRINGS: usize>(number: u8, rate: u32, samples: usize) {
+            let stringing = of::<PLACES, STRINGS, 1>([number]);
+            let played = (0..samples).map(|t| (strokes(t), [true]));
+            law(&stringing, rate, &held(stringing.keys, played));
+        }
         // One string that moves in two directions, two strings, and three.
-        law(&of::<320, 2, 1>([24]), 48_000, &held(24_000));
-        law(&of::<192, 2, 1>([40]), 48_000, &held(24_000));
-        law(&of::<120, 3, 1>([57]), 48_000, &held(48_000));
-        law(&of::<120, 3, 1>([57]), 44_100, &held(48_000));
+        one::<320, 2>(24, 48_000, 24_000);
+        one::<192, 2>(40, 48_000, 24_000);
+        one::<120, 3>(57, 48_000, 48_000);
+        one::<120, 3>(57, 44_100, 48_000);
         // At 16 kHz some of its places have no partial.
-        law(&of::<120, 3, 1>([57]), 16_000, &held(24_000));
+        one::<120, 3>(57, 16_000, 24_000);
     }
 
     #[test]
     fn the_compiled_strings_of_all_keys_give_the_samples_of_the_rust() {
-        let keys: Vec<Key> = Key::all().collect();
-        let stringing = Stringing::<10_344, 236, 88>::new(keys.try_into().expect("88"))
-            .expect("the sizes of all keys");
+        let stringing = all();
         // Every third key has its damper on the strings, and it goes up half way.
         let open = |t: usize| std::array::from_fn(|k| k % 3 != 0 || t >= 2_000);
         law(
             &stringing,
             48_000,
-            &held((0..4_000).map(|t| (strokes(t), open(t)))),
+            &held(stringing.keys, (0..4_000).map(|t| (strokes(t), open(t)))),
         );
     }
 
@@ -1087,7 +1081,7 @@ mod tests {
         // Of the two keys that nothing strikes, one is open from the start, and the damper of the other goes up later.
         let open = |t| [false, false, true, t >= 3_000];
         let played = (0..64_000).map(|t| (std::array::from_fn(|k| speed(t, k)), open(t)));
-        let (_, does) = law(&stringing, 48_000, &held(played));
+        let (_, does) = law(&stringing, 48_000, &held(stringing.keys, played));
         let first = |k: usize, when: &dyn Fn(usize, Does, Does) -> bool| {
             (1..does.len()).find(|&t| when(t, does[t - 1][k], does[t][k]))
         };
@@ -1111,15 +1105,16 @@ mod tests {
     #[test]
     fn a_key_whose_damper_falls_after_the_bridge_pulled_it_moves_until_a_look() {
         // The second key is struck so softly that the first, which only answers, stays far below what counts as motion.
+        let stringing = of::<48, 6, 2>([107, 108]);
         let played = |damped: usize| {
-            held((0..1_000).map(move |t| {
+            let played = (0..1_000).map(move |t| {
                 (
                     [0.0, if t == 10 { 1.0 / 512.0 } else { 0.0 }],
                     [t < damped, true],
                 )
-            }))
+            });
+            held(stringing.keys, played)
         };
-        let stringing = of::<48, 6, 2>([107, 108]);
         let rate = Rate::new(48_000).expect("a rate");
         let (heard, _) = rust(&stringing, rate, &played(usize::MAX));
         // The first pull is the first sound. In the next sample the first key has sounded, so it goes on moving.
@@ -1138,50 +1133,49 @@ mod tests {
     fn partials_near_the_floor_become_zero_when_those_of_the_rust_do() {
         // So soft a stroke that all it gives is near [`FLOOR`]: in a louder sound a partial that small is lost in the sum.
         let played = (0..3_000).map(|t| ([if t == 0 { 1.0 / 4_096.0 } else { 0.0 }], [true]));
-        law(&of::<120, 3, 1>([57]), 48_000, &held(played));
+        let stringing = of::<120, 3, 1>([57]);
+        law(&stringing, 48_000, &held(stringing.keys, played));
     }
 
     #[test]
     fn a_struck_key_comes_to_rest() {
         let played = (0..100_000).map(|t| ([if t == 0 { 5.0 } else { 0.0 }], [true]));
-        let (rests, does) = law(&of::<24, 3, 1>([108]), 48_000, &held(played));
+        let one = of::<24, 3, 1>([108]);
+        let (rests, does) = law(&one, 48_000, &held(one.keys, played));
         assert!(rests);
         assert_eq!(does.last(), Some(&[Does::Sleeps]));
         // Beside a key that only answers: both are looked at in one sample, so neither keeps the other awake.
         let played = (0..100_000).map(|t| ([0.0, if t == 0 { 5.0 } else { 0.0 }], [true; 2]));
-        let (rests, does) = law(&of::<48, 6, 2>([107, 108]), 48_000, &held(played));
+        let two = of::<48, 6, 2>([107, 108]);
+        let (rests, does) = law(&two, 48_000, &held(two.keys, played));
         assert!(rests);
         assert_eq!(does.last(), Some(&[Does::Sleeps; 2]));
     }
 
     #[test]
     fn dampers_that_fall_give_the_samples_of_the_rust() {
-        let share = |share| Share::new(share).expect("a share");
+        let pedal = |share| Event::Pedal(Share::new(share).expect("a share"));
         // Two keys with dampers on one and on three strings, and one with no damper, which answers them.
         let stringing = of::<336, 8, 3>([40, 57, 105]);
-        let acts = |t| match t {
+        let events = |t| match t {
+            100 => vec![down(40, 0, Some(2.0)), down(57, 0, Some(2.0))],
             // One comes up at once and one slowly.
-            2_000 => vec![Act::Up(0, Share::NONE), Act::Up(1, Share::ALL)],
+            2_000 => vec![up(40, 0, 0.0), up(57, 0, 1.0)],
             // New strokes catch the one that came up first on its way.
-            2_300 | 6_020 => vec![Act::Down(0)],
+            2_300 | 6_020 => vec![down(40, 0, Some(2.0))],
             // The other is struck again when it has long been still.
-            60_000 => vec![Act::Down(1)],
+            60_000 => vec![down(57, 0, Some(2.0))],
             // Under a half pedal the damper of the other comes to lie half down, and that of the first when it comes up.
-            4_000 => vec![Act::Pedal(share(0.5))],
-            4_010 => vec![Act::Up(0, share(0.5))],
-            6_000 | 9_500 => vec![Act::Pedal(Share::NONE)],
-            6_021 => vec![Act::Up(0, Share::ALL)],
-            9_000 => vec![Act::Pedal(Share::ALL)],
+            4_000 => vec![pedal(0.5)],
+            4_010 => vec![up(40, 0, 0.5)],
+            6_000 | 9_500 => vec![pedal(0.0)],
+            6_021 => vec![up(40, 0, 1.0)],
+            9_000 => vec![pedal(1.0)],
             _ => Vec::new(),
-        };
-        let speed = |t, k| match (t, k) {
-            (100, 0 | 1) | (2_300 | 6_020, 0) | (60_000, 1) => 2.0,
-            _ => 0.0,
         };
         let played: Vec<Sample<3>> = (0..62_000)
             .map(|t| Sample {
-                strike: std::array::from_fn(|k| speed(t, k)),
-                acts: acts(t),
+                events: events(t),
                 open: None,
             })
             .collect();
@@ -1191,16 +1185,76 @@ mod tests {
         law(&stringing, 44_100, &played);
 
         // All dampers of the keyboard fall in one sample.
-        let keys: Vec<Key> = Key::all().collect();
-        let stringing = Stringing::<10_344, 236, 88>::new(keys.try_into().expect("88"))
-            .expect("the sizes of all keys");
+        let stringing = all();
         let played: Vec<Sample<88>> = (0..1_600)
             .map(|t| Sample {
-                strike: std::array::from_fn(|k| if t == k { 2.0 } else { 0.0 }),
-                acts: if t == 600 {
-                    (0..88).map(|k| Act::Up(k, Share::NONE)).collect()
-                } else {
-                    Vec::new()
+                events: match t {
+                    0..88 => vec![down(stringing.keys[t].number(), 0, Some(2.0))],
+                    600 => stringing.keys.map(|key| up(key.number(), 0, 0.0)).to_vec(),
+                    _ => Vec::new(),
+                },
+                open: None,
+            })
+            .collect();
+        law(&stringing, 48_000, &played);
+    }
+
+    #[test]
+    fn bends_give_the_samples_of_the_rust() {
+        let bend = |by, semitones| Event::Bend {
+            finger: finger(by),
+            by: Bend::semitones(semitones).expect("a bend"),
+        };
+        let bend_all = |semitones| Event::BendAll(Bend::semitones(semitones).expect("a bend"));
+        let slide = |by, place| Event::Slide {
+            finger: finger(by),
+            to: Place::new(place).expect("a place"),
+        };
+        let stringing = of::<336, 8, 3>([40, 57, 105]);
+        let events = |t| match t {
+            // Each of two keys has a finger of its own, and the one that held them from the start lets them go.
+            0 => vec![up(40, 0, 0.0), up(57, 0, 0.0)],
+            100 => vec![down(40, 1, Some(2.0)), down(57, 2, Some(2.0))],
+            // The bend of one finger, then of all, and another bend of all while the strings are on the way.
+            1_000 => vec![bend(1, 1.5)],
+            3_000 => vec![bend_all(-2.0)],
+            3_200 => vec![bend_all(0.5)],
+            5_000 => vec![down(57, 2, Some(3.0))],
+            // A second finger takes the key, with what it did before, and leaves it to the first one.
+            6_000 => vec![bend(4, -1.0), slide(4, -0.5), down(57, 4, None)],
+            6_500 => vec![up(57, 4, 0.0)],
+            // A finger slides with no hammer on the string, and strikes where it then is, when `touch` keeps still again.
+            6_600 => vec![slide(2, 0.6)],
+            7_800 => vec![down(57, 2, Some(2.0))],
+            // A bend while a damper falls.
+            8_000 => vec![up(40, 1, 1.0)],
+            8_100 => vec![bend_all(3.0)],
+            9_000 => vec![up(57, 2, 0.0)],
+            // A silent key is bent, by all and by a finger that holds nothing yet, and then struck.
+            150_000 => vec![bend_all(-1.0), bend(5, 2.0), slide(5, 0.3)],
+            150_200 => vec![down(40, 5, Some(2.0))],
+            // The finger lets all keys go.
+            151_000 => vec![Event::LetGo(finger(5))],
+            _ => Vec::new(),
+        };
+        let played: Vec<Sample<3>> = (0..152_000)
+            .map(|t| Sample {
+                events: events(t),
+                open: None,
+            })
+            .collect();
+        let (_, does) = law(&stringing, 48_000, &played);
+        assert_eq!(does[150_199][0], Does::Sleeps);
+        law(&stringing, 44_100, &played);
+
+        // All 88 keys, struck one a sample, and the bend of all never pauses.
+        let stringing = all();
+        let played: Vec<Sample<88>> = (0..1_600)
+            .map(|t| Sample {
+                events: match t {
+                    0..88 => vec![down(stringing.keys[t].number(), 0, Some(2.0))],
+                    _ if t % 128 == 0 => vec![bend_all((t / 128 % 5) as f32 - 2.0)],
+                    _ => Vec::new(),
                 },
                 open: None,
             })
