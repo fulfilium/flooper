@@ -539,6 +539,7 @@ scene("the loop closes as the finger lands or the key goes down, and what is hel
     enter: held("Enter"),
     // The disc has the keyboard's focus, and so the key is the button's own.
     "space on the focused disc": async (): Promise<() => Promise<void>> => (await focus(), held(" ")()),
+    "enter on the focused disc": async (): Promise<() => Promise<void>> => (await focus(), held("Enter")()),
   }
   for (const [name, down] of Object.entries(ways)) {
     await fresh()
