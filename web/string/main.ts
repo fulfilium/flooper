@@ -73,7 +73,7 @@ const parts: typeof pictures = {
   },
 }
 
-plain.mount<never, Sub<never, never, From>, never, Own<Handle>>({
+plain.mount<never, Sub<never, From>, never, Own<Handle>>({
   page: "string",
   make: flags => new StringPage(flags),
   flags: () => JSON.stringify(location.hash),

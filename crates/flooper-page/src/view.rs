@@ -7,13 +7,13 @@
 //! down, and the rest when it leaves.
 
 use components::{
-    Chosen, Disclosure, Go, Shows, Telling, Tone, button, button_waiting, choice, heard_news, link,
-    seen_only, sentence,
+    Can, Chosen, Disclosure, Go, Keyboard, Offers, Shows, Telling, Verb, button, button_waiting,
+    choice, heard_news, link, offers, seen_only, sentence,
 };
 use flooper::face::{Act, Face, Look, NO_ANSWER, PRIVATE, Sign, heard};
 use flooper::log::{Instrument, Last, Late, Loop, Phase, Rate, Source};
 use viewtree::Attr::{AriaLabel, Class, Data, Role};
-use viewtree::Shortcut::{Enter, Space};
+use viewtree::Stroke::{Char, Enter};
 use viewtree::node::{Handler, el, foreign};
 use viewtree::{Node, Tag, When, view};
 
@@ -21,6 +21,9 @@ use crate::app::{
     Access, Browser, Clicks, Lack, Memory, Midi, Model, Msg, Octave, Place, Quiet, Sounding, Stage,
     Trouble, Wish,
 };
+
+/// What the disc and its keys do.
+const LOOP: Verb = Verb::new("Loop", &[Char(' '), Enter]);
 
 const KEPT: &str = "This device keeps your loop. No sound leaves it.";
 
@@ -40,8 +43,9 @@ struct Disc {
 
 /// What a press on the disc does.
 enum Press {
-    /// This, in words.
-    Does(&'static str, Go<Msg>),
+    /// This, in words. `When` is a finger's, and also that of Space on a disc that has the keyboard's focus. Every other key
+    /// does it as it goes down.
+    Does(&'static str, Can<Msg>, When),
     /// Nothing yet: the disc waits, and stays the same button.
     Waits,
     /// Nothing, and it never will: the disc is no button.
@@ -87,7 +91,9 @@ pub fn page(model: &Model) -> Page {
         press,
     };
     match &model.stage {
-        Stage::Silent(log, quiet) => silent(Phase::of(&log.runs()).reopened(), *quiet),
+        Stage::Silent(log, quiet) => {
+            silent(&model.keyboard, Phase::of(&log.runs()).reopened(), *quiet)
+        }
         Stage::Sounding(sounding) => looping(model, sounding),
         Stage::Broken => {
             let around = Around {
@@ -97,7 +103,8 @@ pub fn page(model: &Model) -> Page {
                 ]),
                 ..Around::default()
             };
-            drawn(ready("none", "Silent", Press::Never), around, PRIVATE)
+            let disc = ready("none", "Silent", Press::Never);
+            drawn(&model.keyboard, disc, around, PRIVATE)
         }
     }
 }
@@ -136,7 +143,7 @@ fn ring(phase: Phase) -> Option<Page> {
 }
 
 /// Before the sound. A loop that the device kept stands as it was, and any press asks for the microphone first.
-fn silent(phase: Phase, quiet: Quiet) -> Page {
+fn silent(keyboard: &Keyboard, phase: Phase, quiet: Quiet) -> Page {
     let face = Face::of(phase, Instrument::Microphone);
     let looped = phase.looped();
     let begin = |Act { words, press }| button(words, Go::Act(Msg::Begin(press)));
@@ -145,7 +152,11 @@ fn silent(phase: Phase, quiet: Quiet) -> Page {
         ring: ring(phase),
         sign: sign(face.sign),
         word: face.word,
-        press: Press::Does(face.disc.words, Go::Act(Msg::Begin(face.disc.press))),
+        press: Press::Does(
+            face.disc.words,
+            Can::now(Msg::Begin(face.disc.press)),
+            When::Release,
+        ),
     };
     let around = Around {
         choice: face.choice.map(chosen),
@@ -201,7 +212,7 @@ fn silent(phase: Phase, quiet: Quiet) -> Page {
             )
         }
     };
-    drawn(disc, around, foot)
+    drawn(keyboard, disc, around, foot)
 }
 
 const RECORDS: &str = "The browser asks for the microphone. Recording starts when you allow it.";
@@ -262,7 +273,7 @@ fn notice([what, then]: [&str; 2]) -> Page {
     view! { P [view! { Strong [what] }, then] }
 }
 
-fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
+fn drawn(keyboard: &Keyboard, disc: Disc, around: Around, foot: &str) -> Page {
     let Disc {
         look,
         ring,
@@ -270,14 +281,20 @@ fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
         word,
         press,
     } = disc;
-    let disc = match press {
-        Press::Does(words, go) => Tone::Quiet.keyed(
-            &[Space, Enter],
-            Shows::drawn(words, vec![picture(sign, word, Some(words))]),
-            go,
-        ),
-        Press::Waits => button_waiting(Shows::drawn(word, vec![picture(sign, word, None)])),
-        Press::Never => picture(sign, word, None),
+    // The list is empty where the disc does nothing, and then the browser has the keys.
+    let over = |offers| keyboard.over(offers, Msg::Keys);
+    let (keys_heard, disc) = match press {
+        Press::Does(words, can, when) => {
+            let heard = over(offers![LOOP => can]);
+            let shows = Shows::drawn(words, vec![picture(sign, word, Some(words))]);
+            let disc = heard.button_as(LOOP, shows, when);
+            (heard, disc)
+        }
+        Press::Waits => {
+            let shows = Shows::drawn(word, vec![picture(sign, word, None)]);
+            (over(Offers::default()), Some(button_waiting(shows)))
+        }
+        Press::Never => (over(Offers::default()), Some(picture(sign, word, None))),
     };
     let trouble = around.trouble.map(notice);
     let say = around.say.map(|words| view! { P "say" [words] });
@@ -294,23 +311,29 @@ fn drawn(disc: Disc, around: Around, foot: &str) -> Page {
         }
         None => ("microphone", None, None, None),
     };
-    view! { Div "looper" {Role => "main", Data("look") => look, Data("plays") => plays} [
-        view! { Div "corner" [around.corner] },
-        view! { Div "face" [
+    let looper = el(Tag::Div)
+        .set(Class, "looper")
+        .set(Role, "main")
+        .set(Data("look"), look)
+        .set(Data("plays"), plays);
+    keys_heard
+        .hears(looper)
+        .child(view! { Div "corner" [around.corner] })
+        .child(view! { Div "face" [
             view! { Div "ring" [ring] },
             heard_news(word),
             view! { Div "press" [disc] },
-        ] },
-        view! { Div "places" [view! { Div "place" [around.layer] }, view! { Div "place" [around.stop] }] },
-        view! { Div "plays" [around.choice] },
-        view! { Div "trouble" {Role => "status"} [trouble] },
-        say,
-        around.fold,
-        line,
-        keys,
-        view! { P "foot" [foot] },
-        other,
-    ] }
+        ] })
+        .child(view! { Div "places" [view! { Div "place" [around.layer] }, view! { Div "place" [around.stop] }] })
+        .child(view! { Div "plays" [around.choice] })
+        .child(view! { Div "trouble" {Role => "status"} [trouble] })
+        .child(say)
+        .child(around.fold)
+        .child(line)
+        .child(keys)
+        .child(view! { P "foot" [foot] })
+        .child(other)
+        .node()
 }
 
 /// The disc: all of it is the button, where it is one. The line of news beside it says the word, so here it is only seen.
@@ -458,7 +481,8 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
         word: face.word,
         press: Press::Does(
             face.disc.words,
-            Go::Press(disc_when, Handler::new(face.disc.press, Msg::Press)),
+            Can::Now(Handler::new(face.disc.press, Msg::Press)),
+            disc_when,
         ),
     };
     let disc = if waits.is_some() { waiting(disc) } else { disc };
@@ -507,7 +531,7 @@ fn looping(model: &Model, sounding: &Sounding) -> Page {
         | Phase::Playing { .. }
         | Phase::Overdubbing { .. } => PRIVATE,
     };
-    drawn(disc, around, foot)
+    drawn(&model.keyboard, disc, around, foot)
 }
 
 /// Why the loop is not on the device, and one thing to do.
