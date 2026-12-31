@@ -587,9 +587,16 @@ A few lines each, once it was known.
 ### 68. A number that goes along a line has no word of its own, and no equation knows that a clock has ticked
 
 - **Wanted:** the `cos` and `sin` of each of 10,344 places to go along a line, one addition each sample, while the damper of its key moves, as `Bank::turn` adds them, and a key whose damper stands to cost what it cost without this.
-- **Looked:** `latest`, `delay`, `choose` and `along` at `3a0b246`, and the module. There is no ramp, and no truth that says that a clock has ticked. A delayed sum on the clock of the samples ran over every place at every sample and gave the loop over the partials new arrays to read: with all keys open the circuit took about 17.7 µs a sample on the audio thread, where it takes 6.5.
+- **Looked:** `latest`, `delay`, `choose` and `along` at `3a0b246`, and the module; `4495145` changes neither `circuits` nor `clocked`. There is no ramp, and no truth that says that a clock has ticked. A delayed sum on the clock of the samples ran over every place at every sample and gave the loop over the partials new arrays to read: with all keys open the circuit took about 17.7 µs a sample on the audio thread, where it takes 6.5.
 - **Did:** the sum stands on the clock `Tuning`, which the caller ticks at every sample while a damper moves (`strings::written::Tick`). A tick that brings the same numbers as the last one cannot be told from a new one, so a truth for each key, `piece`, changes its value each time a piece of its way begins, and the circuit compares it with its value at the tick before. Each tick also copies the `touch`, the `bridge` and the hammers, which did not change.
 - **Would serve:** a number on a clock that is `from + slope` added once for each tick of another clock since it was given, and that costs nothing where `slope` is zero; and a truth that is true at the first tick after a tick of the input. *Law:* it gives the bits of the delayed sum `feedback(delay(0), |x| if ticked then from + slope else x + slope)`.
+
+### 69. A module that is not the compiler's cannot write what a circuit takes
+
+- **Wanted:** the module that gives the numbers on the audio thread, `examples/tuner.rs`, to lay them out as the circuit takes them.
+- **Looked:** `circuits::wasm::Compiled::write` at `4495145`. It is a method of the whole compiled circuit, which such a module does not have; where each row begins is in its `Record`.
+- **Did:** `examples/circuit/record.rs` writes the rows itself, from the places that the page passes in, and `examples/circuit/main.rs` checks it against `write` on numbers in which no row is all zeros.
+- **Would serve:** the places of the rows as a value of their own, which can be sent to another module and writes there: `Layout<T>::write(&T::Value, &mut [u8])`. *Law:* it gives the bytes of `Compiled::write`.
 
 ## The keys that play the strings
 
