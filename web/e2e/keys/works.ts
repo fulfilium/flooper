@@ -22,6 +22,8 @@ export const read = (all: All, numbers: ArrayBuffer): All => {
   return { ...all, plan: { ...all.plan, rest: new Uint8Array(all.plan.takes) } }
 }
 
+export const median = (some: readonly number[]): number => [...some].sort((a, b) => a - b)[some.length >> 1] ?? NaN
+
 export type Work =
   /** Each stroke is a sample and the key that is struck there. `tuner.rs` gives the numbers, in the state with this place. */
   | { readonly type: "Circuit"; readonly module: WebAssembly.Module; readonly plan: Plan; readonly speed: number; readonly strokes: readonly (readonly [number, number])[]; readonly tuner: WebAssembly.Module; readonly rows: readonly number[]; readonly sounds: number; readonly state: number }

@@ -3,6 +3,7 @@
 
 import { BLOCK } from "../string/player"
 import { built } from "./built"
+import { median } from "./keys/works"
 
 const { address, page, scene } = await built("keys", ["--autoplay-policy=no-user-gesture-required"])
 
@@ -38,9 +39,6 @@ const timed = ({ rate, seconds }: All, work: string): Promise<Timed> =>
     (seconds + 60) * 1000,
   )
 
-/** The times in the order of their size. */
-const sorted = (some: readonly number[]): readonly number[] => [...some].sort((a, b) => a - b)
-const median = (some: readonly number[]): number => sorted(some)[some.length >> 1] ?? 0
 /** The time of a block, in microseconds a sample. */
 const each = (time: number): string => (time / BLOCK).toFixed(2)
 

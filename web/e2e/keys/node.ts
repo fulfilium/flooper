@@ -6,6 +6,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 
 import { BLOCK } from "../../string/player"
+import { median } from "./works"
 import type * as Works from "./works"
 
 const ROUNDS = Number(process.env["ROUNDS"] ?? 2)
@@ -30,8 +31,6 @@ const turn = ({ works, all, circuit, tuner }: Awaited<ReturnType<typeof loaded>>
     return ((performance.now() - from) * 1000) / BLOCK
   })
 }
-
-const median = (some: readonly number[]): number => [...some].sort((a, b) => a - b)[some.length >> 1] ?? NaN
 
 const built = await Promise.all(process.argv.slice(2).map(loaded))
 const states = built[0]!.all.states
