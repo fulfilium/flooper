@@ -23,7 +23,7 @@ export namespace sound {
   // a scroll, which wakes no sound, or a call has the sound of the phone.
   const PATIENCE = 1000
 
-  /** Makes the sound ready. It sleeps until the first press. It sets `heardStroke` whenever more of a stroke is heard. */
+  /** Makes the sound ready. It sleeps until the first press. It sets `heardStroke` once it is ready, and whenever what was heard of a stroke changes. */
   export const open = async (heardStroke: canvas.Cell<Played | null>): Promise<Sound | "NoSound" | "NoCircuit"> => {
     let context: AudioContext
     try {
