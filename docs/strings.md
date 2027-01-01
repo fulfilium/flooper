@@ -285,7 +285,7 @@ Each cell holds two runs, `first; second`. A number is the median µs a sample, 
 
 The browser left out no block of the circuit or of the looper's strings. Fixed sums, which are the same 1,050 multiplications and additions for each sample and need no memory, took 1.9 µs with no late block; the browser left out 24 to 28 blocks of theirs in each run, and I do not know why.
 
-**The circuit is not in time for ten bending fingers.** The bar, set before measuring, was to be late at most twice as often as the Rust in the same runs. With the pedal down it was late 390 times in the two runs and the Rust 13 times. With the pedal up it was late 18 times and the Rust 7, which is over the bar by a few blocks of 22,500 and so much less sure. In both states nearly every block took more than half of its time, which few of the Rust's did. Against the same ten keys keeping still, ten bending keys cost about 9 µs a sample more with the pedal up and 8 with it down, where the bend of all costs 11: a tick of `Tuning` walks over all places, also those of keys that stand. Step 3b stays open for this. Whether steps 4 and 5 go on while it is open is not decided.
+**The circuit is not in time for ten bending fingers.** The bar was to be late at most twice as often as the Rust in the same runs. With the pedal down it was late 390 times in the two runs and the Rust 13 times. With the pedal up it was late 18 times and the Rust 7, which is over the bar by a few blocks of 22,500 and so much less sure. In both states nearly every block took more than half of its time, which few of the Rust's did. Against the same ten keys keeping still, ten bending keys cost about 9 µs a sample more with the pedal up and 8 with it down, where the bend of all costs 11: a tick of `Tuning` walks over all places, also those of keys that stand. One trial was made and not taken: a truth for each key that leaves out the factors of the keys that stand. [Pull request 49](https://github.com/fulfilium/flooper/pull/49), at 7594e42, has its equations and a patch of the compiler. In node, ten bending keys with the others damped took 16.1 µs a sample before, 15.2 with the truth and the pinned compiler, and 9.2 with the patched one; with all open 18.0, 17.1 and 11.1. In the browser, patched, on a slower machine, the median fell from 16.4 to 9.4 µs and the late blocks from 72 to 16 with the others damped, and from 18.5 to 11.6 µs and from 288 to 35 with all open, where the looper's strings had 1 each. **So steps 3b, 4, 5 and 7 stop for all 88 keys, the looper keeps its Rust, and no more trials are made.** The circuit of one key on `/string/` stays as it is.
 
 *The fall of all dampers* is the Rust's worst block. There the circuit was late 20 times and the Rust 56 times.
 
@@ -326,7 +326,7 @@ The Linux program's thread is **not known**: this machine is too uneven, and too
 
 **Bends.** A bend is the first thing that changes the numbers at every sample for as long as a finger likes. In node, `scripts/keys-node.sh` gave 2.0 µs a sample with ten keys held and the others damped, and 11.3 when their fingers bend them; 6.0 and 14.0 with all open; and 16.9 with the bend of all. The `Tuner` alone took 2.7 to 3.3 µs under a bend of all, and a tick of `Tuning` alone, with numbers that had not changed, 5.7 to 6.1 (with scripts that are not in the repository). Each tick walks over all places and writes again what every sample takes from `Tuning`, also all that a bend leaves alone.
 
-No cheap way out was found, and no more trials are made. A walk of the factors in the loop that hears them takes about a twelfth off a bend in the better form that passes every case, and a fifth in one that does not. Every still state is dearer with it, at rest because the compiled circuit then copies each `cos` and `sin` at every sample ([entry 68](what-was-missing.md#68-a-number-that-goes-along-a-line-has-no-word-of-its-own-and-no-equation-knows-that-a-clock-has-ticked)). A clock for the walk alone gains too little, even with each factor kept once ([entry 71](what-was-missing.md#71-a-value-that-one-clock-delays-and-another-reads-is-kept-twice)).
+No cheap way out of a bend of all was found. A walk of the factors in the loop that hears them takes about a twelfth off a bend in the better form that passes every case, and a fifth in one that does not. Every still state is dearer with it, at rest because the compiled circuit then copies each `cos` and `sin` at every sample ([entry 68](what-was-missing.md#68-a-number-that-goes-along-a-line-has-no-word-of-its-own-and-no-equation-knows-that-a-clock-has-ticked)). A clock for the walk alone gains too little, even with each factor kept once ([entry 71](what-was-missing.md#71-a-value-that-one-clock-delays-and-another-reads-is-kept-twice)).
 
 **Where the time goes,** with ten keys held and all open, measured on the circuit that asked at every sample whether a key still moved. A scratch scene took parts out of the circuit one after another, and played what was left in turns, five rounds, in two runs.
 
@@ -412,18 +412,18 @@ One corner is not as in the looper: a key that falls asleep during the last piec
 
 ### What remains before the looper plays it
 
-The looper plays the Rust until the last step, so no step before it deletes Rust that sounds.
+No Rust that sounds is deleted.
 
 | | Step | What it takes, and what goes |
 |---|---|---|
 | 1 | A whole key, and all of them, with silence | Done: this section. |
 | 2 | All keys on both of the looper's audio threads, the browser's and the Linux program's, as a trial | Done: [above](#what-it-takes). The numbers of the strings have a clock of their own, `Tuning`. No host for all keys stays in the program. |
-| 6 | Which key sounds. **It came before steps 3 to 5**, because it decides whether there is time for them | Done: [above](#which-key-sounds). It took one fact of step 3a early: which keys are damped, a truth for each key, on `Tuning`. While all keys sound it leaves no key out. The bend of all strings at once, 17.4 and 17.7 µs a sample of the 20.8, no longer holds back steps 3b, 4 and 5; it holds back step 7 alone. |
+| 6 | Which key sounds. **It came before steps 3 to 5**, because it decides whether there is time for them | Done: [above](#which-key-sounds). It took one fact of step 3a early: which keys are damped, a truth for each key, on `Tuning`. While all keys sound it leaves no key out. |
 | 3a | Dampers | Done: [above](#the-strings-under-the-hands). |
-| 3b | Bends and the place of the finger | **Not done.** A `Tuner` hears them, and bends give the samples of the Rust bit for bit, [with no new equation](#the-strings-under-the-hands). The circuit is [not in time for ten bending fingers](#what-it-takes), and while the finger's place moves with a hammer on the string, the push meets `touch` a sample late. |
-| 4 | The bow | `Bow::step`, about 20 operations with one root. The language has what it needs. |
-| 5 | The body and the second ear | A mode called at 169 places, and a weighted sum for each ear. The language has both. |
-| 7 | The looper plays the module | The steps of `Strings`, `Unison`, `Bank`, `Head`, `Flight`, `Bow` and `Body` go, and with them the comparison. The laws about pitch, decay and level in `tests.rs` then judge the module. What works out the numbers of a key, a bend and a damper stays in Rust. It waits until the circuit plays a bend of all strings in time: it was late 135 and 970 times in 11,250 blocks, and the Rust 1 and 16 times. Until then no Rust that sounds is deleted. |
+| 3b | Bends and the place of the finger | **Stopped.** A `Tuner` hears them, and bends give the samples of the Rust bit for bit, [with no new equation](#the-strings-under-the-hands). While the finger's place moves with a hammer on the string, the push meets `touch` a sample late. |
+| 4 | The bow | **Stopped.** `Bow::step`, about 20 operations with one root. |
+| 5 | The body and the second ear | **Stopped.** A mode called at 169 places, and a weighted sum for each ear. |
+| 7 | The looper plays the module | **Stopped.** The Rust that sounds stays. |
 
 The numbers of the steps are their names, and the table has them in the order of work.
 
