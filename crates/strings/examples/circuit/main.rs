@@ -31,6 +31,8 @@ fn main() {
             State::Rest => "at rest",
             State::Ten => "ten keys struck and held, the others damped",
             State::TenOpen => "ten keys struck and held, all open",
+            State::TenBending => "ten keys held and each bent by its finger, the others damped",
+            State::TenOpenBending => "ten keys held and each bent by its finger, all open",
             State::Once => "all struck once",
             State::Again => "all struck ten times a second",
             State::Fall => "all struck once a second, and all dampers fall at once",

@@ -15,11 +15,13 @@ const APART: usize = 50;
 /// All keys are struck in one sample, held by the pedal, and in the middle of this time all their dampers fall in one.
 const FALL: usize = 375 * 128;
 const UP: usize = 200 * 128;
-/// The bend of all goes from its middle up and down, this far, and is another one at each block of the page: the strings
-/// glide towards it far longer than a block, so they are never still.
+/// A bend goes from its middle up and down, this far, and is another one at each block of the page: the strings glide
+/// towards it far longer than a block, so they are never still. The bend of all takes `SWING` blocks for a swing. Of the
+/// ten fingers, each takes `QUICKER` blocks less than the one before it, so that no two move together.
 const BENT: f32 = 2.0;
 const BLOCK: usize = 128;
 const SWING: usize = 375;
+const QUICKER: usize = 20;
 
 #[derive(Clone, Copy)]
 pub enum State {
@@ -27,6 +29,10 @@ pub enum State {
     Ten,
     /// The same while the pedal keeps the dampers up.
     TenOpen,
+    /// `Ten`, while each of the ten fingers bends its key.
+    TenBending,
+    /// `TenOpen`, while they do.
+    TenOpenBending,
     Once,
     Again,
     Fall,
@@ -35,10 +41,12 @@ pub enum State {
 }
 
 impl State {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::Rest,
         Self::Ten,
         Self::TenOpen,
+        Self::TenBending,
+        Self::TenOpenBending,
         Self::Once,
         Self::Again,
         Self::Fall,
@@ -55,7 +63,7 @@ impl State {
         };
         match self {
             Self::Rest => vec![],
-            Self::Ten | Self::TenOpen => keys
+            Self::Ten | Self::TenOpen | Self::TenBending | Self::TenOpenBending => keys
                 .clone()
                 .step_by(8)
                 .take(10)
@@ -74,15 +82,22 @@ impl State {
     /// Where the pedal is before the first sample.
     pub fn pedal(self) -> Share {
         match self {
-            Self::Rest | Self::Ten => Share::NONE,
-            Self::TenOpen | Self::Once | Self::Again | Self::Fall | Self::Bending => Share::ALL,
+            Self::Rest | Self::Ten | Self::TenBending => Share::NONE,
+            Self::TenOpen
+            | Self::TenOpenBending
+            | Self::Once
+            | Self::Again
+            | Self::Fall
+            | Self::Bending => Share::ALL,
         }
     }
 
     /// The keys that are down before the first sample: those that are held all the time.
     pub fn held(self) -> [bool; 88] {
         let strokes = match self {
-            Self::Rest | Self::Ten | Self::TenOpen => self.strokes(),
+            Self::Rest | Self::Ten | Self::TenOpen | Self::TenBending | Self::TenOpenBending => {
+                self.strokes()
+            }
             Self::Once | Self::Again | Self::Fall | Self::Bending => vec![],
         };
         std::array::from_fn(|key| strokes.iter().any(|&(_, struck)| struck == key))
@@ -92,19 +107,21 @@ impl State {
     pub fn events(self) -> Vec<(usize, Event)> {
         let keys: Vec<Key> = Key::all().collect();
         let hammer = Hammer::Flies(Speed::new(SPEED).expect("a speed"));
-        let finger = |n| Finger::new(n).expect("a finger");
+        let finger = |n| Finger::ALL[n];
         let strokes = self.strokes().into_iter().zip(0..);
         let mut events: Vec<(usize, Event)> = match self {
-            Self::Rest | Self::Ten | Self::TenOpen => strokes
-                .map(|((at, key), n)| {
-                    let down = Event::Down {
-                        key: keys[key],
-                        finger: finger(n),
-                        hammer,
-                    };
-                    (at, down)
-                })
-                .collect(),
+            Self::Rest | Self::Ten | Self::TenOpen | Self::TenBending | Self::TenOpenBending => {
+                strokes
+                    .map(|((at, key), n)| {
+                        let down = Event::Down {
+                            key: keys[key],
+                            finger: finger(n),
+                            hammer,
+                        };
+                        (at, down)
+                    })
+                    .collect()
+            }
             Self::Once | Self::Again | Self::Fall | Self::Bending => strokes
                 .flat_map(|((at, key), _)| {
                     let (key, finger, slowness) = (keys[key], finger(0), Share::NONE);
@@ -131,17 +148,30 @@ impl State {
             });
             events.extend(pedals);
         }
-        if matches!(self, Self::Bending) {
-            let bends = (0..SECONDS * RATE as usize / BLOCK).map(|n| {
-                // A triangle: one swing up and down in this many blocks.
-                #[allow(clippy::cast_precision_loss, reason = "a count below a few hundred")]
-                let turn = (n % SWING) as f32 / SWING as f32;
-                let by = BENT * (1.0 - 4.0 * ((turn + 0.25).fract() - 0.5).abs());
-                (n * BLOCK, Event::BendAll(Bend::nearest(by)))
-            });
-            events.extend(bends);
+        match self {
+            Self::TenBending | Self::TenOpenBending => {
+                events.extend((0..self.strokes().len()).flat_map(|n| {
+                    let finger = finger(n);
+                    let bend = move |by| Event::Bend { finger, by };
+                    swings(SWING - n * QUICKER, bend)
+                }));
+            }
+            Self::Bending => events.extend(swings(SWING, Event::BendAll)),
+            Self::Rest | Self::Ten | Self::TenOpen | Self::Once | Self::Again | Self::Fall => {}
         }
         events.sort_by_key(|&(at, _)| at);
         events
     }
+}
+
+/// A bend that swings up and down in `period` blocks for as long as a state is played, as the event that `bend` makes of it at
+/// each block.
+fn swings(period: usize, bend: impl Fn(Bend) -> Event) -> impl Iterator<Item = (usize, Event)> {
+    (0..SECONDS * RATE as usize / BLOCK).map(move |n| {
+        // A triangle.
+        #[allow(clippy::cast_precision_loss, reason = "a count below a few hundred")]
+        let turn = (n % period) as f32 / period as f32;
+        let by = BENT * (1.0 - 4.0 * ((turn + 0.25).fract() - 0.5).abs());
+        (n * BLOCK, bend(Bend::nearest(by)))
+    })
 }
