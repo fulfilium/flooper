@@ -13,7 +13,7 @@ use std::path::Path;
 
 use record::{ROWS, lay};
 use states::{RATE, SECONDS, SPEED, State};
-use strings::written::{Stringing, Tick, Tuning};
+use strings::written::{Rings, Stringing, Tick, Tuning};
 use strings::{Event, Finger, Key, Rate, Share};
 
 fn main() {
@@ -21,7 +21,7 @@ fn main() {
     let keys: Vec<Key> = Key::all().collect();
     let keys: [Key; 88] = keys.try_into().expect("88 keys");
     let stringing = Stringing::<10_344, 236, 88>::new(keys).expect("the sizes of these");
-    let compiled = stringing.struck().compile();
+    let compiled = stringing.struck(Rings::On).compile();
     let [sound, tuning] = &compiled.clocks[..] else {
         panic!("two clocks")
     };

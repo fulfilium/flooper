@@ -477,6 +477,31 @@ const STRINGS: Words = Words {
 /// The words of each definition that the page shows: those here, and `exp`, `ln` and `power` of `circuits::numbers`.
 pub const WORDS: [Words; 8] = [STRINGS, SLIDE, SOUNDING, HAMMER, TRIM, POWER, EXP, LN];
 
+/// How long the strings ring: the two forms of the equation of `hit`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Rings {
+    /// As long as each partial does by itself.
+    On,
+    /// A little of each partial is lost at each sample, and they die within a second.
+    Short,
+}
+
+impl Rings {
+    /// Each form, at the place of its number.
+    pub const ALL: [Self; 2] = [Self::On, Self::Short];
+
+    #[must_use]
+    pub fn other(self) -> Self {
+        match self {
+            Self::On => Self::Short,
+            Self::Short => Self::On,
+        }
+    }
+}
+
+/// What is left of a partial's place at each sample when it rings short.
+const SHORT: f32 = 0.9998;
+
 /// Which places belong to which string, and which strings to which key.
 pub struct Stringing<const PLACES: usize, const STRINGS: usize, const KEYS: usize> {
     keys: [Key; KEYS],
@@ -672,7 +697,7 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
     /// The strings of these keys, and a hammer for each key. A partial is a pair of numbers that turns, and all strings pull
     /// one bridge, which moves each of them a sample later.
     #[must_use]
-    pub fn struck(&self) -> Circuit<Struck<PLACES, STRINGS, KEYS>> {
+    pub fn struck(&self, rings: Rings) -> Circuit<Struck<PLACES, STRINGS, KEYS>> {
         let (sounding, hammer, trim, slide) = (sounding(), hammer(), trim(), slide());
         // What the clock of the numbers gives has these names, and what a sample hears of it has the short ones.
         let felt = ("new_mass", "new_root", "new_half", "new_give", "new_second");
@@ -735,7 +760,10 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
                         named! {
                             let v = fast;
                             let energy = choose(heard, v * v + far * far, 0.0).sums(&self.whose);
-                            let hit = far - kick.along(&self.string);
+                            let hit = match rings {
+                                Rings::On => far - kick.along(&self.string),
+                                Rings::Short => SHORT * far - kick.along(&self.string),
+                            };
                             let turn = choose(heard, v * cos - hit * sin, 0.0);
                             let s = choose(heard, v * sin + hit * cos, 0.0);
                             // The choice stands around the product: `touch * 0` is no constant for the compiler.
@@ -833,7 +861,7 @@ mod tests {
         rate: Rate,
         played: &[Sample<KEYS>],
     ) -> (Vec<f32>, bool) {
-        let compiled = stringing.struck().compile();
+        let compiled = stringing.struck(Rings::On).compile();
         let [sound, tuning] = &compiled.clocks[..] else {
             panic!("two clocks")
         };

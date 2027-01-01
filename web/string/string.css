@@ -43,6 +43,7 @@
   border-top: 1px solid var(--edge);
   background: var(--ground);
 }
+.foot > .choice { margin-bottom: var(--s-apart); }
 /* As high before the first stroke as with the picture of one, so that nothing moves when it comes. */
 .played { display: grid; align-content: end; min-height: calc(1rem + 42px); }
 .windows { display: grid; grid-template-columns: 2fr 3fr; gap: 10px; color: var(--note); font-size: .75rem; line-height: 1rem; }
@@ -61,3 +62,8 @@
 @media (prefers-reduced-motion: no-preference) {
   .strikes [data-waiting] > .wheel { animation: busy-spin .8s linear infinite; }
 }
+
+/* The equation that has two forms. It is marked while it is not the one that the page began with. */
+.changing { display: grid; gap: var(--s-with); margin: .6em 0; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 6px; }
+.changing[data-form="changed"] { border-color: var(--act); box-shadow: inset 3px 0 var(--act); }
+.other { color: var(--note); font: var(--t-note); overflow-wrap: anywhere; }

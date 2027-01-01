@@ -2,15 +2,17 @@
 // before a stroke and goes as far as the stroke was heard.
 
 import canvas from "../prosopon/canvas"
-import { BLOCK, Player, type Plan } from "./player"
+import { BLOCK, type Form, Forms, type Plan, type Rows } from "./player"
 import { type Greatest, Played } from "./string.js"
-import type { Heard, Options } from "./worklet"
+import type { Act, Changed, Options, Struck } from "./worklet"
 
 export namespace sound {
   export type Sound = {
     readonly played: Played
     /** Strikes as a keyboard with this velocity. It comes when the audio thread is awake and has the stroke. */
     readonly strike: (velocity: number) => Promise<void>
+    /** From the next block on, the form with this number plays, and the strings sound on. */
+    readonly change: (form: number) => void
     /** Gives `told` the greatest values of the last stroke whenever they change. */
     readonly tell: (told: (greatest: readonly Greatest[]) => void) => void
     /** A browser wakes a sound only in a press. */
@@ -23,6 +25,8 @@ export namespace sound {
   // a scroll, which wakes no sound, or a call has the sound of the phone.
   const PATIENCE = 1000
 
+  const threes = (numbers: Uint32Array): Rows => Array.from({ length: numbers.length / 3 }, (_, n) => [numbers[3 * n]!, numbers[3 * n + 1]!, numbers[3 * n + 2]!])
+
   /** Makes the sound ready. It sleeps until the first press. It sets `heardStroke` once it is ready, and whenever what was heard of a stroke changes. */
   export const open = async (heardStroke: canvas.Cell<Played | null>): Promise<Sound | "NoSound" | "NoCircuit"> => {
     let context: AudioContext
@@ -34,16 +38,21 @@ export namespace sound {
     }
     const { sampleRate: rate } = context
     const played = new Played(rate)
-    const plan: Plan = { remembers: played.remembers(), numbers: played.numbers(), free: played.freeFrom(), takes: played.takes(), gives: played.gives(), heard: played.heard(), rest: played.rest() }
+    const forms = Array.from({ length: played.forms() }, (_, form) => form)
+    const plan = (form: number): Plan => ({ remembers: played.remembers(), numbers: played.numbers(), free: played.freeFrom(form), takes: played.takes(), gives: played.gives(), heard: played.heard(), rest: played.rest() })
+    const eye = (form: number): Plan => ({ ...plan(form), free: played.openedFreeFrom(form), gives: played.openedGives() })
+    // What the opened circuit remembers stands where the circuit has it, so both have these rows.
+    const after = forms.map(form => forms.map((old): Rows => threes(played.rows(old, form))))
+    const made = (bytes: (form: number) => Uint8Array<ArrayBuffer>, plan: (form: number) => Plan): Promise<Form[] | null> =>
+      Promise.all(forms.map(async form => ({ module: await WebAssembly.compile(bytes(form)), plan: plan(form), after: after[form]! }))).catch(() => null)
     const [module, opened] = await Promise.all([
-      WebAssembly.compile(played.module()).catch(() => null),
-      WebAssembly.compile(played.openedModule()).catch(() => null),
+      made(form => played.module(form), plan),
+      made(form => played.openedModule(form), eye),
       context.audioWorklet.addModule(new URL("./worklet.js", import.meta.url)),
     ])
     if (module === null || opened === null) return "NoCircuit"
-    const eye: Plan = { ...plan, free: played.openedFreeFrom(), gives: played.openedGives() }
     const node = new AudioWorkletNode(context, "circuit", {
-      processorOptions: { module, plan, eye } satisfies Options,
+      processorOptions: { forms: module, eye: eye(0) } satisfies Options,
       numberOfInputs: 0,
       outputChannelCount: [1],
     })
@@ -52,47 +61,57 @@ export namespace sound {
     void ended.then(() => context.close())
     node.connect(context.destination)
 
-    const again = new Player(opened, eye)
+    const again = new Forms(opened)
     const drawn = played.drawn()
     // The stroke that is heard, and those that the audio thread has but nobody heard yet.
-    let stroke: { readonly heard: Heard; blocks: number } | null = null
-    const coming: Heard[] = []
+    let stroke: { readonly heard: Struck; blocks: number } | null = null
+    const coming: (Struck | Changed)[] = []
     let tell = (_: readonly Greatest[]): void => {}
     let said = ""
-    // How many strokes were sent and not yet told of. The first of them may have fallen on the strings already, so the stroke
+    // How many strokes and changes were sent and not yet told of. The first of them may have fallen on the strings already, so the stroke
     // that is drawn goes no further. While the phone has the sound, no word comes: the pictures stand still, and the word
     // comes when the sound runs again. When the audio thread ended, it never comes, and the page says that the sound does not
     // run.
     let sent = 0
-    const send = (act: Uint8Array): void => {
+    const send = (act: Act): void => {
       node.port.postMessage(act)
       sent++
     }
-    node.port.onmessage = ({ data }: MessageEvent<Heard>) => {
+    node.port.onmessage = ({ data }: MessageEvent<Struck | Changed>) => {
       coming.push(data)
       sent--
+    }
+    /** Plays the stroke again as far as this frame. */
+    const play = (now: number): void => {
+      if (stroke === null) return
+      const upto = Math.min(now - stroke.heard.frame, drawn)
+      if (stroke.blocks * BLOCK >= upto) return
+      for (; stroke.blocks * BLOCK < upto; stroke.blocks++) {
+        again.player.block(stroke.blocks === 0 ? stroke.heard.act : undefined)
+        played.hear(again.player.given)
+      }
+      heardStroke.set(played)
+      const greatest = played.greatest()
+      if (greatest !== said) tell(JSON.parse(greatest) as readonly Greatest[])
+      said = greatest
     }
     const follow = (): void => {
       requestAnimationFrame(follow)
       const now = (context.currentTime - (context.outputLatency || context.baseLatency || 0)) * rate
       while (coming[0] !== undefined && coming[0].frame <= now) {
         const heard = coming.shift()!
-        stroke = { heard, blocks: 0 }
-        again.from(heard.state)
-        played.begin()
-        heardStroke.set(played)
+        if (heard.type === "Changed") {
+          play(heard.frame)
+          again.change(heard.form)
+        } else {
+          stroke = { heard, blocks: 0 }
+          again.from(heard.form, heard.state)
+          played.begin()
+          heardStroke.set(played)
+        }
       }
       if (stroke === null || sent > 0) return
-      const upto = Math.min(now - stroke.heard.frame, drawn)
-      if (stroke.blocks * BLOCK >= upto) return
-      for (; stroke.blocks * BLOCK < upto; stroke.blocks++) {
-        again.block(stroke.blocks === 0 ? stroke.heard.act : undefined)
-        played.hear(again.given)
-      }
-      heardStroke.set(played)
-      const greatest = played.greatest()
-      if (greatest !== said) tell(JSON.parse(greatest) as readonly Greatest[])
-      said = greatest
+      play(now)
     }
     requestAnimationFrame(follow)
 
@@ -111,6 +130,7 @@ export namespace sound {
         if (next !== null && runs() && performance.now() < next.until) send(next.act)
         next = null
       },
+      change: send,
       tell: told => (tell = told),
       wake: () => {
         if (!runs()) context.resume().catch(() => {})

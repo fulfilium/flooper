@@ -1,14 +1,15 @@
 //! A definition as the page shows it: the circuit itself, or one that is called on the way to `hammer/power/exp`.
 
-use std::sync::{Arc, LazyLock};
+use std::sync::Arc;
 
-use circuits::Inside;
+use circuits::numbers::Numbers;
+use circuits::{Definition, Inside};
 
-use strings::written::{WORDS, Words};
+use strings::written::{Rings, WORDS, Words};
 
+use crate::Written;
 use crate::diagram::{Diagram, Heard, Stands};
-use crate::signal::{Shape, Signal, only_above};
-use crate::{CIRCUIT, OPENED};
+use crate::signal::{Shape, Signal};
 
 /// Where the person is. The address holds it, so the way back of the browser is the way back here.
 #[derive(Clone)]
@@ -22,7 +23,8 @@ pub struct Place {
 pub struct Level {
     pub diagram: Arc<Diagram>,
     /// Which value of the opened circuit each of its layers is.
-    inside: &'static Inside,
+    inside: Inside,
+    rings: Rings,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,18 +42,13 @@ pub enum Line {
     Call(usize),
 }
 
-static WHOLE: LazyLock<Level> = LazyLock::new(|| Level {
-    diagram: Arc::new(Diagram::of(&CIRCUIT)),
-    inside: &OPENED.1,
-});
-
 impl Place {
     /// The place that an address names, `#hammer/power`, as far as there is one.
     #[must_use]
-    pub fn read(hash: &str) -> Self {
+    pub fn read(hash: &str, rings: Rings) -> Self {
         let mut place = Self {
             names: vec![],
-            level: WHOLE.clone(),
+            level: Written::of(rings).level.clone(),
         };
         for name in hash.trim_start_matches('#').split('/') {
             let calls = &place.level.diagram.calls;
@@ -78,17 +75,29 @@ impl Place {
 }
 
 impl Level {
+    pub(crate) fn of(rings: Rings, circuit: &Definition<Numbers>, inside: &Inside) -> Self {
+        Level {
+            diagram: Arc::new(Diagram::of(circuit)),
+            inside: inside.clone(),
+            rings,
+        }
+    }
+
     /// What stands behind the call `at`.
     fn open(&self, at: usize) -> Level {
         Level {
             diagram: self.diagram.calls[at].diagram.clone(),
-            inside: &self.inside.calls()[at],
+            inside: self.inside.calls()[at].clone(),
+            rings: self.rings,
         }
     }
 
     fn box_seen(&self, at: usize) -> Seen {
         let layer = self.inside.values()[&self.diagram.boxes[at].of];
-        Signal::of(layer).map_or(Seen::Still, Seen::Drawn)
+        let signals = &Written::of(self.rings).signals;
+        signals
+            .get(&layer)
+            .map_or(Seen::Still, |signal| Seen::Drawn(*signal))
     }
 
     /// The numbers that no stroke changes, and the names of what hears them.
@@ -171,7 +180,7 @@ impl Level {
     /// Whether a picture here has gaps, where a number that must be above 0 is not.
     #[must_use]
     pub fn gaps(&self) -> bool {
-        let above = only_above();
+        let above = &Written::of(self.rings).above;
         let mut layers = self.inside.values().values();
         layers.any(|layer| above.contains_key(layer))
     }
@@ -279,6 +288,6 @@ mod tests {
                 look(&level.open(at));
             }
         }
-        look(&WHOLE);
+        look(&Written::of(Rings::On).level);
     }
 }

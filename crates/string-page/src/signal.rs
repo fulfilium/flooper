@@ -4,7 +4,6 @@
 use std::collections::BTreeMap;
 use std::convert::Infallible;
 use std::ops::Range;
-use std::sync::LazyLock;
 
 use circuits::numbers::Numbers;
 use circuits::wasm::{Compiled, Held, Lane};
@@ -14,10 +13,11 @@ use prosopon::Never;
 use scene::{Affine, Item, Rect, Scene};
 use serde::{Deserialize, Serialize};
 use strings::Rate;
+use strings::written::Rings;
 
-use crate::{CIRCUIT, OPENED, OneKey, PLACES, STRINGS};
+use crate::{OneKey, PLACES, STRINGS, Written};
 
-/// An output of [`OPENED`], by its number. The first is what is heard, and then comes each named value, the inputs among
+/// An output of an opened circuit, by its number. The first is what is heard, and then comes each named value, the inputs among
 /// them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, FromJson)]
 pub struct Signal(usize);
@@ -26,33 +26,34 @@ impl Signal {
     /// What comes out of the loudspeaker.
     pub const HEARD: Self = Self(0);
 
-    /// The signal of a layer of the opened circuit, or none for a number that no stroke changes: one of another clock than that
-    /// of the samples, or what a sample hears of it.
-    #[must_use]
-    pub fn of(layer: Id) -> Option<Self> {
-        static CHANGING: LazyLock<BTreeMap<Id, Signal>> = LazyLock::new(|| {
-            let clocks = crate::clocks_of_outputs(&CIRCUIT);
-            let outputs = OPENED.0.outputs().enumerate();
-            let changes = |layer| {
-                let mut hears = OPENED.0.parts(layer).into_iter().chain([layer]);
-                hears.all(|layer| clocks.contains(&OPENED.0.layer(layer).clock))
-            };
-            outputs
-                .filter(|(_, (layer, _))| changes(*layer))
-                .map(|(at, (layer, _))| (layer, Signal(at)))
-                .collect()
-        });
-        CHANGING.get(&layer).copied()
-    }
-
     #[must_use]
     pub fn shape(self) -> Shape {
-        let row = OPENED.0.outputs().nth(self.0);
-        match row.map_or(1, |(id, _)| OPENED.0.layer(id).places) {
+        // Each form has the same named values.
+        let (opened, _) = &Written::of(Rings::On).opened;
+        let row = opened.outputs().nth(self.0);
+        match row.map_or(1, |(id, _)| opened.layer(id).places) {
             PLACES => Shape::Partials,
             places => Shape::Lines(places),
         }
     }
+}
+
+/// The signals of an opened circuit by their layers. None is there for a number that no stroke changes: one of another clock
+/// than that of the samples, or what a sample hears of it.
+pub(crate) fn changing(
+    circuit: &Definition<Numbers>,
+    opened: &Definition<Numbers>,
+) -> BTreeMap<Id, Signal> {
+    let clocks = crate::clocks_of_outputs(circuit);
+    let outputs = opened.outputs().enumerate();
+    let changes = |layer| {
+        let mut hears = opened.parts(layer).into_iter().chain([layer]);
+        hears.all(|layer| clocks.contains(&opened.layer(layer).clock))
+    };
+    outputs
+        .filter(|(_, (layer, _))| changes(*layer))
+        .map(|(at, (layer, _))| (layer, Signal(at)))
+        .collect()
 }
 
 /// How many values a signal has at each sample.
@@ -87,7 +88,7 @@ const ABOVE: [&str; 2] = ["ln", "power"];
 
 /// Each layer of the opened circuit that says something only where another layer is above 0, with that one. The inputs of
 /// such a definition are values that the caller has, and those say what they say.
-pub(crate) fn only_above() -> &'static BTreeMap<Id, Id> {
+pub(crate) fn only_above(circuit: &Definition<Numbers>, inside: &Inside) -> BTreeMap<Id, Id> {
     fn every(inside: &Inside) -> Vec<Id> {
         let below = inside.calls().iter().flat_map(every);
         inside.values().values().copied().chain(below).collect()
@@ -107,12 +108,9 @@ pub(crate) fn only_above() -> &'static BTreeMap<Id, Id> {
             }
         }
     }
-    static FOUND: LazyLock<BTreeMap<Id, Id>> = LazyLock::new(|| {
-        let mut found = BTreeMap::new();
-        look(&CIRCUIT, &OPENED.1, &mut found);
-        found
-    });
-    &FOUND
+    let mut found = BTreeMap::new();
+    look(circuit, inside, &mut found);
+    found
 }
 
 /// The least and the greatest of a stretch.
@@ -291,16 +289,16 @@ pub struct Traces {
 }
 
 impl Traces {
-    /// Nothing was heard of the opened circuit as it is compiled here.
+    /// Nothing was heard of the opened circuit as it is compiled here. The records of each form are the same.
     #[must_use]
     pub fn new(rate: Rate, opened: &Compiled<Numbers, OneKey>) -> Self {
         let gives = &opened.clocks[0].outputs;
         let rows = gives.rows.iter();
         let rows: BTreeMap<Id, (usize, Lane)> =
             rows.map(|&(layer, at, lane)| (layer, (at, lane))).collect();
-        let above = only_above();
+        let Written { signals, above, .. } = Written::of(Rings::On);
         let signals = rows.iter().filter_map(|(layer, &(at, lane))| {
-            let signal = Signal::of(*layer)?;
+            let signal = *signals.get(layer)?;
             let kept = match signal.shape() {
                 Shape::Lines(places) => Kept::Lines {
                     lane,

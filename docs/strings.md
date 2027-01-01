@@ -247,6 +247,7 @@ In a draft, before the rule, the A had the bits of the Rust for 24 s after a str
 
 What the page shows is what it plays. One value, the circuit, is read in five ways: its text; its diagram, which is `string_page::diagram::Diagram::of`; the module, from `Circuit::compile`, which is played for the ear;
 the sound, which `web/string/player.ts` makes with that module on the audio thread; and the signals, which the same script makes on the page with a second module, of `Circuit::opened`.
+One equation, `hit`, has two forms, `written::Rings`. In the second, 0.9998 of a partial's place is left at each sample, so the strings die within a second. Each form is a circuit, with its own module for the ear and its own for the pictures. All four are made before the first sample, and a press of the page changes which form goes on: the audio thread copies what `circuits::Change::rows` says from the state of the one into that of the other, between two blocks. The page marks the equation, and makes the same change at the same sample of what it draws.
 The second module gives the same output, and after it each named value, also those inside the calls, so a person who opens `hammer`, `power` or `ln` sees each box that a stroke changes. Inside `power` and `ln` there is no value where the first input is not above zero. The picture of 10 ms has a gap there. A mark of the picture of 3 s stands for many samples, and shows those that have a value. With each stroke the audio thread sends the sample at which it began and what the circuit remembered just before, and the page plays the stroke again from there, as far as it has been heard.
 So what is drawn has the bits of what was heard. The scene `web/e2e/string.test.ts` takes the samples from the audio thread's own output, and compares them with that one by one. A hard stroke reaches 0.53 there, so the factor of 128 leaves room.
 
@@ -256,7 +257,7 @@ A signal with a place for each partial is drawn as a picture with one row for ea
 
 | Sizes | |
 |---|---|
-| The module of one key, and the one for the pictures, which gives out every named value | 7,709 and 8,871 bytes |
+| The module of one key as it rings on, and the one for the pictures, which gives out every named value | 7,709 and 8,871 bytes |
 | The module of all 88 keys: 236 strings, 10,344 places for partials | 31,679 bytes |
 | What goes into 88 keys on the clock `Tuning`, and at each sample | 212,416 and 704 bytes |
 | The same for one key | 2,480 and 8 bytes |

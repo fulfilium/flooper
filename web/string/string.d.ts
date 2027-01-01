@@ -7,14 +7,18 @@ export default function init(input: { readonly module_or_path: URL | string }): 
 /** The circuit that is played, and what was heard of its last stroke. */
 export class Played {
   constructor(rate: number)
-  module(): Uint8Array<ArrayBuffer>
+  /** How many forms the circuit has. Below, `form` is the number of one. */
+  forms(): number
+  module(form: number): Uint8Array<ArrayBuffer>
   /** The module of the opened circuit, which gives each value inside its calls and keeps the same state. */
-  openedModule(): Uint8Array<ArrayBuffer>
-  openedFreeFrom(): number
+  openedModule(form: number): Uint8Array<ArrayBuffer>
+  openedFreeFrom(form: number): number
   openedGives(): number
   remembers(): number
+  /** What goes from the state of one form into that of another: where from, where to and how many bytes, in threes. */
+  rows(from: number, to: number): Uint32Array
   numbers(): Uint8Array
-  freeFrom(): number
+  freeFrom(form: number): number
   takes(): number
   gives(): number
   heard(): number
@@ -45,6 +49,7 @@ type Waits<A, T> = A & { readonly waits?: (told: T) => void }
 export type Own<A> =
   | { readonly type: "Open"; readonly ask: Waits<A, "Ready" | "NoSound" | "NoCircuit"> }
   | { readonly type: "Strike"; readonly ask: Waits<A, "Struck">; readonly velocity: number }
+  | { readonly type: "Change"; readonly ask: Waits<A, "Changed">; readonly form: number }
 
 /** The value of a signal that was furthest from zero, in words: `signal::Greatest`. */
 export type Greatest = { readonly signal: number; readonly words: string }

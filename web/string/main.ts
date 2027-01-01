@@ -39,6 +39,10 @@ const own: effects.Own<Own<Handle>> = {
     await playing!.strike(velocity)
     return "Struck"
   },
+  Change: async ({ form }) => {
+    playing!.change(form)
+    return "Changed"
+  },
 }
 
 const NOTHING = new Uint32Array()
