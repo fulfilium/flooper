@@ -3,6 +3,7 @@
 
 import { BLOCK } from "../string/player"
 import { built } from "./built"
+import { median } from "./keys/works"
 
 const { address, page, scene } = await built("keys", ["--autoplay-policy=no-user-gesture-required"])
 
@@ -38,9 +39,6 @@ const timed = ({ rate, seconds }: All, work: string): Promise<Timed> =>
     (seconds + 60) * 1000,
   )
 
-/** The times in the order of their size. */
-const sorted = (some: readonly number[]): readonly number[] => [...some].sort((a, b) => a - b)
-const median = (some: readonly number[]): number => sorted(some)[some.length >> 1] ?? 0
 /** The time of a block, in microseconds a sample. */
 const each = (time: number): string => (time / BLOCK).toFixed(2)
 
@@ -66,14 +64,14 @@ scene("each in turn", async () => {
   await page.evaluate(`navigator.serviceWorker.register("isolated.js").then(() => navigator.serviceWorker.ready)`)
   await page.navigate(`${address}keys/`)
   await page.waitFor("crossOriginIsolated")
-  await page.evaluate(`(async () => { window.all = await (await fetch("all.json")).json(); const numbers = await (await fetch("all.numbers")).arrayBuffer(); const size = numbers.byteLength / all.states.length; all.states.forEach((state, n) => (state.numbers = new Uint8Array(numbers, n * size, size))); all.plan.rest = new Uint8Array(all.plan.takes) })()`)
+  await page.evaluate(`(async () => { window.works = await import("./works.js"); window.all = works.read(await (await fetch("all.json")).json(), await (await fetch("all.numbers")).arrayBuffer()) })()`)
   const all = await page.evaluate<All>("(({ rate, seconds, states }) => ({ rate, seconds, states: states.map(({ name }) => ({ name })) }))(all)")
   // The states and, in each, the looper and the circuit take turns, so a machine that slows down slows all of them.
   const works = [
     { name: "the same sums", work: sums },
     ...all.states.flatMap(({ name }, state) => [
       { name: `the looper's strings and body, ${name}`, work: `async () => ({ type: "Looper", module: ${module("looper")}, state: ${state} })` },
-      { name: `the circuit, ${name}`, work: `async () => ({ type: "Circuit", module: ${module("all")}, plan: { ...all.plan, numbers: all.states[${state}].numbers }, speed: all.speed, strokes: all.states[${state}].strokes, tuner: ${module("tuner")}, rows: all.rows, sounds: all.sounds, state: ${state} })` },
+      { name: `the circuit, ${name}`, work: `async () => works.circuit(all, ${state}, ${module("all")}, ${module("tuner")})` },
     ]),
   ].map(work => ({ ...work, turns: [] as Timed[] }))
   for (let round = 0; round < ROUNDS; round++) for (const { work, turns } of works) turns.push(await timed(all, work))
