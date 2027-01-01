@@ -281,7 +281,6 @@ Each cell holds three runs, `first; second; third`. A number is the median µs a
 The browser left out no block of the circuit or of the looper's strings. Fixed sums, which are the same 1,050 multiplications and additions for each sample and need no memory, took 2.0 µs, with at most 4 late blocks in any run; the browser left out 24 to 32 blocks of theirs in each run, and I do not know why.
 
 **What the dampers cost.** While nothing moves, the walk of a factor does not run: it is on `Tuning`, which ticks only while something moves or a number changes. The circuit also writes out `sounds`, a truth for each key at every sample, 352 bytes, which the circuit before did not. While one damper moves `Tuning` ticks at every sample, and the walk goes over all places, also those of keys whose dampers stand. At rest the medians of the two circuits are alike. With ten keys held and the others damped the circuit now took 2.4 µs a sample in all three runs, and the circuit before 2.2 to 2.3. I take that for the writing of `sounds`, and I did not try it.
-In a draft the walk was on the clock of the samples, over all 10,344 places at every sample. With all keys open that took 18 µs a sample instead of 6.5, and at rest 1.9 instead of 1.4.
 
 *The fall of all dampers* is the Rust's worst block. Over the three runs the circuit was late 95 times and the Rust 102 times, more often in the first run and less often in the other two, with 1,614 and 1,409 blocks over half. The circuit before, which lets no damper fall, was late 26 times. The circuit's median was 0.2 to 0.4 µs below the Rust's. The circuit works out no cosine there: the Rust's `aim` does that, in a second module beside it, and the module's time is in the circuit's figure.
 
@@ -338,21 +337,27 @@ The states in which nothing bends ran the same module before and after, so their
 
 **The circuit cannot play a bend of all in time.** It takes more than half of its time in nearly every block, and was late 10 and 17 times as often as the Rust in the same run. In two runs with the `touch` of the sample before remembered as well, it took 18.1 µs both times and was late 801 and 1,318 times, and the Rust 16 and 32.
 
-*Where the time goes,* in node, on the same module and numbers, with scripts that are not in the repository. With all keys open a sample took 5.0 to 5.7 µs, and 15.3 to 16.9 while the bend went. The `Tuner` alone took 2.7 to 3.3 µs a sample. A tick of `Tuning` alone, with numbers that had not changed, took 5.7 to 6.1 µs. A build without the walk was only 1 to 2 µs faster under the bend. So most of the time comes with each tick: it writes again what every sample takes from `Tuning`, also all that a bend leaves alone.
-No equation avoids this. An equation cannot say that a number is the one that it was, and the walk cannot be on the clock of the samples, where it took 18 µs with all keys still ([entry 68](what-was-missing.md#68-a-number-that-goes-along-a-line-has-no-word-of-its-own-and-no-equation-knows-that-a-clock-has-ticked)).
+*Where the time of a bend goes,* in node. The `Tuner` alone took 2.7 to 3.3 µs a sample, and a tick of `Tuning` alone, with numbers that had not changed, 5.7 to 6.1. Each tick walks over all places, and writes again what every sample takes from `Tuning`, also all that a bend leaves alone.
 
-**A clock for the walk alone** would leave out of a bend's tick what the bend does not change. I built it and did not take it, because it gains little. The compiler also keeps each factor twice, once for the walk and once for the sample to read, on one clock as on two. In node, with scripts that are not in the repository and on a different machine from the figures above, with all keys bending:
+**The walk in the loop that hears it** would need no tick. `slide` stands on the clock of the samples, and `Tuning` ticks only when numbers are given. I built four forms of it and took none. A truth says which answer the compiled loop has code for: the truth of each key, or one truth of the whole circuit, "something moves". The walk's `delay` is written back at every sample, or kept as it is while nothing moves. In node, `scripts/keys-node.sh` gave these µs a sample, medians of two turns each, all five in one run:
 
-| µs | A tick that walks | A sample, with its share of the ticks |
-|---|---|---|
-| `main`, one clock `Tuning` | 7.8 to 8.5 | 22.0 to 22.7 |
-| `main`, each factor kept once | 5.6 to 5.8 | 20.1 to 20.6 |
-| A clock for the walk | 6.4 to 6.9 | 21.5 to 22.1 |
-| A clock for the walk, each factor kept once | 4.4 to 4.7 | 19.3 to 19.9 |
+| | Walk on `Tuning` | By key, written back | By one truth, written back | By one truth, kept | By key, kept |
+|---|---|---|---|---|---|
+| At rest | 0.9 | 3.3 | 3.6 | 2.4 | 5.0 |
+| Ten keys held, the others damped | 1.7 | 4.1 | 4.7 | 3.7 | 5.8 |
+| Ten keys held, all open | 5.2 | 7.7 | 9.8 | 9.9 | 9.2 |
+| All struck once | 5.1 | 7.6 | 9.8 | 9.7 | 9.0 |
+| All struck ten times a second | 5.3 | 7.6 | 9.9 | 9.9 | 9.3 |
+| All struck once a second, and every damper falls at once | 5.1 | 7.3 | 9.8 | 9.7 | 9.0 |
+| All open, and the bend of all never pauses | 14.3 | 11.3 | 14.9 | 15.0 | 13.2 |
 
-"Kept once" is a hand edit of the module's text, in which the sample reads the walk's own rows. All four gave the same heard samples bit for bit for this state. The laws of `strings::written` were not run on them, and the browser's audio thread was not measured ([entry 71](what-was-missing.md#71-a-value-that-one-clock-delays-and-another-reads-is-kept-twice)).
+Every form makes every state without a bend dearer, and the best takes about a fifth off the bend. The two forms that keep the `delay` give the samples of the Rust bit for bit in all cases of `strings::written`. The two that write it back give the same samples, but a circuit at rest does not return to the bits that it began with, which one case asks.
 
-**Do these figures speak for going on?** Not to the bow, yet. A bend is the first thing that changes the numbers at every sample for as long as a finger likes, and there the circuit takes about 7 µs a sample more than the Rust. The dampers move the same numbers, but their fall is over soon. A bow adds to a circuit that is already late under a bend. What has to come first is a tick that costs no more than what it changes. Keeping each factor once and a clock for the walk together took about an eighth off a sample in node. In the browser the circuit would have to lose about two fifths to be level with the Rust, so I do not expect the two to be enough, and the figures do not speak for the bow. The looper keeps playing its Rust, and no step before the last one deletes Rust that sounds.
+*Why a still state is dearer.* The compiled circuit copies the `cos` and the `sin` of every place into rows of their own at every sample, also when nothing moves. At rest the module now makes 1,104 loads and 5,880 stores of vectors a sample, and the form that asks one truth and keeps the `delay` makes 6,364 and 11,134: 5,200 more of each, and the two factors of 10,344 places are 5,172 vectors. The same call written inside the sample's loop makes the same module. I did not find what else makes the open states dearer in the forms that ask one truth. [Entry 68](what-was-missing.md#68-a-number-that-goes-along-a-line-has-no-word-of-its-own-and-no-equation-knows-that-a-clock-has-ticked) has a small circuit that shows the copy.
+
+**A clock for the walk alone** would leave out of a bend's tick what the bend does not change. With each factor kept once by hand it took 19.3 to 19.9 µs a sample where `main` took 22.0 to 22.7, on another machine, and that is too little for a second clock ([entry 71](what-was-missing.md#71-a-value-that-one-clock-delays-and-another-reads-is-kept-twice)).
+
+**Do these figures speak for going on?** Not to the bow, yet. A bend is the first thing that changes the numbers at every sample for as long as a finger likes, and there the circuit takes about 7 µs a sample more than the Rust. The dampers move the same numbers, but their fall is over soon. A bow adds to a circuit that is already late under a bend. What has to come first is a tick that costs no more than what it changes. Keeping each factor once and a clock for the walk together took about an eighth off a sample in node, and the walk on the clock of the samples at best a fifth, at the cost of every other state. In the browser the circuit would have to lose about two fifths to be level with the Rust, so I do not expect either to be enough, and the figures do not speak for the bow. The looper keeps playing its Rust, and no step before the last one deletes Rust that sounds.
 
 **Where the time goes,** with ten keys held and all open, measured on the circuit that asked at every sample whether a key still moved. A scratch scene took parts out of the circuit one after another, and played what was left in turns, five rounds, in two runs.
 

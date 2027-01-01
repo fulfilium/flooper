@@ -587,9 +587,22 @@ A few lines each, once it was known.
 ### 68. A number that goes along a line has no word of its own, and no equation knows that a clock has ticked
 
 - **Wanted:** the `cos` and `sin` of each of 10,344 places to go along a line, one addition each sample, while the damper of its key moves, as `Bank::turn` adds them, and a key whose damper stands to cost what it cost without this.
-- **Looked:** `latest`, `delay`, `choose` and `along` at `3a0b246`, and the module; `4495145` changes neither `circuits` nor `clocked`. There is no ramp, and no truth that says that a clock has ticked. A delayed sum on the clock of the samples ran over every place at every sample and gave the loop over the partials new arrays to read: with all keys open the circuit took about 17.7 µs a sample on the audio thread, where it takes 6.5.
+- **Looked:** `latest`, `delay`, `choose` and `along` at `4495145`, and the module. There is no ramp, and no truth that says that a clock has ticked. The delayed sum can stand on the clock of the samples, with a truth for each key that changes when a piece of its way begins, and with the `delay` kept while nothing moves, gives the bits of the Rust. The compiled circuit then copies each factor into a row of its own at every sample, also while nothing moves, and [every state without a bend is dearer](strings.md#what-it-takes). A small circuit shows it. It has 256 places of 8 keys, and `moving` and `heard` are truths of each key, `along` its places:
+
+  ```rust
+  let factor = p.feedback(delay(0.0_f32), |walked| {
+      let factor = choose(moving, walked + slope, from);
+      (choose(moving, factor, walked), factor)
+  });
+  p.feedback(delay(0.0_f32), |turned| {
+      let turn = choose(heard, turned * factor + 1.0, 0.0);
+      (turn, turn.sums(&whose))
+  })
+  ```
+
+  With no key moving or heard, a sample makes 130 stores of vectors and 64 loads. With `let factor = from;` it makes 66 and none: the 64 more are `from` copied into `factor`. *Law:* with `moving` false everywhere, the circuit makes the loads and stores of the one with `factor = from`.
 - **Did:** the sum stands on the clock `Tuning`, which the caller ticks at every sample while a damper, a bend or a finger moves (`strings::written::Tick`). A tick that brings the same numbers as the last one cannot be told from a new one, so a truth for each key, `piece`, changes its value each time a piece of its way begins, and the circuit compares it with its value at the tick before. Each tick also copies the `touch`, which only a finger's place changes, the `bridge` and the hammers, which did not change. A bend of all that does not pause ticks at every sample, and [the circuit is then late](strings.md#what-it-takes) in many blocks. A clock for the walk alone would leave those numbers out of the tick, and [entry 71](#71-a-value-that-one-clock-delays-and-another-reads-is-kept-twice) says why it was not taken.
-- **Would serve:** a number on a clock that is `from + slope` added once for each tick of another clock since it was given, and that costs nothing where `slope` is zero; a truth that is true at the first tick after a tick of the input; and a tick that copies only the numbers that are others. *Law:* it gives the bits of the delayed sum `feedback(delay(0), |x| if ticked then from + slope else x + slope)`.
+- **Would serve:** a number on a clock that is `from + slope` added once for each tick of another clock since it was given, and that costs nothing where `slope` is zero; a truth that is true at the first tick after a tick of the input; a tick that copies only the numbers that are others; and, for a walk on the clock of the samples, a value that under a truth's answer is another row read from that row and not copied. *Law:* the number gives the bits of the delayed sum `feedback(delay(0), |x| if ticked then from + slope else x + slope)`.
 
 ### 69. A module that is not the compiler's cannot write what a circuit takes
 
