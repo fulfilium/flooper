@@ -686,6 +686,9 @@ from `circuits::Definition`, which came with this page.
 - **Did:** the page has a canvas of its own, `web/string/pixels.ts`. It takes the pixels from the page's program, and paints only when the program names another version, or with another size or colour. The curves and the wires still use `canvas.parts`. A canvas that is far from the screen has no height, so nothing is drawn for it.
   With `canvas.parts` the page's thread worked 1.8 s to 2.4 s of the 3 s of a stroke, and with this 0.3 s to 0.7 s.
 - **Would serve:** in `prosopon/canvas`, a source that says which version of its picture stands, so that the same version is not painted again; a canvas off the screen that is not asked; and `pixels` beside the rectangles, bytes of colour with a width.
+- **Served** by Prosopon #281 in part: a canvas picture is drawn again only when something it read has changed, and one far from the screen is not asked. The lines
+  of the page read the stroke from a `canvas.cell`. With the string silent, 3 s took 0 draws of the lines and wires where they took 540 and 1,440. `pixels.ts` stands, with a frame loop of its own: the canvas draws
+  rectangles and no bytes of colour.
 
 ### 58. A definition does not say where it has a value
 
