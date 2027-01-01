@@ -38,7 +38,7 @@ jobs:
             run: nix build .#linux --no-link
           - name: page and scenes
             keep: .#default .#wasm .#string-wasm .#worklet .#worklet.cargoArtifacts
-            run: scripts/scene.sh
+            run: for n in $(seq 10); do NODE_OPTIONS=--test-name-pattern=nobody scripts/scene.sh play; done
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       # cargo takes a crate for fresh when rustc reports the same version, whatever linker and system libraries compiled it.

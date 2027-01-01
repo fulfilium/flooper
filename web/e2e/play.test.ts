@@ -772,7 +772,8 @@ scene("a recording that nobody ends loops after a minute, and the page says so w
   await pass(1_500)
   await page.evaluate("void sounding.resume()")
   await page.waitFor(`document.body.innerText.includes("Playing")`, { timeout: 90_000 })
-  const at = await page.evaluate<number>("heardAt(performance.now()) - tapBegan")
+  const [at, old] = await page.evaluate<[number, number]>("[heardAt(performance.now()) - tapBegan, (performance.now() - sounding.getOutputTimestamp().performanceTime) * sounding.sampleRate / 1000]")
+  console.log(`MINUTE past ${(at - 60 * 48_000).toFixed(1)} age ${old.toFixed(1)}`)
   assert.ok(at >= 60 * 48_000, `it plays when ${at} samples were heard`)
   // The longest loop is kept too, and comes back.
   const [asked, underruns] = [Date.now(), "sounding.playbackStats?.underrunEvents"]
