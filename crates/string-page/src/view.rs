@@ -42,12 +42,14 @@ pub fn page(model: &Model) -> Page {
     } else {
         level.is()
     };
+    // The choice is offered where its equation is shown.
+    let forms = names.is_empty().then(|| forms(model.rings));
     let equations = section("Equations", equations(model));
     let diagram = section("Diagram", diagram(&model.place, &model.stage));
     let body = view! { Div "string" [
         sentence(Telling::Read, about),
         halves([("equations", equations), ("diagram", diagram)]),
-        foot(&model.stage, model.rings),
+        foot(&model.stage, forms),
     ] };
     whole(title, back, body)
 }
@@ -163,9 +165,9 @@ fn terms(note: &'static str, terms: Vec<(&str, String)>) -> Option<Page> {
     })
 }
 
-/// The form of the strings, and under it what strikes them or why nothing does. The choice stands here alone, where it
-/// is at hand wherever the page is scrolled.
-fn foot(stage: &Stage, rings: Rings) -> Page {
+/// The choice of the form of the strings, and under it what strikes them or why nothing does. The choice stands here
+/// alone, where it is at hand wherever the page is scrolled.
+fn foot(stage: &Stage, forms: Option<Page>) -> Page {
     let without = |words| vec![sentence(Telling::Status, words)];
     let under = match stage {
         // Before the sound is ready a stroke is kept, and the one that will sound waits. The last one counts, so the
@@ -186,7 +188,7 @@ fn foot(stage: &Stage, rings: Rings) -> Page {
             ".".into(),
         ])),
     };
-    view! { Div "foot" [forms(rings), under] }
+    view! { Div "foot" [forms, under] }
 }
 
 /// The two forms of the equation of `hit`.

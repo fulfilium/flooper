@@ -119,6 +119,7 @@ scene("strike, hear, read, open a definition, strike again", async () => {
   await open("hammer")
   await page.waitFor(`location.hash === "#hammer"`)
   assert.ok((await equation()).startsWith("hammer("))
+  assert.equal(await page.evaluate(`${named("Dies sooner")}`), undefined, "the choice stands only beside its equation")
   await picture("opened")
   const before = await greatest("force")
   // The string rings still, and a hard stroke falls on it. A soft one falls on that before its picture is full.
@@ -141,7 +142,7 @@ scene("strike, hear, read, open a definition, strike again", async () => {
 })
 
 /** Where the foot's buttons stand on the screen, and how far the page is scrolled. */
-const places = (): Promise<string> => page.evaluate(`JSON.stringify([scrollY, ...[...document.querySelectorAll(".foot [role=radio], .foot button")].map(button => { const { x, y, width, height } = button.getBoundingClientRect(); return [x, y, width, height] })])`)
+const places = (): Promise<string> => page.evaluate(`JSON.stringify([scrollY, ...[...document.querySelectorAll(".foot button")].map(button => { const { x, y, width, height } = button.getBoundingClientRect(); return [x, y, width, height] })])`)
 
 /** The first `length` samples of the first stroke, as bits. */
 const bits = (length: number): Promise<number[]> => page.evaluate(`(() => {${TAPPED}
@@ -175,7 +176,7 @@ scene("change an equation while the strings sound", async () => {
   await strike("Firmly")
   await struck(1)
   await pass(400)
-  // The time from the press to the page that says it. The finger is at the top of the page, and nothing moves under it.
+  // The time from the press to the page that says it. The page is scrolled to its top, and nothing moves under the finger.
   const stood = await places()
   const pressed = await page.evaluate<number>(`new Promise(told => {
     addEventListener("click", () => { const from = performance.now(); requestAnimationFrame(() => requestAnimationFrame(() => told(performance.now() - from))) }, { once: true, capture: true });
@@ -200,7 +201,8 @@ scene("change an equation while the strings sound", async () => {
   // sounded as they do when left alone.
   const heard = await judge(0)
   assert.equal(heard.differ, 0)
-  const at = await page.evaluate<number>("changes[1].frame - strokes[0].frame")
+  const [at, last] = await page.evaluate<[number, number]>("[changes[1].frame, changes[2].frame].map(frame => frame - strokes[0].frame)")
+  assert.ok(last < alone.length, "both changes are in what is drawn")
   const changed = await bits(alone.length)
   assert.deepEqual(changed.slice(0, at), alone.slice(0, at))
   assert.notDeepEqual(changed.slice(at), alone.slice(at))

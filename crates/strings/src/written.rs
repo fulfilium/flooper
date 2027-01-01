@@ -482,7 +482,7 @@ pub const WORDS: [Words; 8] = [STRINGS, SLIDE, SOUNDING, HAMMER, TRIM, POWER, EX
 pub enum Rings {
     /// As long as each partial does by itself.
     On,
-    /// A little of each partial is lost at each sample, and they die within a second.
+    /// A little of each partial is lost at each sample, and they die much sooner.
     Short,
 }
 

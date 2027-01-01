@@ -27,7 +27,7 @@ slides up bows it. An MPE keyboard does the same with its own fingers. What you 
 
 "One key", beside the strings, leads to another page. There you strike the three strings of one key with a hammer, hear it, and read the equations that
 make that sound, with a diagram of them and the signals of the stroke you just heard. One of the equations, `hit`, has
-two forms: at the foot of the page choose "Rings on" or "Dies sooner", also while the strings sound. They sound on, and the page shows the equation
+two forms: choose "Rings on" or "Dies sooner" at the foot, also while the strings sound. They sound on, and the page shows the equation
 that changed. It is one key of its own and not the instrument that the looper plays.
 
 If your layers come round late, open "Do layers sound late?". While a layer plays, "Earlier" and "Later" move it until it is in time. When the

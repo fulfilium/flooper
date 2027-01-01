@@ -790,6 +790,13 @@ from `circuits::Definition`, which came with this page.
 - **Did:** nothing here, and no change of the library is asked for now: no program needs it while the looper plays its Rust. I patched a local copy of the compiler, about 80 lines, which are in pull request 49. With it a tick took 1.5, 2.6 and 5.3 µs, and the cases of `strings::written` gave the bits of the Rust.
 - **Would serve:** what delays and crossings keep of one signal, with one first value, stands in one row, and a run in which that signal is its own delay writes nothing there. *Law:* at every tick the module gives the bits of `run`, and keeps what `run` keeps. `laws::opened::of_random_circuits` says it, and it found two faults in my first patches: a value that something reads later in the tick takes the row after the round, so its run cannot be left out.
 
+### 73. A circuit that is changed while it plays is copied by hand
+
+- **Wanted:** the page of one key goes on, in the audio thread and on the page, from the state of one form of the circuit into that of the other.
+- **Looked:** `circuits::Change::rows` of 23124ed says which bytes go where. Nothing in the library does the copy in the script that plays a module.
+- **Did:** `web/string/player.ts` has `Forms`, which holds a player of each form, and copies the rows between two blocks.
+- **Would serve:** a player of the modules of a circuit that changes while it plays. *Law:* at the sample of a change it keeps what `Change::rows` names, begins the rest, and gives from there on the bits of `run` after `becomes`.
+
 ## What this adds to the list of lalia
 
 - **Its 12, a press has no time.** The looper needed two things of a press that its page was not told: when the finger came down, and to act then and not
