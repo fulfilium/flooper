@@ -9,7 +9,7 @@ import type { Sub } from "../wire/generated/prosopon"
 import type { Handle } from "../wire/generated/viewtree"
 import pixels from "./pixels"
 import sound from "./sound"
-import init, { type From, type Own, StringPage, wires } from "./string.js"
+import init, { type From, type Own, type Played, StringPage, wires } from "./string.js"
 
 // Without the program there is no page, so this script has the words for a browser that is too old for it.
 const missing = (fault: unknown): never => {
@@ -23,11 +23,13 @@ await init({ module_or_path: new URL("./string_bg.wasm", import.meta.url) }).cat
 if (!("navigation" in window)) missing(new Error("the page reads its address by the Navigation API"))
 
 let playing: sound.Sound | null = null
+// What the lines are drawn from beside their props: the sound sets it as a stroke is heard.
+const heardStroke = canvas.cell<Played | null>(null)
 for (const press of ["pointerup", "click", "keydown"] as const) addEventListener(press, () => playing?.wake(), { capture: true })
 
 const own: effects.Own<Own<Handle>> = {
   Open: async () => {
-    const opened = await sound.open()
+    const opened = await sound.open(heardStroke)
     if (typeof opened === "string") return opened
     playing = opened
     return "Ready"
@@ -43,15 +45,15 @@ const NOTHING = new Uint32Array()
 
 const pictures = canvas.parts({
   lines: {
-    reading: ({ props, wide, high, ink }) => playing?.played.lines(props, wide, high, ink("--signal"), ink("--zero")) ?? NOTHING,
+    reading: ({ props, wide, high, ink, read }) => read(heardStroke)?.lines(props, wide, high, ink("--signal"), ink("--zero")) ?? NOTHING,
   },
   wires: ({ props, wide, high, ink }) => wires(props, wide, high, ink("--wire")),
 })
 const partials = pixels.parts(() => playing?.played ?? null)
 const partsOf = (kind: string): typeof pictures => (kind === "partials" ? partials : pictures)
 
-// No picture is drawn that has no height. So one that is far from the screen has none: a phone's thread cannot draw all of
-// them.
+// An image of the partials is not drawn while it has no height, and one far from the screen has none: a phone's thread
+// cannot draw all of them. `canvas.parts` leaves out its own pictures that are far.
 const near = new IntersectionObserver(
   seen => {
     for (const { target, isIntersecting } of seen) (target as HTMLElement).style.height = isIntersecting ? "100%" : "0"
@@ -63,7 +65,7 @@ const near = new IntersectionObserver(
 const parts: typeof pictures = {
   draw: (kind, ...placed) => {
     const picture = partsOf(kind).draw(kind, ...placed)
-    near.observe(picture as Element)
+    if (kind === "partials") near.observe(picture as Element)
     return picture
   },
   refresh: (picture, kind, ...placed) => partsOf(kind).refresh(picture, kind, ...placed),

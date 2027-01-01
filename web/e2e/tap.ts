@@ -20,11 +20,16 @@ export const TAPS = `
     await added.call(this, URL.createObjectURL(new Blob([${JSON.stringify(TAP)}], { type: "text/javascript" })))
     return added.call(this, url)
   }
-  // The sample that is heard when the finger comes down or a key goes down, as the browser's clock counts them.
+  // The sample that is heard at a time of the page, as the browser's clock counts them. The browser's timestamp is of a
+  // moment that has passed, so the time since is added.
+  window.heardAt = at => {
+    const { contextTime, performanceTime } = sounding.getOutputTimestamp()
+    return (contextTime + (at - performanceTime) / 1000) * sounding.sampleRate
+  }
+  // When the finger comes down or a key goes down.
   const down = e => {
     if (window.sounding === undefined || e.repeat) return
-    const { contextTime, performanceTime } = sounding.getOutputTimestamp()
-    window.pressed = (contextTime + (e.timeStamp - performanceTime) / 1000) * sounding.sampleRate
+    window.pressed = heardAt(e.timeStamp)
   }
   addEventListener("pointerdown", down, true)
   addEventListener("keydown", down, true)
