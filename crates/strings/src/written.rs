@@ -1,6 +1,6 @@
 //! The strings and the hammers of some keys, or of all, written in the language of circuits: the equations of [`crate::bank`],
 //! [`crate::contact`] and [`crate::math`]. Their samples are those of that Rust times 128, bit for bit until a key falls still or
-//! a partial comes near [`FLOOR`]: both look for still keys and for faint partials once in [`LOOK`], but the circuit at all
+//! a partial comes near [`FLOOR`], while no finger's place moves under a flying hammer: both look for still keys and for faint partials once in [`LOOK`], but the circuit at all
 //! keys in one sample and the looper at each key in its turn.
 //! With many keys that is so if their pulls are added in the order of the circuit's `sum`; the looper has another. The
 //! instrument does not play it: `docs/strings.md` says what is missing for that.
@@ -438,10 +438,6 @@ const STRINGS: Words = Words {
             "How far the bridge moves the partials of each string. All strings pulled it.",
         ),
         (
-            "reached",
-            "How well the hammer reached each partial in the sample before, when it made its push.",
-        ),
-        (
             "after",
             "How fast each partial moved after the push of the hammer, in the sample before.",
         ),
@@ -493,6 +489,9 @@ pub struct Stringing<const PLACES: usize, const STRINGS: usize, const KEYS: usiz
 /// The strings of some keys under the hands, as the Rust has them, but no string of them turns and no hammer flies: only their
 /// factors, `touch` and `give` go where the hands ask, by the Rust's own [`Bank::aim`], [`Bank::arrive`] and [`Bank::touch`],
 /// a piece at a time.
+///
+/// The circuit's push meets the `touch` of the sample after the hammer's: while the place of a key's finger moves with a hammer on
+/// the string, the samples are not the Rust's (`docs/strings.md`, "The strings under the hands").
 pub struct Tuner<const PLACES: usize, const STRINGS: usize, const KEYS: usize> {
     places: [usize; KEYS],
     bank: Bank<Sound>,
@@ -723,10 +722,8 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
                         named! {
                             // Named first: a loop over the strings, which would keep two loops over the partials apart.
                             let kick = bridge * bridged.each();
-                            // How far the hammer reached each partial when it made the push of the sample before.
-                            let reached = delay(0.0).of(choose(heard, touch, 0.0));
-                            // That push goes into the speed here, so that one loop over the partials does all.
-                            let after = turned + reached * pushed.along(&self.whose);
+                            // The hammer's push of the sample before goes into the speed here, so that one loop over the partials does all.
+                            let after = turned + touch * pushed.along(&self.whose);
                         }
                         named! {
                             let awake = choose(sounds, 1.0_f32, 0.0).sum().above(0.0);
@@ -1223,8 +1220,6 @@ mod tests {
             3_000 => vec![bend_all(-2.0)],
             3_200 => vec![bend_all(0.5)],
             5_000 => vec![down(57, 2, Some(3.0))],
-            // Its finger slides while that hammer is on the string.
-            5_010 => vec![slide(2, -0.5)],
             // A second finger takes the key, with what it did before, and leaves it to the first one.
             6_000 => vec![bend(4, -1.0), slide(4, -0.5), down(57, 4, None)],
             6_500 => vec![up(57, 4, 0.0)],
