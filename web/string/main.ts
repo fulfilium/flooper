@@ -9,7 +9,7 @@ import type { Sub } from "../wire/generated/prosopon"
 import type { Handle } from "../wire/generated/viewtree"
 import pixels from "./pixels"
 import sound from "./sound"
-import init, { type From, type Own, StringPage, wires } from "./string.js"
+import init, { type From, type Own, type Played, StringPage, wires } from "./string.js"
 
 // Without the program there is no page, so this script has the words for a browser that is too old for it.
 const missing = (fault: unknown): never => {
@@ -23,11 +23,13 @@ await init({ module_or_path: new URL("./string_bg.wasm", import.meta.url) }).cat
 if (!("navigation" in window)) missing(new Error("the page reads its address by the Navigation API"))
 
 let playing: sound.Sound | null = null
+// What the lines are drawn from beside their props: the sound sets it as a stroke is heard.
+const heardStroke = canvas.cell<Played | null>(null)
 for (const press of ["pointerup", "click", "keydown"] as const) addEventListener(press, () => playing?.wake(), { capture: true })
 
 const own: effects.Own<Own<Handle>> = {
   Open: async () => {
-    const opened = await sound.open()
+    const opened = await sound.open(heardStroke)
     if (typeof opened === "string") return opened
     playing = opened
     return "Ready"
@@ -43,7 +45,7 @@ const NOTHING = new Uint32Array()
 
 const pictures = canvas.parts({
   lines: {
-    reading: ({ props, wide, high, ink }) => playing?.played.lines(props, wide, high, ink("--signal"), ink("--zero")) ?? NOTHING,
+    reading: ({ props, wide, high, ink, read }) => read(heardStroke)?.lines(props, wide, high, ink("--signal"), ink("--zero")) ?? NOTHING,
   },
   wires: ({ props, wide, high, ink }) => wires(props, wide, high, ink("--wire")),
 })

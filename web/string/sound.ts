@@ -1,6 +1,7 @@
 // The sound of the page, and the circuit once more, opened, for what is drawn: it starts from what the audio thread remembered
 // before a stroke and goes as far as the stroke was heard.
 
+import canvas from "../prosopon/canvas"
 import { BLOCK, Player, type Plan } from "./player"
 import { type Greatest, Played } from "./string.js"
 import type { Heard, Options } from "./worklet"
@@ -22,8 +23,8 @@ export namespace sound {
   // a scroll, which wakes no sound, or a call has the sound of the phone.
   const PATIENCE = 1000
 
-  /** Makes the sound ready. It sleeps until the first press. */
-  export const open = async (): Promise<Sound | "NoSound" | "NoCircuit"> => {
+  /** Makes the sound ready. It sleeps until the first press. It sets `heardStroke` whenever more of a stroke is heard. */
+  export const open = async (heardStroke: canvas.Cell<Played | null>): Promise<Sound | "NoSound" | "NoCircuit"> => {
     let context: AudioContext
     try {
       context = new AudioContext({ latencyHint: "interactive" })
@@ -79,6 +80,7 @@ export namespace sound {
         stroke = { heard, blocks: 0 }
         again.from(heard.state)
         played.begin()
+        heardStroke.set(played)
       }
       if (stroke === null || sent > 0) return
       const upto = Math.min(now - stroke.heard.frame, drawn)
@@ -87,6 +89,7 @@ export namespace sound {
         again.block(stroke.blocks === 0 ? stroke.heard.act : undefined)
         played.hear(again.given)
       }
+      heardStroke.set(played)
       const greatest = played.greatest()
       if (greatest !== said) tell(JSON.parse(greatest) as readonly Greatest[])
       said = greatest
@@ -95,6 +98,7 @@ export namespace sound {
 
     const runs = (): boolean => context.state === "running"
     let next: { readonly act: Uint8Array; readonly until: number } | null = null
+    heardStroke.set(played)
     return {
       played,
       strike: async velocity => {

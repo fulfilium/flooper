@@ -72,10 +72,10 @@ plain.mount<never, Sub<never, From>, never, Own<Handle>>({
   parts: canvas.parts({
     // The ring says where the loop is, so it is a reading.
     ring: {
-      reading: ({ wide, ink }) => {
+      reading: ({ wide, now, ink }) => {
         // The program draws a ring only of a loop, which was kept or sounds.
         const { watch, heard } = (playing ?? before)!
-        return watch.ring(heard(performance.now()), wide, ink("--bar"), ink("--layer"), ink("--ground"), ink("--ink"))
+        return watch.ring(heard(now), wide, ink("--bar"), ink("--layer"), ink("--ground"), ink("--ink"))
       },
     },
   }),
