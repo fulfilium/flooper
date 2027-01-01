@@ -42,8 +42,9 @@ type Felt<S> = (S, S, S, S, S);
 const FELT: Felt<&str> = ("mass", "root", "half", "give", "second");
 
 /// Where the factors of the rotations are and where they go: `cos` and `sin` of each place, how far each of them goes in one
-/// sample, whether each key is `moving` (its damper, its bend or its finger), and its `piece`, which changes each time a piece
-/// of its way begins.
+/// sample, whether each key is `moving` (its damper, its bend or its finger), its `piece`, which changes each time a piece
+/// of its way begins, and whether it is `worked`: its factors at this tick can differ from those of the tick before. Where it
+/// is not, no factor is worked out.
 ///
 /// While a key stands still its `cos` and `sin` are the factors. While it moves they are where the piece begins, and at the
 /// n-th tick of the piece the factor is that with the slope added n times.
@@ -52,6 +53,7 @@ pub type Way<const PLACES: usize, const KEYS: usize> = (
     [f32; PLACES],
     [f32; PLACES],
     [f32; PLACES],
+    [bool; KEYS],
     [bool; KEYS],
     [bool; KEYS],
 );
@@ -317,7 +319,7 @@ fn trim() -> Circuit<Trim> {
     })
 }
 
-type Slide = On<Tuning, (f32, f32, bool, bool), f32>;
+type Slide = On<Tuning, (bool, f32, f32, bool, bool), f32>;
 
 /// What a caller of [`Tuner::next`] does with the clock [`Tuning`] before the first of the samples it names.
 #[derive(Clone, Copy)]
@@ -335,6 +337,10 @@ const SLIDE: Words = Words {
     is: "A factor of a partial's turn, which goes in a straight line while the damper moves.",
     names: &[
         (
+            "worked",
+            "Whether the numbers of the key can be others than at the last tick. Where they cannot, the factor stays.",
+        ),
+        (
             "from",
             "The factor while the damper stands still, and where a piece of its way begins while it moves.",
         ),
@@ -351,11 +357,11 @@ const SLIDE: Words = Words {
 /// What [`Bank::turn`] does to the factors of the rotations: it adds the slope before each turn. So the clock of this ticks
 /// at every sample while a damper or a bend moves.
 fn slide() -> Circuit<Slide> {
-    let names = (("from", "slope", "moving", "begins"), "factor");
-    Circuit::<Slide>::new("slide", names, |p, (from, slope, moving, begins)| {
+    let names = (("worked", "from", "slope", "moving", "begins"), "factor");
+    Circuit::<Slide>::new("slide", names, |p, (worked, from, slope, moving, begins)| {
         p.feedback(delay(0.0_f32), |walked| {
             named! {
-                let factor = choose(moving, choose(begins, from, walked) + slope, from);
+                let factor = choose(worked, choose(moving, choose(begins, from, walked) + slope, from), walked);
             }
             (factor, factor)
         })
@@ -517,7 +523,7 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize> Tuner<PLACES,
     /// Writes into the numbers where the factors of the `k`th key are and how they go, its `touch` and its `give`.
     fn give(&mut self, k: usize) {
         let unison = &self.unisons[k];
-        let ((cos, sin, cos_slope, sin_slope, moving, _), touch, _, felt, _) = &mut self.numbers;
+        let ((cos, sin, cos_slope, sin_slope, moving, ..), touch, _, felt, _) = &mut self.numbers;
         felt.3[k] = unison.give;
         moving[k] = unison.left() > 0;
         let mut from: usize = (0..k)
@@ -551,6 +557,7 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize> Tuner<PLACES,
         sounded: [bool; KEYS],
     ) -> (u32, Tick<'_, Numbers<PLACES, STRINGS, KEYS>>) {
         let mut changed = false;
+        let mut given = [false; KEYS];
         let mut samples = most;
         for (k, sounded) in sounded.into_iter().enumerate() {
             let unison = &mut self.unisons[k];
@@ -564,7 +571,7 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize> Tuner<PLACES,
             if begins || settled || (left == 0 && self.numbers.0.4[k]) {
                 self.numbers.0.5[k] ^= begins;
                 self.give(k);
-                changed = true;
+                (given[k], changed) = (true, true);
             }
             changed |= self.numbers.4[k] != open;
             self.numbers.4[k] = open;
@@ -572,6 +579,12 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize> Tuner<PLACES,
         let moves = self.numbers.0.4.contains(&true);
         if moves {
             samples = 1;
+        }
+        // Worked are the keys that move and those given now. With no tick nobody reads it, and the numbers keep the last.
+        if changed || moves {
+            let worked = std::array::from_fn(|k| given[k] || self.numbers.0.4[k]);
+            changed |= self.numbers.0.6 != worked;
+            self.numbers.0.6 = worked;
         }
         for unison in &mut self.unisons {
             unison.pass(samples, &mut self.bank);
@@ -639,7 +652,7 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
         }
         let zero = [0.0; PLACES];
         let still = [false; KEYS];
-        let way = (zero, zero, zero, zero, still, still);
+        let way = (zero, zero, zero, zero, still, still, still);
         let mut numbers: Numbers<PLACES, STRINGS, KEYS> = (
             way,
             zero,
@@ -683,13 +696,14 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
             "new_sin_slope",
             "new_moving",
             "new_piece",
+            "new_worked",
         );
         let numbers = (way, "new_touch", "new_bridge", felt, "new_open");
         Circuit::<Struck<PLACES, STRINGS, KEYS>>::new(
             "strings",
             (("strike", ("out", "sounds")), (numbers, ())),
             |p, (strike, (way, touch, bridge, (mass, root, half, give, second), open))| {
-                let (from_cos, from_sin, cos_slope, sin_slope, moving, piece) = way;
+                let (from_cos, from_sin, cos_slope, sin_slope, moving, piece, worked) = way;
                 named! {
                     let touch = latest(0.0).of(touch);
                     let bridge = latest(0.0).of(bridge);
@@ -705,10 +719,16 @@ impl<const PLACES: usize, const STRINGS: usize, const KEYS: usize>
                     let before = delay(false).of(piece);
                     let begins = choose(piece, choose(before, false, true), before);
                 }
-                let (moving, begins) = (moving.along(&self.whose), begins.along(&self.whose));
+                // The first tick has no factor to keep.
                 named! {
-                    let cos = latest(0.0).of(p.call_each(&slide, (from_cos, cos_slope, moving, begins)));
-                    let sin = latest(0.0).of(p.call_each(&slide, (from_sin, sin_slope, moving, begins)));
+                    let kept = delay(false).of(p.always(true));
+                    let works = choose(kept, worked, true);
+                }
+                let (worked, moving) = (works.along(&self.whose), moving.along(&self.whose));
+                let begins = begins.along(&self.whose);
+                named! {
+                    let cos = latest(0.0).of(p.call_each(&slide, (worked, from_cos, cos_slope, moving, begins)));
+                    let sin = latest(0.0).of(p.call_each(&slide, (worked, from_sin, sin_slope, moving, begins)));
                 }
                 let out = p.feedback(
                     (
