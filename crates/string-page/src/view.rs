@@ -1,13 +1,15 @@
-//! What a person sees: the equations of the strings and their hammer, its diagram with the signals of the stroke that was heard last, and at the
-//! foot the three ways to strike them. A definition that is opened stands on the same page with the same foot.
+//! What a person sees: the equations of the strings and their hammer, one of them in two forms, its diagram with the signals of the stroke that was heard last, and at the
+//! foot the choice of that form and the three ways to strike. A definition that is opened stands on the same page with the same foot.
 
 use components::{
-    Back, Go, Shows, Telling, button, button_waiting, halves, heard_only, link, page as whole,
-    section, sentence,
+    Back, Chosen, Go, Shows, Telling, button, button_waiting, choice, halves, heard_only, link,
+    page as whole, section, sentence,
 };
 use viewtree::Attr::{AriaLabel, Class, Data, Role};
 use viewtree::node::{Handler, el, foreign};
 use viewtree::{Node, Tag, When, view};
+
+use strings::written::Rings;
 
 use crate::app::{Asked, How, Lack, Model, Msg, Stage};
 use crate::diagram::{Heard, Stands};
@@ -34,26 +36,39 @@ pub fn page(model: &Model) -> Page {
     };
     let about = if names.is_empty() {
         "This is the A below middle C. A felt hammer strikes its three strings. Each sounds as many tones at once, its \
-         partials. All three pull the bridge, and the bridge moves all three. The equations below are what sounds. The \
-         looper makes its own strings another way."
+         partials. All three pull the bridge, and the bridge moves all three. The equations below are what sounds. One \
+         of them, hit, has two forms. Choose one at the foot of the page, also while the strings sound. The looper \
+         makes its own strings another way."
     } else {
         level.is()
     };
-    let equations = section("Equations", equations(&level.diagram.text));
+    // The choice is offered where its equation is shown.
+    let forms = names.is_empty().then(|| forms(model.rings));
+    let equations = section("Equations", equations(model));
     let diagram = section("Diagram", diagram(&model.place, &model.stage));
     let body = view! { Div "string" [
         sentence(Telling::Read, about),
         halves([("equations", equations), ("diagram", diagram)]),
-        foot(&model.stage),
+        foot(&model.stage, forms),
     ] };
     whole(title, back, body)
 }
 
 /// The lines as the circuit writes them. One that is too long for the screen goes on below, further in.
-fn equations(text: &str) -> Page {
+fn equations(Model { place, rings, .. }: &Model) -> Page {
+    let other = Place::read(&place.names.join("/"), rings.other());
+    let (text, other) = (&place.level.diagram.text, &other.level.diagram.text);
     let lines: Vec<Page> = text
         .lines()
-        .map(|line| view! { Div "equation" [line] })
+        .zip(other.lines())
+        .map(|(line, other)| {
+            let equation = view! { Div "equation" [line] };
+            if line == other {
+                equation
+            } else {
+                changing(*rings, equation, other)
+            }
+        })
         .collect();
     let read: Vec<(&str, String)> = NOTATION
         .iter()
@@ -63,6 +78,18 @@ fn equations(text: &str) -> Page {
     view! { Div "read" [
         view! { Code "equations" [lines] },
         terms("How to read them:", read),
+    ] }
+}
+
+/// The equation that has another form, `other`. It is marked while it is not the one that the page began with.
+fn changing(rings: Rings, equation: Page, other: &str) -> Page {
+    let (state, words) = match rings {
+        Rings::On => ("first", "The other form: "),
+        Rings::Short => ("changed", "Changed. It was: "),
+    };
+    view! { Div "changing" {Data("form") => state} [
+        equation,
+        view! { Div "other" [words, view! { Code [other] }] },
     ] }
 }
 
@@ -138,10 +165,11 @@ fn terms(note: &'static str, terms: Vec<(&str, String)>) -> Option<Page> {
     })
 }
 
-/// What strikes the strings, or why nothing does.
-fn foot(stage: &Stage) -> Page {
-    let without = |words| view! { Div "foot" [sentence(Telling::Status, words)] };
-    match stage {
+/// The choice of the form of the strings, and under it what strikes them or why nothing does. The choice stands here
+/// alone, where it is at hand wherever the page is scrolled.
+fn foot(stage: &Stage, forms: Option<Page>) -> Page {
+    let without = |words| vec![sentence(Telling::Status, words)];
+    let under = match stage {
         // Before the sound is ready a stroke is kept, and the one that will sound waits. The last one counts, so the
         // other two take a press.
         Stage::Opening(asked) => strikes(first(), |how| match asked {
@@ -159,7 +187,25 @@ fn foot(stage: &Stage) -> Page {
             link("Open this page again", ""),
             ".".into(),
         ])),
-    }
+    };
+    view! { Div "foot" [forms, under] }
+}
+
+/// The two forms of the equation of `hit`.
+fn forms(rings: Rings) -> Page {
+    let options = Rings::ALL.map(|form| {
+        let words = match form {
+            Rings::On => "Rings on",
+            Rings::Short => "Dies sooner",
+        };
+        (form, words.into())
+    });
+    choice(
+        "How the strings ring",
+        &Chosen::Required(rings),
+        options,
+        |form| Go::Act(Msg::Change(*form)),
+    )
 }
 
 /// What stands over the buttons until a stroke was heard.
@@ -168,11 +214,11 @@ fn first() -> Vec<Page> {
 }
 
 /// The three ways to strike, under what was heard last.
-fn strikes(played: Vec<Page>, shown: impl Fn(How) -> Page) -> Page {
-    view! { Div "foot" [
+fn strikes(played: Vec<Page>, shown: impl Fn(How) -> Page) -> Vec<Page> {
+    vec![
         view! { Div "played" [played] },
         view! { Div "strikes" {Role => "group", AriaLabel => "Strike the strings"} [Vec::from(How::ALL.map(shown))] },
-    ] }
+    ]
 }
 
 /// It sounds as the finger comes down, as a key does.

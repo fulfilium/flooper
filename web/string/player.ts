@@ -19,6 +19,49 @@ export type Plan = {
   readonly rest: Uint8Array
 }
 
+/**
+ * What goes from the state of one form of a circuit into that of another: where it stands in the one and in the other, and
+ * how many bytes it has.
+ */
+export type Rows = readonly (readonly [from: number, to: number, length: number])[]
+
+/** A form of the circuit: its module, and what goes into its state from each form that it takes the place of. */
+export type Form = { readonly module: WebAssembly.Module; readonly plan: Plan; readonly after: readonly Rows[] }
+
+/** The players of some forms of one circuit, of which one plays at a time. Each is made before the first sample. */
+export class Forms {
+  readonly #players: readonly Player[]
+  readonly #goes: readonly (readonly (() => void)[])[]
+  #now = 0
+
+  constructor(forms: readonly Form[]) {
+    const players = forms.map(({ module, plan }) => new Player(module, plan))
+    this.#players = players
+    this.#goes = forms.map(({ after }, form) => after.map((rows, old) => players[form]!.after(players[old]!, rows)))
+  }
+
+  /** The number of the form that plays. */
+  get form(): number {
+    return this.#now
+  }
+
+  get player(): Player {
+    return this.#players[this.#now]!
+  }
+
+  /** This form goes on from what the one that plays remembers. */
+  change(form: number): void {
+    if (form !== this.#now) this.#goes[form]![this.#now]!()
+    this.#now = form
+  }
+
+  /** This form plays from `state` on. */
+  from(form: number, state: Uint8Array): void {
+    this.#now = form
+    this.player.from(state)
+  }
+}
+
 /** The samples of a block, as a browser asks for them. */
 export const BLOCK = 128
 
@@ -41,6 +84,8 @@ export class Player {
   /** What came out at each sample of the last block. */
   readonly given: Uint8Array
   readonly #state: Uint8Array
+  /** What it remembered before its first sample. */
+  readonly #begins: Uint8Array
   readonly #first: Uint8Array
   readonly #samples: Float32Array
   readonly #numbers: Uint8Array
@@ -69,6 +114,7 @@ export class Player {
     this.#tune = () => exports[1](tuning, output, 1)
     this.#numbers.set(plan.numbers)
     this.#tune()
+    this.#begins = this.#state.slice()
     for (let n = 0; n < BLOCK; n++) new Uint8Array(buffer, input + n * plan.takes, plan.takes).set(plan.rest)
   }
 
@@ -79,6 +125,18 @@ export class Player {
 
   from(state: Uint8Array): void {
     this.#state.set(state)
+  }
+
+  /**
+   * What makes this player go on from `old`, which plays another form of the circuit: each of the `rows` of its state goes
+   * here, and the rest begins. It is called between two blocks, and it copies and does nothing else.
+   */
+  after(old: Player, rows: Rows): () => void {
+    const kept = rows.map(([from, to, length]) => ({ to: this.#state.subarray(to, to + length), from: old.#state.subarray(from, from + length) }))
+    return () => {
+      this.#state.set(this.#begins)
+      for (let n = 0; n < kept.length; n++) kept[n]!.to.set(kept[n]!.from)
+    }
   }
 
   /** The next block, with `act` at its first sample, and the numbers that the `hands` give. */

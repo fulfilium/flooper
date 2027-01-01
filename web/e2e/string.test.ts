@@ -17,6 +17,7 @@ await page.beforeEveryDocument(TAPS)
 // goes in and is not the one at rest is the next stroke that the audio thread told of.
 await page.beforeEveryDocument(`
   window.strokes = []
+  window.changes = []
   const Plays = AudioWorkletNode
   window.AudioWorkletNode = class extends Plays {
     constructor(context, name, options) {
@@ -25,7 +26,7 @@ await page.beforeEveryDocument(`
       window.player = this
       const { gives, heard, rest } = options.processorOptions.eye
       let stroke = -1
-      this.port.addEventListener("message", ({ data: { frame, state, act } }) => strokes.push({ frame, state, act, drawn: [] }))
+      this.port.addEventListener("message", ({ data: { type, form, frame, state, act } }) => type === "Changed" ? changes.push({ frame, form }) : strokes.push({ frame, state, act, drawn: [] }))
       WebAssembly.Instance = class extends WebAssembly.Instance {
         get exports() {
           const { memory, 0: run, 1: tune } = super.exports
@@ -118,6 +119,7 @@ scene("strike, hear, read, open a definition, strike again", async () => {
   await open("hammer")
   await page.waitFor(`location.hash === "#hammer"`)
   assert.ok((await equation()).startsWith("hammer("))
+  assert.equal(await page.evaluate(`${named("Dies sooner")}`), undefined, "the choice stands only beside its equation")
   await picture("opened")
   const before = await greatest("force")
   // The string rings still, and a hard stroke falls on it. A soft one falls on that before its picture is full.
@@ -137,6 +139,103 @@ scene("strike, hear, read, open a definition, strike again", async () => {
   await open("power")
   await page.waitFor(`location.hash === "#hammer/power"`)
   assert.ok((await equation()).startsWith("power("))
+})
+
+/** Where the foot's buttons stand on the screen, and how far the page is scrolled. */
+const places = (): Promise<string> => page.evaluate(`JSON.stringify([scrollY, ...[...document.querySelectorAll(".foot button")].map(button => { const { x, y, width, height } = button.getBoundingClientRect(); return [x, y, width, height] })])`)
+
+/** The first `length` samples of the first stroke, as bits. */
+const bits = (length: number): Promise<number[]> => page.evaluate(`(() => {${TAPPED}
+  return Array.from(new Uint32Array(out.buffer).subarray(strokes[0].frame - tapBegan, strokes[0].frame - tapBegan + ${length}))
+})()`)
+
+/** The whole page in one picture. */
+const whole = async (name: string): Promise<void> => {
+  await page.viewport(390, await page.evaluate("document.documentElement.scrollHeight"))
+  await picture(name)
+  await page.viewport(390, 844)
+}
+
+scene("change an equation while the strings sound", async () => {
+  // The strings left alone, to hold the changed run against.
+  await ready()
+  await strike("Firmly")
+  await struck(1)
+  await drawn()
+  await judge(0)
+  const alone = await bits(await page.evaluate<number>("strokes[0].drawn.length"))
+
+  await ready()
+  const count = await page.evaluate<number>("document.querySelectorAll('.equation').length")
+  const show = (): Promise<void> => page.evaluate("document.querySelector('.changing').scrollIntoView({ block: 'center' })")
+  const form = (): Promise<string> => page.evaluate("document.querySelector('.changing').dataset.form")
+  const changing = (): Promise<string> => page.evaluate("document.querySelector('.changing > .equation').textContent")
+  await whole("change-whole-before")
+  await picture("change-before")
+  const was = await changing()
+  await strike("Firmly")
+  await struck(1)
+  await pass(400)
+  // The time from the press to the page that says it. The page is scrolled to its top, and nothing moves under the finger.
+  const stood = await places()
+  const pressed = await page.evaluate<number>(`new Promise(told => {
+    addEventListener("click", () => { const from = performance.now(); requestAnimationFrame(() => requestAnimationFrame(() => told(performance.now() - from))) }, { once: true, capture: true });
+    (${named("Dies sooner")}).click()
+  })`)
+  assert.equal(await form(), "changed")
+  assert.equal(await places(), stood, "nothing moved")
+  await picture("change-tapped")
+  assert.notEqual(await changing(), was)
+  assert.equal(await page.evaluate("document.querySelectorAll('.equation').length"), count)
+  await pass(300)
+  await picture("change-sounds")
+  await show()
+  await picture("change-done")
+  await page.clickNode(named("Rings on"))
+  await page.waitFor("changes.length === 3")
+  assert.equal(await form(), "first")
+  assert.equal(await changing(), was)
+  await picture("change-undone")
+  await drawn()
+  // What the page drew has the bits of what was heard, over both changes, and before the first of them the strings
+  // sounded as they do when left alone.
+  const heard = await judge(0)
+  assert.equal(heard.differ, 0)
+  const [at, last] = await page.evaluate<[number, number]>("[changes[1].frame, changes[2].frame].map(frame => frame - strokes[0].frame)")
+  assert.ok(last < alone.length, "both changes are in what is drawn")
+  const changed = await bits(alone.length)
+  assert.deepEqual(changed.slice(0, at), alone.slice(0, at))
+  assert.notDeepEqual(changed.slice(at), alone.slice(at))
+  await picture("change-ended")
+  const steps = await page.evaluate(`(() => {${TAPPED}
+    const rate = sounding.sampleRate
+    const step = at => Math.abs(out[at] - out[at - 1])
+    const most = (from, to) => { let most = 0; for (let n = from; n < to; n++) most = Math.max(most, step(n)); return most }
+    const loud = (from, to) => Math.sqrt(out.subarray(from, to).reduce((sum, x) => sum + x * x, 0) / (to - from))
+    return changes.slice(1).map(({ frame, form }) => {
+      const at = frame - tapBegan
+      const tenth = Math.round(rate / 10)
+      return { form, after: (frame - strokes[0].frame) / rate, step: step(at), before: most(at - rate / 100, at), loudBefore: loud(at - tenth, at), loudAfter: loud(at, at + tenth), loudLater: loud(at + 2 * tenth, at + 3 * tenth) }
+    })
+  })()`) as readonly { readonly step: number; readonly before: number; readonly loudBefore: number; readonly loudAfter: number }[]
+  console.log(`the page says the change after ${pressed.toFixed(1)} ms; ${JSON.stringify(steps)}`)
+  for (const { step, before, loudBefore, loudAfter } of steps) {
+    assert.ok(step <= before, "the step at the change is no greater than those before it")
+    assert.ok(loudAfter > loudBefore / 2, "the strings sound on")
+  }
+  // A stroke after another change plays the form that stands on the page.
+  await page.clickNode(named("Dies sooner"))
+  await strike("Firmly")
+  await struck(2)
+  await drawn()
+  const short = await judge(1)
+  assert.equal(short.differ, 0)
+  assert.ok(short.later < heard.later / 10, "it dies sooner")
+  await whole("change-whole-after")
+  await page.viewport(1280, 900)
+  await show()
+  await picture("change-wide")
+  await page.viewport(390, 844)
 })
 
 scene("the whole diagram, and a wide window", async () => {

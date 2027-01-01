@@ -3,6 +3,7 @@
 use prodrome_json::{At, FromJson, Refused};
 use prosopon::{Asks, Never, Reply, Waits};
 use serde::Serialize;
+use strings::written::Rings;
 use viewtree::host::Hosted;
 use viewtree::{Beside, Handle, Node, Program, Subs};
 
@@ -13,6 +14,8 @@ use crate::signal::Greatest;
 pub struct Model {
     pub stage: Stage,
     pub place: Place,
+    /// Which form of the one equation stands on the page and plays.
+    pub rings: Rings,
 }
 
 /// How the sound stands. What there is to read stands in every stage.
@@ -77,6 +80,7 @@ pub enum Msg {
     Opened,
     Lacks(Lack),
     Strike(How),
+    Change(Rings),
     Heard(Vec<Greatest>),
     Broke,
     /// The address names another definition.
@@ -87,9 +91,10 @@ pub enum Msg {
 pub enum Ask {
     Open(Waits<(), Opened>),
     Strike(Waits<(), Struck>),
+    Change(Waits<(), Changed>),
 }
 
-viewtree::kinded!(Ask: Open, Strike);
+viewtree::kinded!(Ask: Open, Strike, Change);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Stream {
@@ -112,6 +117,12 @@ pub enum Struck {
     Struck,
 }
 
+/// The change is on its way to the audio thread, which makes it before its next block.
+#[derive(FromJson)]
+pub enum Changed {
+    Changed,
+}
+
 /// What this program asks of its own page's script, with an ask an `A`. `web/string/string.d.ts` says the same to the
 /// script.
 #[derive(Clone, PartialEq, Eq, Serialize)]
@@ -119,6 +130,7 @@ pub enum Struck {
 pub enum Own<A> {
     Open { ask: Waits<A, Opened> },
     Strike { ask: Waits<A, Struck>, velocity: u8 },
+    Change { ask: Waits<A, Changed>, form: usize },
 }
 
 impl<A, B> Asks<A, B> for Own<A> {
@@ -130,6 +142,10 @@ impl<A, B> Asks<A, B> for Own<A> {
             Own::Strike { ask, velocity } => Own::Strike {
                 ask: ask.map(f),
                 velocity,
+            },
+            Own::Change { ask, form } => Own::Change {
+                ask: ask.map(f),
+                form,
             },
         }
     }
@@ -161,7 +177,8 @@ impl Program for Page {
     fn init(Hash(hash): Hash) -> (Model, Vec<Effect>) {
         let model = Model {
             stage: Stage::Opening(Asked::Nothing),
-            place: Place::read(&hash),
+            place: Place::read(&hash, Rings::On),
+            rings: Rings::On,
         };
         let open = Own::Open {
             ask: Waits::with(Ask::Open, ()),
@@ -174,8 +191,8 @@ impl Program for Page {
             Msg::Opened => {
                 let before = std::mem::replace(&mut model.stage, Stage::Ready(vec![]));
                 match before {
-                    Stage::Opening(Asked::Stroke(how)) => vec![strike(how)],
-                    Stage::Opening(Asked::Nothing) => vec![],
+                    Stage::Opening(Asked::Stroke(how)) => vec![change(model.rings), strike(how)],
+                    Stage::Opening(Asked::Nothing) => vec![change(model.rings)],
                     Stage::Ready(_) | Stage::Lacks(_) | Stage::Broke(_) => {
                         model.stage = before;
                         vec![]
@@ -190,6 +207,15 @@ impl Program for Page {
                 Stage::Ready(_) => vec![strike(how)],
                 Stage::Lacks(_) | Stage::Broke(_) => vec![],
             },
+            Msg::Change(rings) => {
+                model.rings = rings;
+                model.place = Place::read(&model.place.names.join("/"), rings);
+                match model.stage {
+                    Stage::Ready(_) => vec![change(rings)],
+                    // The sound that gets ready begins with the form that stands on the page then.
+                    Stage::Opening(_) | Stage::Lacks(_) | Stage::Broke(_) => vec![],
+                }
+            }
             Msg::Heard(greatest) => {
                 if let Stage::Ready(heard) = &mut model.stage {
                     *heard = greatest;
@@ -209,7 +235,7 @@ impl Program for Page {
                 vec![]
             }
             Msg::Moved(hash) => {
-                model.place = Place::read(&hash);
+                model.place = Place::read(&hash, model.rings);
                 vec![]
             }
         }
@@ -235,6 +261,13 @@ fn strike(how: How) -> Effect {
     })
 }
 
+fn change(rings: Rings) -> Effect {
+    Effect::Other(Own::Change {
+        ask: Waits::with(Ask::Change, ()),
+        form: rings as usize,
+    })
+}
+
 /// What the page says, read once.
 fn heard(input: Input<viewtree::Text>) -> Option<Msg> {
     match input {
@@ -247,6 +280,10 @@ fn heard(input: Input<viewtree::Text>) -> Option<Msg> {
             }),
             Ask::Strike(ask) => match ask.answered(answer).1 {
                 Ok(Struck::Struck) => None,
+                Err(_) => Some(Msg::Broke),
+            },
+            Ask::Change(ask) => match ask.answered(answer).1 {
+                Ok(Changed::Changed) => None,
                 Err(_) => Some(Msg::Broke),
             },
         },

@@ -245,8 +245,9 @@ The Rust side of the comparison follows the rule of [which key sounds](#which-ke
 The looper's Rust looks as often, each key at its own turn; the circuit looks at all strings in one sample. The Rust side of the law calls `Bank::trim` by the circuit's rule. Both also ask only then whether a key still moves, which decides [when it falls asleep](#which-key-sounds). A second test strikes a key so softly that all it gives is near `10⁻¹⁸`, because in a louder sound a partial that small is lost in the sum, and only such a stroke shows at which sample it became zero. The test of rest strikes the highest key, whose strings fall asleep 0.6 s later and then give exactly zero.
 In a draft, before the rule, the A had the bits of the Rust for 24 s after a stroke, and was then at most 1.9·10⁻¹⁴ from it.
 
-What the page shows is what it plays. One value, the circuit, is read in five ways: its text; its diagram, which is `string_page::diagram::Diagram::of`; the module, from `Circuit::compile`, which is played for the ear;
+What the page shows is what it plays. One value, a circuit, is read in five ways: its text; its diagram, which is `string_page::diagram::Diagram::of`; the module, from `Circuit::compile`, which is played for the ear;
 the sound, which `web/string/player.ts` makes with that module on the audio thread; and the signals, which the same script makes on the page with a second module, of `Circuit::opened`.
+One equation, `hit`, has two forms, `written::Rings`. In the second, 0.9998 of a partial's place is left at each sample, so the strings die much sooner. Each form is a circuit, with its own module for the ear and its own for the pictures. All four are made before the first sample, and a press of the page changes which form goes on: the audio thread copies what `circuits::Change::rows` says from the state of the one into that of the other, between two blocks. The page marks the equation, and makes the same change at the same sample of what it draws.
 The second module gives the same output, and after it each named value, also those inside the calls, so a person who opens `hammer`, `power` or `ln` sees each box that a stroke changes. Inside `power` and `ln` there is no value where the first input is not above zero. The picture of 10 ms has a gap there. A mark of the picture of 3 s stands for many samples, and shows those that have a value. With each stroke the audio thread sends the sample at which it began and what the circuit remembered just before, and the page plays the stroke again from there, as far as it has been heard.
 So what is drawn has the bits of what was heard. The scene `web/e2e/string.test.ts` takes the samples from the audio thread's own output, and compares them with that one by one. A hard stroke reaches 0.53 there, so the factor of 128 leaves room.
 
@@ -256,7 +257,7 @@ A signal with a place for each partial is drawn as a picture with one row for ea
 
 | Sizes | |
 |---|---|
-| The module of one key, and the one for the pictures, which gives out every named value | 7,709 and 8,871 bytes |
+| The module of one key as it rings on, and the one for the pictures, which gives out every named value | 7,709 and 8,871 bytes |
 | The module of all 88 keys: 236 strings, 10,344 places for partials | 31,679 bytes |
 | What goes into 88 keys on the clock `Tuning`, and at each sample | 212,416 and 704 bytes |
 | The same for one key | 2,480 and 8 bytes |
@@ -346,7 +347,7 @@ No cheap way out of a bend of all was found. A walk of the factors in the loop t
 
 **Can the circuit reach the Rust's time on the audio thread?** In the median, while nothing bends, it does: with all keys open and with all struck once it took from 0.3 µs a sample less to 0.1 µs more than the looper's strings in the same run, and with all struck ten times a second or all dampers falling it took less in every run. The looper's time has the bow and the body in it, which would add to the circuit's.
 
-While a stroke of 3 s is drawn, the page's thread works (measured before Prosopon #281) for 0.3 s to 0.7 s of them, on a phone's window and on a wide one, wherever the page is scrolled. The page keeps its 60 frames a second and its sound never waits. The page with one string of eight partials took 0.96 s. Two things brought that down. A picture far from the screen is not drawn, though all of them are heard, so that they are whole when one scrolls to them. And the picture of the partials is an image, painted again only when it has a new mark. A curve and a wire are drawn again only when something they are made from has changed, so with the string silent they are not drawn at all; the image of the partials still looks at each frame whether it has a new mark.
+While a stroke of 3 s is drawn, the page's thread works for 0.3 s to 0.7 s of them, on a phone's window and on a wide one, wherever the page is scrolled. The page keeps its 60 frames a second and its sound never waits. The page with one string of eight partials took 0.96 s. These figures were measured before Prosopon #281. Two things brought that down. A picture far from the screen is not drawn, though all of them are heard, so that they are whole when one scrolls to them. And the picture of the partials is an image, painted again only when it has a new mark. A curve and a wire are drawn again only when something they are made from has changed, so with the string silent they are not drawn at all; the image of the partials still looks at each frame whether it has a new mark.
 
 ### Which key sounds
 
