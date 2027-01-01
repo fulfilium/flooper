@@ -6,7 +6,7 @@ written, then what had to be looked up. A number is the name of an entry and not
 The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, 50 with those in the window, 53 to 58 with the page of one string, 59 with the design of a whole key as a circuit, 60 with a trial of the first press on that page, 61 with the measurement of all keys on the audio threads, 62 with a trial of keys that sleep, 64 and 65 with a search for where the time of all keys goes, and 66 and 67 with the page's keys as a list. They stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Forty-two of the 67 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Forty-seven of the 73 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -583,6 +583,7 @@ A few lines each, once it was known.
   microphone again.
 - **Did:** `web/page/main.ts` drops the repeats of Enter on the disc.
 - **Would serve:** the kit drops a held key's repeats at every button, whenever it acts.
+- **Served** by Prosopon #285: a held Enter presses a focused button once, whenever the button acts. The listener in `web/page/main.ts` is gone.
 
 ### 68. A number that goes along a line has no word of its own, and no equation knows that a clock has ticked
 
@@ -626,6 +627,7 @@ A few lines each, once it was known.
 - **Looked:** `Go::Press(When::Down, …)` counts every finger that lands. `When::Release` and `Go::Act` are the browser's click, which it makes for the first finger alone.
 - **Did:** nothing. The disc, "Stop", "Lower" and "Higher" act when the finger comes down, so they work beside a held note. "Undo", the choice and "Use a MIDI keyboard" do nothing until the hand that plays is lifted.
 - **Would serve:** a press at the release that is made of the pointer's events, for each finger, as the one at the landing is.
+- **Served** by Prosopon #285: a button that acts when the finger leaves is pressed by any finger, and looks pressed while one is on it.
 
 ### 45. A part that is played by many fingers at once
 
@@ -633,6 +635,7 @@ A few lines each, once it was known.
 - **Looked:** `Go` and `Handler`: a press has no end and no place. The kit's own drags, `pull.ts` and `tiles.ts`, follow one pointer.
 - **Did:** `hands.ts`: the pointers' events beside the framework, by the attribute `data-note` that the program draws. The light of a key is an attribute that the script sets on an element of the program's, and the program must not name it.
 - **Would serve:** a region that gives its fingers, `Fingers(fn(Finger) -> Msg)` with an identity, a place in the region and a moment, and an end that always comes. An instrument, a drawing and a game need the same.
+- **Served** by Prosopon #285: `fingers` in `press.ts` gives each finger from its landing to its one end, and `Listener::Fingers` gives a program the same. `hands.ts` uses the first, and its own book of pointers is gone. It still sets the light of a key.
 
 ### 46. The ring of the focus names a button that Space does not press
 
@@ -641,6 +644,7 @@ A few lines each, once it was known.
 - **Did:** nothing. Space presses the disc, and the ring stands around "Higher" until something else is pressed. It is so with
   `components::Offers` of #268 too: looked at again in the browser with a mouse, then a letter, then Space.
 - **Would serve:** no ring from the kit where a key that a button names would not go to the element with the focus.
+- **Served** by Prosopon #285: on a page that hears keys, a button that a mouse or a finger gave the focus gets no ring when a key is typed.
 
 ## The page of one string
 
