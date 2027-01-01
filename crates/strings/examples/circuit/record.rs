@@ -10,7 +10,8 @@ pub const ROWS: usize = 15;
 
 /// Writes the numbers into `record`, each row from its byte in `rows`.
 pub fn lay(numbers: &All, rows: &[usize; ROWS], record: &mut [u8]) {
-    let ((cos, sin, cos_slope, sin_slope, moving, piece, worked), touch, bridge, felt, open) = numbers;
+    let ((cos, sin, cos_slope, sin_slope, moving, piece, worked), touch, bridge, felt, open) =
+        numbers;
     let mut rows = rows.iter();
     let mut words = |words: &mut dyn Iterator<Item = [u8; 4]>| {
         let from = *rows.next().expect("a row for each array");

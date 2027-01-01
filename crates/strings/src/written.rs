@@ -338,7 +338,7 @@ const SLIDE: Words = Words {
     names: &[
         (
             "worked",
-            "Whether the numbers of the key can be others than at the last tick. Where they cannot, the factor stays.",
+            "Whether the factors of the key can be others than at the last tick. Where they cannot, they stay.",
         ),
         (
             "from",
@@ -358,14 +358,18 @@ const SLIDE: Words = Words {
 /// at every sample while a damper or a bend moves.
 fn slide() -> Circuit<Slide> {
     let names = (("worked", "from", "slope", "moving", "begins"), "factor");
-    Circuit::<Slide>::new("slide", names, |p, (worked, from, slope, moving, begins)| {
-        p.feedback(delay(0.0_f32), |walked| {
+    Circuit::<Slide>::new(
+        "slide",
+        names,
+        |p, (worked, from, slope, moving, begins)| {
+            p.feedback(delay(0.0_f32), |walked| {
             named! {
                 let factor = choose(worked, choose(moving, choose(begins, from, walked) + slope, from), walked);
             }
             (factor, factor)
         })
-    })
+        },
+    )
 }
 
 const SOUNDING: Words = Words {
