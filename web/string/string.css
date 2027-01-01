@@ -43,9 +43,8 @@
   border-top: 1px solid var(--edge);
   background: var(--ground);
 }
-.foot > .choice { margin-bottom: var(--s-apart); }
 /* As high before the first stroke as with the picture of one, so that nothing moves when it comes. */
-.played { display: grid; align-content: end; min-height: calc(1rem + 42px); }
+.played { display: grid; align-content: end; min-height: calc(1rem + 42px); margin-top: var(--s-with); }
 .windows { display: grid; grid-template-columns: 2fr 3fr; gap: 10px; color: var(--note); font-size: .75rem; line-height: 1rem; }
 .strikes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--s-apart); }
 /* The stroke that waits for the sound looks as a press that waits for the browser does. */
