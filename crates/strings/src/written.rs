@@ -340,6 +340,8 @@ const SLIDE: Words = Words {
             "worked",
             "Whether the factors of the key can be others than at the last tick. Where they cannot, they stay.",
         ),
+        ("walked", "The factor of the tick before."),
+        ("anew", "The factor as it is worked out, where it is."),
         (
             "from",
             "The factor while the damper stands still, and where a piece of its way begins while it moves.",
@@ -363,11 +365,13 @@ fn slide() -> Circuit<Slide> {
         names,
         |p, (worked, from, slope, moving, begins)| {
             p.feedback(delay(0.0_f32), |walked| {
-            named! {
-                let factor = choose(worked, choose(moving, choose(begins, from, walked) + slope, from), walked);
-            }
-            (factor, factor)
-        })
+                named! {
+                    let walked = walked;
+                    let anew = choose(moving, choose(begins, from, walked) + slope, from);
+                    let factor = choose(worked, anew, walked);
+                }
+                (factor, factor)
+            })
         },
     )
 }

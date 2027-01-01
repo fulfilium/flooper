@@ -386,10 +386,11 @@ A damper takes energy from each partial: it raises the loss, so the pair of numb
 A partial has `cos`, `sin`, `cos_slope` and `sin_slope` on `Tuning`, and its key has `worked`, `moving` and `piece`, which changes each time a piece begins. One definition, `slide`, walks one factor, and is called for both:
 
 ```
-factor = if worked then (if moving then (if begins then from else walked) + slope else from) else walked
+anew = if moving then (if begins then from else walked) + slope else from
+factor = if worked then anew else walked
 ```
 
-`walked` is the factor of the tick before, and `begins` is that `piece` is another than then. A key is `worked` when it moves or is given new factors, and at the first tick; else its factor stands. An equation cannot know that a clock has ticked, so `Tuning` ticks at every sample while a key moves ([entry 68](what-was-missing.md#68-a-number-that-goes-along-a-line-has-no-word-of-its-own-and-no-equation-knows-that-a-clock-has-ticked)).
+`walked` is the factor of the tick before, and `begins` is that `piece` is another than then. A key is `worked` when it moves or is given new factors, and at the first tick; else it stands. An equation cannot know that a clock has ticked, so `Tuning` ticks at every sample while a key moves ([entry 68](what-was-missing.md#68-a-number-that-goes-along-a-line-has-no-word-of-its-own-and-no-equation-knows-that-a-clock-has-ticked)).
 
 `touch` and `give` do not go along a line. They change in one step, when a piece begins (`Bank::touch`), and hold until the next.
 
