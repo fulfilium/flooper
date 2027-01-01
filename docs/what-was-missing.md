@@ -782,9 +782,9 @@ from `circuits::Definition`, which came with this page.
 
 ### 72. A place whose value stands is written again
 
-- **Wanted:** a tick of `Tuning` in which ten keys bend to cost what ten keys cost, not what 88 cost. The equations say which keys are `worked`, and the factor of the others is `walked`, the factor of the tick before.
+- **Wanted:** a tick of `Tuning` in which ten keys bend to cost what ten keys cost, not what 88 cost. In a trial the equations said which keys are `worked`, and the factor of the others was `walked`, the factor of the tick before. Those equations are in pull request 49, at 7594e42, and not in the tree.
 - **Looked:** the module that `Circuit::compile` makes at `4495145`, as WebAssembly text. The loop has its code for a run whose key is not `worked`. That code works out no factor, but it loads the one that is kept and stores it again, in the row of the `delay` and in the row that the sample reads ([entry 71](#71-a-value-that-one-clock-delays-and-another-reads-is-kept-twice)). In node a tick took 8.0 to 8.5 µs with no key worked, 8.2 to 8.7 with ten and 8.5 to 9.1 with all 88.
-- **Did:** nothing here; the pin stays. I patched a local copy of the compiler, about 80 lines, which are in pull request 49. With it a tick took 1.5, 2.6 and 5.3 µs, and the cases of `strings::written` gave the bits of the Rust.
+- **Did:** nothing here, and no change of the library is asked for now: no program needs it while the looper plays its Rust. I patched a local copy of the compiler, about 80 lines, which are in pull request 49. With it a tick took 1.5, 2.6 and 5.3 µs, and the cases of `strings::written` gave the bits of the Rust.
 - **Would serve:** what delays and crossings keep of one signal, with one first value, stands in one row, and a run in which that signal is its own delay writes nothing there. *Law:* at every tick the module gives the bits of `run`, and keeps what `run` keeps. `laws::opened::of_random_circuits` says it, and it found two faults in my first patches: a value that something reads later in the tick takes the row after the round, so its run cannot be left out.
 
 ## What this adds to the list of lalia
