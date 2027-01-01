@@ -2,6 +2,7 @@
 // page's keys speak as one MPE keyboard more, where each finger has a channel of its own. The audio thread hears them while the
 // strings are chosen.
 
+import { fingers } from "../prosopon/press"
 import { Keyboards } from "./flooper.js"
 import { type Lack, lack } from "./lack"
 
@@ -27,7 +28,7 @@ export namespace hands {
   const LETTER = 80
   const [SOFT, HARD] = [45, 115]
 
-  type Finger = { readonly channel: number; readonly note: number; readonly key: Element; readonly from: readonly [x: number, y: number]; readonly size: readonly [half: number, high: number] }
+  type Note = { readonly channel: number; readonly note: number; readonly key: Element }
 
   const past = (way: number): number => Math.sign(way) * Math.max(0, Math.abs(way) - STILL)
   const byte = (share: number): number => Math.round(127 * Math.min(1, Math.max(0, share)))
@@ -41,71 +42,72 @@ export namespace hands {
       if (told.length > 0) tell(told)
     }
 
-    // The fingers on the page's keys, by the pointer or the letter that each is.
-    const fingers = new Map<number | string, Finger>()
+    // What sounds of the page's keys, and of that what each letter that is down plays.
+    const sounding = new Set<Note>()
+    const letters = new Map<string, Note>()
     // The first is the one that is longest free, so that a string that still sounds keeps its bend.
     const free = [...CHANNELS]
-    const strike = (id: number | string, key: Element, hard: number, x = 0, y = 0): void => {
-      if (!runs() || fingers.has(id)) return
+    const strike = (key: Element, hard: number): Note | undefined => {
+      if (!runs()) return
       const channel = free.shift()
       if (channel === undefined) return
-      const note = Number(key.getAttribute("data-note"))
-      const { width, height } = key.getBoundingClientRect()
-      const white = key.closest(".white") === null ? width / BLACK : width
-      fingers.set(id, { channel, note, key, from: [x, y], size: [(white * 7) / 12, height] })
+      const struck = { channel, note: Number(key.getAttribute("data-note")), key }
+      sounding.add(struck)
       key.setAttribute("data-down", "")
-      say(PAGE, Uint8Array.of(0xe0 | channel, 0, 64, 0xd0 | channel, 0, 0x90 | channel, note, hard))
+      say(PAGE, Uint8Array.of(0xe0 | channel, 0, 64, 0xd0 | channel, 0, 0x90 | channel, struck.note, hard))
+      return struck
     }
-    const move = (id: number, x: number, y: number): void => {
-      const finger = fingers.get(id)
-      if (finger === undefined) return
-      const { channel, from, size } = finger
-      const bend = Math.round(8192 * (1 + Math.min(BENDS, Math.max(-BENDS, past(x - from[0]) / size[0])) / BENDS))
-      const bent = Math.min(16383, bend)
-      say(PAGE, Uint8Array.of(0xe0 | channel, bent & 127, bent >> 7, 0xd0 | channel, byte(past(from[1] - y) / size[1])))
+    // `along` and `up` are the way from where it was struck; `half` and `high` what a half tone and the whole pressure take.
+    const bend = (struck: Note, along: number, up: number, half: number, high: number): void => {
+      if (!sounding.has(struck)) return
+      const { channel } = struck
+      const bent = Math.min(16383, Math.round(8192 * (1 + Math.min(BENDS, Math.max(-BENDS, past(along) / half)) / BENDS)))
+      say(PAGE, Uint8Array.of(0xe0 | channel, bent & 127, bent >> 7, 0xd0 | channel, byte(past(up) / high)))
     }
-    const lift = (id: number | string): void => {
-      const finger = fingers.get(id)
-      if (finger === undefined) return
-      fingers.delete(id)
-      free.push(finger.channel)
-      if (![...fingers.values()].some(({ key }) => key === finger.key)) finger.key.removeAttribute("data-down")
-      say(PAGE, Uint8Array.of(0x80 | finger.channel, finger.note, 64))
+    const lift = (struck: Note | undefined): void => {
+      if (struck === undefined || !sounding.delete(struck)) return
+      free.push(struck.channel)
+      if (![...sounding].some(({ key }) => key === struck.key)) struck.key.removeAttribute("data-down")
+      say(PAGE, Uint8Array.of(0x80 | struck.channel, struck.note, 64))
+    }
+    const release = (code: string): void => {
+      lift(letters.get(code))
+      letters.delete(code)
     }
 
-    addEventListener("pointerdown", e => {
-      const key = e.target instanceof Element ? e.target.closest(".key") : null
-      if (key === null || e.button !== 0) return
-      // It holds its key also where it slides off.
-      key.setPointerCapture(e.pointerId)
-      const { top, height } = key.getBoundingClientRect()
-      strike(e.pointerId, key, Math.round(SOFT + ((HARD - SOFT) * (e.clientY - top)) / height), e.clientX, e.clientY)
+    // A finger holds its key also where it slides off.
+    fingers(target => target.closest(".key"), ({ region: key, clientX, clientY, y, wide, high }) => {
+      const struck = strike(key, Math.round(SOFT + ((HARD - SOFT) * y) / high))
+      if (struck === undefined) return null
+      const half = ((key.closest(".white") === null ? wide / BLACK : wide) * 7) / 12
+      // The way is taken from the places in the window, which are not rounded to a pixel.
+      return { move: at => bend(struck, at.clientX - clientX, clientY - at.clientY, half, high), end: () => lift(struck) }
     })
-    addEventListener("pointermove", e => move(e.pointerId, e.clientX, e.clientY))
-    for (const end of ["pointerup", "pointercancel"] as const) addEventListener(end, e => lift(e.pointerId))
     // A long touch opens no menu over the keys.
     addEventListener("contextmenu", e => void (e.target instanceof Element && e.target.closest(".keys") !== null && e.preventDefault()))
 
     // A letter is a place on the board, whatever the person's language prints on it.
     addEventListener("keydown", e => {
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !e.code.startsWith("Key")) return
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !e.code.startsWith("Key") || letters.has(e.code)) return
       const key = document.querySelector(`.key[data-letter="${e.code.slice(3)}"]`)
-      if (key !== null) strike(e.code, key, LETTER)
+      const struck = key === null ? undefined : strike(key, LETTER)
+      if (struck !== undefined) letters.set(e.code, struck)
     })
     addEventListener("keyup", e => {
       // While the command key of a Mac is down, no letter is told that comes up.
-      if (e.key === "Meta") [...fingers.keys()].filter(id => typeof id === "string").forEach(lift)
-      else lift(e.code)
+      if (e.key === "Meta") [...letters.keys()].forEach(release)
+      else release(e.code)
     })
     // Another window hears the letters come up.
-    addEventListener("blur", () => [...fingers.keys()].forEach(lift))
+    addEventListener("blur", () => [...letters.keys()].forEach(release))
 
     const rest = (): void => {
-      fingers.forEach(({ key, channel }) => {
+      sounding.forEach(({ key, channel }) => {
         key.removeAttribute("data-down")
         free.push(channel)
       })
-      fingers.clear()
+      sounding.clear()
+      letters.clear()
       tell(ports.let_go())
     }
 

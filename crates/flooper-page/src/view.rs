@@ -3,8 +3,8 @@
 //!
 //! Under them the person chooses what they play. The strings have their keys at the foot of the page.
 //!
-//! Every part stands in every state, so nothing moves under a finger. The disc and "Stop" act when the finger comes
-//! down, and the rest when it leaves.
+//! Every part stands in every state, so nothing moves under a finger. The disc, "Stop", "Lower" and "Higher" act when
+//! the finger comes down, and the rest when it leaves.
 
 use components::{
     Can, Chosen, Disclosure, Go, Keyboard, Offers, Shows, Telling, Verb, button, button_waiting,
@@ -385,8 +385,8 @@ fn keys(octave: Octave) -> Page {
         .into_iter()
         .map(|black| view! { Div "between" [black.map(key)] })
         .collect();
-    // They act as the finger comes down, as every finger does then: another one may hold a key. At the end of the octaves they
-    // stay, or the key that pressed one would press the disc next.
+    // They act as the finger comes down, as the disc does. At the end of the octaves they stay, or the key that pressed one
+    // would press the disc next.
     let lower = button(
         "Lower",
         Go::Press(When::Down, Handler::new((), |(), _| Msg::Lower)),
