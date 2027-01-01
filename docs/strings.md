@@ -256,7 +256,7 @@ A signal with a place for each partial is drawn as a picture with one row for ea
 
 | Sizes | |
 |---|---|
-| The module of one key, and the one for the pictures, which gives out every named value | 8,026 and 9,343 bytes |
+| The module of one key, and the one for the pictures, which gives out every named value | 8,026 and 9,605 bytes |
 | The module of all 88 keys: 236 strings, 10,344 places for partials | 32,184 bytes |
 | What goes into 88 keys on the clock `Tuning`, and at each sample | 212,768 and 704 bytes |
 | The same for one key | 2,480 and 8 bytes |
