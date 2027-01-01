@@ -256,9 +256,9 @@ A signal with a place for each partial is drawn as a picture with one row for ea
 
 | Sizes | |
 |---|---|
-| The module of one key, and the one for the pictures, which gives out every named value | 7,709 and 8,871 bytes |
-| The module of all 88 keys: 236 strings, 10,344 places for partials | 31,679 bytes |
-| What goes into 88 keys on the clock `Tuning`, and at each sample | 212,416 and 704 bytes |
+| The module of one key, and the one for the pictures, which gives out every named value | 8,026 and 9,343 bytes |
+| The module of all 88 keys: 236 strings, 10,344 places for partials | 32,184 bytes |
+| What goes into 88 keys on the clock `Tuning`, and at each sample | 212,768 and 704 bytes |
 | The same for one key | 2,480 and 8 bytes |
 
 The numbers of the strings are written before the first sample, again when a hand changes which keys are open, at the first tick of each [piece of a key's way](#the-strings-under-the-hands), after the last, and when a silent key is put where its damper, bend and finger were asked to be. While they came with each sample, a block of 128 samples of all keys read 16.5 MB.
@@ -285,7 +285,7 @@ Each cell holds two runs, `first; second`. A number is the median µs a sample, 
 
 The browser left out no block of the circuit or of the looper's strings. Fixed sums, which are the same 1,050 multiplications and additions for each sample and need no memory, took 1.9 µs with no late block; the browser left out 24 to 28 blocks of theirs in each run, and I do not know why.
 
-**The circuit is not in time for ten bending fingers.** The bar, set before measuring, was to be late at most twice as often as the Rust in the same runs. With the pedal down it was late 390 times in the two runs and the Rust 13 times. With the pedal up it was late 18 times and the Rust 7, which is over the bar by a few blocks of 22,500 and so much less sure. In both states nearly every block took more than half of its time, which few of the Rust's did. Against the same ten keys keeping still, ten bending keys cost about 9 µs a sample more with the pedal up and 8 with it down, where the bend of all costs 11: a tick of `Tuning` walks over all places, also those of keys that stand. Step 3b stays open for this. Whether steps 4 and 5 go on while it is open is not decided.
+**The circuit is not in time for ten bending fingers.** The bar, set before measuring, is to be late at most twice as often as the Rust in the same runs. Above, it was late 390 times with the pedal down and 18 with it up, and the Rust 13 and 7. Now the equations [say which keys are worked](#the-strings-under-the-hands), and the others keep their factors. The compiler that the page is built with still writes those too, so in node it gains only 1 µs a sample. With a compiler that leaves them ([entry 72](what-was-missing.md#72-a-place-whose-value-stands-is-written-again)) it is still late too often, by two runs of each build within an hour, on a slower machine than the table's. With the others damped its median fell from 16.4 to 9.4 µs and its late blocks from 72 to 16, where the looper's strings had 1; with all open, from 18.5 to 11.6 µs and from 288 to 35, where they had 1. No still state was clearly dearer. Whether steps 4 and 5 go on while 3b is open is not decided.
 
 *The fall of all dampers* is the Rust's worst block. There the circuit was late 20 times and the Rust 56 times.
 
@@ -324,9 +324,7 @@ The looper's strings in the same runs had 0 and 3; 1 and 3; 0 and 11. Each late 
 With the dampers down and no finger bending it is another matter: at rest and with ten keys held and the others damped, at most 2 blocks of 11,250 were late.
 The Linux program's thread is **not known**: this machine is too uneven, and too slow after a sleep, to say what a computer with a sound card would do.
 
-**Bends.** A bend is the first thing that changes the numbers at every sample for as long as a finger likes. In node, `scripts/keys-node.sh` gave 2.0 µs a sample with ten keys held and the others damped, and 11.3 when their fingers bend them; 6.0 and 14.0 with all open; and 16.9 with the bend of all. The `Tuner` alone took 2.7 to 3.3 µs under a bend of all, and a tick of `Tuning` alone, with numbers that had not changed, 5.7 to 6.1 (with scripts that are not in the repository). Each tick walks over all places and writes again what every sample takes from `Tuning`, also all that a bend leaves alone.
-
-No cheap way out was found, and no more trials are made. A walk of the factors in the loop that hears them takes about a twelfth off a bend in the better form that passes every case, and a fifth in one that does not. Every still state is dearer with it, at rest because the compiled circuit then copies each `cos` and `sin` at every sample ([entry 68](what-was-missing.md#68-a-number-that-goes-along-a-line-has-no-word-of-its-own-and-no-equation-knows-that-a-clock-has-ticked)). A clock for the walk alone gains too little, even with each factor kept once ([entry 71](what-was-missing.md#71-a-value-that-one-clock-delays-and-another-reads-is-kept-twice)).
+**Bends.** A bend changes the numbers at every sample for as long as a finger likes. In node, `scripts/keys-node.sh` gave, with ten keys held and the others damped, 2.4 µs a sample, and with their fingers bending them 16.1 before keys were `worked`, 15.2 with them and 9.2 with the patched compiler; with all open 6.7, and 18.0, 17.1 and 11.1. The `Tuner` and the writing of numbers still go over all 88 keys, about 1 and 0.8 µs. For a bend of all, where no key stands, a walk of the factors in the loop that hears them ([entry 68](what-was-missing.md#68-a-number-that-goes-along-a-line-has-no-word-of-its-own-and-no-equation-knows-that-a-clock-has-ticked)) and a clock for the walk ([entry 71](what-was-missing.md#71-a-value-that-one-clock-delays-and-another-reads-is-kept-twice)) were tried: each gains little or makes still states dearer, and neither is in.
 
 **Where the time goes,** with ten keys held and all open, measured on the circuit that asked at every sample whether a key still moved. A scratch scene took parts out of the circuit one after another, and played what was left in turns, five rounds, in two runs.
 
@@ -385,13 +383,13 @@ In 3 s no sample of the two differed by more than 23 dB under the peak of the so
 A damper takes energy from each partial: it raises the loss, so the pair of numbers shrinks more in each turn. A bend changes the pitch of each partial. Both change `cos` and `sin`, and neither `touch` nor `bridge`. The place of the finger moves where the hammer strikes: it changes `touch` of each partial and the key's `give`, and nothing else.
 
 **What the numbers on `Tuning` mean.** A factor is a function of the sample number. While its key keeps still it is a constant. While the damper, the bend or the finger moves it goes in pieces of 32 samples (`bank::PIECE`): at the n-th sample of a piece it is `from` with `slope` added n times, each addition rounded to an `f32`, as `Bank::turn` adds it.
-A partial has `cos`, `sin`, `cos_slope` and `sin_slope` on `Tuning`, and its key has `moving` and `piece`, which changes each time a piece begins. One definition, `slide`, walks one factor, and is called for both:
+A partial has `cos`, `sin`, `cos_slope` and `sin_slope` on `Tuning`, and its key has `worked`, `moving` and `piece`, which changes each time a piece begins. One definition, `slide`, walks one factor, and is called for both:
 
 ```
-factor = if moving then (if begins then from else walked) + slope else from
+factor = if worked then (if moving then (if begins then from else walked) + slope else from) else walked
 ```
 
-`walked` is the factor of the tick before, and `begins` is that `piece` is another than then. An equation cannot know that a clock has ticked, so `Tuning` ticks at every sample while a key moves ([entry 68](what-was-missing.md#68-a-number-that-goes-along-a-line-has-no-word-of-its-own-and-no-equation-knows-that-a-clock-has-ticked)).
+`walked` is the factor of the tick before, and `begins` is that `piece` is another than then. A key is `worked` when it moves or its numbers are written at this tick, and at the first tick; otherwise its factor stands. An equation cannot know that a clock has ticked, so `Tuning` ticks at every sample while a key moves ([entry 68](what-was-missing.md#68-a-number-that-goes-along-a-line-has-no-word-of-its-own-and-no-equation-knows-that-a-clock-has-ticked)).
 
 `touch` and `give` do not go along a line. They change in one step, when a piece begins (`Bank::touch`), and hold until the next.
 
@@ -420,7 +418,7 @@ The looper plays the Rust until the last step, so no step before it deletes Rust
 | 2 | All keys on both of the looper's audio threads, the browser's and the Linux program's, as a trial | Done: [above](#what-it-takes). The numbers of the strings have a clock of their own, `Tuning`. No host for all keys stays in the program. |
 | 6 | Which key sounds. **It came before steps 3 to 5**, because it decides whether there is time for them | Done: [above](#which-key-sounds). It took one fact of step 3a early: which keys are damped, a truth for each key, on `Tuning`. While all keys sound it leaves no key out. The bend of all strings at once, 17.4 and 17.7 µs a sample of the 20.8, no longer holds back steps 3b, 4 and 5; it holds back step 7 alone. |
 | 3a | Dampers | Done: [above](#the-strings-under-the-hands). |
-| 3b | Bends and the place of the finger | **Not done.** A `Tuner` hears them, and bends give the samples of the Rust bit for bit, [with no new equation](#the-strings-under-the-hands). The circuit is [not in time for ten bending fingers](#what-it-takes), and while the finger's place moves with a hammer on the string, the push meets `touch` a sample late. |
+| 3b | Bends and the place of the finger | **Not done.** A `Tuner` hears them, and bends give the samples of the Rust bit for bit, [with no new equation](#the-strings-under-the-hands). The circuit is [not in time for ten bending fingers](#what-it-takes), patched compiler or not, and while the finger's place moves with a hammer on the string, the push meets `touch` a sample late. |
 | 4 | The bow | `Bow::step`, about 20 operations with one root. The language has what it needs. |
 | 5 | The body and the second ear | A mode called at 169 places, and a weighted sum for each ear. The language has both. |
 | 7 | The looper plays the module | The steps of `Strings`, `Unison`, `Bank`, `Head`, `Flight`, `Bow` and `Body` go, and with them the comparison. The laws about pitch, decay and level in `tests.rs` then judge the module. What works out the numbers of a key, a bend and a damper stays in Rust. It waits until the circuit plays a bend of all strings in time: it was late 135 and 970 times in 11,250 blocks, and the Rust 1 and 16 times. Until then no Rust that sounds is deleted. |
