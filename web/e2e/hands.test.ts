@@ -76,8 +76,8 @@ const strike = async (note: number, ms: number): Promise<void> => {
 }
 
 // The fingers that are down, and at the end those that are lifted.
-const touch = (step: "touchStart" | "touchMove" | "touchEnd", ...fingers: readonly (readonly [id: number, at: Point])[]): Promise<unknown> =>
-  page["command"]("Input.dispatchTouchEvent", { type: step, touchPoints: fingers.map(([id, [x, y]]) => ({ x, y, id })) })
+const touch = (step: "Start" | "Move" | "End", ...fingers: readonly (readonly [id: number, at: Point])[]): Promise<void> =>
+  page.touch(step, fingers.map(([id, [x, y]]) => [id, x, y]))
 const lit = (): Promise<readonly number[]> => page.evaluate(`[...document.querySelectorAll(".key[data-down]")].map(key => Number(key.dataset.note))`)
 
 const strings = async (): Promise<void> => {
@@ -139,9 +139,22 @@ scene("a person plays the strings into the loop with a finger, and undo takes a 
   await pass(SILENT)
   await picture("with-a-layer")
   assert.ok((await page.evaluate<Turns>(TURNS)).differ > 10_000, "the layer is in the loop")
-  await press("Undo")
+  // One hand holds a note, and the other presses "Undo", which acts while the note sounds.
+  const [key, undo] = [await on(60), await middle(named("Undo"))]
+  const notes = async (): Promise<(readonly (number | undefined)[])[]> =>
+    (await said()).map(([, status = 0, note]) => [status >> 4, note]).filter(([what]) => what === 8 || what === 9)
+  await said()
+  await touch("Start", [1, key])
+  await touch("Start", [1, key], [2, undo])
+  await picture("undo-beside-a-note")
+  await touch("End", [2, undo])
   await says("Put it back")
-  await pass(1.5 * 1000 * first.length)
+  assert.deepEqual(await notes(), [[9, 60]])
+  assert.deepEqual(await lit(), [60])
+  await touch("End", [1, key])
+  assert.deepEqual(await notes(), [[8, 60]])
+  assert.deepEqual(await lit(), [])
+  await pass(SILENT)
   assert.equal((await page.evaluate<Turns>(TURNS)).differ, 0, "undo takes the layer out")
   await picture("undone")
   for (const [name, width, height] of [["low", 390, 664], ["small", 320, 568], ["side", 844, 390]] as const) {
@@ -162,20 +175,20 @@ scene("each finger holds its own key, and presses nothing else wherever it goes"
   await said()
   const [low, high] = [await on(48), await on(60)]
   const [disc, stop] = [await middle('document.querySelector(".disc")'), await middle('document.querySelector(".place + .place")')]
-  await touch("touchStart", [1, low])
-  await touch("touchStart", [1, low], [2, high])
+  await touch("Start", [1, low])
+  await touch("Start", [1, low], [2, high])
   await page.waitFor("document.querySelectorAll('.key[data-down]').length === 2")
   // The other hand presses the disc while both notes sound.
-  await touch("touchStart", [1, low], [2, high], [3, disc])
+  await touch("Start", [1, low], [2, high], [3, disc])
   await says("Recording")
-  await touch("touchEnd", [3, disc])
+  await touch("End", [3, disc])
   // One slides over "Stop" and is lifted there.
-  await touch("touchMove", [1, low], [2, stop])
-  await touch("touchEnd", [2, stop])
+  await touch("Move", [1, low], [2, stop])
+  await touch("End", [2, stop])
   await pass(300)
   await says("Recording")
   assert.deepEqual(await lit(), [48])
-  await touch("touchEnd", [1, low])
+  await touch("End", [1, low])
   assert.deepEqual(await lit(), [])
   const told = await said()
   assert.ok(told.every(([line]) => line === 0))
