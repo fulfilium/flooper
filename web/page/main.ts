@@ -34,12 +34,6 @@ const player = hands.listen(
 // A browser gives back a sound that it held only in a press, of a finger or a letter.
 for (const press of ["pointerup", "click", "keydown"] as const) addEventListener(press, () => playing?.wake(), { capture: true })
 
-// A browser clicks a focused button again at each repeat of a held Enter, and the kit drops them only where the disc acts
-// as the key goes down (docs/what-was-missing.md, 67).
-addEventListener("keydown", ev => {
-  if (ev.repeat && ev.key === "Enter" && ev.target instanceof Element && ev.target.closest(".press")) ev.preventDefault()
-}, { capture: true })
-
 // What the program asks of this script. It asks for the sound first, so `playing` is there for the rest.
 const own: effects.Own<Own<Handle>> = {
   Microphone: async () => {
