@@ -22,12 +22,14 @@ Time is the sample clock: one line of whole numbers. The microphone is a functio
 | Press | Acts |
 |---|---|
 | New, Finish, add a layer, Stop, Play, louder, undo, clear | now |
-| on or off | at the next turn of the cycle |
-| keep what I just played | on the cycle that ends at the turn nearest to the press |
+| on or off, and a circle put back that was on | at the next turn of the cycle |
+| keep what I just played | on the last cycle that is over, or is over within the tenth of a second after the press |
 
 A switch is a value `{ before, at, after }`. It says what it is at every sample, so "waiting for the turn" is no state that somebody has to end. Nothing is told when the turn comes.
 
-A press up to a tenth of a second after a turn means that turn. A hand that aims at the downbeat is as often behind it as before it, and without this rule half of those presses would come a whole turn late.
+The next beat would be a third time to act. There is none, because the looper knows no beat: it has no tempo, and the first cut has no metronome. A quarter of the cycle would be a guess at one. With a tempo it is one more function of the press and the cycle, and nothing else changes.
+
+A press up to a tenth of a second after a turn, or a quarter of the cycle where that is less, means that turn. A hand that aims at the downbeat is as often behind it as before it, and without this rule half of those presses would come a whole turn late.
 
 ### A third is exact for ever
 
@@ -56,7 +58,7 @@ A recording may begin anywhere in the cycle. It comes round where it was played,
 |---|---|---|
 | louder | multiplies the values | commutes with all below |
 | on, off | multiplies by 0 or 1 at each sample | commutes with all below |
-| add a layer | adds a tape | commutes with another layer; with louder it distributes |
+| add a layer | adds a tape | commutes with another layer. Louder is done to the sum, and not to each layer: the division to whole numbers would round each by itself |
 | move in time | adds to the start | commutes with louder and with a circle on all the time, not with a switch: the switch lies on the clock and not on the circle |
 | undo | takes the last take away | only with what is not a take |
 
@@ -89,13 +91,13 @@ The `start` of the formula is the `place` of a take: the place in the circle of 
 
 One thing is recorded at a time, because `Hands` is one value. Nothing is recorded while all is stopped, because `Hands` is inside `Going`. A circle without a cycle cannot be written.
 
-**What can still be written and is wrong:** a cell number that no cell has, in `Hands::Layer` and in a press. A press on such a cell does nothing. And `Together` with every cell cleared says almost what `Blank` says; the two differ in what can be put back, so both stay.
+**What can still be written and is wrong:** a cell number that no cell has, in `Hands::Layer` and in a press; a press on such a cell does nothing. A take that ends before it begins. A length that is longer than a minute or shorter than a tenth of a second, because the limits depend on the cycle. A switch whose two sides are equal, which is how a switch says that nothing is to come. More tape than there is room, which the law in `laws.rs` rules out for every order of presses. And `Together` with every cell cleared says almost what `Blank` says; the two differ in what can be put back, so both stay.
 
 **What goes away in step 2:** `Phase` with its five cases and the two lengths inside them. It becomes `Set`, and `Back::Cleared` becomes `Cell::Cleared`.
 
 ## Laws
 
-In step 2 each is a test on the looper's own tapes. The trial has the first five on its own fold, in `crates/circles/src/laws.rs`. Of the second and the fourth it has one test: any press leaves the circles alone that it is not about.
+In step 2 each is a test on the looper's own tapes. The trial has the first five on its own fold, in `crates/circles/src/laws.rs`. Of the second and the fourth it has one test: any press leaves the circles alone that it is not about. Of the third it has two: the cells in another order give the same sum, and what is done to several circles at one sample gives the same circles in any order. The fifth is also a test of the audio thread's side: with presses that arrive up to a fifth of a second late it plays what the log says.
 
 1. Circles of a cycle and of its parts are in the same places after ten hours as after one turn.
 2. Adding, switching or clearing one circle leaves the samples of every other as they were, bit for bit.
@@ -133,7 +135,7 @@ long spends a tenth of each block on 32 circles. The pool adds one look into a l
 
 ## What the person sees
 
-A phone at 390 pixels first. The pictures of each state are in [`circles/`](circles/). One screen, from the top: the corner; the big circle with its disc; "Undo" and "Stop"; a line about the open circle; the shelf.
+A phone at 390 pixels first. Pictures of the states are in [`circles/`](circles/). One screen, from the top: the corner; the big circle with its disc; "Undo" and "Stop"; a line about the open circle; the shelf.
 
 **The big circle is the circle that is open.** With one circle it is that one. The page is then today's, with two differences from the start: the circle is smaller, so that nothing moves when the shelf comes, and louder and softer are there once it plays. With several, the person opens one by its name under it, and everything that concerns one circle is there: a layer, undo, louder, softer, clear.
 
@@ -154,9 +156,9 @@ A phone at 390 pixels first. The pictures of each state are in [`circles/`](circ
 
 There is no box that the page needs: everything happens on this device. So "on its way" means until the turn.
 
-**The first circle.** *Before:* "Ready, Press to record", nothing else, as today. *Tapped:* the disc is filled, "Recording, Press to finish". *Done:* "Playing, Press to add a layer". The shelf appears below with this circle in its first cell, and nothing above it has moved. *Undone:* Stop, then Clear, then "Put it back".
+**The first circle.** *Before:* "Ready, Press to record", as today. Below it stand a line that says what is played and "For the trial", which are not in the looper. *Tapped:* the disc is filled. Until the sound has begun it says "Soon, The sound begins" and takes no press. Then it says "Recording, Press to finish". *Done:* "Playing, Press to add a layer". The shelf appears below with this circle in its first cell, and nothing above it has moved. *Undone:* Stop, then Clear, then "Put it back".
 
-**New.** *Before:* a red dot in a circle, "New". While a layer is recorded, this press ends the layer first. *Tapped:* the same place is filled and says "Finish"; the big circle shows the recording, and under "Recording" the length it will get: "½ turn", then "1 turn". The ring is that length, and it fills. *Not yet begun* (pressed while the last one is not full): "Soon, It records when the turn is full". *On its way* (pressed early): "Recording, until the turn is full", and the small circle is in its cell with an arc that runs out. *Done:* it sounds and is open. *Refused:* "There is no more room. Clear a circle to make some." *Undone:* turn it off, then Clear.
+**New.** *Before:* a red dot in a circle, "New". While a layer is recorded, this press ends the layer first. *Tapped:* the same place is filled and says "Finish"; the big circle shows the recording, and under "Recording" the length it will get: "Press for ½ turn", then "Press for 1 turn". The ring is that length, and it fills. *Not yet begun* (pressed while the last one is not full): "Soon, The turn fills first". *On its way* (pressed early): "Recording, until the turn is full", and the small circle is in its cell with an arc that runs out. *Done:* it sounds and is open. *Refused:* "There is no more room. Clear a circle to make some." *Undone:* turn it off, then Clear.
 
 **On and off.** *Before:* filled is on, a ring is off. *Tapped:* the middle is at once a small blue dot in a ring, and a blue arc round it runs out until the turn. If it is the open circle, the disc says "Playing, Off at the turn" or "Off, On at the turn". Its name for a screen reader says "turns off at the turn". *Done:* filled or not. *Undone:* a second press before the turn takes it back, and after the turn it is the same press again.
 
@@ -164,13 +166,13 @@ There is no box that the page needs: everything happens on this device. So "on i
 
 **Undo.** As today, on the open circle alone: "Undo" becomes "Put back".
 
-**Clear.** Offered while the circle does not sound: it is off, or all is stopped. Otherwise "Turn it off to clear" stands in its place. *Done:* the cell is a dotted ghost with its number, and the big circle says "Cleared, Press to put it back". It can be put back until a new circle takes the cell.
+**Clear.** Offered while the circle does not sound: it is off, or all is stopped. Otherwise "Turn it off to clear" stands in its place, or "Finish first to clear" while something is recorded. *Done:* the cell is a dotted ghost with its number, and the big circle says "Cleared, Press to put it back". It can be put back until a new circle takes the cell. If it was on, which it can be when all was stopped, it comes in at the turn.
 
-**Keep.** *Before:* "Keep", with "last turn" under it: a red ring when there is a turn to keep, a dotted one when there is none. Not there before there is a cycle. *Done:* a new circle in its cell, of one turn, which sounds from the next turn or at once. *Refused:* as New.
+**Keep.** *Before:* "Keep", with "last turn" under it: a red ring when a turn is over and was not recorded, a dotted one when there is none. Not there before there is a cycle. *Done:* a new circle in its cell, of one turn, which sounds at once. Pressed up to a tenth of a second before the turn, it is full at the turn and sounds from there. *Refused:* as New.
 
 **Stop all, play all.** In today's place. *Tapped:* all are silent at once, and each keeps whether it is on. While all is stopped a press on a small circle acts at once, so the person chooses what will play. *Play:* all that are on begin together, from the start of the cycle.
 
-**The sound ends by itself.** "No sound, Open this page again", and nothing else is offered. This is the trial's; the looper keeps what it has for it.
+**The sound ends by itself.** "No sound, Open this page again". Of the circles nothing is offered; "For the trial" stays, because another number of circles there begins a new sound. This is the trial's; the looper keeps what it has for it.
 
 ### Layout at 2, 5, 12 and 30 circles
 
@@ -185,30 +187,35 @@ The scenes in `web/e2e/circles.test.ts` take these pictures, at 390 by 844 pixel
 | | |
 |---|---|
 | **Nothing yet.** There is one thing to press, and it records. | <img src="circles/nothing.png" width="220"> |
+| **Pressed before the sound has begun.** It was heard, and it records from the first moment of the sound. Nothing can end it before. | <img src="circles/begins.png" width="220"> |
 | **The first circle is recorded.** It is being heard. The next press ends it, and its length is the turn. | <img src="circles/first.png" width="220"> |
 | **One circle.** It plays. "New" has come below, and nothing above it has moved. The disc adds a layer, as today. | <img src="circles/one.png" width="220"> |
 | **A new one, a short while in.** Ending it now gives a third of a turn. The ring is that third, and the press is the disc or "Finish". | <img src="circles/new.png" width="220"> |
 | **The same, past one turn.** Ending it now gives two turns. The dotted part is what is still to come. | <img src="circles/new-longer.png" width="220"> |
-| **Ended early.** The press was heard. It records on until the two turns are full, and the blue arc says how long that is. There is nothing to press. | <img src="circles/filling.png" width="220"> |
+| **Ended early.** The press was heard. It records on until the two turns are full, and the blue arc says how long that is. The disc has nothing to press until then. | <img src="circles/filling.png" width="220"> |
+| **New, while the last one fills.** One thing is recorded at a time. This one begins when the blue arc of the other has run out. A press takes it back. | <img src="circles/soon.png" width="220"> |
 | **Two circles.** The second plays and is open. Its ring has two arcs, for two turns. | <img src="circles/two.png" width="220"> |
 | **Five circles, one off.** Filled is on, pale is off. The half turn is smaller and its hand goes round twice. | <img src="circles/five.png" width="220"> |
 | **The third was pressed.** It was heard: it is blue, and it falls silent when the arc has run out. A second press takes it back. | <img src="circles/off-soon.png" width="220"> |
 | **The turn has come.** It is off. The same press turns it on again. | <img src="circles/off.png" width="220"> |
+| **Pressed again.** It was heard, and it plays from the turn on. A second press takes it back. | <img src="circles/on-soon.png" width="220"> |
 | **The third is open.** Its name was pressed. It is off, so "Clear" is there. | <img src="circles/open-off.png" width="220"> |
 | **Cleared.** Its place is kept, and the disc puts it back. | <img src="circles/cleared.png" width="220"> |
 | **Put back.** It is as it was before "Clear", and off. | <img src="circles/put-back.png" width="220"> |
 | **Louder, to the end.** 150% is the loudest. The middle of the small circle has grown. | <img src="circles/loudest.png" width="220"> |
+| **Softer, to the end.** 10% is the softest. The middle is small, and it is still on. | <img src="circles/softest.png" width="220"> |
 | **A layer is added.** What is played now is blue, and goes into this circle alone. | <img src="circles/adding.png" width="220"> |
 | **The layer is done.** "Undo layer" takes it away again. | <img src="circles/layered.png" width="220"> |
 | **Undone.** The layer is gone from this circle, and "Put back" brings it back. | <img src="circles/undone.png" width="220"> |
 | **All stopped.** All are pale and no hand moves. A press on a small circle chooses what will play. | <img src="circles/stopped.png" width="220"> |
 | **A turn can be kept.** "Keep" has its red ring: the last turn was played and not recorded. | <img src="circles/keep-before.png" width="220"> |
-| **Kept.** The last turn is a circle now. Here the press came a little before the turn, so it records until the turn. | <img src="circles/kept.png" width="220"> |
+| **Kept.** The last turn is a circle now, and it sounds at once. | <img src="circles/kept.png" width="220"> |
+| **Nobody plays.** For the trial: a circle that is recorded now has silence in it. | <img src="circles/nobody.png" width="220"> |
 | **Almost full.** The line says for how long there is room. | <img src="circles/almost-full.png" width="220"> |
 | **Full.** "New" says "No room", and the line says what to do. | <img src="circles/full.png" width="220"> |
 | **12 circles.** The third row is seen in part, so there is more to scroll to. | <img src="circles/12.png" width="220"> |
 | **30 circles.** "New", "Keep" and "Stop all" are where they were. | <img src="circles/30.png" width="220"> |
-| **The sound ended.** Nothing can be pressed but the way out. Opening the page again helps. | <img src="circles/broke.png" width="220"> |
+| **The sound ended.** No circle can be pressed. Opening the page again helps. | <img src="circles/broke.png" width="220"> |
 
 At 1280 pixels:
 
