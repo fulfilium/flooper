@@ -1,8 +1,10 @@
 //! What the pages have of the hands that play the strings: the keys as they are drawn, and the keyboards for the script
 //! `web/hands/hands.ts`.
 
+use components::{Go, button};
 use viewtree::Attr::{AriaLabel, Data, Role};
-use viewtree::{Node, view};
+use viewtree::node::Handler;
+use viewtree::{Moment, Node, When, view};
 
 /// Where the keys of the page begin: at a C.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,6 +63,17 @@ const BLACK: [Option<(u8, &str)>; 8] = [
     None,
     Some((13, "O")),
 ];
+
+/// What moves the keys to other octaves.
+#[must_use]
+pub fn octaves<M: Clone + 'static>(
+    lower: Handler<Moment, M>,
+    higher: Handler<Moment, M>,
+) -> Node<M> {
+    // They act as the finger comes down, as all that is played does. At the end of the octaves they stay, or the key that
+    // pressed one would press what is drawn in its place next.
+    view! { Div "octaves" [button("Lower", Go::Press(When::Down, lower)), button("Higher", Go::Press(When::Down, higher))] }
+}
 
 /// The page's own keys, which `web/hands/hands.ts` plays by what stands here, and `above` over them.
 pub fn keys<M: 'static>(octave: Octave, above: impl Into<Option<Node<M>>>) -> Node<M> {

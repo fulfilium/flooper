@@ -8,6 +8,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
+components.workspace = true
 viewtree.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

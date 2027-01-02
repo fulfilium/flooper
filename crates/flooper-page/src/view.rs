@@ -12,7 +12,7 @@ use components::{
 };
 use flooper::face::{Act, Face, Look, NO_ANSWER, PRIVATE, Sign, heard};
 use flooper::log::{Instrument, Last, Late, Loop, Phase, Rate, Source};
-use hands::{Octave, keys};
+use hands::{Octave, keys, octaves};
 use viewtree::Attr::{Class, Data, Role};
 use viewtree::Stroke::{Char, Enter};
 use viewtree::node::{Handler, el, foreign};
@@ -306,7 +306,13 @@ fn drawn(keyboard: &Keyboard, disc: Disc, around: Around, foot: &str) -> Page {
             (
                 "strings",
                 Some(line),
-                Some(keys(strings.octave, octaves())),
+                Some(keys(
+                    strings.octave,
+                    octaves(
+                        Handler::new((), |(), _| Msg::Lower),
+                        Handler::new((), |(), _| Msg::Higher),
+                    ),
+                )),
                 Some(other),
             )
         }
@@ -344,21 +350,6 @@ fn picture<M: 'static>(sign: &str, word: &str, words: Option<&str>) -> viewtree:
         seen_only(el(Tag::Span).set(Class, "word").child(word)),
         view! { Span "presses" [words] },
     ] }
-}
-
-/// What moves the keys to other octaves.
-fn octaves() -> Page {
-    // They act as the finger comes down, as the disc does. At the end of the octaves they stay, or the key that pressed one
-    // would press the disc next.
-    let lower = button(
-        "Lower",
-        Go::Press(When::Down, Handler::new((), |(), _| Msg::Lower)),
-    );
-    let higher = button(
-        "Higher",
-        Go::Press(When::Down, Handler::new((), |(), _| Msg::Higher)),
-    );
-    view! { Div "octaves" [lower, higher] }
 }
 
 /// The most keyboards that play at once, beside the page's own keys.

@@ -651,6 +651,7 @@ dependencies = [
  "clocked",
  "components",
  "flooper",
+ "hands",
  "prosopon",
  "prosopon-prodrome-json",
  "scene",
@@ -666,6 +667,8 @@ version = "0.0.0"
 dependencies = [
  "circles",
  "clocked",
+ "flooper",
+ "strings",
 ]
 
 [[package]]
@@ -1610,6 +1613,7 @@ name = "hands"
 version = "0.0.0"
 dependencies = [
  "clocked",
+ "components",
  "flooper",
  "viewtree",
  "wasm-bindgen",
