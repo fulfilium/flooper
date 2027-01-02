@@ -8,8 +8,10 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use clocked::Runner;
+use components::{Can, Offers, Verb, offers};
 use scene::{Point, Time};
 use softbuffer::{Context, Surface};
+use viewtree::Stroke::{self, Char, Enter, Escape, Left, Right};
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalSize, PhysicalPosition};
 use winit::event::{ElementState, KeyEvent, MouseButton, TouchPhase, WindowEvent};
@@ -32,25 +34,44 @@ use flooper::log::{Instrument, Run};
 /// The frame the window draws at least this often.
 const FRAME: Duration = Duration::from_millis(16);
 
-/// What a key means, parsed once where it arrives.
+/// What a key does.
 #[derive(Clone, Copy)]
 enum Command {
     Press(Target),
     Quit,
 }
 
-fn command(key: &Key) -> Option<Command> {
-    let press = |spot| Some(Command::Press(Target::Act(spot)));
-    let choose = |plays| Some(Command::Press(Target::Choose(plays)));
+const DISC: Verb = Verb::new("The disc", &[Char(' '), Enter]);
+const STOP: Verb = Verb::new("Stop", &[Char('s'), Char('S')]);
+const LAYER: Verb = Verb::new("The last layer", &[Char('u'), Char('U')]);
+const CORNER: Verb = Verb::new("The corner", &[Char('c'), Char('C')]);
+const MICROPHONE: Verb = Verb::new("Microphone", &[Left]);
+const STRINGS: Verb = Verb::new("Strings", &[Right]);
+const QUIT: Verb = Verb::new("Quit", &[Escape]);
+
+/// The keys of the window.
+fn keys() -> Offers<Command, ()> {
+    let press = |spot| Can::now(Command::Press(Target::Act(spot)));
+    let choose = |plays| Can::now(Command::Press(Target::Choose(plays)));
+    offers![
+        DISC => press(Spot::Disc),
+        STOP => press(Spot::Stop),
+        LAYER => press(Spot::Layer),
+        CORNER => press(Spot::Corner),
+        MICROPHONE => choose(Instrument::Microphone),
+        STRINGS => choose(Instrument::Strings),
+        QUIT => Can::now(Command::Quit),
+    ]
+}
+
+/// The key as a list names it. winit's names of keys are those of `KeyboardEvent.key`, which `Stroke::read` takes, but
+/// for the space bar.
+fn stroke(key: &Key) -> Option<Stroke> {
     match key.as_ref() {
-        Key::Named(NamedKey::Space | NamedKey::Enter) => press(Spot::Disc),
-        Key::Character("s" | "S") => press(Spot::Stop),
-        Key::Character("u" | "U") => press(Spot::Layer),
-        Key::Character("c" | "C") => press(Spot::Corner),
-        Key::Named(NamedKey::ArrowLeft) => choose(Instrument::Microphone),
-        Key::Named(NamedKey::ArrowRight) => choose(Instrument::Strings),
-        Key::Named(NamedKey::Escape) => Some(Command::Quit),
-        _ => None,
+        Key::Named(NamedKey::Space) => Some(Char(' ')),
+        Key::Named(named) => Stroke::read(&format!("{named:?}"), false),
+        Key::Character(typed) => Stroke::read(typed, false),
+        Key::Unidentified(_) | Key::Dead(_) => None,
     }
 }
 
@@ -143,10 +164,14 @@ impl App {
     }
 
     fn pressed(&mut self, event: &ActiveEventLoop, key: &Key) {
-        match command(key) {
-            Some(Command::Press(target)) => self.frame(Some(Touch::Key(target))),
-            Some(Command::Quit) => event.exit(),
-            None => {}
+        let keys = keys();
+        match stroke(key).and_then(|stroke| keys.answer(stroke)) {
+            Some((_, Can::Now(does))) => match does.call(()) {
+                Command::Press(target) => self.frame(Some(Touch::Key(target))),
+                Command::Quit => event.exit(),
+            },
+            // No key of the window is refused or waits for a second one.
+            Some((_, Can::Not(_) | Can::Then(_))) | None => {}
         }
     }
 }

@@ -1330,6 +1330,7 @@ dependencies = [
  "strings",
  "thiserror 2.0.24",
  "typeset",
+ "viewtree",
  "winit",
  "zbus",
 ]
