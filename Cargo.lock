@@ -1318,6 +1318,7 @@ dependencies = [
  "clocked",
  "components",
  "cpal",
+ "crossbeam-utils",
  "flooper",
  "fontconfig",
  "libc",

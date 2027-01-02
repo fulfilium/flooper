@@ -17,11 +17,12 @@ use winit::keyboard::{Key, NamedKey};
 use winit::window::{Window, WindowId};
 
 use crate::canvas::Screen;
-use crate::clocks::{Deadlines, Frame};
+use crate::clocks::Frame;
 use crate::keyboards::{Ends, Midi, listen};
 use crate::light;
 use crate::panel::{Given, Microphone, Panel, Target, Touch};
 use crate::paper::{Light, Paper, SIZE};
+use crate::sides::Sides;
 use crate::still::{Typesetter, beside};
 use flooper::face::Spot;
 use flooper::log::{Instrument, Run};
@@ -92,7 +93,7 @@ struct App {
     microphone: Microphone,
     keyboards: Midi,
     frames: Runner<Frame>,
-    deadlines: Arc<Deadlines>,
+    sides: Arc<Sides>,
     start: Instant,
     /// When the next frame is due.
     due: Instant,
@@ -114,7 +115,7 @@ impl App {
             paper,
             microphone: self.microphone,
             keyboards: self.keyboards,
-            missed: self.deadlines.missed(),
+            missed: self.sides.deadlines.missed(),
         };
         self.frames.step(&mut self.panel, given);
         // It is awake already, or it ended, and then what was typeset stands.
@@ -244,7 +245,7 @@ pub fn run(
     typesetter: Typesetter,
     microphone: Microphone,
     hands: Ends,
-    deadlines: Arc<Deadlines>,
+    sides: Arc<Sides>,
 ) -> Result<Vec<Run>, winit::error::EventLoopError> {
     let events = EventLoop::with_user_event().build()?;
     let [desktop, keyboards] = [events.create_proxy(), events.create_proxy()];
@@ -262,7 +263,7 @@ pub fn run(
         microphone,
         keyboards: Midi::of(&[]),
         frames: Runner::new(Frame),
-        deadlines,
+        sides,
         start: Instant::now(),
         due: Instant::now(),
         open: None,

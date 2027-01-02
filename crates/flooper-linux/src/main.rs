@@ -4,9 +4,11 @@
 //! arrows to the left and to the right choose what is played; escape quits. The strings are played from MIDI keyboards.
 
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use flooper::log::Run;
 use flooper_linux::panel::Microphone;
+use flooper_linux::sides::Sides;
 use flooper_linux::still::Typst;
 use flooper_linux::wire::{Wired, wired};
 use flooper_linux::{device, window};
@@ -27,7 +29,8 @@ fn main() -> ExitCode {
         hands,
         beat,
     } = wired(typst);
-    let streams = match device::open(sound, mic, beat) {
+    let sides = Arc::new(Sides::new(sound, mic, beat));
+    let streams = match device::open(&sides) {
         Ok(streams) => streams,
         Err(error) => {
             eprintln!("flooper: {error}");
@@ -41,9 +44,9 @@ fn main() -> ExitCode {
             Microphone::Missing
         }
     };
-    let deadlines = streams.deadlines.clone();
-    let runs = window::run(panel, typesetter, microphone, hands, deadlines.clone());
+    let runs = window::run(panel, typesetter, microphone, hands, Arc::clone(&sides));
     drop(streams);
+    let deadlines = &sides.deadlines;
     println!(
         "{} blocks, {} missed their deadline, the longest took {:?}",
         deadlines.blocks(),
