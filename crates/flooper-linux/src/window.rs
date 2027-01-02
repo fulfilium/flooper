@@ -70,9 +70,10 @@ fn stroke(key: &Key) -> Option<Stroke> {
     match key.as_ref() {
         Key::Named(NamedKey::Space) => Some(Char(' ')),
         Key::Named(named) => Stroke::read(&format!("{named:?}"), false),
-        // What is typed is a character and no name: a text that spells "Escape" is not that key.
+        // What is typed is a character and no name: a text that spells "Escape" is not that key. A space that is typed
+        // is not the space bar either: winit names that one, and the keypad's types its space.
         Key::Character(typed) => {
-            Stroke::read(typed, false).filter(|stroke| matches!(stroke, Char(_)))
+            Stroke::read(typed, false).filter(|stroke| matches!(stroke, Char(c) if *c != ' '))
         }
         Key::Unidentified(_) | Key::Dead(_) => None,
     }
