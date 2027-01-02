@@ -87,7 +87,7 @@ fn bar(place: u64, len: u64) -> usize {
 
 /// Raises the bars from the place `after` to `place` of a loop of `len` samples: a sound is as loud as it was read last
 /// for as long as nothing else was read. The places may go over the seam.
-fn raise(bars: &mut Bars, after: u64, place: u64, len: u64, level: f32) {
+pub fn raise(bars: &mut Bars, after: u64, place: u64, len: u64, level: f32) {
     let (from, to) = (bar(after, len), bar(place, len));
     let steps = (to + BARS - from) % BARS;
     for at in (from..=from + steps).map(|at| at % BARS) {
@@ -269,53 +269,75 @@ impl Ring {
         }
     }
 
-    /// Adds the picture at `now` to `scene`: the bars, then the hand. `place` takes the picture's own measure, whose middle
-    /// is the origin, to the scene's.
-    // A bar's number is small, and a hand is where a pixel is.
-    #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+    /// Adds the picture at `now` to `scene`, as [`draw`] does.
     pub fn draw<N, C>(&self, scene: &mut Scene<N, C>, place: Affine, inks: Inks, now: Sample) {
-        // A fill that stands out from the middle, `turns` round it.
-        let spoke = |turns: f32, from: f32, to: f32, wide: f32, round: f32, rgba| Item::Fill {
-            to: Affine::turn(turns).then(place),
-            rect: Rect {
-                x: -wide / 2.0,
-                y: -to,
-                w: wide,
-                h: to - from,
-            },
-            round,
-            rgba,
-        };
-        let (under, last) = self.bars(now);
-        for (n, (&under, &last)) in under.iter().zip(&last).enumerate() {
-            let turns = (n as f32 + 0.5) / BARS as f32;
-            let to = INNER + 4.0 + 30.0 * high(under);
+        draw(scene, place, inks, &self.bars(now), self.hand(now));
+    }
+}
+
+/// A fill that stands out from the middle, `turns` round it.
+#[must_use]
+pub fn spoke<N, C>(
+    place: Affine,
+    turns: f32,
+    (from, to): (f32, f32),
+    wide: f32,
+    round: f32,
+    rgba: u32,
+) -> Item<N, C> {
+    Item::Fill {
+        to: Affine::turn(turns).then(place),
+        rect: Rect {
+            x: -wide / 2.0,
+            y: -to,
+            w: wide,
+            h: to - from,
+        },
+        round,
+        rgba,
+    }
+}
+
+/// Adds a ring to `scene`: the bars of all the layers but the last and of the last, then the hand, if it has one. `place`
+/// takes the picture's own measure, whose middle is the origin, to the scene's.
+// A bar's number is small, and a hand is where a pixel is.
+#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+pub fn draw<N, C>(
+    scene: &mut Scene<N, C>,
+    place: Affine,
+    inks: Inks,
+    (under, last): &(Bars, Bars),
+    hand: Option<f64>,
+) {
+    for (n, (&under, &last)) in under.iter().zip(last).enumerate() {
+        let turns = (n as f32 + 0.5) / BARS as f32;
+        let to = INNER + 4.0 + 30.0 * high(under);
+        scene
+            .items
+            .push(spoke(place, turns, (INNER, to), 2.6, 0.0, inks.bar));
+        if last > 0.0 {
+            let from = to + 3.0;
+            let to = from + 2.0 + 20.0 * high(last);
             scene
                 .items
-                .push(spoke(turns, INNER, to, 2.6, 0.0, inks.bar));
-            if last > 0.0 {
-                let from = to + 3.0;
-                let to = from + 2.0 + 20.0 * high(last);
-                scene
-                    .items
-                    .push(spoke(turns, from, to, 2.6, 0.0, inks.layer));
-            }
+                .push(spoke(place, turns, (from, to), 2.6, 0.0, inks.layer));
         }
-        let Some(turns) = self.hand(now) else {
-            return;
-        };
-        let turns = turns as f32;
-        let line = |wide: f32, rgba| {
-            let round = wide / 2.0;
-            spoke(turns, INNER - 8.0 - round, HAND + round, wide, round, rgba)
-        };
-        scene.items.extend([
-            // A gap around the hand, so that it is seen among the bars.
-            line(12.0, inks.ground),
-            line(5.0, inks.hand),
-            spoke(turns, HAND - 8.0, HAND + 8.0, 16.0, 8.0, inks.hand),
-        ]);
     }
+    let Some(turns) = hand else {
+        return;
+    };
+    let turns = turns as f32;
+    let line = |wide: f32, rgba| {
+        let round = wide / 2.0;
+        let reach = (INNER - 8.0 - round, HAND + round);
+        spoke(place, turns, reach, wide, round, rgba)
+    };
+    scene.items.extend([
+        // A gap around the hand, so that it is seen among the bars.
+        line(12.0, inks.ground),
+        line(5.0, inks.hand),
+        spoke(place, turns, (HAND - 8.0, HAND + 8.0), 16.0, 8.0, inks.hand),
+    ]);
 }
 
 #[cfg(test)]
