@@ -1,12 +1,12 @@
 :root {
   --keep: #b3261e;
   --on-keep: #fff;
-  --add: #1f4fd8;
-  --on-add: #fff;
+  --add: var(--act);
+  --on-add: var(--ground);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root { --keep: #ff8a80; --on-keep: #2b0b08; --add: #8fb0ff; --on-add: #101820; }
+  :root { --keep: #ff8a80; --on-keep: #2b0b08; }
 }
 
 body { margin: 0; }
