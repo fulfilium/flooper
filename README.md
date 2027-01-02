@@ -117,8 +117,8 @@ No metronome, no effects, no tempo, no sharing, no export and no library of loop
 
 ## What comes next
 
-The looper has one loop with layers. It gets as many circles as you want, which stay together. `/circles/` is a page to try them before they are built: a band plays
-instead of your microphone, and nothing is kept. [`docs/circles.md`](docs/circles.md) says what they mean.
+The looper has one loop with layers. It gets as many circles as you want, which stay together. `/circles/` is a page to try them before they are built: you play strings or your
+microphone into as many circles as you like, and nothing is kept. [`docs/circles.md`](docs/circles.md) says what they mean.
 
 ## The parts of this repository
 

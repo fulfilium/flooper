@@ -3,10 +3,10 @@
 This is the list of places where writing this looper needed a guess, a look into a library's source, a piece written by hand that looks general, or a
 way around something. It was kept from the first hour, and is now in the order of cost: first what a person would have heard, then what had to be
 written, then what had to be looked up. A number is the name of an entry and not its place, because the libraries' own pull requests name them.
-The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, 50 with those in the window, 74 with its way to the sound card, 53 to 58 with the page of one string, 59 with the design of a whole key as a circuit, 60 with a trial of the first press on that page, 61 with the measurement of all keys on the audio threads, 62 with a trial of keys that sleep, 64 and 65 with a search for where the time of all keys goes, 66 and 67 with the page's keys as a list, 75 with the window's, and 76 and 77 with the page to try many circles. They stand together near the end.
+The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, 50 with those in the window, 74 with its way to the sound card, 53 to 58 with the page of one string, 59 with the design of a whole key as a circuit, 60 with a trial of the first press on that page, 61 with the measurement of all keys on the audio threads, 62 with a trial of keys that sleep, 64 and 65 with a search for where the time of all keys goes, 66 and 67 with the page's keys as a list, 75 with the window's, and 76 to 78 with the page to try many circles. They stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Forty-nine of the 77 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Forty-nine of the 78 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -825,7 +825,7 @@ from `circuits::Definition`, which came with this page.
 
 - **Wanted:** a circle takes tape as it grows, and gives it back when it is cleared. The audio thread allocates nothing, so another thread has to keep free pieces ready.
 - **Looked:** `clocked::pool::Pool<M, N>` and `clocked::keyed` have all their `N` parts from the start. That is right for voices. For tapes it is the memory of the longest circle, times the most circles.
-- **Did:** nothing yet. The page to try has no tapes. [`circles.md`](circles.md) says what the looper needs.
+- **Did:** `crates/circles/src/tape.rs` has equal pieces and a list of free ones, for the page to try: it takes all of its memory at the start and gives a piece back when nothing needs it. It has no queue from another thread. [`circles.md`](circles.md) says what the looper needs.
 - **Would serve:** a store of equal pieces, with a bounded queue of free ones from a thread that may allocate and another back to it. *Law:* what is read at a place is what was last written there, whichever piece holds it; and a piece belongs to one owner at a time.
 
 ### 77. An audio thread and its clock are begun by hand on each page
@@ -834,6 +834,14 @@ from `circuits::Definition`, which came with this page.
 - **Looked:** Prosopon's `web/` has `canvas`, `effects`, `plain` and `sources` for a page's script, and nothing for sound.
 - **Did:** wrote it in `web/circles/sound.ts`, after `web/page/sound.ts`, and parts of it are in `web/string/sound.ts`. Each page is built from a directory of its own, so the three share no file.
 - **Would serve:** one script beside `canvas` that opens a worklet from a module and gives `heard`, `wake` and `ended`. *Law:* the sample that is heard never goes back, and stands while the browser holds the sound.
+
+### 78. What can be done now, as buttons with their keys
+
+- **Wanted:** many circles, one of them in focus, and a line that names it and has a button for each thing that can be done with it now, with its key on it. Each button keeps its place when others come and go. The arrows move the focus in two directions.
+- **Looked:** `Offers`, `Verb` and `Keys` of `components` say what can be done and give each its key, and `Keys::button_as` gives a button of one's own drawing. A `Verb` tells its words to nobody, and a `Row` of `Keys::rows` does not say which verb it is, so a drawing cannot ask for the key of its verb. `bottom_line` is such a line for what is in focus. It is one row, which scrolls where it is short of room: on a phone the name and six actions do not fit, and an action that has to be scrolled to is hidden. It draws its buttons with `Keys::keyed` and `Keys::faced`, which have the key and the words of a verb, and both are `pub(crate)`. The focus of the lists goes up and down in one column.
+- **Did:** in `crates/circles-page/src/view.rs`, `Act` has each verb once more with its words and its sign, and `offered` finds the row by the words. `Model::toward` says which circle is beside, above and below, from the number of columns that `web/circles/room.ts` counts by the same rule.
+- **Would serve:** `Keys::keyed` and `Keys::faced` for everybody, with a sign beside the words; and a focus in a grid that is given its columns. *Law:* a button is there when its key does something, and both do the same.
+- **Also:** a press with a pointer on a button that came less than half a second ago is dropped, by `stay` in Prosopon's `web/`. For "Silence" in the place of "Play" that is right. "Add a layer" that comes when a circle is heard is lost to a fast finger, and nothing tells the page.
 
 ## What this adds to the list of lalia
 
