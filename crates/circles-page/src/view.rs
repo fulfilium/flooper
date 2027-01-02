@@ -55,10 +55,40 @@ struct Act {
     /// The one that the circle shows while a press on it does the same.
     sign: Option<Sign>,
     verb: Verb,
+    /// The words on its button where they name the circles that it moves.
+    names: Option<fn(&[Nth]) -> String>,
 }
 
 const fn act(words: &'static str, sign: Option<Sign>, verb: Verb) -> Act {
-    Act { words, sign, verb }
+    Act {
+        words,
+        sign,
+        verb,
+        names: None,
+    }
+}
+
+/// An action whose button says which circles it moves.
+const fn naming(act: Act, names: fn(&[Nth]) -> String) -> Act {
+    Act {
+        names: Some(names),
+        ..act
+    }
+}
+
+/// "Take 1 out". More numbers than one do not fit on a button.
+fn take_out(moved: &[Nth]) -> String {
+    match moved {
+        [only] => format!("Take {} out", number(*only)),
+        _ => "Take them out".to_owned(),
+    }
+}
+
+fn put_in(moved: &[Nth]) -> String {
+    match moved {
+        [only] => format!("Put {} in", number(*only)),
+        _ => "Put them in".to_owned(),
+    }
 }
 
 const RECORD: Act = act(
@@ -96,8 +126,14 @@ const LOUDER: Act = act(
 // Not `z`, which is a key of the strings where the keyboard is German or French.
 const UNDO: Act = act("Undo layer", None, Verb::new("Undo layer", &[Char('b')]));
 const REDO: Act = act("Redo layer", None, Verb::new("Redo layer", &[Char('b')]));
-const TAKE_OUT: Act = act("Take out", None, Verb::new("Take out", &[Char('b')]));
-const PUT_IN: Act = act("Put in", None, Verb::new("Put in", &[Char('b')]));
+const TAKE_OUT: Act = naming(
+    act("Take out", None, Verb::new("Take out", &[Char('b')])),
+    take_out,
+);
+const PUT_IN: Act = naming(
+    act("Put in", None, Verb::new("Put in", &[Char('b')])),
+    put_in,
+);
 const CLEAR: Act = act("Clear", None, Verb::new("Clear", &[Char('x')]));
 const BRING_BACK: Act = act("Bring back", None, Verb::new("Bring back", &[Char('b')]));
 const STOP: Act = act("Stop all", None, Verb::new("Stop all", &[Char('p')]));
@@ -260,6 +296,21 @@ impl Model {
     }
 
     /// What the line says of the circle that has the focus.
+    fn taken(&self) -> Vec<Nth> {
+        match self.circle(self.focus).map(|circle| &circle.made.last) {
+            Some(Last::Kept(Part::Circles(_, inner)) | Last::Undone(Part::Circles(_, inner))) => {
+                nths(inner)
+            }
+            Some(
+                Last::Nothing
+                | Last::Tapped(..)
+                | Last::Kept(Part::Played(_))
+                | Last::Undone(Part::Played(_)),
+            )
+            | None => Vec::new(),
+        }
+    }
+
     fn here(&self) -> Here {
         let nth = self.focus;
         let name = number(nth);
@@ -723,12 +774,16 @@ fn key(keys: &Keys<Msg>, words: &str) -> Option<Drawing> {
     Some(view! { Span "key" [key.keycap()] })
 }
 
-/// The action with its key on a button, where it can be done now.
-fn offered(keys: &Keys<Msg>, Act { words, sign, verb }: Act) -> Option<Page> {
-    let key = key(keys, words)?;
-    let sign = sign.map(Sign::drawn);
-    let shown = view! { Span "does" [sign, view! { Span [words] }, key] };
-    keys.button_as(verb, Shows::drawn(words, vec![shown]), When::Down)
+/// The action with its key on a button, where it can be done now. `moved` are the circles that
+/// went into the focused one, or can go back into it.
+fn offered(keys: &Keys<Msg>, act: Act, moved: &[Nth]) -> Option<Page> {
+    let key = key(keys, act.words)?;
+    let sign = act.sign.map(Sign::drawn);
+    let words = act
+        .names
+        .map_or_else(|| act.words.to_owned(), |names| names(moved));
+    let shown = view! { Span "does" [sign, view! { Span [words.clone()] }, key] };
+    keys.button_as(act.verb, Shows::drawn(words, vec![shown]), When::Down)
 }
 
 /// The words of the line, and what stands under them, which can be the way into the circle.
@@ -789,8 +844,9 @@ fn row(model: &Model, keys: &Keys<Msg>) -> Page {
         ],
         View::Inside(_) => &[&[TAP, THROW_AWAY], &[OLD_TAPS, NEW_TAPS]],
     };
+    let moved = model.taken();
     let does = places.iter().map(|acts| {
-        let act = acts.iter().find_map(|act| offered(keys, *act));
+        let act = acts.iter().find_map(|act| offered(keys, *act, &moved));
         view! { Div "to" [act] }
     });
     let class = match model.view {
@@ -816,7 +872,7 @@ pub fn page(model: &Model) -> Page {
         Sound::Broke => offers![],
     };
     let keys = model.keyboard.over(verbs, Msg::Keys);
-    let shown = |verb| offered(&keys, verb);
+    let shown = |verb| offered(&keys, verb, &[]);
     let (words, more) = match model.sound {
         Sound::Silent | Sound::Begins(_) | Sound::Plays(_) => (here.words, here.more),
         Sound::Broke => (

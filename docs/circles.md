@@ -130,7 +130,7 @@ The loudness that the circle had when it was pressed is in its steps, so `Made` 
 
 **What can be done while it records.** Silence, Play, Softer and Louder, because these are steps. A layer, Undo, Clear, Bring back and "Record the taps again" change what a circle is, so they are not offered until the recording is done. "Throw away" takes the recording away and leaves the circles as the person has them.
 
-**When somebody silences a circle only because it disturbs**, it goes in too, for the part in which it was heard. What sounds is still what was played. "Take out" takes the circles out of the new one and gives them back to the page as they were when they fell silent; what the hands played stays. "Put in" puts them back. I expect this to be the thing that a player meets first.
+**When somebody silences a circle only because it disturbs**, it goes in too, for the part in which it was heard. What sounds is still what was played. "Take out" takes the circles out of the new one and gives them back to the page as they were when they fell silent; what the hands played stays. "Put in" puts them back. I expect this to be the thing that a player meets first. A reader who got only pictures of it, and was told that circle 1 was silenced because it disturbed, saw from "in 3" and the small disc that circle 1 would be heard in circle 3, and guessed that "Take out" would undo that, but not what it would take out. So the button names it: "Take 1 out", and "Take them out" for more than one.
 
 **Undo takes away the last thing that was added**: the circles of the recording, or a layer, or the new taps. One press, not a history.
 
@@ -341,7 +341,7 @@ Everything happens on this device, so no action waits for an answer.
 
 **The sound ends by itself.** "The sound ended. Open this page again." No circle has a sign and nothing else is offered.
 
-The Undo of what was added last is named after it: "Undo layer" and "Redo layer", "Take out" and "Put in" for circles, "Old taps" and "New taps".
+The Undo of what was added last is named after it: "Undo layer" and "Redo layer", "Take 1 out" and "Put 1 in" for circles, "Old taps" and "New taps".
 
 ### A circle made of circles, state by state
 
@@ -354,7 +354,7 @@ The Undo of what was added last is named after it: "Undo layer" and "Redo layer"
 - **Opened:** the parts of circle 3, "‹ All circles", and "Record the taps again".
 - **Kept on the device:** nothing is; the trial keeps no circles.
 - **Refused:** without room there is no empty circle, and the line says "No room for another circle. Clear one to make room." "Open" is never refused.
-- **Undone:** "Take out" gives the circles back to the page, and "Put in" takes them again.
+- **Undone:** "Take 1 out" gives the circles back to the page, and "Put in" takes them again.
 
 ### How a person meets each thing
 
