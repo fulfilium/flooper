@@ -95,7 +95,7 @@ scene("one circle: off and on at the turn, louder, a layer, undo, clear, put bac
   await press("Clear")
   await word("Cleared")
   await picture("cleared")
-  await press("Press to put 4 turns back")
+  await press("Press to put it back")
   await can("Press to turn on")
   await picture("put-back")
 
@@ -191,6 +191,6 @@ scene("the sound ends", async () => {
   await can("Finish")
   await page.waitFor("window.player !== undefined")
   await page.evaluate("player.onprocessorerror(new Event('processorerror'))")
-  await page.waitFor(`document.body.innerText.includes("The sound ended.")`)
+  await word("No sound")
   await picture("broke")
 })

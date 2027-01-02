@@ -99,6 +99,17 @@ fn waits(look: &'static str, ring: Ring, word: &'static str, why: &'static str) 
 pub fn page(model: &Model) -> Page {
     let now = &model.now;
     let (disc, shelf) = match &now.set {
+        _ if matches!(model.sound, Sound::Broke) => {
+            let disc = Disc {
+                look: "stopped",
+                ring: None,
+                sign: "none",
+                word: "No sound",
+                words: "Open this page again".to_owned(),
+                press: Err("The sound ended."),
+            };
+            (disc, None)
+        }
         Set::Blank => {
             let disc = Disc {
                 look: "ready",
@@ -137,13 +148,6 @@ pub fn page(model: &Model) -> Page {
         }
     };
     let keys = keys(model, disc.press.clone(), shelf.as_ref());
-    let broke = match model.sound {
-        Sound::Silent | Sound::Begins(_) | Sound::Plays(_) => None,
-        Sound::Broke => Some(view! { P [
-            view! { Strong ["The sound ended."] },
-            "Open this page again to begin it.",
-        ] }),
-    };
     let looper = el(Tag::Div)
         .set(Class, "looper circles")
         .set(Role, "main")
@@ -155,7 +159,7 @@ pub fn page(model: &Model) -> Page {
     let pressed = pictured(&keys, DISC, &disc.press, shown, When::Down);
     let ring = disc
         .ring
-        .map(|ring| drawn("ring", "ring", &Picture::Ring(ring)));
+        .and_then(|ring| drawn("ring", "ring", &Picture::Ring(ring)));
     let shelf = shelf.as_ref();
     keys.hears(looper)
         .child(view! { Div "corner" [button("Looper", Go::Link("../".into())), shelf.map(Shelf::title)] })
@@ -170,16 +174,15 @@ pub fn page(model: &Model) -> Page {
         ] })
         .child(view! { Div "line" {Role => "group", AriaLabel => "The open circle"} [shelf.map(|shelf| shelf.line(&keys))] })
         .child(view! { Div "says" {Role => "status"} [says(model)] })
-        .child(view! { Div "trouble" {Role => "alert"} [broke] })
         .child(view! { Div "shelf" {Data("clock") => shelf.map(Shelf::told)} [shelf.map(|shelf| shelf.drawn(&keys))] })
         .child(keys.said())
         .child(trial(model))
         .node()
 }
 
-fn drawn(kind: &'static str, key: &str, picture: &Picture) -> Page {
-    let props = serde_json::to_string(picture).unwrap_or_default();
-    foreign(kind, key, props)
+fn drawn<M: 'static>(kind: &'static str, key: &str, picture: &Picture) -> Option<Node<M>> {
+    let props = serde_json::to_string(picture).ok()?;
+    Some(foreign(kind, key, props))
 }
 
 /// The disc as the looper draws it.
@@ -310,13 +313,13 @@ impl Shelf<'_> {
         }
         let circle = match self.cell(open) {
             Some(Cell::Circle(circle)) => circle,
-            Some(Cell::Cleared(circle)) => {
+            Some(Cell::Cleared(_)) => {
                 return Disc {
                     look: "ready",
                     ring: None,
                     sign: "round",
                     word: "Cleared",
-                    words: format!("Press to put {} back", circle.length.words()),
+                    words: "Press to put it back".to_owned(),
                     press: Ok(press(Press::Restore(open))),
                 };
             }
@@ -408,17 +411,19 @@ impl Shelf<'_> {
 
     /// Which circle is in the big one, where there are several.
     fn title(&self) -> Page {
-        let words = match (self.coming(), self.open()) {
+        let words = match (self.coming(), self.cells) {
             (Some(_), _) => "A new circle".to_owned(),
-            (None, Some(circle)) if self.cells.len() > 1 => {
+            (None, [] | [_]) => String::new(),
+            (None, _) => {
+                let length = self.cell(self.model.open).map(|cell| match cell {
+                    Cell::Circle(circle) | Cell::Cleared(circle) => circle.length.words(),
+                });
                 format!(
                     "Circle {}, {}",
                     self.model.open.0 + 1,
-                    circle.length.words()
+                    length.unwrap_or_default()
                 )
             }
-            (None, Some(_)) => String::new(),
-            (None, None) => format!("Circle {}", self.model.open.0 + 1),
         };
         view! { Span "title" [words] }
     }
@@ -611,7 +616,8 @@ impl Shelf<'_> {
             Cell::Circle(circle) => {
                 let (middle, told) = self.middle(circle);
                 let small = Small::of(circle, self.turn(circle.length), middle);
-                let picture = view! { Span "small" [view_small(number, &small)] };
+                let key = format!("small-{number}");
+                let picture = view! { Span "small" [drawn("small", &key, &Picture::Small(small))] };
                 Shows::drawn(format!("Circle {number}, {words}, {told}"), vec![picture])
             }
             Cell::Cleared(_) => Shows::drawn(
@@ -653,11 +659,6 @@ impl Shelf<'_> {
             (Heard::Off, None) => (Middle::Off, "off"),
         }
     }
-}
-
-fn view_small<M: 'static>(number: usize, small: &Small) -> Node<M> {
-    let props = serde_json::to_string(&Picture::Small(*small)).unwrap_or_default();
-    foreign("small", format!("small-{number}"), props)
 }
 
 /// A round place at the left of the shelf, with its words under it.

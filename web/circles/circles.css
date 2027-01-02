@@ -41,7 +41,6 @@
 [data-make="keep"] .mark { background: radial-gradient(circle, transparent 0 12px, var(--keep) 13px 18px, transparent 19px); }
 
 .trial { width: min(100%, 40rem); margin-top: var(--s-with); }
-.circles .trouble { position: absolute; z-index: var(--z-foot); background: var(--ground); }
 
 /* A wide window has the open circle at the left and the shelf at the right. */
 @media (min-width: 900px) {
