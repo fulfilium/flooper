@@ -3,53 +3,57 @@
 use flooper::tape::{RAMP, float, part};
 
 use crate::Sample;
-use crate::set::{Circles, Pressed};
+use crate::set::{Circles, Pressed, ramp};
 
+#[derive(Clone)]
 pub struct Player {
     /// After the presses that came. One that is still on its way can be at a sample that has sounded.
     pressed: Circles,
-    /// The same at the sample that sounds now.
-    now: Circles,
-    /// What sounded before the last press, and until when it is still heard.
-    before: Option<(Circles, Sample)>,
+    /// What sounds, and over it what has sounded since each sample, where that is not long ago.
+    sounds: Circles,
+    over: Vec<(Sample, Circles)>,
 }
 
 impl Player {
     #[must_use]
     pub fn new(circles: Circles) -> Player {
         Player {
-            now: circles.clone(),
+            sounds: circles.clone(),
             pressed: circles,
-            before: None,
+            over: vec![],
         }
     }
 
-    /// Takes a press, where `at` is the next sample that sounds.
+    /// Takes a press, where `at` is the next sample that sounds. What sounds goes over into what the press makes of it.
     pub fn press(&mut self, pressed: Pressed, at: Sample) {
         self.pressed.press(pressed);
-        let now = self.pressed.clone();
-        let before = std::mem::replace(&mut self.now, now);
-        self.before = Some((before, at + Sample::from(RAMP)));
+        // One that came before the same sample was not heard.
+        self.over.retain(|(since, _)| *since < at);
+        self.over.push((at, self.pressed.clone()));
     }
 
     /// The samples from `at` on.
     pub fn block(&mut self, at: Sample, out: &mut [f32]) {
-        self.now.by(at);
+        let full = self
+            .over
+            .partition_point(|(since, _)| ramp(at - since) == RAMP);
+        if let Some((_, sounds)) = self.over.drain(..full).next_back() {
+            self.sounds = sounds;
+        }
+        match self.over.last_mut() {
+            Some((_, last)) => last.by(at),
+            None => self.sounds.by(at),
+        }
         for (n, out) in (at..).zip(out) {
-            let sum = match &self.before {
-                Some((before, until)) if n < *until => {
-                    let left = u16::try_from(until - n).unwrap_or(RAMP).min(RAMP);
-                    part(before.sample(n), left).wrapping_add(part(self.now.sample(n), RAMP - left))
-                }
-                Some(_) | None => self.now.sample(n),
-            };
+            let sum = self
+                .over
+                .iter()
+                .fold(self.sounds.sample(n), |sum, (since, over)| {
+                    let risen = ramp(n - since);
+                    part(sum, RAMP - risen).wrapping_add(part(over.sample(n), risen))
+                });
             // Many loud circles together are pressed below full, and not cut.
             *out = float(sum).tanh();
-        }
-        if let Some((_, until)) = &self.before
-            && *until <= at
-        {
-            self.before = None;
         }
     }
 }

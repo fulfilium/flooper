@@ -1,6 +1,6 @@
 //! The program of the page: the presses, when each was heard, and what the audio thread is told.
 
-use circles::set::{Cell, Circles, Nth, Press, Pressed, Set};
+use circles::set::{Cell, Circles, Deed, Nth, Press, Pressed, Set};
 use circles::start::Start;
 use circles::{RATE, Sample};
 use clocked::Crosses;
@@ -187,34 +187,34 @@ impl Model {
     }
 
     fn press(&mut self, press: Press, moment: Moment) -> Vec<Effect> {
-        let at = match &self.sound {
-            Sound::Silent | Sound::Begins(_) => 0,
-            // What was pressed later is later, whatever the two clocks say.
-            Sound::Plays(heard) => heard.at(moment).max(self.last),
-            Sound::Broke => return vec![],
-        };
-        if let Press::Layer(nth) = press {
-            self.open = nth;
-        }
-        let pressed = Pressed { at, press };
-        self.last = at;
-        self.circles.press(pressed);
-        self.by(at);
-        match &mut self.sound {
+        let (at, effects) = match &mut self.sound {
             Sound::Silent => {
                 self.sound = Sound::Begins(vec![press]);
-                vec![Effect::Other(Own::Open {
+                let open = Own::Open {
                     ask: Waits::with(Ask::Open, ()),
                     start: self.start as usize,
-                })]
+                };
+                (0, vec![Effect::Other(open)])
             }
             Sound::Begins(queued) => {
                 queued.push(press);
-                vec![]
+                (0, vec![])
             }
-            Sound::Plays(_) => vec![send(pressed)],
-            Sound::Broke => vec![],
+            Sound::Plays(heard) => {
+                // What was pressed later is later, whatever the two clocks say.
+                let at = heard.at(moment).max(self.last);
+                (at, vec![send(Pressed { at, press })])
+            }
+            // A press that was on its way when the sound ended.
+            Sound::Broke => return vec![],
+        };
+        if let Press::One(nth, Deed::Layer) = press {
+            self.open = nth;
         }
+        self.last = at;
+        self.circles.press(Pressed { at, press });
+        self.by(at);
+        effects
     }
 }
 

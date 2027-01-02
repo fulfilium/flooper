@@ -10,6 +10,8 @@ export namespace sound {
     /** The sample that is heard at a time of the page, in milliseconds. */
     readonly at: (moment: number) => number
     readonly close: () => void
+    /** Goes on where the browser held the sound. */
+    readonly wake: () => void
     /** Comes when the audio thread ends by itself. */
     readonly ended: Promise<unknown>
   }
@@ -43,7 +45,8 @@ export namespace sound {
       return [context.currentTime - (context.outputLatency || context.baseLatency || 0), performance.now()]
     }
     const at = (moment: number): number => {
-      const [time, when] = said()
+      // While the browser holds the sound, nothing goes on.
+      const [time, when] = context.state === "running" ? said() : [context.currentTime, moment]
       return Math.max(0, Math.round((time + (moment - when) / 1000) * RATE - origin))
     }
     return {
@@ -51,6 +54,7 @@ export namespace sound {
       heard: () => ({ sample: at(performance.now()), ms: Date.now() }),
       at,
       close: () => void context.close(),
+      wake: () => void context.resume(),
       ended,
     }
   }

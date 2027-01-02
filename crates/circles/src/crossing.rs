@@ -4,19 +4,19 @@ use clocked::Crosses;
 
 use crate::Sample;
 use crate::band::Who;
-use crate::set::{Loudness, Nth, Press, Pressed};
+use crate::set::{Deed, Loudness, Nth, Press, Pressed};
 
 /// The presses, by their numbers, each made of a circle and a loudness, which not every one has.
 const PRESSES: [fn(Nth, Loudness) -> Press; 14] = [
     |_, _| Press::New,
     |_, _| Press::Finish,
-    |nth, _| Press::Layer(nth),
-    |nth, _| Press::Switch(nth),
-    Press::Loudness,
-    |nth, _| Press::Undo(nth),
-    |nth, _| Press::PutBack(nth),
-    |nth, _| Press::Clear(nth),
-    |nth, _| Press::Restore(nth),
+    |nth, _| Press::One(nth, Deed::Layer),
+    |nth, _| Press::One(nth, Deed::Switch),
+    |nth, loudness| Press::One(nth, Deed::Loudness(loudness)),
+    |nth, _| Press::One(nth, Deed::Undo),
+    |nth, _| Press::One(nth, Deed::PutBack),
+    |nth, _| Press::One(nth, Deed::Clear),
+    |nth, _| Press::One(nth, Deed::Restore),
     |_, _| Press::Keep,
     |_, _| Press::Stop,
     |_, _| Press::Play,
@@ -33,13 +33,13 @@ impl Press {
         let (number, (nth, loudness)) = match self {
             Press::New => (0, NONE),
             Press::Finish => (1, NONE),
-            Press::Layer(nth) => (2, (nth, NONE.1)),
-            Press::Switch(nth) => (3, (nth, NONE.1)),
-            Press::Loudness(nth, loudness) => (4, (nth, loudness)),
-            Press::Undo(nth) => (5, (nth, NONE.1)),
-            Press::PutBack(nth) => (6, (nth, NONE.1)),
-            Press::Clear(nth) => (7, (nth, NONE.1)),
-            Press::Restore(nth) => (8, (nth, NONE.1)),
+            Press::One(nth, Deed::Layer) => (2, (nth, NONE.1)),
+            Press::One(nth, Deed::Switch) => (3, (nth, NONE.1)),
+            Press::One(nth, Deed::Loudness(loudness)) => (4, (nth, loudness)),
+            Press::One(nth, Deed::Undo) => (5, (nth, NONE.1)),
+            Press::One(nth, Deed::PutBack) => (6, (nth, NONE.1)),
+            Press::One(nth, Deed::Clear) => (7, (nth, NONE.1)),
+            Press::One(nth, Deed::Restore) => (8, (nth, NONE.1)),
             Press::Keep => (9, NONE),
             Press::Stop => (10, NONE),
             Press::Play => (11, NONE),

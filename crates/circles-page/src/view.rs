@@ -6,7 +6,9 @@
 
 use circles::band::Who;
 use circles::length::{Cycle, LONGEST, Length};
-use circles::set::{Cell, Circle, Clock, Hands, Heard, Last, Loudness, Nth, Press, Set, clears};
+use circles::set::{
+    Cell, Circle, Clock, Deed, Hands, Heard, Last, Loudness, Nth, Press, Set, Stays, clears,
+};
 use circles::start::Start;
 use circles::{RATE, Sample};
 use components::{
@@ -33,6 +35,7 @@ const KEEP: Verb = Verb::new("Keep", &[Char('k')]);
 const BEFORE: Verb = Verb::new("The circle before", &[Left]);
 const AFTER: Verb = Verb::new("The circle after", &[Right]);
 
+const ENDED: &str = "The sound ended. Open this page again.";
 const NO_ROOM: &str = "There is no more room. Clear a circle to make some.";
 
 /// How far ahead of what is heard the pictures know the band. The sound says ten times a second where it is.
@@ -96,20 +99,10 @@ fn waits(look: &'static str, ring: Ring, word: &'static str, why: &'static str) 
     }
 }
 
-pub fn page(model: &Model) -> Page {
+/// The disc, and the shelf once there is a cycle.
+fn shown(model: &Model) -> (Disc, Option<Shelf<'_>>) {
     let now = &model.now;
-    let (disc, shelf) = match &now.set {
-        _ if matches!(model.sound, Sound::Broke) => {
-            let disc = Disc {
-                look: "stopped",
-                ring: None,
-                sign: "none",
-                word: "No sound",
-                words: "Open this page again".to_owned(),
-                press: Err("The sound ended."),
-            };
-            (disc, None)
-        }
+    match &now.set {
         Set::Blank => {
             let disc = Disc {
                 look: "ready",
@@ -123,15 +116,9 @@ pub fn page(model: &Model) -> Page {
         }
         Set::First { from } => {
             let ring = Ring::bare(Turn::Grows { from: *from });
-            let disc = Disc {
-                look: "recording",
-                ring: Some(ring.with(Onto::New, *from, model.at + AHEAD, &now.band)),
-                sign: "tick",
-                word: "Recording",
-                words: "Press to finish".to_owned(),
-                press: Ok(press(Press::Finish)),
-            };
-            (disc, None)
+            let ring = ring.with(Onto::New, *from, model.at + AHEAD, &now.band);
+            let words = ("Recording", "Press to finish".to_owned());
+            (records(model, "recording", ring, *from, words), None)
         }
         Set::Together {
             cycle,
@@ -146,17 +133,34 @@ pub fn page(model: &Model) -> Page {
             };
             (shelf.disc(), Some(shelf))
         }
+    }
+}
+
+pub fn page(model: &Model) -> Page {
+    let (disc, shelf) = match model.sound {
+        Sound::Silent | Sound::Begins(_) | Sound::Plays(_) => shown(model),
+        Sound::Broke => {
+            let disc = Disc {
+                look: "stopped",
+                ring: None,
+                sign: "none",
+                word: "No sound",
+                words: "Open this page again".to_owned(),
+                press: Err(ENDED),
+            };
+            (disc, None)
+        }
     };
     let keys = keys(model, disc.press.clone(), shelf.as_ref());
     let looper = el(Tag::Div)
         .set(Class, "looper circles")
         .set(Role, "main")
         .set(Data("look"), disc.look);
-    let shown = Shows::drawn(
+    let pressed = Shows::drawn(
         disc.words.clone(),
         vec![picture(disc.sign, disc.word, &disc.words)],
     );
-    let pressed = pictured(&keys, DISC, &disc.press, shown, When::Down);
+    let pressed = pictured(&keys, DISC, &disc.press, pressed, When::Down);
     let ring = disc
         .ring
         .and_then(|ring| drawn("ring", "ring", &Picture::Ring(ring)));
@@ -180,6 +184,36 @@ pub fn page(model: &Model) -> Page {
         .node()
 }
 
+/// The disc while something is recorded from `from` on. Before that it says what it waits for, and a press takes it back,
+/// but not before there is a sound.
+fn records(
+    model: &Model,
+    look: &'static str,
+    ring: Ring,
+    from: Sample,
+    (word, words): (&'static str, String),
+) -> Disc {
+    let finish = Ok(press(Press::Finish));
+    let (sign, word, words, press) = match model.sound {
+        Sound::Begins(_) => {
+            let words = "The sound begins";
+            ("none", "Soon", words.to_owned(), Err("The sound begins."))
+        }
+        Sound::Silent | Sound::Plays(_) | Sound::Broke if model.at < from => {
+            ("none", "Soon", "The turn fills first".to_owned(), finish)
+        }
+        Sound::Silent | Sound::Plays(_) | Sound::Broke => ("tick", word, words, finish),
+    };
+    Disc {
+        look,
+        ring: Some(ring),
+        sign,
+        word,
+        words,
+        press,
+    }
+}
+
 fn drawn<M: 'static>(kind: &'static str, key: &str, picture: &Picture) -> Option<Node<M>> {
     let props = serde_json::to_string(picture).ok()?;
     Some(foreign(kind, key, props))
@@ -194,31 +228,28 @@ fn picture<M: 'static>(sign: &str, word: &str, words: &str) -> Node<M> {
     ] }
 }
 
-/// What can be done with the circles, where there are any.
-fn of<'a>(shelf: Option<&Shelf<'a>>, may: impl FnOnce(&Shelf<'a>) -> May) -> Can<Msg> {
-    can(shelf.map_or(Err("Record a circle first."), may))
-}
-
 /// What can be done now with a key. The buttons take theirs from here.
 fn keys(model: &Model, disc: May, shelf: Option<&Shelf>) -> Keys<Msg> {
-    let switch = |n| of(shelf, |shelf| shelf.switch(Nth(n)));
-    let new = match &model.now.set {
-        Set::Blank => Can::Now(press(Press::New)),
-        Set::First { .. } => Can::Now(press(Press::Finish)),
-        Set::Together { .. } => of(shelf, Shelf::begins),
+    let why = match model.sound {
+        Sound::Silent | Sound::Begins(_) | Sound::Plays(_) => "Record a circle first.",
+        Sound::Broke => ENDED,
     };
+    let shelf = shelf.ok_or(why);
+    let switch = |n| can(shelf.and_then(|shelf| shelf.switch(Nth(n))));
+    // Without a shelf the disc is what begins and ends a circle.
+    let new = can(shelf.map_or_else(|_| disc.clone(), Shelf::begins));
     model.keyboard.over(
         offers![
             DISC => can(disc),
             Verb::NEW => new,
-            STOP => of(shelf, |shelf| Ok(press(shelf.stops()))),
-            UNDO => of(shelf, Shelf::undoes),
-            SOFTER => of(shelf, Shelf::softer),
-            LOUDER => of(shelf, Shelf::louder),
-            CLEAR => of(shelf, Shelf::clears),
-            KEEP => of(shelf, Shelf::keep),
-            BEFORE => of(shelf, |shelf| shelf.opens(shelf.model.open.0.checked_sub(1))),
-            AFTER => of(shelf, |shelf| shelf.opens(shelf.model.open.0.checked_add(1))),
+            STOP => can(shelf.map(|shelf| press(shelf.stops()))),
+            UNDO => can(shelf.and_then(Shelf::undoes)),
+            SOFTER => can(shelf.and_then(Shelf::softer)),
+            LOUDER => can(shelf.and_then(Shelf::louder)),
+            CLEAR => can(shelf.and_then(Shelf::clears)),
+            KEEP => can(shelf.and_then(Shelf::keep)),
+            BEFORE => can(shelf.and_then(|shelf| shelf.opens(shelf.model.open.0.checked_sub(1)))),
+            AFTER => can(shelf.and_then(|shelf| shelf.opens(shelf.model.open.0.checked_add(1)))),
             Verb::new("Circle 1", &[Char('1')]) => switch(0),
             Verb::new("Circle 2", &[Char('2')]) => switch(1),
             Verb::new("Circle 3", &[Char('3')]) => switch(2),
@@ -288,21 +319,9 @@ impl Shelf<'_> {
     /// A new circle, and the length that it has if it is finished now.
     fn recording(&self, length: Length, from: Sample) -> Disc {
         let Model { at, now, .. } = self.model;
-        let at = *at;
-        let ring = Ring::bare(self.turn(length)).with(Onto::New, from, at + AHEAD, &now.band);
-        let (word, words) = if at < from {
-            ("Soon", "It records when the turn is full".to_owned())
-        } else {
-            ("Recording", format!("Press for {}", length.words()))
-        };
-        Disc {
-            look: "recording",
-            ring: Some(ring),
-            sign: "tick",
-            word,
-            words,
-            press: Ok(press(Press::Finish)),
-        }
+        let ring = Ring::bare(self.turn(length)).with(Onto::New, from, *at + AHEAD, &now.band);
+        let words = ("Recording", format!("Press for {}", length.words()));
+        records(self.model, "recording", ring, from, words)
     }
 
     fn disc(&self) -> Disc {
@@ -320,7 +339,7 @@ impl Shelf<'_> {
                     sign: "round",
                     word: "Cleared",
                     words: "Press to put it back".to_owned(),
-                    press: Ok(press(Press::Restore(open))),
+                    press: Ok(press(Press::One(open, Deed::Restore))),
                 };
             }
             // The page opens only what is there, but a number can name a place without a circle.
@@ -350,14 +369,9 @@ impl Shelf<'_> {
         if let Hands::Layer { nth, since } = hands
             && nth == open
         {
-            return Disc {
-                look: "adding",
-                ring: Some(ring.with(Onto::Layer, since, at + AHEAD, &now.band)),
-                sign: "tick",
-                word: "Adding",
-                words: "Press to finish".to_owned(),
-                press: Ok(press(Press::Finish)),
-            };
+            let ring = ring.with(Onto::Layer, since, at + AHEAD, &now.band);
+            let words = ("Adding", "Press to finish".to_owned());
+            return records(self.model, "adding", ring, since, words);
         }
         if circle.first.until > at {
             return waits("recording", ring, "Recording", "until the turn is full");
@@ -369,7 +383,7 @@ impl Shelf<'_> {
                 sign: "none",
                 word: "Off",
                 words: "On at the turn".to_owned(),
-                press: Ok(press(Press::Switch(open))),
+                press: Ok(press(Press::One(open, Deed::Switch))),
             },
             (Heard::Off, None) => Disc {
                 look: "stopped",
@@ -377,7 +391,7 @@ impl Shelf<'_> {
                 sign: "triangle",
                 word: "Off",
                 words: "Press to turn on".to_owned(),
-                press: Ok(press(Press::Switch(open))),
+                press: Ok(press(Press::One(open, Deed::Switch))),
             },
             (Heard::On, Some(_)) => Disc {
                 look: "playing",
@@ -385,7 +399,7 @@ impl Shelf<'_> {
                 sign: "none",
                 word: "Playing",
                 words: "Off at the turn".to_owned(),
-                press: Ok(press(Press::Switch(open))),
+                press: Ok(press(Press::One(open, Deed::Switch))),
             },
             (Heard::On, None) if !now.layers(circle) => {
                 waits("playing", ring, "Playing", "No room for a layer")
@@ -396,7 +410,7 @@ impl Shelf<'_> {
                 sign: "plus",
                 word: "Playing",
                 words: "Press to add a layer".to_owned(),
-                press: Ok(press(Press::Layer(open))),
+                press: Ok(press(Press::One(open, Deed::Layer))),
             },
         }
     }
@@ -447,8 +461,8 @@ impl Shelf<'_> {
         let open = self.model.open;
         match self.open().map(|circle| circle.last) {
             _ if self.records() => Err("Finish the recording first."),
-            Some(Last::Layer(_)) => Ok(press(Press::Undo(open))),
-            Some(Last::Undone(_)) => Ok(press(Press::PutBack(open))),
+            Some(Last::Layer(_)) => Ok(press(Press::One(open, Deed::Undo))),
+            Some(Last::Undone(_)) => Ok(press(Press::One(open, Deed::PutBack))),
             Some(Last::Nothing) | None => Err("This circle has no layer to undo."),
         }
     }
@@ -483,7 +497,9 @@ impl Shelf<'_> {
 
     fn loudness(&self, step: fn(Loudness) -> Option<Loudness>, end: &'static str) -> May {
         match self.open().map(|circle| step(circle.loudness)) {
-            Some(Some(loudness)) => Ok(press(Press::Loudness(self.model.open, loudness))),
+            Some(Some(loudness)) => {
+                Ok(press(Press::One(self.model.open, Deed::Loudness(loudness))))
+            }
             Some(None) => Err(end),
             None => Err("This circle is cleared."),
         }
@@ -499,10 +515,11 @@ impl Shelf<'_> {
 
     fn clears(&self) -> May {
         match self.open() {
-            Some(circle) if clears(circle, self.clock, self.model.at) => {
-                Ok(press(Press::Clear(self.model.open)))
-            }
-            Some(_) => Err("Turn it off first."),
+            Some(circle) => match clears(circle, self.clock, self.model.at) {
+                Ok(()) => Ok(press(Press::One(self.model.open, Deed::Clear))),
+                Err(Stays::Sounds) => Err("Turn it off to clear"),
+                Err(Stays::Records) => Err("Finish first to clear"),
+            },
             None => Err("This circle is cleared."),
         }
     }
@@ -524,7 +541,7 @@ impl Shelf<'_> {
         };
         let clear = match self.clears() {
             Ok(_) => keys.button(CLEAR),
-            Err(_) => Some(view! { Span "first" ["Turn it off to clear"] }),
+            Err(why) => Some(view! { Span "first" [why] }),
         };
         Some(view! { Div "moves" [
             pictured(keys, SOFTER, &self.softer(), softer.into(), When::Down),
@@ -561,9 +578,9 @@ impl Shelf<'_> {
 
     fn switch(&self, nth: Nth) -> May {
         match self.cell(nth) {
-            Some(Cell::Circle(_)) => Ok(press(Press::Switch(nth))),
+            Some(Cell::Circle(_)) => Ok(press(Press::One(nth, Deed::Switch))),
             Some(Cell::Cleared(_)) if self.records() => Err("Finish the recording first."),
-            Some(Cell::Cleared(_)) => Ok(press(Press::Restore(nth))),
+            Some(Cell::Cleared(_)) => Ok(press(Press::One(nth, Deed::Restore))),
             None => Err("There is no circle there."),
         }
     }
@@ -672,6 +689,10 @@ fn place<M: 'static>(state: &str, words: &str, more: Option<&str>) -> Node<M> {
 /// One line: the room, where there is little, or who plays.
 fn says(model: &Model) -> String {
     let now = &model.now;
+    match model.sound {
+        Sound::Silent | Sound::Begins(_) | Sound::Plays(_) => {}
+        Sound::Broke => return String::new(),
+    }
     match &now.set {
         Set::Blank => return "Here a band plays for you, not your microphone.".to_owned(),
         Set::First { .. } | Set::Together { .. } => {}
@@ -681,6 +702,7 @@ fn says(model: &Model) -> String {
     }
     if now.left() < LONGEST {
         return match now.left() / RATE {
+            0 => "Room for less than a second".to_owned(),
             1 => "Room for 1 second more".to_owned(),
             seconds => format!("Room for {seconds} seconds more"),
         };
@@ -707,18 +729,23 @@ fn trial(model: &Model) -> Page {
     });
     let who = [(Who::Band, "A band".into()), (Who::Nobody, "Nobody".into())];
     Disclosure::new("For the trial", model.trial, "trial").drawn("trial", Msg::Trial, || {
-        vec![
-            sentence(
-                Telling::Read,
-                "This page plays what is in a design note. It makes its own sound and keeps nothing.",
-            ),
-            sentence(Telling::Note, "Who plays what you record"),
-            choice(
-                "Who plays what you record",
-                &Chosen::Required(model.now.band.who),
-                who,
-                |who| down(Press::Band(*who)),
-            ),
+        let players = match model.sound {
+            Sound::Silent | Sound::Begins(_) | Sound::Plays(_) => vec![
+                sentence(Telling::Note, "Who plays what you record"),
+                choice(
+                    "Who plays what you record",
+                    &Chosen::Required(model.now.band.who),
+                    who,
+                    |who| down(Press::Band(*who)),
+                ),
+            ],
+            Sound::Broke => vec![],
+        };
+        let about = sentence(
+            Telling::Read,
+            "This page plays what is in a design note. It makes its own sound and keeps nothing.",
+        );
+        let begins = vec![
             sentence(Telling::Note, "How many circles there are already"),
             choice(
                 "How many circles there are already",
@@ -727,6 +754,10 @@ fn trial(model: &Model) -> Page {
                 |start| Go::Link(format!("#{}", hash(*start))),
             ),
             sentence(Telling::Note, link("The looper", "../")),
-        ]
+        ];
+        std::iter::once(about)
+            .chain(players)
+            .chain(begins)
+            .collect()
     })
 }

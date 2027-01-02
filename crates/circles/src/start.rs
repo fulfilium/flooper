@@ -4,7 +4,7 @@
 use std::num::NonZeroU32;
 
 use crate::length::{Cycle, LONGEST, Length};
-use crate::set::{Circles, Loudness, Nth, Press, Pressed};
+use crate::set::{Circles, Deed, Loudness, Nth, Press, Pressed};
 use crate::{RATE, Sample};
 
 /// The samples of tape that there are for all circles: twenty minutes.
@@ -47,10 +47,11 @@ impl Start {
 
     /// The lengths, over and over.
     fn length(n: u8) -> Length {
-        let turns = |turns| NonZeroU32::new(turns).map_or(Length::TURN, Length::Turns);
+        const TWO: Length = Length::Turns(NonZeroU32::new(2).unwrap());
+        const FOUR: Length = Length::Turns(NonZeroU32::new(4).unwrap());
         match n % 8 {
-            1 | 7 => turns(2),
-            2 => turns(4),
+            1 | 7 => TWO,
+            2 => FOUR,
             4 => Length::Half,
             5 => Length::Quarter,
             6 => Length::Third,
@@ -72,17 +73,17 @@ impl Start {
         }
         // A layer on the first. Of many circles most are off, and not all are as loud.
         if self.circles() > 2 {
-            press(at, Press::Layer(Nth(0)));
+            press(at, Press::One(Nth(0), Deed::Layer));
             press(at + TURN, Press::Finish);
         }
         at += TURN;
         press(at, Press::Stop);
         for n in 0..self.circles() {
             if n >= 4 && n % 5 != 0 {
-                press(at, Press::Switch(Nth(n)));
+                press(at, Press::One(Nth(n), Deed::Switch));
             }
             if let (1, Some(loudness)) = (n % 3, Loudness::new(6 + n % 7)) {
-                press(at, Press::Loudness(Nth(n), loudness));
+                press(at, Press::One(Nth(n), Deed::Loudness(loudness)));
             }
         }
         if self == Start::AlmostFull {

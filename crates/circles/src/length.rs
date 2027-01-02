@@ -13,6 +13,10 @@ pub const SHORTEST: Sample = RATE / 10;
 pub const LONGEST: Sample = 60 * RATE;
 const _: () = assert!(SHORTEST % GRAIN == 0 && LONGEST % GRAIN == 0);
 
+/// The grains of the shortest.
+const LEAST: NonZeroU32 = NonZeroU32::new(100).unwrap();
+const _: () = assert!(LEAST.get() as Sample * GRAIN == SHORTEST);
+
 /// The most by which a press that ends a recording can be late.
 const LATE: Sample = RATE / 4;
 
@@ -24,14 +28,11 @@ impl Cycle {
     /// The nearest to a recording of `samples`.
     #[must_use]
     pub fn nearest(samples: Sample) -> Cycle {
-        let grains = (samples.clamp(SHORTEST, LONGEST) + GRAIN / 2) / GRAIN;
-        // It is between two thousandths of a minute and a minute, so neither of these is met.
-        Cycle(
-            u32::try_from(grains)
-                .ok()
-                .and_then(NonZeroU32::new)
-                .unwrap_or(NonZeroU32::MIN),
-        )
+        let more = (samples - SHORTEST).clamp(0, LONGEST - SHORTEST);
+        // It is at most the grains of a minute.
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let grains = ((more + GRAIN / 2) / GRAIN) as u32;
+        Cycle(LEAST.saturating_add(grains))
     }
 
     #[must_use]

@@ -7,8 +7,12 @@ use crate::band::{Band, Beat, Who};
 use crate::length::{Cycle, LONGEST, Length};
 use crate::{RATE, Sample};
 
-/// A press this soon after a turn means that turn.
+/// A press this near to a turn means that turn, where the cycle is not short.
 const GRACE: Sample = RATE / 10;
+
+fn grace(cycle: Cycle) -> Sample {
+    GRACE.min(cycle.samples() / 4)
+}
 
 /// The place of a circle on the shelf, from 0.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,19 +69,28 @@ pub enum Press {
     New,
     /// Ends the circle or the layer that is recorded.
     Finish,
-    Layer(Nth),
-    /// On or off, at the turn. A second one before the turn takes it back.
-    Switch(Nth),
-    Loudness(Nth, Loudness),
-    Undo(Nth),
-    PutBack(Nth),
-    Clear(Nth),
-    Restore(Nth),
+    One(Nth, Deed),
     /// Makes a circle of the turn that was played last.
     Keep,
     Stop,
     Play,
     Band(Who),
+}
+
+/// What is done to one circle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Deed {
+    /// Begins a layer.
+    Layer,
+    /// On or off, at the turn. A second one before the turn takes it back.
+    Switch,
+    Loudness(Loudness),
+    /// Takes the last layer away, and `PutBack` brings it again.
+    Undo,
+    PutBack,
+    /// Takes the circle away, and `Restore` brings it again.
+    Clear,
+    Restore,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -119,7 +132,7 @@ impl Take {
 /// How far a ramp is, so many samples after it began.
 // It is between 0 and `RAMP`.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-fn ramp(samples: Sample) -> u16 {
+pub(crate) fn ramp(samples: Sample) -> u16 {
     samples.clamp(0, Sample::from(RAMP)) as u16
 }
 
@@ -185,6 +198,22 @@ pub enum Last {
     Undone(Take),
 }
 
+impl Last {
+    fn undone(self) -> Last {
+        match self {
+            Last::Layer(take) => Last::Undone(take),
+            Last::Nothing | Last::Undone(_) => self,
+        }
+    }
+
+    fn put_back(self) -> Last {
+        match self {
+            Last::Undone(take) => Last::Layer(take),
+            Last::Nothing | Last::Layer(_) => self,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Circle {
     pub length: Length,
@@ -223,10 +252,14 @@ impl Circle {
 
     /// The samples of tape that it has: as many again for the last layer, which can be undone.
     fn tape(&self, cycle: Cycle) -> Sample {
-        let len = self.length.samples(cycle);
+        2 * self.length.samples(cycle) - self.layer(cycle)
+    }
+
+    /// The samples of tape that it needs for one more layer.
+    fn layer(&self, cycle: Cycle) -> Sample {
         match self.last {
-            Last::Nothing => len,
-            Last::Layer(_) | Last::Undone(_) => 2 * len,
+            Last::Nothing => self.length.samples(cycle),
+            Last::Layer(_) | Last::Undone(_) => 0,
         }
     }
 
@@ -310,8 +343,7 @@ pub struct Circles {
 
 /// The turn that a press at `at` means: the next, or one that has just been.
 fn turn(at: Sample, origin: Sample, cycle: Cycle) -> Sample {
-    let cycle = cycle.samples();
-    let grace = GRACE.min(cycle / 4);
+    let (grace, cycle) = (grace(cycle), cycle.samples());
     origin + (at - grace - origin + cycle - 1).div_euclid(cycle) * cycle
 }
 
@@ -329,14 +361,19 @@ fn free(cells: &[Cell]) -> usize {
         .unwrap_or(cells.len())
 }
 
+/// The samples of tape that these have. A cleared circle keeps its own, because it can be put back.
+pub(crate) fn taken<'a>(cells: impl IntoIterator<Item = &'a Cell>, cycle: Cycle) -> Sample {
+    let tape = |cell: &Cell| match cell {
+        Cell::Circle(circle) | Cell::Cleared(circle) => circle.tape(cycle),
+    };
+    cells.into_iter().map(tape).sum()
+}
+
 /// The samples of tape that a new circle can have: it takes the place of the first cleared one.
 fn room(cells: &[Cell], cycle: Cycle, room: Sample) -> Sample {
     let given = free(cells);
-    let taken = cells.iter().enumerate().filter(|(n, _)| *n != given);
-    let taken = taken.map(|(_, cell)| match cell {
-        Cell::Circle(circle) | Cell::Cleared(circle) => circle.tape(cycle),
-    });
-    room - taken.sum::<Sample>()
+    let others = cells.iter().enumerate().filter(|(n, _)| *n != given);
+    room - taken(others.map(|(_, cell)| cell), cycle)
 }
 
 /// Puts a circle in the first place that is free.
@@ -381,15 +418,15 @@ impl Circles {
     /// Whether there is room for a layer on this circle.
     #[must_use]
     pub fn layers(&self, circle: &Circle) -> bool {
-        match (&self.set, circle.last) {
-            (Set::Together { cycle, .. }, Last::Nothing) => {
-                circle.length.samples(*cycle) <= self.left()
+        match &self.set {
+            Set::Together { cycle, cells, .. } => {
+                circle.layer(*cycle) <= self.room - taken(cells, *cycle)
             }
-            (Set::Blank | Set::First { .. } | Set::Together { .. }, _) => true,
+            Set::Blank | Set::First { .. } => true,
         }
     }
 
-    /// The turn that "keep what I just played" ends at, where a whole turn was played that is in no circle.
+    /// Where the last turn ended, for "keep what I just played", if all of it was played and is in no circle.
     #[must_use]
     pub fn kept(&self, at: Sample) -> Option<Sample> {
         let Set::Together {
@@ -404,8 +441,8 @@ impl Circles {
             return None;
         };
         let turn = cycle.samples();
-        let ends = origin + (at - origin + turn / 2).div_euclid(turn) * turn;
-        let played = ends - turn >= since - GRACE;
+        let ends = origin + (at - origin + grace(*cycle)).div_euclid(turn) * turn;
+        let played = ends - turn >= since - grace(*cycle);
         (played && turn <= room(cells, *cycle, self.room)).then_some(ends)
     }
 
@@ -473,6 +510,11 @@ impl Circles {
                 clock: Clock::Stopped,
                 ..
             } => {}
+            // It was taken back before it began.
+            Set::First { from } if at <= *from => {
+                self.band.rest(at);
+                self.set = Set::Blank;
+            }
             Set::First { from } => {
                 let from = *from;
                 let cycle = Cycle::nearest(at - from);
@@ -488,7 +530,7 @@ impl Circles {
                     cycle,
                     clock: Clock::Going {
                         origin: from,
-                        hands: Hands::Free { since: sounds },
+                        hands: Hands::Free { since: until },
                     },
                     cells: vec![Cell::Circle(Circle::new(Length::TURN, take, sounds))],
                 };
@@ -498,7 +540,8 @@ impl Circles {
                 clock: Clock::Going { origin, hands },
                 cells,
             } => {
-                let free = match *hands {
+                // What is played after `since` is in no circle, and another part plays from `next` on.
+                let (since, next) = match *hands {
                     Hands::Free { .. } => return,
                     // It was taken back before it began.
                     Hands::New { from, .. } if at <= from => {
@@ -519,7 +562,7 @@ impl Circles {
                         };
                         let sounds = at.max(take.until);
                         lay(cells, Circle::new(length, take, sounds));
-                        sounds
+                        (take.until, sounds)
                     }
                     Hands::Layer { nth, since } => {
                         if let Some(circle) = circle_at(cells, nth) {
@@ -534,11 +577,11 @@ impl Circles {
                                 Last::Nothing | Last::Undone(_) => {}
                             }
                         }
-                        at
+                        (at, at)
                     }
                 };
-                *hands = Hands::Free { since: free };
-                self.band.next(free, Beat::of(*origin, cycle.samples()));
+                *hands = Hands::Free { since };
+                self.band.next(next, Beat::of(*origin, cycle.samples()));
             }
         }
     }
@@ -628,7 +671,7 @@ impl Circles {
                 place: 0,
             };
             lay(cells, Circle::new(Length::TURN, take, sounds));
-            *hands = Hands::Free { since: sounds };
+            *hands = Hands::Free { since: until };
             self.band.next(sounds, Beat::of(*origin, cycle.samples()));
         }
     }
@@ -642,13 +685,7 @@ impl Circles {
             Press::Stop => self.stop(at),
             Press::Play => self.play(at),
             Press::Band(who) => self.hire(who, at),
-            Press::Layer(nth)
-            | Press::Switch(nth)
-            | Press::Loudness(nth, _)
-            | Press::Undo(nth)
-            | Press::PutBack(nth)
-            | Press::Clear(nth)
-            | Press::Restore(nth) => self.one(at, press, nth),
+            Press::One(nth, deed) => self.one(at, nth, deed),
         }
     }
 
@@ -665,15 +702,9 @@ impl Circles {
         }
     }
 
-    /// What concerns one circle.
-    fn one(&mut self, at: Sample, press: Press, nth: Nth) {
-        let room = match &self.set {
-            Set::Together { cells, .. } => match cells.get(usize::from(nth.0)) {
-                Some(Cell::Circle(circle)) => self.layers(circle),
-                Some(Cell::Cleared(_)) | None => false,
-            },
-            Set::Blank | Set::First { .. } => false,
-        };
+    /// What concerns one circle. A deed that the circle or the clock has no place for leaves all as it was.
+    fn one(&mut self, at: Sample, nth: Nth, deed: Deed) {
+        let room = self.room;
         let Set::Together {
             cycle,
             clock,
@@ -682,67 +713,73 @@ impl Circles {
         else {
             return;
         };
+        let free = room - taken(&*cells, *cycle);
+        let adds = match clock {
+            Clock::Going {
+                hands: Hands::Layer { nth: on, .. },
+                ..
+            } => *on == nth,
+            Clock::Stopped | Clock::Going { .. } => false,
+        };
         let Some(cell) = cells.get_mut(usize::from(nth.0)) else {
             return;
         };
-        match (cell, press) {
-            (cell @ Cell::Cleared(_), Press::Restore(_)) => {
-                if let (
-                    Cell::Cleared(circle),
-                    Clock::Stopped
-                    | Clock::Going {
+        match cell {
+            Cell::Cleared(circle) => match (deed, *clock) {
+                (
+                    Deed::Restore,
+                    Clock::Going {
+                        origin,
                         hands: Hands::Free { .. },
-                        ..
                     },
-                ) = (&*cell, &*clock)
-                {
-                    *cell = Cell::Circle(circle.clone());
-                }
-            }
-            (cell @ Cell::Circle(_), Press::Clear(_)) => {
-                if let Cell::Circle(circle) = &*cell
-                    && clears(circle, *clock, at)
-                {
-                    *cell = Cell::Cleared(circle.clone());
-                }
-            }
-            (Cell::Circle(circle), Press::Switch(_)) => match clock {
-                Clock::Stopped => circle.switch = Switch::steady(circle.switch.after.other()),
-                Clock::Going { origin, .. } => {
-                    circle.switch = if circle.switch.comes(at).is_some() {
-                        Switch::steady(circle.switch.before)
-                    } else {
-                        let before = circle.switch.by(at);
-                        Switch {
-                            before,
-                            // A circle that is not full yet is not heard before it is.
-                            at: turn(at, *origin, *cycle).max(circle.first.until),
-                            after: before.other(),
-                        }
+                ) => {
+                    let switch = match circle.switch.after {
+                        Heard::Off => Switch::steady(Heard::Off),
+                        // It comes in at the turn, as one that is turned on.
+                        Heard::On => Switch {
+                            before: Heard::Off,
+                            at: turn(at, origin, *cycle),
+                            after: Heard::On,
+                        },
                     };
+                    let circle = circle.clone();
+                    *cell = Cell::Circle(Circle { switch, ..circle });
                 }
+                (Deed::Restore, Clock::Stopped) => *cell = Cell::Circle(circle.clone()),
+                (
+                    Deed::Restore
+                    | Deed::Layer
+                    | Deed::Switch
+                    | Deed::Loudness(_)
+                    | Deed::Undo
+                    | Deed::PutBack
+                    | Deed::Clear,
+                    Clock::Stopped | Clock::Going { .. },
+                ) => {}
             },
-            (Cell::Circle(circle), Press::Loudness(_, loudness)) => circle.loudness = loudness,
-            (Cell::Circle(_), Press::Layer(_)) => {
-                if let Clock::Going { hands, .. } = clock
-                    && let Hands::Free { since } = *hands
-                    && room
-                {
-                    let since = at.max(since);
-                    *hands = Hands::Layer { nth, since };
+            Cell::Circle(circle) => match deed {
+                Deed::Clear => {
+                    if clears(circle, *clock, at).is_ok() {
+                        *cell = Cell::Cleared(circle.clone());
+                    }
                 }
-            }
-            // While a layer is recorded on it, its last one is heard and can only be finished.
-            (Cell::Circle(circle), Press::Undo(_) | Press::PutBack(_)) if !matches!(clock, Clock::Going { hands: Hands::Layer { nth: on, .. }, .. } if *on == nth) =>
-            {
-                circle.last = match (circle.last, press) {
-                    (Last::Layer(take), Press::Undo(_)) => Last::Undone(take),
-                    (Last::Undone(take), Press::PutBack(_)) => Last::Layer(take),
-                    (last, _) => last,
-                };
-            }
-            // A press that the page does not offer for this cell.
-            (Cell::Circle(_) | Cell::Cleared(_), _) => {}
+                Deed::Switch => circle.switch = switched(circle, *clock, *cycle, at),
+                Deed::Loudness(loudness) => circle.loudness = loudness,
+                Deed::Layer => {
+                    if let Clock::Going { hands, .. } = clock
+                        && let Hands::Free { since } = *hands
+                        && circle.layer(*cycle) <= free
+                    {
+                        let since = at.max(since);
+                        *hands = Hands::Layer { nth, since };
+                    }
+                }
+                // While a layer is recorded on it, its last one is heard and can only be finished.
+                Deed::Undo | Deed::PutBack if adds => {}
+                Deed::Undo => circle.last = circle.last.undone(),
+                Deed::PutBack => circle.last = circle.last.put_back(),
+                Deed::Restore => {}
+            },
         }
     }
 
@@ -797,15 +834,49 @@ impl Circles {
     }
 }
 
-/// Whether a circle can be cleared: it does not sound, and nothing is recorded.
-#[must_use]
-pub fn clears(circle: &Circle, clock: Clock, at: Sample) -> bool {
+/// The switch of a circle after a press on it.
+fn switched(circle: &Circle, clock: Clock, cycle: Cycle, at: Sample) -> Switch {
+    let switch = circle.switch;
     match clock {
-        Clock::Stopped => true,
+        Clock::Stopped => Switch::steady(switch.after.other()),
+        Clock::Going { .. } if switch.comes(at).is_some() => Switch::steady(switch.before),
+        Clock::Going { origin, .. } => {
+            let before = switch.by(at);
+            Switch {
+                before,
+                // A circle that is not full yet is not heard before it is.
+                at: turn(at, origin, cycle).max(circle.first.until),
+                after: before.other(),
+            }
+        }
+    }
+}
+
+/// Why a circle cannot be cleared now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stays {
+    /// It is heard, or will be at the turn.
+    Sounds,
+    /// Something is recorded, onto it or beside it.
+    Records,
+}
+
+/// Whether a circle can be cleared.
+///
+/// # Errors
+///
+/// Why not, where it has to stay.
+pub fn clears(circle: &Circle, clock: Clock, at: Sample) -> Result<(), Stays> {
+    match clock {
+        Clock::Stopped => Ok(()),
         Clock::Going {
-            hands: Hands::Free { .. },
+            hands: Hands::New { .. } | Hands::Layer { .. },
             ..
-        } => circle.switch.by(at) == Heard::Off && circle.switch.comes(at).is_none(),
-        Clock::Going { .. } => false,
+        } => Err(Stays::Records),
+        Clock::Going { .. } if circle.first.until > at => Err(Stays::Records),
+        Clock::Going { .. } => match (circle.switch.by(at), circle.switch.comes(at)) {
+            (Heard::Off, None) => Ok(()),
+            (Heard::On, _) | (Heard::Off, Some(_)) => Err(Stays::Sounds),
+        },
     }
 }

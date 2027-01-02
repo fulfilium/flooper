@@ -23,12 +23,23 @@ if (!("navigation" in window)) missing(new Error("the page reads its address by 
 // How often the program is told what is heard, in milliseconds. Its words follow the turns by this much.
 const TOLD = 100
 
+// The sound that was asked for last. The program can close it before it is there.
+let opening: Promise<sound.Sound> | null = null
 let playing: sound.Sound | null = null
+// A browser that held the sound, for a call say, lets it go on in a press.
+for (const press of ["pointerup", "click", "keydown"] as const) addEventListener(press, () => playing?.wake(), { capture: true })
 
 const own: effects.Own<Own<Handle>> = {
   Open: async ({ start }) => {
-    playing = await sound.open(start)
-    return playing.heard()
+    const asked = (opening = sound.open(start))
+    const opened = await asked
+    if (opening !== asked) {
+      opened.close()
+      // The program has closed this one, and another answer would be taken for that of the next.
+      return new Promise(() => {})
+    }
+    playing = opened
+    return opened.heard()
   },
   // The program presses and closes only a sound that it opened.
   Press: async ({ pressed }) => {
@@ -37,7 +48,7 @@ const own: effects.Own<Own<Handle>> = {
   },
   Close: async () => {
     playing?.close()
-    playing = null
+    playing = opening = null
     return "Sent"
   },
 }
