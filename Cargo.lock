@@ -644,6 +644,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "circles-worklet"
+version = "0.0.0"
+dependencies = [
+ "circles",
+ "clocked",
+]
+
+[[package]]
 name = "circuits"
 version = "0.0.0"
 source = "git+https://github.com/fulfilium/prosopon?rev=276b7bebcd9409146a6740582b3225d491ec6f12#276b7bebcd9409146a6740582b3225d491ec6f12"

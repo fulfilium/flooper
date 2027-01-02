@@ -1,0 +1,18 @@
+[package]
+name = "circles-worklet"
+description = "Many circles as the module of a browser's audio thread, for the page to try"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+circles.workspace = true
+clocked.workspace = true
+
+[lints]
+workspace = true
