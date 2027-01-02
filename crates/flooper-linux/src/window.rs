@@ -3,7 +3,8 @@
 
 use std::num::NonZeroU32;
 use std::sync::Arc;
-use std::sync::mpsc::SyncSender;
+use std::sync::mpsc::{SyncSender, channel};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use clocked::Runner;
@@ -18,9 +19,10 @@ use winit::window::{Window, WindowId};
 
 use crate::canvas::Screen;
 use crate::clocks::Frame;
+use crate::device::{self, Device, Stands};
 use crate::keyboards::{Ends, Midi, listen};
 use crate::light;
-use crate::panel::{Given, Microphone, Panel, Target, Touch};
+use crate::panel::{Given, Panel, Target, Touch};
 use crate::paper::{Light, Paper, SIZE};
 use crate::sides::Sides;
 use crate::still::{Typesetter, beside};
@@ -57,6 +59,7 @@ fn command(key: &Key) -> Option<Command> {
 enum Told {
     Light(Light),
     Keyboards(Midi),
+    Sound(Stands),
 }
 
 /// The window, its surface and what it keeps between events.
@@ -90,7 +93,7 @@ struct App {
     /// Wakes the typesetter.
     typeset: SyncSender<()>,
     light: Light,
-    microphone: Microphone,
+    sound: Stands,
     keyboards: Midi,
     frames: Runner<Frame>,
     sides: Arc<Sides>,
@@ -113,7 +116,7 @@ impl App {
             ),
             touch,
             paper,
-            microphone: self.microphone,
+            sound: self.sound,
             keyboards: self.keyboards,
             missed: self.sides.deadlines.missed(),
         };
@@ -153,6 +156,7 @@ impl ApplicationHandler<Told> for App {
         match told {
             Told::Light(light) => self.light = light,
             Told::Keyboards(keyboards) => self.keyboards = keyboards,
+            Told::Sound(sound) => self.sound = sound,
         }
     }
 
@@ -238,18 +242,18 @@ impl ApplicationHandler<Told> for App {
     }
 }
 
-/// Opens the window and runs it until it is closed; the sound card's callbacks run beside it, and what the keyboards say goes
-/// into `hands`. Answers what was decided.
+/// Opens the window and runs it until it is closed; `device` steps `sides` beside it and is closed with it, and what the
+/// keyboards say goes into `hands`. Answers what was decided.
 pub fn run(
     panel: Panel,
     typesetter: Typesetter,
-    microphone: Microphone,
+    mut device: Device,
     hands: Ends,
     sides: Arc<Sides>,
 ) -> Result<Vec<Run>, winit::error::EventLoopError> {
     let events = EventLoop::with_user_event().build()?;
-    let [desktop, keyboards] = [events.create_proxy(), events.create_proxy()];
-    // A window that is closed has no use for either.
+    let [desktop, keyboards, sound] = [(); 3].map(|()| events.create_proxy());
+    // A window that is closed has no use for any of them.
     light::follow(move |light| {
         let _ = desktop.send_event(Told::Light(light));
     });
@@ -260,14 +264,22 @@ pub fn run(
         panel,
         typeset: beside(typesetter),
         light: Light::Day,
-        microphone,
+        sound: device.stands(),
         keyboards: Midi::of(&[]),
         frames: Runner::new(Frame),
-        sides,
+        sides: Arc::clone(&sides),
         start: Instant::now(),
         due: Instant::now(),
         open: None,
     };
-    events.run_app(&mut app)?;
+    thread::scope(|threads| {
+        let (_open, closed) = channel();
+        threads.spawn(move || {
+            device::keep(&sides, device, &closed, |stands| {
+                let _ = sound.send_event(Told::Sound(stands));
+            });
+        });
+        events.run_app(&mut app)
+    })?;
     Ok(app.panel.log().runs())
 }

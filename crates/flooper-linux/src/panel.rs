@@ -14,6 +14,7 @@ use scene::{Affine, Canvas, Item, Memo, Place, Point, Rect, Scene, Time};
 use typeset::Pixels;
 
 use crate::clocks::{Frame, RATE};
+use crate::device::{Microphone, Stands};
 use crate::keyboards::Midi;
 use crate::paper::{Paper, SIZE, mixed};
 use crate::still::{ASKS, BUTTON, CHOICE, DISC, DOTS, FOOT, LINES, Part, Still, Typst, U};
@@ -87,12 +88,11 @@ impl Target {
     }
 }
 
-/// How the window and the microphone stand, for as long as the program runs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Microphone {
-    There,
-    Missing,
-}
+/// Who has no sound any more reads this.
+const GONE: [&str; 2] = [
+    "The sound stopped, and your loop is kept.",
+    "It goes on by itself when the sound card is back.",
+];
 
 /// Who plays to a microphone that is not there reads this.
 const NO_MICROPHONE: [&str; 2] = [
@@ -257,7 +257,7 @@ pub struct Given {
     pub now: Time<Frame>,
     pub touch: Option<Touch>,
     pub paper: Paper,
-    pub microphone: Microphone,
+    pub sound: Stands,
     pub keyboards: Midi,
     /// How many blocks missed their deadline.
     pub missed: u32,
@@ -343,14 +343,17 @@ impl Panel {
         Sent::Queued(order)
     }
 
-    /// What stands under the choice: what went wrong, or who plays the strings, or what the face says.
+    /// What stands under the choice: that a press was not taken, or that there is no sound, or what else went wrong, or who plays the strings, or what the face says.
     fn says(&self, given: &Given) -> Part {
-        if let Some(fault) = self.fault {
-            return Part::Notice(fault.says());
-        }
-        match (self.session.plays(), given.microphone, given.keyboards) {
+        let microphone = match (self.fault, given.sound) {
+            (Some(Fault::HeldUp), _) => return Part::Notice(Fault::HeldUp.says()),
+            (_, Stands::Gone) => return Part::Notice(GONE),
+            (Some(fault), Stands::Open(_)) => return Part::Notice(fault.says()),
+            (None, Stands::Open(microphone)) => microphone,
+        };
+        match (self.session.plays(), microphone, given.keyboards) {
             (Instrument::Microphone, Microphone::Missing, _) => Part::Notice(NO_MICROPHONE),
-            (Instrument::Microphone, Microphone::There, _) => {
+            (Instrument::Microphone, Microphone::There(_), _) => {
                 self.face.say.map_or(Part::Nothing, Part::Say)
             }
             (Instrument::Strings, _, Midi::Heard(words)) => Part::Plays(words),
@@ -366,6 +369,9 @@ impl Circuit for Panel {
     type In<'t> = Given;
     type Out = Sent;
     fn step(&mut self, t: Tick<Frame>, given: Given) -> Sent {
+        if let Stands::Open(Microphone::There(late)) = given.sound {
+            self.session.set_late(late);
+        }
         let reading = self.shown.read(t);
         let made = Time::ZERO + RATE.lasts(reading.at.0) / 1e3;
         let said = Said {

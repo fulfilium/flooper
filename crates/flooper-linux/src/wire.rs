@@ -42,7 +42,7 @@ pub fn wired<C: Clock>(typst: Typst) -> Wired<C> {
             rate: RATE,
             began: Wall(since.as_secs() * 1_000 + u64::from(since.subsec_millis())),
         },
-        // The card does not say, and this program does not measure.
+        // Each frame says it anew.
         Late::NONE,
     );
     Wired {

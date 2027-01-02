@@ -18,8 +18,9 @@ use flooper::sound::{MIC, Order, Sound};
 use flooper::stepped::Driver;
 use flooper_linux::canvas::Screen;
 use flooper_linux::clocks::{Capture, Card, Deadlines, Frame, STRUNG};
+use flooper_linux::device::{Microphone, Stands};
 use flooper_linux::keyboards::Midi;
-use flooper_linux::panel::{Given, Microphone, Panel, Target, Touch};
+use flooper_linux::panel::{Given, Panel, Target, Touch};
 use flooper_linux::paper::{Light, Paper};
 use flooper_linux::still::{Part, Still, Typesetter, Typst, beside};
 use flooper_linux::wire::{Wired, wired};
@@ -116,7 +117,7 @@ fn window_side(
             now,
             touch,
             paper,
-            microphone: Microphone::There,
+            sound: Stands::Open(Microphone::There(Late::NONE)),
             keyboards,
             missed: 0,
         };

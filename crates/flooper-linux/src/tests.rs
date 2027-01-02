@@ -12,14 +12,15 @@ use clocked::{Queue, Runner, Write};
 use components::look::{PLAIN, tokens_css};
 use flooper::face::Spot;
 use flooper::keyboard::{Keyboards, Plugged};
-use flooper::log::{Instrument, Sample};
+use flooper::log::{Instrument, Late, Sample};
 use flooper::sound::{MIC, Sound};
 use scene::{Item, Point, Scene, Time, Typeset};
 
 use crate::canvas::Screen;
 use crate::clocks::{Capture, Card, Frame, Hands, Typing};
+use crate::device::{Microphone, Stands};
 use crate::keyboards::{Ends, Midi};
-use crate::panel::{Given, Microphone, PLACES, Panel, SLOTS, Sent, Target, Touch};
+use crate::panel::{Given, PLACES, Panel, SLOTS, Sent, Target, Touch};
 use crate::paper::{Colours, Light, Paper, SIZE};
 use crate::still::{ASKS, Part, Still, Typesetter, Typst};
 use crate::wire::{Wired, wired};
@@ -47,7 +48,7 @@ struct Played {
     mic: Write<Capture, Queue<f32, MIC>>,
     hands: Ends,
     keyboards: Keyboards<Addr>,
-    microphone: Microphone,
+    stands: Stands,
     midi: Midi,
     playing: Runner<Hands>,
     audio: Runner<Card>,
@@ -80,7 +81,7 @@ impl Played {
             mic,
             hands,
             keyboards: Keyboards::default(),
-            microphone: Microphone::There,
+            stands: Stands::Open(Microphone::There(Late::NONE)),
             midi: Midi::of(&[]),
             playing: Runner::new(Hands),
             audio: Runner::new(Card),
@@ -100,7 +101,7 @@ impl Played {
             now: Time::from_nanos(self.blocks * 5_333_333),
             touch,
             paper: self.paper,
-            microphone: self.microphone,
+            sound: self.stands,
             keyboards: self.midi,
             missed: self.missed,
         };
@@ -413,7 +414,14 @@ fn states(paper: Paper, dir: Option<&Path>) {
     played.midi = Midi::Missing;
     played.pass(4);
     picture("strings-no-way", &played);
-    played.microphone = Microphone::Missing;
+    played.stands = Stands::Open(Microphone::Missing);
     played.press(MICROPHONE, 4);
     picture("no-microphone", &played);
+    played.press(STRINGS, 4);
+    played.press(DISC, 100);
+    played.press(DISC, 60);
+    played.stands = Stands::Gone;
+    played.frame(None);
+    played.frame(None);
+    picture("no-sound", &played);
 }

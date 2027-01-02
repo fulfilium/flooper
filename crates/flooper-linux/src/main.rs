@@ -7,11 +7,11 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use flooper::log::Run;
-use flooper_linux::panel::Microphone;
+use flooper_linux::device::Device;
 use flooper_linux::sides::Sides;
 use flooper_linux::still::Typst;
+use flooper_linux::window;
 use flooper_linux::wire::{Wired, wired};
-use flooper_linux::{device, window};
 
 fn main() -> ExitCode {
     let typst = match Typst::of_desktop() {
@@ -30,22 +30,14 @@ fn main() -> ExitCode {
         beat,
     } = wired(typst);
     let sides = Arc::new(Sides::new(sound, mic, beat));
-    let streams = match device::open(&sides) {
-        Ok(streams) => streams,
+    let device = match Device::open(&sides) {
+        Ok(device) => device,
         Err(error) => {
             eprintln!("flooper: {error}");
             return ExitCode::FAILURE;
         }
     };
-    let microphone = match &streams.input {
-        Ok(_) => Microphone::There,
-        Err(error) => {
-            eprintln!("flooper: {error}");
-            Microphone::Missing
-        }
-    };
-    let runs = window::run(panel, typesetter, microphone, hands, Arc::clone(&sides));
-    drop(streams);
+    let runs = window::run(panel, typesetter, device, hands, Arc::clone(&sides));
     let deadlines = &sides.deadlines;
     println!(
         "{} blocks, {} missed their deadline, the longest took {:?}",
