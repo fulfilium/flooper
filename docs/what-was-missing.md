@@ -843,6 +843,13 @@ from `circuits::Definition`, which came with this page.
 - **Would serve:** `Keys::keyed` and `Keys::faced` for everybody, with a sign beside the words; and a focus in a grid that is given its columns. *Law:* a button is there when its key does something, and both do the same.
 - **Also:** a press with a pointer on a button that came less than half a second ago is dropped, by `stay` in Prosopon's `web/`. For "Silence" in the place of "Play" that is right. "Add a layer" that comes when a circle is heard is lost to a fast finger, and nothing tells the page.
 
+### 79. A press cannot say how it crosses to the audio thread
+
+- **Wanted:** a press is a closed sum of presses, some with a circle, a loudness or a part, and the audio thread gets it as bytes.
+- **Looked:** `clocked::Crosses` is implemented by hand. `clocked-derive` derives `Part` and `Views`, and no `Crosses`.
+- **Did:** `crates/circles/src/crossing.rs` numbers each constructor twice, in a list that departs and a list that arrives.
+- **Would serve:** `#[derive(Crosses)]` on a sum of `Crosses` values. *Law:* what arrives is what left, and a number that no constructor has arrives as nothing.
+
 ## What this adds to the list of lalia
 
 - **Its 12, a press has no time.** The looper needed two things of a press that its page was not told: when the finger came down, and to act then and not
