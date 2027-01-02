@@ -70,7 +70,10 @@ fn stroke(key: &Key) -> Option<Stroke> {
     match key.as_ref() {
         Key::Named(NamedKey::Space) => Some(Char(' ')),
         Key::Named(named) => Stroke::read(&format!("{named:?}"), false),
-        Key::Character(typed) => Stroke::read(typed, false),
+        // What is typed is a character and no name: a text that spells "Escape" is not that key.
+        Key::Character(typed) => {
+            Stroke::read(typed, false).filter(|stroke| matches!(stroke, Char(_)))
+        }
         Key::Unidentified(_) | Key::Dead(_) => None,
     }
 }
