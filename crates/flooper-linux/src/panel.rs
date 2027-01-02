@@ -91,7 +91,7 @@ impl Target {
 /// Who has no sound any more reads this.
 const GONE: [&str; 2] = [
     "The sound stopped, and your loop is kept.",
-    "It goes on by itself when the sound card is back.",
+    "It goes on by itself when the sound system is back.",
 ];
 
 /// Who plays to a microphone that is not there reads this.

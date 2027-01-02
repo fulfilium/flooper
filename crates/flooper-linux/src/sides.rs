@@ -19,11 +19,16 @@ struct Ear {
     mic: Write<Capture, Queue<f32, MIC>>,
     /// How many samples went into `mic`, modulo 2³².
     pushed: u32,
+    /// How many samples are left out yet, in the place of those that the driver before left in `mic`.
+    skips: usize,
 }
 
 impl Ear {
     fn hear(&mut self, samples: impl ExactSizeIterator<Item = f32>) {
-        for (t, sample) in self.clock.block(samples.len()).into_iter().zip(samples) {
+        let skipped = self.skips.min(samples.len());
+        self.skips -= skipped;
+        let ticks = self.clock.block(samples.len()).into_iter();
+        for (t, sample) in ticks.zip(samples).skip(skipped) {
             // A full queue means the side that plays is behind; the sample is dropped, as a late one would be.
             if self.mic.push(t, sample).is_ok() {
                 self.pushed = self.pushed.wrapping_add(1);
@@ -31,8 +36,8 @@ impl Ear {
         }
     }
 
-    fn waiting(&mut self) -> usize {
-        self.pushed.wrapping_sub(self.mic.popped(self.clock.tick())) as usize
+    fn begin(&mut self) {
+        self.skips = self.pushed.wrapping_sub(self.mic.popped(self.clock.tick())) as usize;
     }
 }
 
@@ -63,6 +68,7 @@ impl Sides {
                 clock: Runner::new(Capture),
                 mic,
                 pushed: 0,
+                skips: 0,
             }),
             player: Lent::new(Player {
                 clock: Runner::new(Card),
@@ -81,20 +87,22 @@ impl Sides {
         seen.expect("no driver has it")
     }
 
+    /// Another driver begins. What the one before left of the microphone would make it late for good, so as many of its own first
+    /// samples are left out.
+    pub fn begin(&self) {
+        self.ear.borrow(Ear::begin);
+    }
+
     /// The microphone gave `samples`.
     pub fn hear(&self, samples: impl ExactSizeIterator<Item = f32>) {
         self.ear.borrow(|ear| ear.hear(samples));
     }
 
     /// One block of both directions, in one call. Sample `n` of `heard` is the microphone's at the looper's sample `n` of
-    /// `played`, and none of it waits for the next block. What another driver left waiting goes first, in the place of as many
-    /// samples of `heard`.
+    /// `played`, and none of it waits for the next block.
     pub fn both(&self, heard: &[f32], played: &mut [f32]) {
         for (heard, played) in zip(heard.chunks(MOST), played.chunks_mut(MOST)) {
-            self.ear.borrow(|ear| {
-                let fresh = &heard[ear.waiting().min(heard.len())..];
-                ear.hear(fresh.iter().copied());
-            });
+            self.hear(heard.iter().copied());
             self.play(played);
         }
     }

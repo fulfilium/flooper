@@ -118,6 +118,7 @@ pub fn open(sides: &Arc<Sides>) -> Result<Streams, Error> {
     let out: Device = cpal::default_host()
         .default_output_device()
         .ok_or(Error::NoDevice(Way::Output))?;
+    sides.begin();
     let (goes, gone) = channel();
     let config = configuration(Way::Output, out.supported_output_configs()?)?;
     let player = Arc::clone(sides);

@@ -67,8 +67,8 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(24))]
 
     /// One log and one microphone give one loudspeaker and one tape: in the two callbacks of ALSA, wherever they cut and
-    /// however far the microphone is ahead, in the one call of JACK, whatever its blocks and whatever ALSA left in the
-    /// microphone's queue before the take, and in the looper's own driver. The one call allocates nothing.
+    /// however far the microphone is ahead, in the one call of JACK, whatever its blocks, and in the looper's own
+    /// driver. So it is after another driver that left some of the microphone in the queue. The one call allocates nothing.
     #[test]
     fn both_ways_lay_the_same_tape(
         heard in prop::collection::vec(-0.5_f32..0.5, 90_000),
@@ -87,6 +87,8 @@ proptest! {
         };
 
         let alsa = sides(&decided);
+        alsa.hear(left.iter().copied());
+        alsa.begin();
         let mut out = vec![0.0; heard.len()];
         let (mut ear, mut played) = (0, 0);
         for (hears, plays) in cuts.iter().cycle() {
@@ -103,7 +105,8 @@ proptest! {
         prop_assert!(laid(&alsa, &out) == ideal, "through ALSA");
 
         let one_call = sides(&decided);
-        one_call.hear(left.into_iter());
+        one_call.hear(left.iter().copied());
+        one_call.begin();
         let mut out = vec![0.0; heard.len()];
         let mut from = 0;
         for block in blocks.iter().cycle() {
@@ -166,30 +169,28 @@ fn a_server_goes_and_comes_back() {
             tells.send(stands).expect("the test listens");
         });
     });
-    let late = || loop {
-        match told.recv_timeout(SOON).expect("it is open") {
-            Stands::Open(Microphone::There(late)) if late != Late::NONE => break late,
-            Stands::Open(_) | Stands::Gone => {}
-        }
-    };
+    let late =
+        env::var("FLOOPER_JACK_LATE").expect("scripts/jack.sh says what the server will say");
+    let late = Late::clamped(late.parse().expect("a number of samples"));
+    let comes = |stands| while told.recv_timeout(SOON).expect("it comes") != stands {};
 
-    let first = late();
+    comes(Stands::Open(Microphone::There(late)));
     thread::sleep(Duration::from_secs(2));
     let (blocks, missed) = (sides.deadlines.blocks(), sides.deadlines.missed());
     println!(
-        "{first:?}; {blocks} blocks, {missed} missed their deadline, the longest took {:?}",
+        "{late:?}; {blocks} blocks, {missed} missed their deadline, the longest took {:?}",
         sides.deadlines.worst()
     );
     assert!(blocks > 0);
 
     server.die();
-    while told.recv_timeout(SOON).expect("it is gone") != Stands::Gone {}
+    comes(Stands::Gone);
     let stood = sides.deadlines.blocks();
     thread::sleep(Duration::from_millis(300));
     assert_eq!(sides.deadlines.blocks(), stood, "nothing steps the sound");
 
     let server = Server::start();
-    assert_eq!(late(), first);
+    comes(Stands::Open(Microphone::There(late)));
     thread::sleep(Duration::from_millis(300));
     assert!(sides.deadlines.blocks() > stood, "the same sound goes on");
 

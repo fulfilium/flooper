@@ -51,12 +51,14 @@ The space bar and Enter press the disc, `S` presses "Stop", `U` the button at th
 is at most a minute long, and is gone when the window closes. When it closes, it prints how many decisions its log has and the blocks that missed their deadline.
 
 The sound goes through JACK when a server answers at 48 kHz, and on most desktops PipeWire does. The server says how late your sound card is, so a layer lies where you played it, as far as the server knows the card. The program joins itself to the first microphone and the
-first pair of loudspeakers; join another program's sound to its port `microphone`, with `qpwgraph` or `pw-link`, and that goes into the loop. When no server answers, or it runs at another rate, the sound goes through ALSA to the default sound card,
-which must give 32-bit floats at 48 kHz. ALSA does not say how late the card is, so a layer comes round late by as much. The terminal says which of the two it is.
+first pair of loudspeakers; join another program's sound to its port `microphone`, with `qpwgraph` or `pw-link`, and that goes into the loop. When none answers as the program starts, or it runs at another rate, the sound goes through ALSA to the default sound card,
+which must give 32-bit floats at 48 kHz. ALSA does not say how late the card is, so a layer comes round late by as much. The terminal says which of the two it is. This build
+speaks to PipeWire alone, and beside a jackd it tries ALSA.
 
-Without a microphone the window says so, and the strings still play. When the card or the server goes away, the window says it, keeps your loop, and goes on when it is back.
+Without a microphone the window says so, and the strings still play. When the card or the server goes away, the window says it, keeps your loop, and goes on when it is back. It waits for a server that was quit, so that the server finds the card free; to go on without one, close
+the window and start again, and the loop is gone then.
 
-From a checkout, `cargo run --release -p flooper-linux` needs the files that `nix develop` has, and for PipeWire its own JACK library on the path: `pw-jack cargo run --release -p flooper-linux`.
+From a checkout, `cargo run --release -p flooper-linux` takes the JACK library that the system has. Where that is jackd's and PipeWire runs, `pw-jack cargo run --release -p flooper-linux` takes PipeWire's.
 
 ## Measure it
 

@@ -806,7 +806,7 @@ from `circuits::Definition`, which came with this page.
 ### 74. A circuit outlives its driver, and nothing lends it out
 
 - **Wanted:** the sound stays in the Linux program when a sound card or a JACK server goes away, and the next one goes on with it. A driver's callback owns what it captures, and a JACK client whose server died never gives its callback back.
-- **Looked:** in `clocked` at `276b7be`, a `Runner` and its circuit are plain values, and the ends of a buffer are for two clocks that both run. Nothing there passes a circuit from one thread to another.
+- **Looked:** in `clocked` at `d516dff`, a `Runner` and its circuit are plain values, and the ends of a buffer are for two clocks that both run. Nothing there passes a circuit from one thread to another.
 - **Did:** `crates/flooper-linux/src/lent.rs`, 23 lines: a callback borrows the circuit for one block without waiting, and is told when another has it.
 - **Would serve:** that type in `clocked`. *Law:* two borrows never overlap, no borrow allocates or waits, and blocks that are run from any threads in turn give the samples of one runner.
 

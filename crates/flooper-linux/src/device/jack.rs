@@ -6,8 +6,8 @@ use std::sync::Arc;
 use clocked::Periodic;
 use flooper::log::Late;
 use jack::{
-    AsyncClient, AudioIn, AudioOut, Client, ClientOptions, Control, Frames, LatencyType,
-    NotificationHandler, Port, PortFlags, ProcessHandler, ProcessScope, Unowned,
+    AsyncClient, AudioIn, AudioOut, Client, ClientOptions, ClientStatus, Control, Frames,
+    LatencyType, NotificationHandler, Port, PortFlags, ProcessHandler, ProcessScope, Unowned,
 };
 
 use super::{Microphone, Stands};
@@ -33,7 +33,9 @@ impl From<jack::Error> for Refused {
     fn from(error: jack::Error) -> Self {
         match error {
             jack::Error::LibraryError(_) => Refused::NoLibrary,
-            jack::Error::ClientError(_) => Refused::NoServer,
+            jack::Error::ClientError(status) if status.contains(ClientStatus::SERVER_FAILED) => {
+                Refused::NoServer
+            }
             error => Refused::Client(error),
         }
     }
@@ -45,7 +47,21 @@ pub struct Ports {
     microphone: Port<Unowned>,
     loudspeaker: Port<Unowned>,
     /// The ports of the card that ours were joined to.
-    card: Vec<String>,
+    microphones: Vec<String>,
+    loudspeakers: Vec<String>,
+}
+
+/// The ports of the card that go this way.
+fn of_the_card(client: &Client, way: PortFlags) -> Vec<String> {
+    client.ports(None, Some(FLOATS), PortFlags::IS_PHYSICAL | way)
+}
+
+/// Joins two ports. Another program may have done it already.
+fn join(client: &Client, from: &str, to: &str) -> Result<(), jack::Error> {
+    match client.connect_ports_by_name(from, to) {
+        Err(jack::Error::PortAlreadyConnected(..)) => Ok(()),
+        joined => joined,
+    }
 }
 
 /// Joins the server, and the program's two ports to the first microphone and the first pair of loudspeakers it has. A person may
@@ -55,9 +71,8 @@ pub fn open(sides: &Arc<Sides>) -> Result<Ports, Refused> {
     if client.sample_rate() != Card::RATE {
         return Err(Refused::Rate(client.sample_rate()));
     }
-    let of_the_card = |way| client.ports(None, Some(FLOATS), PortFlags::IS_PHYSICAL | way);
-    let microphones = of_the_card(PortFlags::IS_OUTPUT);
-    let loudspeakers = of_the_card(PortFlags::IS_INPUT);
+    let mut loudspeakers = of_the_card(&client, PortFlags::IS_INPUT);
+    loudspeakers.truncate(2);
     if loudspeakers.is_empty() {
         return Err(Refused::NoLoudspeaker);
     }
@@ -69,38 +84,49 @@ pub fn open(sides: &Arc<Sides>) -> Result<Ports, Refused> {
         heard,
         played,
     };
+    sides.begin();
     let client = client.activate_async(Hears(Arc::clone(sides)), steps)?;
-    let mut card = Vec::new();
-    for name in microphones.into_iter().take(1) {
-        let ours = microphone.name()?;
-        client.as_client().connect_ports_by_name(&name, &ours)?;
-        card.push(name);
+    for theirs in &loudspeakers {
+        join(client.as_client(), &loudspeaker.name()?, theirs)?;
     }
-    for name in loudspeakers.into_iter().take(2) {
-        let ours = loudspeaker.name()?;
-        client.as_client().connect_ports_by_name(&ours, &name)?;
-        card.push(name);
-    }
-    Ok(Ports {
+    let mut ports = Ports {
         client,
         microphone,
         loudspeaker,
-        card,
-    })
+        microphones: Vec::new(),
+        loudspeakers,
+    };
+    ports.listen()?;
+    Ok(ports)
 }
 
 const FLOATS: &str = "32 bit float mono audio";
 
 impl Ports {
+    /// Joins the first microphone of the card.
+    fn listen(&mut self) -> Result<(), jack::Error> {
+        let server = self.client.as_client();
+        let first = of_the_card(server, PortFlags::IS_OUTPUT)
+            .into_iter()
+            .take(1);
+        for theirs in first {
+            join(server, &theirs, &self.microphone.name()?)?;
+            self.microphones.push(theirs);
+        }
+        Ok(())
+    }
+
     /// What is played now comes back after the way out and the way in, and the ports say how long each is.
-    pub fn stands(&self) -> Stands {
+    pub fn stands(&mut self) -> Stands {
+        // One may be plugged in later. What fails now is tried again at the next look.
+        if self.microphones.is_empty() {
+            let _ = self.listen();
+        }
         let server = self.client.as_client();
         // A person may join the program's ports to others, and the card's are still there then. A card that is pulled out takes
         // its ports along.
-        let pulled = self
-            .card
-            .iter()
-            .any(|name| server.port_by_name(name).is_none());
+        let mut card = self.microphones.iter().chain(&self.loudspeakers);
+        let pulled = card.any(|name| server.port_by_name(name).is_none());
         // The looper has no other rate.
         if pulled || server.sample_rate() != Card::RATE {
             return Stands::Gone;

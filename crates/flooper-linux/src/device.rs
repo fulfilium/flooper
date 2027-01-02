@@ -13,7 +13,6 @@ use std::time::Duration;
 
 use flooper::log::Late;
 
-pub use self::cards::Error;
 use self::jack::Refused;
 use crate::sides::Sides;
 
@@ -51,9 +50,17 @@ enum Lost {
     Alsa,
 }
 
+/// Why the program has no sound: neither way is open.
+#[derive(Debug, thiserror::Error)]
+#[error("{alsa} (and not through JACK: {jack})")]
+pub struct NoSound {
+    jack: Refused,
+    alsa: cards::Error,
+}
+
 impl Device {
-    pub fn open(sides: &Arc<Sides>) -> Result<Self, Error> {
-        Self::jack(sides).or_else(|refused| Self::alsa(sides, &refused))
+    pub fn open(sides: &Arc<Sides>) -> Result<Self, NoSound> {
+        Self::jack(sides).or_else(|refused| Self::alsa(sides, refused))
     }
 
     fn jack(sides: &Arc<Sides>) -> Result<Self, Refused> {
@@ -62,15 +69,18 @@ impl Device {
         Ok(Device::Jack(ports))
     }
 
-    fn alsa(sides: &Arc<Sides>, refused: &Refused) -> Result<Self, Error> {
-        let streams = cards::open(sides)?;
-        println!("The sound goes through ALSA, which does not say how late it is ({refused}).");
+    fn alsa(sides: &Arc<Sides>, jack: Refused) -> Result<Self, NoSound> {
+        let streams = match cards::open(sides) {
+            Ok(streams) => streams,
+            Err(alsa) => return Err(NoSound { jack, alsa }),
+        };
+        println!("The sound goes through ALSA, which does not say how late it is ({jack}).");
         Ok(Device::Alsa(streams))
     }
 
     /// Opens a device in the place of the one that was lost. A JACK server that is gone, or that waits for its card to be
-    /// plugged in, still has a claim to the card: with ALSA at it, the server would find it taken. So the program waits. At
-    /// another rate the server stays, and ALSA goes beside it.
+    /// plugged in, still has a claim to the card: with ALSA at it, the server would find it taken. So the program waits. A
+    /// server that stays at another rate may share the card, as `PipeWire` does, and ALSA is tried.
     fn again(sides: &Arc<Sides>, lost: Lost) -> Option<Self> {
         match (Self::jack(sides), lost) {
             (Ok(device), _) => Some(device),
@@ -78,7 +88,7 @@ impl Device {
                 None
             }
             (Err(refused @ (Refused::NoLibrary | Refused::Rate(_))), Lost::Jack)
-            | (Err(refused), Lost::Alsa) => Self::alsa(sides, &refused).ok(),
+            | (Err(refused), Lost::Alsa) => Self::alsa(sides, refused).ok(),
         }
     }
 
