@@ -4,7 +4,9 @@
 //! All of it is a function of the circles at the sample that is heard. The line and what stands under it keep their places.
 
 use circles::length::{Cycle, Length};
-use circles::set::{Cell, Circle, Clock, Deed, Hands, Heard, Last, Loudness, Nth, Press, Set};
+use circles::set::{
+    Cell, Circle, Clock, Deed, Hands, Heard, Last, Loudness, Nth, Press, Set, cleared,
+};
 use circles::start::Start;
 use components::{
     Can, Chosen, Disclosure, Go, Keys, Offers, Shows, Telling, Verb, button, button_waiting,
@@ -20,39 +22,62 @@ use crate::app::{Lack, Model, Msg, Plays, Sound, Way, hash, records};
 use crate::pictures::{self, Piece, Ring, Turn};
 
 type Page = Node<Msg>;
+/// A drawing, which nothing can press.
+type Drawing = Node<viewtree::node::Never>;
+
+/// A drawing that says what a press does.
+#[derive(Clone, Copy)]
+enum Sign {
+    Dot,
+    Square,
+    Pause,
+    Triangle,
+}
+
+impl Sign {
+    fn drawn(self) -> Drawing {
+        let sign = match self {
+            Sign::Dot => "dot",
+            Sign::Square => "square",
+            Sign::Pause => "pause",
+            Sign::Triangle => "triangle",
+        };
+        view! { Span "sign" {Data("sign") => sign} }
+    }
+}
 
 /// An action that has a button on the page, with its words and its sign. A [`Verb`] tells its words to nobody.
 #[derive(Clone, Copy)]
 struct Act {
     words: &'static str,
     /// The one that the circle shows while a press on it does the same.
-    sign: Option<&'static str>,
+    sign: Option<Sign>,
     verb: Verb,
 }
 
-const fn act(words: &'static str, sign: Option<&'static str>, verb: Verb) -> Act {
+const fn act(words: &'static str, sign: Option<Sign>, verb: Verb) -> Act {
     Act { words, sign, verb }
 }
 
 const RECORD: Act = act(
     "Record",
-    Some("dot"),
+    Some(Sign::Dot),
     Verb::new("Record", &[Char(' '), Enter]),
 );
 const DONE: Act = act(
     "Done",
-    Some("square"),
+    Some(Sign::Square),
     Verb::new("Done", &[Char(' '), Enter]),
 );
 const THROW_AWAY: Act = act("Throw away", None, Verb::new("Throw away", &[Escape]));
 const SILENCE: Act = act(
     "Silence",
-    Some("pause"),
+    Some(Sign::Pause),
     Verb::new("Silence", &[Char(' '), Enter]),
 );
 const PLAY: Act = act(
     "Play",
-    Some("triangle"),
+    Some(Sign::Triangle),
     Verb::new("Play", &[Char(' '), Enter]),
 );
 const LAYER: Act = act("Add a layer", None, Verb::new("Add a layer", &[Char('r')]));
@@ -66,10 +91,11 @@ const LOUDER: Act = act(
     None,
     Verb::new("Louder", &[Char('+'), Char('=')]).repeating(),
 );
-const UNDO: Act = act("Undo layer", None, Verb::new("Undo layer", &[Char('z')]));
-const REDO: Act = act("Redo layer", None, Verb::new("Redo layer", &[Char('z')]));
+// Not `z`, which is a key of the strings where the keyboard is German or French.
+const UNDO: Act = act("Undo layer", None, Verb::new("Undo layer", &[Char('b')]));
+const REDO: Act = act("Redo layer", None, Verb::new("Redo layer", &[Char('b')]));
 const CLEAR: Act = act("Clear", None, Verb::new("Clear", &[Char('x')]));
-const BRING_BACK: Act = act("Bring back", None, Verb::new("Bring back", &[Char('z')]));
+const BRING_BACK: Act = act("Bring back", None, Verb::new("Bring back", &[Char('b')]));
 const STOP: Act = act("Stop all", None, Verb::new("Stop all", &[Char('p')]));
 const PLAY_AGAIN: Act = act("Play again", None, Verb::new("Play again", &[Char('p')]));
 const BEFORE: Verb = Verb::new("The circle before", &[Left]).repeating();
@@ -83,12 +109,17 @@ struct Here {
     offers: Offers<Msg>,
 }
 
-/// What a press on a circle does, as a word and as a sign.
+/// A circle, as the page draws it.
 struct Does {
     state: &'static str,
-    sign: &'static str,
     name: String,
-    press: Option<Press>,
+    press: OnPress,
+}
+
+/// What a press on a circle does, and the sign that says so.
+enum OnPress {
+    Does(Sign, Press),
+    Nothing,
 }
 
 fn does(nth: Nth, press: Press) -> Can<Msg> {
@@ -106,23 +137,11 @@ fn number(nth: Nth) -> u16 {
     u16::from(nth.0) + 1
 }
 
-/// The circle that was cleared last, of those that can come back.
-fn cleared(cells: &[Cell]) -> Option<Nth> {
-    let cleared = (0..)
-        .map(Nth)
-        .zip(cells)
-        .filter_map(|(nth, cell)| match cell {
-            Cell::Cleared(_, at) => Some((*at, nth)),
-            Cell::Circle(_) => None,
-        });
-    cleared.max_by_key(|(at, _)| *at).map(|(_, nth)| nth)
-}
-
 impl Model {
     fn circle(&self, nth: Nth) -> Option<&Circle> {
         match self.now.cells().get(usize::from(nth.0))? {
             Cell::Circle(circle) => Some(circle),
-            Cell::Cleared(..) => None,
+            Cell::Cleared(..) | Cell::Free => None,
         }
     }
 
@@ -260,39 +279,34 @@ impl Model {
         match (records(&self.now), self.circle(nth), &self.sound) {
             (Some(on), _, Sound::Begins(_)) if on == nth => Does {
                 state: "records",
-                sign: "none",
                 name: "The sound begins".to_owned(),
-                press: None,
+                press: OnPress::Nothing,
             },
             (Some(on), _, _) if on == nth => Does {
                 state: "records",
-                sign: "square",
                 name: format!("Finish circle {name}"),
-                press: Some(Press::Finish),
+                press: OnPress::Does(Sign::Square, Press::Finish),
             },
             (_, Some(circle), _) => {
                 let (state, sign, does) = match self.heard(circle) {
-                    Heard::On => ("plays", "pause", "Silence"),
-                    Heard::Off => ("silent", "triangle", "Play"),
+                    Heard::On => ("plays", Sign::Pause, "Silence"),
+                    Heard::Off => ("silent", Sign::Triangle, "Play"),
                 };
                 Does {
                     state,
-                    sign,
                     name: format!("{does} circle {name}"),
-                    press: Some(Press::One(nth, Deed::Switch)),
+                    press: OnPress::Does(sign, Press::One(nth, Deed::Switch)),
                 }
             }
             (None, None, _) if self.now.longest().is_some() => Does {
                 state: "empty",
-                sign: "dot",
                 name: "Record a new circle".to_owned(),
-                press: Some(Press::New),
+                press: OnPress::Does(Sign::Dot, Press::New),
             },
             (_, None, _) => Does {
                 state: "waits",
-                sign: "none",
                 name: "No new circle now".to_owned(),
-                press: None,
+                press: OnPress::Nothing,
             },
         }
     }
@@ -382,9 +396,9 @@ impl Model {
     /// A circle on the page. Its place and its size are `room.ts`'s.
     fn cell(&self, nth: Nth) -> (String, Page) {
         let does = self.does(nth);
-        let (sign, press) = match self.sound {
-            Sound::Silent | Sound::Begins(_) | Sound::Plays(_) => (does.sign, does.press),
-            Sound::Broke => ("none", None),
+        let (sign, press) = match (&self.sound, does.press) {
+            (Sound::Broke, _) | (_, OnPress::Nothing) => (None, None),
+            (_, OnPress::Does(sign, press)) => (Some(sign.drawn()), Some(press)),
         };
         let props = self
             .ring(nth)
@@ -395,7 +409,7 @@ impl Model {
         let shown = Shows::drawn(
             does.name,
             vec![view! { Span "middle" [
-                view! { Span "sign" {Data("sign") => sign} },
+                sign,
                 name.map(|name| view! { Span "number" [name] }),
             ] }],
         );
@@ -426,13 +440,18 @@ fn all(press: Press) -> Can<Msg> {
     Can::Now(Handler::new(press, Msg::Press))
 }
 
-/// The action with its key on a button, where it can be done now.
-fn offered(keys: &Keys<Msg>, Act { words, sign, verb }: Act) -> Option<Page> {
+/// The first key of what has these words, where it can be done now.
+fn key(keys: &Keys<Msg>, words: &str) -> Option<Drawing> {
     let rows = keys.rows();
     let row = rows.iter().find(|row| row.words == words)?;
-    let key = row.keys.first().and_then(|keys| keys.first());
-    let key = key.map(|key| view! { Span "key" [key.keycap()] });
-    let sign = sign.map(|sign| view! { Span "sign" {Data("sign") => sign} });
+    let key = row.keys.first()?.first()?;
+    Some(view! { Span "key" [key.keycap()] })
+}
+
+/// The action with its key on a button, where it can be done now.
+fn offered(keys: &Keys<Msg>, Act { words, sign, verb }: Act) -> Option<Page> {
+    let key = key(keys, words)?;
+    let sign = sign.map(Sign::drawn);
     let shown = view! { Span "does" [sign, view! { Span [words] }, key] };
     keys.button_as(verb, Shows::drawn(words, vec![shown]), When::Down)
 }
@@ -461,8 +480,10 @@ pub fn page(model: &Model) -> Page {
             None => view! { Span ["New"] },
         });
         let signs = match way {
-            Way::Before => [Some(view! { Span ["‹"] }), to],
-            Way::After | Way::Above | Way::Below => [to, Some(view! { Span ["›"] })],
+            Way::Before => [Some(view! { Span ["‹"] }), to, key(&keys, name)],
+            Way::After | Way::Above | Way::Below => {
+                [key(&keys, name), to, Some(view! { Span ["›"] })]
+            }
         };
         let shown = view! { Span "way" [signs.into_iter().flatten().collect::<Vec<_>>()] };
         let way = keys.button_as(verb, Shows::drawn(name, vec![shown]), When::Down);
@@ -487,6 +508,11 @@ pub fn page(model: &Model) -> Page {
         view! { Div "to" [act] }
     });
     let does = view! { Div "can" [does.into_iter().collect::<Vec<_>>()] };
+    let instrument = match model.sound {
+        Sound::Silent | Sound::Begins(_) | Sound::Plays(_) => plays(model),
+        // It keeps its room, so the line stands where it was.
+        Sound::Broke => view! { Div "instrument" [] },
+    };
     let stage = el(Tag::Div)
         .set(Class, "stage")
         .child(view! { Div "head" [
@@ -505,7 +531,7 @@ pub fn page(model: &Model) -> Page {
             view! { Div "acts" {Role => "group", AriaLabel => "The chosen circle"} [about, does] },
         )
         .child(keys.said())
-        .child(plays(model))
+        .child(instrument)
         .node();
     keys.hears(el(Tag::Div).set(Class, "looper circles").set(Role, "main"))
         .child(stage)
@@ -533,9 +559,14 @@ fn plays(model: &Model) -> Page {
         ),
         Plays::Lacks(Lack::Refused) => (
             Hand::Strings,
-            Some("The browser gave no microphone. Allow it beside the page’s address."),
+            Some("No microphone. Allow it beside the page’s address."),
         ),
         Plays::Lacks(Lack::Missing) => (Hand::Strings, Some("No microphone was found.")),
+        Plays::Lacks(Lack::Apart) => (
+            Hand::Strings,
+            Some("The microphone does not fit this browser. Try another."),
+        ),
+        Plays::Lacks(Lack::Unplugged) => (Hand::Strings, Some("The microphone is gone.")),
     };
     let hands = [
         (Hand::Strings, "Strings".into()),

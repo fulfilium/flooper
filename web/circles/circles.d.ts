@@ -18,10 +18,10 @@ type Waits<A, T> = A & { readonly waits?: (told: T) => void }
 export type Heard = { readonly sample: number; readonly ms: number }
 
 /** Whether the microphone is there: `app::Listens`. */
-export type Listens = { readonly type: "Listens" } | { readonly type: "Lacks"; readonly lack: Lack }
+export type Listens = { readonly type: "Listens" } | { readonly type: "Lacks"; readonly lack: Lack | "Apart" }
 
 /** What this script tells by itself: `app::News`. */
-export type News = { readonly type: "Plays"; readonly heard: Heard } | { readonly type: "Across"; readonly columns: number } | { readonly type: "Struck" }
+export type News = { readonly type: "Plays"; readonly heard: Heard } | { readonly type: "Across"; readonly columns: number } | { readonly type: "Struck" } | { readonly type: "Unplugged" }
 
 /** What the program asks of this script: `app::Own`. */
 export type Own<A> =

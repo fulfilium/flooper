@@ -49,9 +49,14 @@ impl Player {
         if let Some((_, sounds)) = self.over.drain(..full).next_back() {
             self.sounds = sounds;
         }
-        match self.over.last_mut() {
-            Some((_, last)) => last.by(at),
-            None => self.sounds.by(at),
+        // A recording that is as long as one can be ends by itself, at its own sample in the block.
+        let last = self.over.last().map_or(&self.sounds, |(_, last)| last);
+        if let Some((_, full)) = last.recorded()
+            && full < at + Sample::try_from(out.len()).unwrap_or(Sample::MAX)
+        {
+            let mut ended = last.clone();
+            ended.by(full);
+            self.over.push((full.max(at), ended));
         }
         for (n, out) in (at..).zip(out) {
             *out = self

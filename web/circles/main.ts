@@ -33,6 +33,8 @@ for (const press of ["pointerup", "click", "keydown"] as const) addEventListener
 
 // The program is told when a string is struck while there is no sound.
 let struck = (): void => {}
+// And when the microphone is unplugged.
+let unplugged = (): void => {}
 // What the hands did before there was sound is played when there is, with the same times between.
 let early: { readonly told: Uint8Array; readonly when: number }[] = []
 let first = 0
@@ -82,9 +84,12 @@ const own: effects.Own<Own<Handle>> = {
     return "Sent"
   },
   Microphone: async () => {
-    const opened = await opening!
+    const asked = opening!
+    const opened = await asked
+    // It was closed meanwhile. The program has begun anew and passes the answer over.
+    if (opening !== asked) return { type: "Listens" }
     keyboards.rest()
-    return opened.listen()
+    return opened.listen(() => unplugged())
   },
 }
 
@@ -105,6 +110,7 @@ plain.mount<never, Sub<never, From>, never, Own<Handle>>({
     const say = sources.says(source.from, ask, send)
     if (source.from === "page") {
       struck = () => say({ type: "Struck" }, "Person")
+      unplugged = () => say({ type: "Unplugged" }, "Outside")
       return room.share(document.querySelector<HTMLElement>(".cells")!, columns => say({ type: "Across", columns }, "Outside"))
     }
     const heard = playing!

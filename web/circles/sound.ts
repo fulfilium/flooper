@@ -11,8 +11,8 @@ export namespace sound {
     readonly press: (pressed: Uint8Array) => void
     /** What the hands do on the strings. */
     readonly tell: (told: Uint8Array) => void
-    /** Hears the person's microphone in place of the strings. Call it in a press: the browser asks. */
-    readonly listen: () => Promise<Listens>
+    /** Hears the person's microphone in place of the strings. Call it in a press: the browser asks. `gone` is called when it is unplugged. Where the strings were chosen or the sound was closed meanwhile, nothing listens, and the program does not ask for the answer. */
+    readonly listen: (gone: () => void) => Promise<Listens>
     /** Hears the strings again. */
     readonly strings: () => void
     /** What is heard now, and when by the wall clock. */
@@ -72,21 +72,43 @@ export namespace sound {
       return Math.max(0, Math.round((time + (moment - when) / 1000) * RATE - origin))
     }
 
+    // The microphone that is heard, and the last time that one was asked for, until something else is chosen.
     let heard: MediaStreamAudioSourceNode | null = null
+    let asked: object | null = null
+    const end = (stream: MediaStream): void => stream.getTracks().forEach(track => track.stop())
     const leave = (): void => {
+      asked = null
       heard?.disconnect()
-      heard?.mediaStream.getTracks().forEach(track => track.stop())
+      if (heard !== null) end(heard.mediaStream)
       heard = null
+    }
+    // Firefox joins no microphone to a clock of another rate.
+    const join = (stream: MediaStream): MediaStreamAudioSourceNode | null => {
+      try {
+        return context.createMediaStreamSource(stream)
+      } catch {
+        return null
+      }
     }
     return {
       press: pressed => circles.port.postMessage({ pressed }),
       tell: told => circles.port.postMessage({ told }),
-      listen: async () => {
-        const stream = await microphone()
-        if (typeof stream === "string") return { type: "Lacks", lack: stream }
+      listen: async gone => {
         leave()
-        heard = context.createMediaStreamSource(stream)
+        const asking = (asked = {})
+        const stream = await microphone()
+        if (asked !== asking) {
+          if (typeof stream !== "string") end(stream)
+          return { type: "Listens" }
+        }
+        if (typeof stream === "string") return { type: "Lacks", lack: stream }
+        heard = join(stream)
+        if (heard === null) {
+          end(stream)
+          return { type: "Lacks", lack: "Apart" }
+        }
         heard.connect(circles)
+        stream.getAudioTracks()[0]!.addEventListener("ended", gone)
         // A person plays to what they hear, and what they play then comes in with what is made later: by the way to the speaker,
         // and by that from the microphone.
         const out = context.currentTime - (at(performance.now()) + origin) / RATE

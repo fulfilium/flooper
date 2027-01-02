@@ -42,7 +42,7 @@
 .about { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; height: 44px; margin-bottom: 6px; text-align: center; }
 .words { font: var(--t-strong); }
 .to { display: grid; }
-.to button, .can button, .head button { --r-control: var(--r-round); --fill: transparent; --act: var(--ink); --control-edge: var(--edge); }
+.to button, .head button { --r-control: var(--r-round); --fill: transparent; --act: var(--ink); --control-edge: var(--edge); }
 .way { display: flex; align-items: center; justify-content: center; gap: 8px; font: var(--t-strong); }
 .stage .acts .sign { --u: calc(14px / 48); }
 .can { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: 48px 48px; gap: 6px; }
@@ -53,13 +53,15 @@
 .key:not(.keys *) { all: unset; display: inline-block; min-width: 1.2em; padding: 1px 5px; border: 1px solid var(--edge); border-radius: 5px; color: var(--note); font: var(--t-note); text-align: center; }
 @media not ((hover: hover) and (pointer: fine)) { .key:not(.keys *) { display: none; } }
 
-.instrument { display: grid; justify-items: center; width: min(100%, 40rem); margin-top: var(--s-with); }
-.instrument .note { color: var(--note); font: var(--t-note); text-align: center; }
-.instrument .keys { height: clamp(5rem, 13dvh, 9rem); }
+/* It is as high with the microphone, which has no keys, as with the strings. */
+.instrument { --keys: clamp(5rem, 13dvh, 9rem); display: grid; grid-template-rows: auto minmax(1lh, auto) auto; align-content: start; justify-items: center; width: min(100%, 40rem); height: calc(9rem + var(--keys)); margin-top: var(--s-with); }
+.instrument .note { min-height: 1lh; margin: 0; color: var(--note); font: var(--t-note); text-align: center; }
+.instrument .keys { height: var(--keys); }
 
 .trial { width: min(100%, 40rem); margin-top: calc(2 * var(--s-apart)); }
 
 @media (min-width: 900px) {
+  .about { grid-template-columns: 8rem 1fr 8rem; }
   .acts { width: min(100%, 60rem); }
   .can { grid-template-columns: repeat(6, 10rem); grid-template-rows: 48px; justify-content: center; }
 }

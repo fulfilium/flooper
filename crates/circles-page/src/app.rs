@@ -1,6 +1,6 @@
 //! The program of the page: the presses, when each was heard, and what the audio thread is told.
 
-use circles::set::{Cell, Circles, Hands, Nth, Press, Pressed, Set, free};
+use circles::set::{Cell, Circles, Hands, Nth, Press, Pressed, Set};
 use circles::start::Start;
 use circles::{RATE, Sample};
 use clocked::Crosses;
@@ -62,6 +62,10 @@ pub enum Lack {
     Refused,
     /// There is none, or another program holds it.
     Missing,
+    /// This browser does not join it to a sound of the circles' rate.
+    Apart,
+    /// It was there, and is gone.
+    Unplugged,
 }
 
 /// What the browser answers who asks for the microphone.
@@ -82,6 +86,8 @@ pub enum News {
     Across { columns: u8 },
     /// A string is struck before there is sound.
     Struck,
+    /// The microphone that is heard is gone.
+    Unplugged,
 }
 
 /// That a sample was heard at this time of the wall clock, in milliseconds.
@@ -265,7 +271,7 @@ impl Model {
     /// The empty circle, where a new one is made.
     #[must_use]
     pub fn empty(&self) -> Nth {
-        free(self.now.cells())
+        self.now.empty()
     }
 
     /// The circles that stand on the page, in their order: those that there are, and the empty one.
@@ -317,6 +323,16 @@ impl Model {
                 })]
             }
             Sound::Begins(_) | Sound::Plays(_) | Sound::Broke => vec![],
+        }
+    }
+
+    /// The person plays the strings again, for what `plays` says.
+    fn strings(&mut self, plays: Plays) -> Vec<Effect> {
+        match std::mem::replace(&mut self.plays, plays) {
+            Plays::Strings | Plays::Lacks(_) => vec![],
+            Plays::Asks | Plays::Microphone => vec![Effect::Other(Own::Strings {
+                ask: Waits::with(Ask::Strings, ()),
+            })],
         }
     }
 
@@ -406,15 +422,7 @@ impl Program for Page {
                 model.focus = nth;
                 vec![]
             }
-            Msg::Strings => {
-                let before = std::mem::replace(&mut model.plays, Plays::Strings);
-                match before {
-                    Plays::Strings | Plays::Lacks(_) => vec![],
-                    Plays::Asks | Plays::Microphone => vec![Effect::Other(Own::Strings {
-                        ask: Waits::with(Ask::Strings, ()),
-                    })],
-                }
-            }
+            Msg::Strings => model.strings(Plays::Strings),
             Msg::Microphone => {
                 let mut effects = model.begin();
                 match model.plays {
@@ -443,6 +451,7 @@ impl Program for Page {
             }
             Msg::News(News::Plays { heard }) => Self::update(model, Msg::Heard(heard)),
             Msg::News(News::Struck) => model.begin(),
+            Msg::News(News::Unplugged) => model.strings(Plays::Lacks(Lack::Unplugged)),
             Msg::Lower => {
                 model.octave = model.octave.lower();
                 vec![]

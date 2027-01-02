@@ -343,6 +343,59 @@ fn a_recording_that_ends_early_plays_at_once() {
     }
 }
 
+/// A recording that ends by itself ends at its sample and without a step, whatever blocks the sound is made in.
+#[test]
+fn a_full_recording_ends_in_the_middle_of_a_block() {
+    let mut circles = play(Start::AlmostFull);
+    circles.press(Pressed {
+        at: RATE,
+        press: Press::New,
+    });
+    let heard = heard(Start::AlmostFull);
+    let (_, full) = circles.recorded().unwrap();
+    let from = full - 70;
+    let made = |block: usize| {
+        let mut player = Player::new(circles.clone());
+        let mut out = vec![0; 1_152];
+        for (at, out) in (from..).step_by(block).zip(out.chunks_mut(block)) {
+            player.block(at, &heard, out);
+        }
+        out
+    };
+    let out = made(128);
+    assert_eq!(out, made(1));
+    assert_eq!(out[70], circles.sample(full, &heard));
+    circles.by(full);
+    assert_eq!(out[1_151], circles.sample(from + 1_151, &heard));
+}
+
+/// A cleared circle can come back until its tape is needed, and then all that were cleared give theirs.
+#[test]
+fn what_is_cleared_makes_room() {
+    let mut circles = play(Start::AlmostFull);
+    let mut at = 0;
+    let mut press = |circles: &mut Circles, press| {
+        at += RATE;
+        circles.press(Pressed { at, press });
+    };
+    while circles.longest().is_some() {
+        press(&mut circles, Press::New);
+        circles.by(circles.recorded().unwrap().1);
+        press(&mut circles, Press::Stop);
+        press(&mut circles, Press::Play);
+    }
+    let clear = |nth| Press::One(Nth(nth), Deed::Clear);
+    press(&mut circles, clear(1));
+    let one = circles.longest();
+    assert!(one.is_some());
+    assert_eq!(circles.empty(), Nth(1));
+    press(&mut circles, clear(0));
+    assert_eq!(circles.empty(), Nth(0));
+    assert!(circles.longest() > one);
+    press(&mut circles, Press::New);
+    assert!(matches!(circles.cells()[..2], [Cell::Free, Cell::Free]));
+}
+
 /// What is thrown away can be brought back.
 #[test]
 fn what_is_dropped_comes_back() {

@@ -57,7 +57,10 @@ registerProcessor(
       const { circles } = this
       this.hear()
       if (this.fault !== null) throw new Error(this.fault)
-      if (microphone !== undefined) new Float32Array(circles.memory.buffer, circles.samples(), 128).set(microphone)
+      // What was made last still stands there.
+      const heard = new Float32Array(circles.memory.buffer, circles.samples(), 128)
+      if (microphone === undefined) heard.fill(0)
+      else heard.set(microphone)
       circles.block(this.now())
       out.set(new Float32Array(circles.memory.buffer, circles.samples(), 128))
       this.blocks += 1
