@@ -1,5 +1,7 @@
 //! What the picture is drawn on: the colours of the day or of the night, and how large a point is.
 
+use components::look::{PLAIN, Theme, palette};
+
 /// Whether the desktop is light or dark.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Light {
@@ -7,9 +9,8 @@ pub enum Light {
     Night,
 }
 
-/// The colours of the page, `0xrrggbbaa`, by their names there: the first six are of Prosopon's look, and the others of
-/// the page's own style. The library tells its look as a style sheet alone, so they are written again here, and
-/// `the_colours_are_the_page_s` compares them.
+/// The colours of the window, `0xrrggbbaa`. They are those of Prosopon's plain look, whose `act` is what is added here and
+/// whose ground stands on it. What is kept has the looper's own red, which `flooper.css` writes too.
 pub struct Colours {
     pub ground: u32,
     pub ink: u32,
@@ -29,31 +30,22 @@ pub struct Colours {
 impl Light {
     #[must_use]
     pub fn colours(self) -> Colours {
-        match self {
-            Light::Day => Colours {
-                ground: 0xf2f3_f5ff,
-                ink: 0x1f22_27ff,
-                note: 0x4d50_55ff,
-                edge: 0x7477_7dff,
-                fill: 0xdde0_e5ff,
-                chosen: 0xc8d6_f4ff,
-                keep: 0xb326_1eff,
-                on_keep: 0xffff_ffff,
-                add: 0x1f4f_d8ff,
-                on_add: 0xffff_ffff,
-            },
-            Light::Night => Colours {
-                ground: 0x0c0d_0fff,
-                ink: 0xe4e8_efff,
-                note: 0xced1_d8ff,
-                edge: 0xa5a8_aeff,
-                fill: 0x282b_31ff,
-                chosen: 0x2240_65ff,
-                keep: 0xff8a_80ff,
-                on_keep: 0x2b0b_08ff,
-                add: 0x8fb0_ffff,
-                on_add: 0x1018_20ff,
-            },
+        let (theme, keep, on_keep) = match self {
+            Light::Day => (Theme::Light, 0xb326_1eff, 0xffff_ffff),
+            Light::Night => (Theme::Dark, 0xff8a_80ff, 0x2b0b_08ff),
+        };
+        let look = palette(&PLAIN, theme);
+        Colours {
+            ground: look.ground.rgba(),
+            ink: look.ink.rgba(),
+            note: look.note.rgba(),
+            edge: look.edge.rgba(),
+            fill: look.fill.rgba(),
+            chosen: look.chosen.rgba(),
+            keep,
+            on_keep,
+            add: look.act.rgba(),
+            on_add: look.ground.rgba(),
         }
     }
 }

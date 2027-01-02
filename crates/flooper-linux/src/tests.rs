@@ -9,7 +9,6 @@ use std::{env, fs};
 use alsa::seq::Addr;
 use clocked::laws::{Counting, allocations};
 use clocked::{Queue, Runner, Write};
-use components::look::{PLAIN, tokens_css};
 use flooper::face::Spot;
 use flooper::keyboard::{Keyboards, Plugged};
 use flooper::log::{Instrument, Sample};
@@ -20,7 +19,7 @@ use crate::canvas::Screen;
 use crate::clocks::{Capture, Card, Frame, Hands, Typing};
 use crate::keyboards::{Ends, Midi};
 use crate::panel::{Given, Microphone, PLACES, Panel, SLOTS, Sent, Target, Touch};
-use crate::paper::{Colours, Light, Paper, SIZE};
+use crate::paper::{Light, Paper, SIZE};
 use crate::still::{ASKS, Part, Still, Typesetter, Typst};
 use crate::wire::{Wired, wired};
 
@@ -279,16 +278,15 @@ fn each_state_has_its_picture() {
     });
 }
 
-/// The colours of the window are those that the page's style sheets have, by day and by night.
+/// The colours of what is kept are written in the window and in the page's style sheet, by day and by night.
 #[test]
 fn the_colours_are_the_page_s() {
-    let look = tokens_css(&PLAIN);
     let own = include_str!("../../../web/page/flooper.css");
     for (light, night) in [(Light::Day, 0), (Light::Night, 1)] {
-        // The rules by day stand first in both sheets.
-        let of = |sheet: &str, name: &str| {
+        // The rules by day stand first.
+        let of = |name: &str| {
             let rule = format!("--{name}: #");
-            let written = sheet.split(&rule).nth(1 + night).expect("a rule");
+            let written = own.split(&rule).nth(1 + night).expect("a rule");
             let hex: String = written
                 .chars()
                 .take_while(char::is_ascii_hexdigit)
@@ -299,25 +297,12 @@ fn the_colours_are_the_page_s() {
             };
             u32::from_str_radix(&hex, 16).expect("a colour") << 8 | 0xff
         };
-        let Colours {
-            ground,
-            ink,
-            note,
-            edge,
-            fill,
-            chosen,
-            keep,
-            on_keep,
-            add,
-            on_add,
-        } = light.colours();
-        let ours = [
-            ground, ink, note, edge, fill, chosen, keep, on_keep, add, on_add,
-        ];
-        let looks = ["ground", "ink", "note", "edge", "fill", "chosen"].map(|name| of(&look, name));
-        let owns = ["keep", "on-keep", "add", "on-add"].map(|name| of(own, name));
-        assert_eq!(ours[..6], looks, "{light:?}");
-        assert_eq!(ours[6..], owns, "{light:?}");
+        let colours = light.colours();
+        assert_eq!(
+            [colours.keep, colours.on_keep],
+            ["keep", "on-keep"].map(of),
+            "{light:?}"
+        );
     }
 }
 
