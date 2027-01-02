@@ -275,6 +275,7 @@ There is one unknown, `late`: how many samples after its making a sound comes ba
 property of the device and not of the person, and it is one number.
 
 - **At first** it is what the browser says: `outputLatency` and the `latency` of the microphone's track.
+- **On Linux it is what a JACK server says** of the program's two ports: the longest way in to the one and the longest way out of the other, added. It is asked again ten times a second, and a layer takes the number of the decision that began it. ALSA says nothing, and there it is 0.
 - **Set once, by a measurement.** The page plays five clicks and finds the shift at which the microphone matches them best.
   It is a circuit over the same clock, so a test can give it a microphone that is late by a known number.
 - **Or by ear.** Where the clicks are not heard, "Earlier" and "Later" move the last layer while it plays. The shift that
@@ -551,8 +552,7 @@ graphics card, over 12 seconds of play with a layer, twice each. A frame has 16.
 - **The map of what is heard and the ring have fixed room.** Both grew while a loop was recorded, and a frame of the window allocated. A test found the first.
 - **A touch screen presses too**, and a key that was down when the window came to the front does not.
 
-*What the window still does not do.* The card does not say which sample is heard, so a press is stamped with the last one that was made. And the window does not measure how late the device is, so a layer comes round late by as much.
-Both were so before.
+*What the window still does not do.* The card does not say which sample is heard, so a press is stamped with the last one that was made. And the window does not measure how late the device is: it believes a JACK server, and through ALSA a layer comes round late by as much.
 
 **Who asks what.** Conal Elliott: say both hosts as a composition, and test the equation on the page's pictures. Edward Kmett: a fill with a frame is a group's image; give the law, not the feature. Alexis King: a press is taken out of what
 stands, never out of a key. Justin Le: `Face` is a record of places, so both hosts are maps over it. The Rust maintainers: the core gets no dependency. The person with the guitar: the button is as large as on the phone.

@@ -3,10 +3,10 @@
 This is the list of places where writing this looper needed a guess, a look into a library's source, a piece written by hand that looks general, or a
 way around something. It was kept from the first hour, and is now in the order of cost: first what a person would have heard, then what had to be
 written, then what had to be looked up. A number is the name of an entry and not its place, because the libraries' own pull requests name them.
-The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, 50 with those in the window, 53 to 58 with the page of one string, 59 with the design of a whole key as a circuit, 60 with a trial of the first press on that page, 61 with the measurement of all keys on the audio threads, 62 with a trial of keys that sleep, 64 and 65 with a search for where the time of all keys goes, and 66 and 67 with the page's keys as a list. They stand together near the end.
+The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, 50 with those in the window, 74 with its way to the sound card, 53 to 58 with the page of one string, 59 with the design of a whole key as a circuit, 60 with a trial of the first press on that page, 61 with the measurement of all keys on the audio threads, 62 with a trial of keys that sleep, 64 and 65 with a search for where the time of all keys goes, and 66 and 67 with the page's keys as a list. They stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Forty-eight of the 73 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Forty-eight of the 74 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -802,6 +802,13 @@ from `circuits::Definition`, which came with this page.
 - **Looked:** `circuits::Change::rows` of 23124ed says which bytes go where. Nothing in the library does the copy in the script that plays a module.
 - **Did:** `web/string/player.ts` has `Forms`, which holds a player of each form, and copies the rows between two blocks.
 - **Would serve:** a player of the modules of a circuit that changes while it plays. *Law:* at the sample of a change it keeps what `Change::rows` names, begins the rest, and gives from there on the bits of `run` after `becomes`.
+
+### 74. A circuit outlives its driver, and nothing lends it out
+
+- **Wanted:** the sound stays in the Linux program when a sound card or a JACK server goes away, and the next one goes on with it. A driver's callback owns what it captures, and a JACK client whose server died never gives its callback back.
+- **Looked:** in `clocked` at `d516dff`, a `Runner` and its circuit are plain values, and the ends of a buffer are for two clocks that both run. Nothing there passes a circuit from one thread to another.
+- **Did:** `crates/flooper-linux/src/lent.rs`, 23 lines: a callback borrows the circuit for one block without waiting, and is told when another has it.
+- **Would serve:** that type in `clocked`. *Law:* two borrows never overlap, no borrow allocates or waits, and blocks that are run from any threads in turn give the samples of one runner.
 
 ## What this adds to the list of lalia
 

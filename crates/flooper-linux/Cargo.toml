@@ -19,9 +19,11 @@ strings.workspace = true
 components.workspace = true
 # The one that cpal has.
 alsa = "0.11.0"
+jack = "0.14"
 libc = "0.2"
 typeset = { workspace = true, features = ["pixels"] }
 cpal = "0.18.2"
+crossbeam-utils = "0.8"
 fontconfig = "0.10"
 winit = "0.30.13"
 softbuffer = "0.4.8"
@@ -29,6 +31,7 @@ thiserror = "2"
 zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
 
 [dev-dependencies]
+proptest.workspace = true
 png = "0.18"
 
 [lints]
