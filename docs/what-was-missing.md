@@ -3,10 +3,10 @@
 This is the list of places where writing this looper needed a guess, a look into a library's source, a piece written by hand that looks general, or a
 way around something. It was kept from the first hour, and is now in the order of cost: first what a person would have heard, then what had to be
 written, then what had to be looked up. A number is the name of an entry and not its place, because the libraries' own pull requests name them.
-The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, 50 with those in the window, 74 with its way to the sound card, 53 to 58 with the page of one string, 59 with the design of a whole key as a circuit, 60 with a trial of the first press on that page, 61 with the measurement of all keys on the audio threads, 62 with a trial of keys that sleep, 64 and 65 with a search for where the time of all keys goes, 66 and 67 with the page's keys as a list, and 75 and 76 with the page to try many circles. They stand together near the end.
+The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, 50 with those in the window, 74 with its way to the sound card, 53 to 58 with the page of one string, 59 with the design of a whole key as a circuit, 60 with a trial of the first press on that page, 61 with the measurement of all keys on the audio threads, 62 with a trial of keys that sleep, 64 and 65 with a search for where the time of all keys goes, 66 and 67 with the page's keys as a list, 75 with the window's, and 76 and 77 with the page to try many circles. They stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Forty-eight of the 76 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Forty-nine of the 77 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -576,6 +576,15 @@ A few lines each, once it was known.
 - **Did:** left `command` as it is.
 - **Would serve:** a reading of a list by a key with no page and no moment, such as `Offers::answer(&self, Stroke)`, which gives
   the message or why it cannot be done now.
+- **Served** by Prosopon #287, as `Offers::answer` on a list of any instant: the window's is an `Offers<Command, ()>`, and `command` is gone.
+
+### 75. A list whose actions can all be done now does not say so in its type
+
+- **Wanted:** to match on what a key of the window does, and on nothing that no key of it does.
+- **Looked:** `components::Can`, which `Offers::answer` gives: `Now`, `Not` or `Then`.
+- **Did:** `pressed` in `window.rs` has an arm that does nothing for `Not` and `Then`, which no key of the window has.
+- **Would serve:** a type for a list of actions that can all be done, which a list of `Offers` takes in, and whose answer to a key is the action.
+  *Law:* taken into `Offers`, it answers the same key with `Can::Now` of that action.
 
 ### 67. A held Enter presses a focused button again and again
 
@@ -812,14 +821,14 @@ from `circuits::Definition`, which came with this page.
 
 ## Many circles
 
-### 75. Memory for a part is given while the audio thread runs
+### 76. Memory for a part is given while the audio thread runs
 
 - **Wanted:** a circle takes tape as it grows, and gives it back when it is cleared. The audio thread allocates nothing, so another thread has to keep free pieces ready.
 - **Looked:** `clocked::pool::Pool<M, N>` and `clocked::keyed` have all their `N` parts from the start. That is right for voices. For tapes it is the memory of the longest circle, times the most circles.
 - **Did:** nothing yet. The page to try has no tapes. [`circles.md`](circles.md) says what the looper needs.
 - **Would serve:** a store of equal pieces, with a bounded queue of free ones from a thread that may allocate and another back to it. *Law:* what is read at a place is what was last written there, whichever piece holds it; and a piece belongs to one owner at a time.
 
-### 76. An audio thread and its clock are begun by hand on each page
+### 77. An audio thread and its clock are begun by hand on each page
 
 - **Wanted:** a page starts an audio worklet, learns at which sample of the browser it began, hears when it ends, and knows which sample is heard at a moment.
 - **Looked:** Prosopon's `web/` has `canvas`, `effects`, `plain` and `sources` for a page's script, and nothing for sound.
