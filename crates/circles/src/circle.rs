@@ -216,6 +216,12 @@ impl Inner {
     }
 }
 
+/// The numbers of circles inside another.
+#[must_use]
+pub fn nths(inner: &[Inner]) -> Vec<Nth> {
+    inner.iter().map(|inner| inner.nth).collect()
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Part {
     /// What the hands played.

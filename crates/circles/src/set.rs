@@ -3,7 +3,7 @@
 use flooper::tape::RAMP;
 
 use crate::Sample;
-use crate::circle::{Away, Circle, Inner, Last, Level, Loudness, Mute, Part, Steps, Take};
+use crate::circle::{Away, Circle, Inner, Last, Level, Loudness, Mute, Part, Steps, Take, nths};
 use crate::length::{Cycle, GRAIN, LONGEST, Length, SHORTEST};
 use crate::tape::{PAGE, Played};
 
@@ -98,7 +98,8 @@ impl Switch {
 pub enum Cell {
     Circle(Circle, Switch),
     /// The circle that was cleared at this sample. It can be restored until another one has its number or needs its tape.
-    Cleared(Circle, Switch, Sample),
+    /// With it go the circles in it that were to fall silent and now do not, which fall silent if it is restored.
+    Cleared(Circle, Switch, Sample, Vec<Nth>),
     /// No circle, or one that is recorded now.
     Free,
 }
@@ -254,7 +255,7 @@ pub(crate) fn taken<'a>(cells: impl IntoIterator<Item = &'a Cell>) -> Sample {
 fn cleared_last(cells: &[Cell], may: impl Fn(Nth) -> bool) -> Option<Nth> {
     let cells = (0..).map(Nth).zip(cells).filter(|(nth, _)| may(*nth));
     let cleared = cells.filter_map(|(nth, cell)| match cell {
-        Cell::Cleared(.., at) => Some((*at, nth)),
+        Cell::Cleared(_, _, at, _) => Some((*at, nth)),
         Cell::Circle(..) | Cell::Free => None,
     });
     cleared.max_by_key(|(at, _)| *at).map(|(_, nth)| nth)
@@ -314,30 +315,59 @@ fn switch_all(cells: &mut [Cell], of: &[Nth], to: impl Fn(Switch) -> Switch) {
     }
 }
 
-fn numbers(inner: &[Inner]) -> Vec<Nth> {
-    inner.iter().map(|inner| inner.nth).collect()
-}
-
 /// The numbers of the circles that are heard inside a circle.
 fn inside(cells: &[Cell], nth: Nth) -> Vec<Nth> {
     let circle = cells.get(usize::from(nth.0)).and_then(Cell::circle);
     let inner = circle.and_then(|circle| circle.made.inner());
-    inner.map_or_else(Vec::new, |(_, inner)| numbers(inner))
+    inner.map_or_else(Vec::new, |(_, inner)| nths(inner))
 }
 
-/// Gives the page its circles back as they were when a circle took them.
+/// Whether a circle on the page has this one in it.
+fn held_on_page(cells: &[Cell], nth: Nth) -> bool {
+    (0..).map(Nth).zip(cells).any(|(by, cell)| match cell {
+        Cell::Circle(..) => inside(cells, by).contains(&nth),
+        Cell::Cleared(..) | Cell::Free => false,
+    })
+}
+
+/// Lets those of these circles go on that were to fall silent, where no other circle on the page is to be heard in
+/// their place, and says which they are.
+fn spare(cells: &mut [Cell], of: &[Nth]) -> Vec<Nth> {
+    let mut spared = vec![];
+    for &nth in of {
+        let held = held_on_page(cells, nth);
+        if let Some((_, switch @ Switch::Until(_))) = circle_at(cells, nth)
+            && !held
+        {
+            *switch = Switch::On;
+            spared.push(nth);
+        }
+    }
+    spared
+}
+
+/// Gives the page its circles back, heard if they were heard when a circle took them. What was done to one since stays,
+/// and one that was cleared since is restored.
 fn take_out(cells: &mut Vec<Cell>, inner: &[Inner]) {
     for inner in inner {
         let (loudness, switch) = match inner.was {
             Level::Silent => (Loudness::AS_PLAYED, Switch::Off),
             Level::At(loudness) => (loudness, Switch::On),
         };
+        let held = held_on_page(cells, inner.nth);
         match cells.get_mut(usize::from(inner.nth.0)) {
-            Some(Cell::Circle(_, now)) => match switch {
-                Switch::On => *now = Switch::On,
-                Switch::Off | Switch::Until(_) => {}
+            Some(Cell::Circle(_, now)) => match (*now, switch) {
+                // Another circle is to be heard in its place.
+                (Switch::Until(_), Switch::On) if held => {}
+                (_, Switch::On) => *now = Switch::On,
+                (_, Switch::Off | Switch::Until(_)) => {}
             },
-            Some(Cell::Cleared(..) | Cell::Free) | None => {
+            Some(cell @ Cell::Cleared(..)) => {
+                if let Cell::Cleared(circle, ..) = std::mem::replace(cell, Cell::Free) {
+                    *cell = Cell::Circle(circle, switch);
+                }
+            }
+            Some(Cell::Free) | None => {
                 let made = inner.made.clone();
                 put(
                     cells,
@@ -379,7 +409,7 @@ fn put_back(cells: &mut [Cell], nth: Nth) {
         Last::Undone(part) => {
             match &part {
                 Part::Played(_) => {}
-                Part::Circles(_, inner) => silence = numbers(inner),
+                Part::Circles(_, inner) => silence = nths(inner),
             }
             Last::Kept(part)
         }
@@ -440,7 +470,7 @@ impl Recorded {
             .collect();
         // They are heard until the new one has its first turn behind it, and can be heard in their place.
         let fall = at.max(from + len);
-        switch_all(cells, &numbers(&inner), |switch| switch.silent_from(fall));
+        switch_all(cells, &nths(&inner), |switch| switch.silent_from(fall));
         let last = if inner.is_empty() {
             Last::Nothing
         } else {
@@ -490,9 +520,16 @@ fn tapped(
             let mut taps = vec![(place(since), *began)];
             let changes = changes.iter().filter(|change| change.of == of);
             taps.extend(changes.map(|change| (place(change.at), change.after)));
+            let mut steps = over_a_turn(taps);
+            let mut mute = Mute::AsTapped;
+            // A part that was silent all the way round is one that a press can still play.
+            if steps.first == Level::Silent && steps.then.is_empty() {
+                steps.first = Level::At(inner.loudness());
+                mute = Mute::Silent;
+            }
             Inner {
-                steps: over_a_turn(taps),
-                mute: Mute::AsTapped,
+                steps,
+                mute,
                 ..inner.clone()
             }
         })
@@ -590,12 +627,9 @@ impl Circles {
 
     /// While the taps are recorded, whether this part of the circle is tapped to be heard.
     #[must_use]
-    pub fn tapped(&self, part: u8) -> Option<bool> {
+    pub fn tapped(&self, part: u8) -> Option<Level> {
         match self.hands() {
-            Hands::Taps { now, .. } => now.get(usize::from(part)).map(|level| match level {
-                Level::Silent => false,
-                Level::At(_) => true,
-            }),
+            Hands::Taps { now, .. } => now.get(usize::from(part)).copied(),
             Hands::Free | Hands::New { .. } | Hands::Layer { .. } => None,
         }
     }
@@ -832,8 +866,14 @@ impl Circles {
     fn stop(&mut self, at: Sample) {
         self.throw_taps();
         self.finish(at);
-        if let Set::Together { clock, .. } = &mut self.set {
+        if let Set::Together { clock, cells, .. } = &mut self.set {
             *clock = Clock::Stopped;
+            for cell in cells {
+                match cell {
+                    Cell::Circle(_, switch @ Switch::Until(_)) => *switch = Switch::Off,
+                    Cell::Circle(_, Switch::On | Switch::Off) | Cell::Cleared(..) | Cell::Free => {}
+                }
+            }
         }
     }
 
@@ -956,9 +996,11 @@ impl Circles {
         let Set::Together { clock, cells, .. } = &mut self.set else {
             return;
         };
-        let Some((circle, _)) = circle_at(cells, nth) else {
+        let Some((circle, switch)) = circle_at(cells, nth) else {
             return;
         };
+        // A press on a part of a silent circle would be heard by nobody.
+        *switch = switch.spared();
         match clock {
             Clock::Going {
                 hands:
@@ -1099,15 +1141,17 @@ impl Circles {
             (Cell::Circle(..), Deed::PutBack) if !waits => put_back(cells, nth),
             (cell @ Cell::Circle(..), Deed::Clear) if !waits => {
                 if let Cell::Circle(circle, switch) = std::mem::replace(cell, Cell::Free) {
-                    *cell = Cell::Cleared(circle, switch, at);
                     // What was to fall silent for it stays.
-                    switch_all(cells, &holds, Switch::spared);
+                    let spared = spare(cells, &holds);
+                    put(cells, nth, Cell::Cleared(circle, switch, at, spared));
                 }
             }
             (cell @ Cell::Cleared(..), Deed::Restore) if !waits => {
-                if let Cell::Cleared(circle, switch, _) = std::mem::replace(cell, Cell::Free) {
+                if let Cell::Cleared(circle, switch, _, spared) =
+                    std::mem::replace(cell, Cell::Free)
+                {
                     *cell = Cell::Circle(circle, switch.spared());
-                    switch_all(cells, &holds, |_| Switch::Off);
+                    switch_all(cells, &spared, |_| Switch::Off);
                 }
             }
             (

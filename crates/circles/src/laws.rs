@@ -669,6 +669,46 @@ fn circles_inside_circles_stay_in_their_places() {
     assert!(sounds > 100, "it hardly sounds");
 }
 
+/// A circle that was pressed into another is not heard beside it: not after all was stopped before its fall, and not
+/// because a third circle, which also has it, is cleared. What was done to it since is not lost by "Take out".
+#[test]
+fn a_small_circle_is_neither_heard_twice_nor_lost() {
+    let mut circles = play(Start::Two);
+    let mut press = |at, press| circles.press(Pressed { at, press });
+    let record = |press: &mut dyn FnMut(Sample, Press), from: Sample| {
+        press(from, Press::New);
+        let louder = Loudness::AS_PLAYED.louder().unwrap();
+        press(from, Press::One(Nth(0), Deed::Loudness(louder)));
+        // Ended early, so that it begins to sound later.
+        press(from + 3 * TURN / 2, Press::Finish);
+    };
+    record(&mut press, TURN);
+    let stopped = 5 * TURN / 2 + 10;
+    press(stopped, Press::Stop);
+    press(stopped + 10, Press::Play);
+    assert_eq!(circles.cells()[0], {
+        let Cell::Circle(circle, _) = circles.cells()[0].clone() else {
+            panic!("circle 1 is on the page");
+        };
+        Cell::Circle(circle, Switch::Off)
+    });
+
+    let mut press = |at, press| circles.press(Pressed { at, press });
+    press(10 * TURN, Press::One(Nth(0), Deed::Switch));
+    record(&mut press, 10 * TURN);
+    let before_the_fall = 23 * TURN / 2 + 10;
+    press(before_the_fall, Press::One(Nth(2), Deed::Clear));
+    assert!(matches!(
+        circles.cells()[0],
+        Cell::Circle(_, Switch::Until(_))
+    ));
+
+    let mut press = |at, press| circles.press(Pressed { at, press });
+    press(20 * TURN, Press::One(Nth(0), Deed::Clear));
+    press(20 * TURN, Press::One(Nth(3), Deed::Undo));
+    assert!(matches!(circles.cells()[0], Cell::Circle(..)));
+}
+
 /// What two circles hold is on the tape once, and nobody gets the number of a circle that is held.
 #[test]
 fn what_is_held_twice_takes_room_once() {

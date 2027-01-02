@@ -6,7 +6,7 @@
 //! A circle that has circles in it can be opened, and then the page shows what is in it in place of all circles.
 
 use circles::Sample;
-use circles::circle::{Away, Circle, Inner, Last, Loudness, Mute, Part, Take};
+use circles::circle::{Away, Circle, Inner, Last, Level, Loudness, Mute, Part, Steps, Take, nths};
 use circles::length::{Cycle, Length};
 use circles::set::{Cell, Clock, Deed, Hands, Nth, Press, Set, Switch, cleared};
 use circles::start::Start;
@@ -184,6 +184,8 @@ enum Of {
     Has(Vec<Nth>),
     /// It is silent, and this circle has it.
     In(Nth),
+    /// It has these in it and is silent inside that one.
+    HasIn(Vec<Nth>, Nth),
     /// It was pressed while this one is recorded, and goes into it.
     Into(Nth),
 }
@@ -224,10 +226,6 @@ fn numbers(of: &[Nth]) -> String {
         Some((last, _)) => last.clone(),
         None => String::new(),
     }
-}
-
-fn nths(inner: &[Inner]) -> Vec<Nth> {
-    inner.iter().map(|inner| inner.nth).collect()
 }
 
 impl Model {
@@ -286,16 +284,16 @@ impl Model {
         {
             return Of::Into(into);
         }
-        if let Some((_, inner)) = self.inside(nth) {
-            return Of::Has(nths(inner));
-        }
-        match self.holds(nth) {
-            Some(by) if !self.heard(nth) => Of::In(by),
-            Some(_) | None => Of::Itself,
+        let within = self.holds(nth).filter(|_| !self.heard(nth));
+        match (self.inside(nth), within) {
+            (Some((_, inner)), Some(by)) => Of::HasIn(nths(inner), by),
+            (Some((_, inner)), None) => Of::Has(nths(inner)),
+            (None, Some(by)) => Of::In(by),
+            (None, None) => Of::Itself,
         }
     }
 
-    /// What the line says of the circle that has the focus.
+    /// The circles that went into the one that has the focus as the last thing, or can go back into it.
     fn taken(&self) -> Vec<Nth> {
         match self.circle(self.focus).map(|circle| &circle.made.last) {
             Some(Last::Kept(Part::Circles(_, inner)) | Last::Undone(Part::Circles(_, inner))) => {
@@ -311,6 +309,7 @@ impl Model {
         }
     }
 
+    /// What the line says of the circle that has the focus.
     fn here(&self) -> Here {
         let nth = self.focus;
         let name = number(nth);
@@ -390,7 +389,7 @@ impl Model {
             Last::Undone(Part::Played(_)) => offers![REDO.verb => again()],
         };
         let (more, open) = match self.of(nth) {
-            Of::Has(has) => (
+            Of::Has(has) | Of::HasIn(has, _) => (
                 More::Opens(numbers(&has)),
                 offers![OPEN => Can::now(Msg::Open(nth))],
             ),
@@ -645,22 +644,32 @@ impl Model {
             let mut pieces = vec![];
             // While the taps are recorded, how it was tapped before is not drawn.
             let mut keep = |take, loud| pieces.push(Piece::of(take, loud));
+            let heard = match self.now.tapped(part) {
+                Some(Level::Silent) => Mute::Silent,
+                Some(Level::At(_)) => Mute::AsTapped,
+                None => inner.mute,
+            };
             if taps {
-                inner.made.stretches(cycle, &mut |of: Take, loud| {
-                    keep(of, loud * inner.loudness().share());
-                });
+                // All of it, over the whole turn that the taps go round.
+                let all = Inner {
+                    steps: Steps {
+                        first: Level::At(inner.loudness()),
+                        then: vec![],
+                    },
+                    ..inner.clone()
+                };
+                let until = take.since + len;
+                all.stretches(&Take { until, ..*take }, len, cycle, &mut keep);
             } else {
-                inner.stretches(take, len, cycle, &mut keep);
+                match inner.mute {
+                    Mute::AsTapped => inner.stretches(take, len, cycle, &mut keep),
+                    Mute::Silent => {}
+                }
             }
             let name = number(inner.nth);
-            let on = match self.now.tapped(part) {
-                Some(on) => on,
-                None => inner.mute == Mute::AsTapped,
-            };
-            let (state, sign, does) = if on {
-                ("plays", Sign::Pause, "Silence")
-            } else {
-                ("silent", Sign::Triangle, "Play")
+            let (state, sign, does) = match heard {
+                Mute::AsTapped => ("plays", Sign::Pause, "Silence"),
+                Mute::Silent => ("silent", Sign::Triangle, "Play"),
             };
             let does = Does {
                 state,
@@ -670,7 +679,10 @@ impl Model {
             let drawn = Drawn {
                 of_press: nth,
                 number: Some(inner.nth),
-                of: Of::Itself,
+                of: inner
+                    .made
+                    .inner()
+                    .map_or(Of::Itself, |(_, inner)| Of::Has(nths(inner))),
                 focus: "elsewhere",
                 ring: Some(self.ring_of(turn, loud, pieces, pictures::Last::Nothing)),
             };
@@ -711,25 +723,28 @@ impl Model {
             .and_then(|ring| serde_json::to_string(&ring).ok());
         let ring = props.map(|props| foreign("ring", "ring", props));
         let name = drawn.number.map(|nth| number(nth).to_string());
-        let of = match drawn.of {
-            Of::Itself => None,
-            Of::Has(has) => {
-                let has = has.iter().map(|nth| {
-                    view! { Span "one" [number(*nth).to_string()] }
-                });
-                Some(view! { Span "has" [has.collect::<Vec<_>>()] })
-            }
-            Of::In(by) => Some(view! { Span "of" [format!("in {}", number(by))] }),
-            Of::Into(by) => Some(view! { Span "of" [format!("into {}", number(by))] }),
+        let has = |has: &[Nth]| {
+            let ones = has.iter().map(|nth| {
+                view! { Span "one" [number(*nth).to_string()] }
+            });
+            view! { Span "has" [ones.collect::<Vec<_>>()] }
         };
+        let within = |by: Nth| view! { Span "of" [format!("in {}", number(by))] };
+        let of = match drawn.of {
+            Of::Itself => vec![],
+            Of::Has(of) => vec![has(&of)],
+            Of::In(by) => vec![within(by)],
+            Of::HasIn(of, by) => vec![within(by), has(&of)],
+            Of::Into(by) => vec![view! { Span "of" [format!("into {}", number(by))] }],
+        };
+        let middle = [sign, name.map(|name| view! { Span "number" [name] })]
+            .into_iter()
+            .flatten()
+            .chain(of)
+            .chain(words.then(|| view! { Span "of" ["played"] }));
         let shown = Shows::drawn(
             does.name,
-            vec![view! { Span "middle" [
-                sign,
-                name.map(|name| view! { Span "number" [name] }),
-                of,
-                words.then(|| view! { Span "of" ["played"] }),
-            ] }],
+            vec![view! { Span "middle" [middle.collect::<Vec<_>>()] }],
         );
         let nth = drawn.of_press;
         let press = match press {
