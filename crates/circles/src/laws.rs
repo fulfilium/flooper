@@ -2,21 +2,41 @@
 
 use std::num::NonZeroU32;
 
-use flooper::tape::{RAMP, float};
+use flooper::tape::RAMP;
 use proptest::collection::vec;
 use proptest::prelude::{Just, Strategy, prop_oneof, proptest};
 
-use crate::band::Who;
+use crate::band::Band;
 use crate::length::{Cycle, LONGEST, Length};
 use crate::player::Player;
 use crate::set::{
-    Cell, Circle, Circles, Clock, Deed, Last, Loudness, Nth, Press, Pressed, Set, Take, taken,
+    Cell, Circle, Circles, Clock, Deed, Hands, Last, Loudness, Nth, Press, Pressed, Set, Take,
+    taken,
 };
 use crate::start::Start;
+use crate::tape::Played;
 use crate::{RATE, Sample};
 
+/// The band before the clock began, and then a saw that is at another height at each sample of a second.
+#[derive(Default)]
+struct Heard(Band);
+
+impl Played for Heard {
+    fn at(&self, n: Sample) -> i32 {
+        if n < 0 {
+            self.0.at(n)
+        } else {
+            i32::try_from((n * 7_919).rem_euclid(RATE) - RATE / 2).unwrap() * 256
+        }
+    }
+}
+
+fn heard(start: Start) -> Heard {
+    Heard(start.made().1)
+}
+
 fn play(start: Start) -> Circles {
-    let mut circles = start.circles_then();
+    let (mut circles, _) = start.made();
     let press = Press::Play;
     circles.press(Pressed { at: 0, press });
     circles
@@ -27,15 +47,8 @@ fn some(from: Sample) -> impl Iterator<Item = Sample> {
     (0..800).map(move |n| from + n * 997)
 }
 
-fn cells(circles: &Circles) -> &[Cell] {
-    match &circles.set {
-        Set::Blank | Set::First { .. } => &[],
-        Set::Together { cells, .. } => cells,
-    }
-}
-
 fn nth(circles: &Circles) -> impl Iterator<Item = Nth> {
-    (0..).map(Nth).take(cells(circles).len())
+    (0..).map(Nth).take(circles.cells().len())
 }
 
 /// A cycle that neither 3 nor 4 divides as it was pressed, and a circle of each of these lengths, all on.
@@ -61,7 +74,8 @@ fn of_each_length() -> (Circles, Cycle) {
         press(at, Press::Finish);
         at += 1_000;
     }
-    for (cell, length) in cells(&circles)
+    for (cell, length) in circles
+        .cells()
         .iter()
         .zip([Length::TURN].into_iter().chain(lengths))
     {
@@ -77,13 +91,17 @@ fn ten_hours_later_each_circle_is_where_it_was() {
     let all = 6 * cycle.samples();
     let later = all * (10 * 60 * LONGEST / all + 1);
     for nth in nth(&circles) {
-        let mut heard = 0;
+        let mut sounds = 0;
         for n in some(2 * all) {
-            let sample = circles.alone(nth, n);
-            assert_eq!(sample, circles.alone(nth, n + later), "{nth:?} at {n}");
-            heard += i32::from(sample != 0);
+            let sample = circles.alone(nth, n, &Heard::default());
+            assert_eq!(
+                sample,
+                circles.alone(nth, n + later, &Heard::default()),
+                "{nth:?} at {n}"
+            );
+            sounds += i32::from(sample != 0);
         }
-        assert!(heard > 100, "{nth:?} hardly sounds");
+        assert!(sounds > 100, "{nth:?} hardly sounds");
     }
 }
 
@@ -95,8 +113,9 @@ fn the_order_of_the_circles_does_not_matter() {
         cells.reverse();
         cells.rotate_left(5);
     }
+    let heard = heard(Start::Twelve);
     for n in some(0) {
-        assert_eq!(circles.sample(n), turned.sample(n));
+        assert_eq!(circles.sample(n, &heard), turned.sample(n, &heard));
     }
 }
 
@@ -113,11 +132,9 @@ fn a_press() -> impl Strategy<Value = Press> {
         nth().prop_map(|nth| Press::One(nth, Deed::PutBack)),
         nth().prop_map(|nth| Press::One(nth, Deed::Clear)),
         nth().prop_map(|nth| Press::One(nth, Deed::Restore)),
-        Just(Press::Keep),
+        Just(Press::Drop),
         Just(Press::Stop),
         Just(Press::Play),
-        Just(Press::Band(Who::Nobody)),
-        Just(Press::Band(Who::Band)),
     ]
 }
 
@@ -125,14 +142,15 @@ fn a_press() -> impl Strategy<Value = Press> {
 fn touches(circles: &Circles, press: Press) -> Option<Nth> {
     match press {
         Press::One(nth, _) => Some(nth),
-        Press::New | Press::Finish | Press::Keep | Press::Stop => {
-            circles.adding().map(|(nth, _)| nth)
-        }
-        Press::Play | Press::Band(_) => None,
+        Press::New | Press::Finish | Press::Drop | Press::Stop => match circles.hands() {
+            Hands::Free => None,
+            Hands::New { nth, .. } | Hands::Layer { nth, .. } => Some(nth),
+        },
+        Press::Play => None,
     }
 }
 
-/// What a circle is made of, beside its switch and how far it was recorded, which "Stop" ends for all.
+/// What a circle is made of, beside its switch.
 fn made(circle: &Circle) -> (Length, Sample, &[Take], Last, Loudness) {
     (
         circle.length,
@@ -182,7 +200,7 @@ proptest! {
     fn a_press_leaves_the_other_circles_as_they_were(
         presses in vec((0..3 * RATE, a_press()), 1..30),
     ) {
-        let mut circles = play(Start::Five);
+        let (mut circles, heard) = (play(Start::Five), heard(Start::Five));
         let mut at = 0;
         for (later, press) in presses {
             at += later;
@@ -195,16 +213,14 @@ proptest! {
             let goes = |circles: &Circles| matches!(circles.set, Set::Together { clock: Clock::Going { .. }, .. });
             let touched = touches(&before, press);
             for nth in nth(&before).filter(|nth| Some(*nth) != touched) {
-                let (was, is) = (&cells(&before)[usize::from(nth.0)], &cells(&circles)[usize::from(nth.0)]);
+                let (was, is) = (&before.cells()[usize::from(nth.0)], &circles.cells()[usize::from(nth.0)]);
                 // A new circle takes the place of a cleared one.
                 let Cell::Circle(was) = was else { continue };
                 let Cell::Circle(is) = is else { panic!("{press:?} cleared {nth:?}") };
                 assert_eq!(made(was), made(is), "{press:?} changed {nth:?}");
-                // A circle that is not full records what is played, and that is another thing with another band.
-                let records = matches!(press, Press::Band(_)) && was.first.until > at;
-                if goes(&before) && goes(&circles) && !records {
+                if goes(&before) && goes(&circles) {
                     for n in some(at).take(40) {
-                        assert_eq!(before.alone(nth, n), circles.alone(nth, n), "{press:?} changed {nth:?} at {n}");
+                        assert_eq!(before.alone(nth, n, &heard), circles.alone(nth, n, &heard), "{press:?} changed {nth:?} at {n}");
                     }
                 }
             }
@@ -219,9 +235,7 @@ proptest! {
         for (later, press) in presses {
             at += later;
             circles.press(Pressed { at, press });
-            if let Set::Together { cycle, cells, .. } = &circles.set {
-                assert!(taken(cells, *cycle) <= circles.room, "after {press:?} at {at}");
-            }
+            assert!(taken(circles.cells()) <= circles.room, "after {press:?} at {at}");
         }
     }
 
@@ -231,8 +245,8 @@ proptest! {
         presses in vec((0..2 * RATE, 0..RATE / 5, a_press()), 1..12),
     ) {
         let mut player = Player::new(play(Start::Five));
-        let mut circles = play(Start::Five);
-        let mut out = [0.0; 128];
+        let (mut circles, heard) = (play(Start::Five), heard(Start::Five));
+        let mut out = [0; 128];
         let (mut at, mut now) = (0, 0);
         for (later, late, press) in presses {
             at += later;
@@ -240,15 +254,14 @@ proptest! {
             circles.press(pressed);
             now = now.max(at) + late;
             player.press(pressed, now);
-            player.block(now, &mut out);
+            player.block(now, &heard, &mut out);
             now += 128;
         }
         now += Sample::from(RAMP);
         circles.by(now);
-        player.block(now, &mut out);
+        player.block(now, &heard, &mut out);
         for (n, out) in (now..).zip(out) {
-            let sample = float(circles.sample(n)).tanh();
-            assert!(sample.to_bits() == out.to_bits(), "{sample} and {out} at {n}");
+            assert_eq!(circles.sample(n, &heard), out, "at {n}");
         }
     }
 
@@ -256,22 +269,23 @@ proptest! {
     #[test]
     fn no_press_makes_a_step(presses in vec((0..4_i64, a_press()), 1..12)) {
         let mut player = Player::new(play(Start::Five));
-        let (mut with, mut without) = ([0.0; 128], [0.0; 128]);
+        let heard = heard(Start::Five);
+        let (mut with, mut without) = ([0; 128], [0; 128]);
         let mut at = RATE;
-        player.block(at, &mut with);
+        player.block(at, &heard, &mut with);
         for (blocks, press) in presses {
             for _ in 0..blocks {
                 at += 128;
-                player.block(at, &mut with);
+                player.block(at, &heard, &mut with);
             }
             at += 128;
             let mut other = player.clone();
-            other.block(at, &mut without);
+            other.block(at, &heard, &mut without);
             player.press(Pressed { at, press }, at);
             player.press(Pressed { at, press: Press::Stop }, at);
             let mut told = player.clone();
-            told.block(at, &mut with);
-            assert!(with[0].to_bits() == without[0].to_bits(), "{press:?} at {at}");
+            told.block(at, &heard, &mut with);
+            assert_eq!(with[0], without[0], "{press:?} at {at}");
             player = told;
         }
     }
@@ -303,40 +317,58 @@ fn a_recording_comes_round_where_it_was_played() {
     // In the middle of the third turn, for half a turn and a little less.
     press(1_000 + 240_000, Press::New);
     press(1_000 + 240_000 + 45_000, Press::Finish);
-    let band = circles.band.clone();
     let half = Cycle::nearest(96_010).samples() / 2;
-    let heard = some(1_000 + 241_000).take(40);
-    for n in heard.filter(|n| *n < 1_000 + 240_000 + half) {
-        assert_eq!(circles.alone(Nth(1), n + half), band.sample(n), "at {n}");
+    let tape = Heard::default();
+    for n in (1_000 + 241_000..1_000 + 240_000 + half).step_by(997) {
+        assert_eq!(circles.alone(Nth(1), n + half, &tape), tape.at(n), "at {n}");
     }
 }
 
+/// A recording that is ended early plays at once, in the length that it is snapped to, and is silent from where it was ended.
 #[test]
-fn the_last_turn_is_kept_when_all_of_it_was_played() {
+fn a_recording_that_ends_early_plays_at_once() {
     let mut circles = play(Start::Two);
     let turn = Cycle::nearest(2 * RATE).samples();
-    assert_eq!(circles.kept(turn - 5_000), None, "it is not over");
-    assert_eq!(circles.kept(turn - 4_000), Some(turn));
-    assert_eq!(circles.kept(turn + turn / 2), Some(turn));
-    let press = Press::Keep;
-    circles.press(Pressed {
-        at: turn + 20_000,
-        press,
-    });
-    assert_eq!(circles.kept(turn + 30_000), None, "it is in a circle");
-    assert_eq!(circles.kept(2 * turn), Some(2 * turn));
-    // A recording that is finished late ends at its own end.
-    let press = Press::New;
-    circles.press(Pressed {
-        at: 2 * turn,
-        press,
-    });
-    let press = Press::Finish;
-    circles.press(Pressed {
-        at: 3 * turn + 9_000,
-        press,
-    });
-    assert_eq!(circles.kept(4 * turn), Some(4 * turn));
+    for (at, press) in [(turn, Press::New), (turn + 60_000, Press::Finish)] {
+        circles.press(Pressed { at, press });
+    }
+    let (new, tape) = (Nth(2), Heard::default());
+    let Cell::Circle(Circle { length, .. }) = &circles.cells()[2] else {
+        panic!("no circle");
+    };
+    assert_eq!(*length, Length::TURN);
+    assert_eq!(circles.alone(new, turn + 70_000, &tape), 0);
+    for n in (1_000..59_000).step_by(997) {
+        assert_eq!(circles.alone(new, 2 * turn + n, &tape), tape.at(turn + n));
+    }
+}
+
+/// What is thrown away can be brought back.
+#[test]
+fn what_is_dropped_comes_back() {
+    let mut done = play(Start::Two);
+    let mut dropped = done.clone();
+    let both = [
+        (Press::New, Nth(2), Deed::Restore),
+        (Press::One(Nth(0), Deed::Layer), Nth(0), Deed::PutBack),
+    ];
+    for (n, (begin, nth, back)) in (1..).zip(both) {
+        let at = n * 5 * RATE;
+        for (circles, end) in [(&mut done, Press::Finish), (&mut dropped, Press::Drop)] {
+            circles.press(Pressed { at, press: begin });
+            circles.press(Pressed {
+                at: at + RATE,
+                press: end,
+            });
+        }
+        assert_ne!(done, dropped);
+        let press = Press::One(nth, back);
+        dropped.press(Pressed {
+            at: at + 2 * RATE,
+            press,
+        });
+        assert_eq!(done, dropped);
+    }
 }
 
 #[test]
@@ -364,25 +396,4 @@ fn what_is_taken_back_before_it_began_was_not_recorded() {
         circles.press(Pressed { at: 0, press });
     }
     assert_eq!(circles.set, Set::Blank);
-}
-
-#[test]
-fn a_switch_acts_at_the_turn_and_a_second_press_takes_it_back() {
-    let mut circles = play(Start::Two);
-    let turn = Cycle::nearest(2 * RATE).samples();
-    let when = |circles: &Circles, at| match &cells(circles)[0] {
-        Cell::Circle(circle) => circle.switch.comes(at).map(|(_, at)| at),
-        Cell::Cleared(_) => None,
-    };
-    let mut switch = |at| {
-        let press = Press::One(Nth(0), Deed::Switch);
-        circles.press(Pressed { at, press });
-        when(&circles, at)
-    };
-    assert_eq!(switch(turn + 20_000), Some(2 * turn));
-    assert_eq!(switch(turn + 30_000), None, "taken back");
-    assert_eq!(switch(turn + 40_000), Some(2 * turn));
-    // A little after the turn that it means.
-    assert_eq!(switch(3 * turn + 4_000), None, "on at once");
-    assert_eq!(switch(3 * turn + 5_000), Some(4 * turn));
 }

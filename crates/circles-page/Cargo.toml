@@ -15,6 +15,7 @@ circles.workspace = true
 clocked.workspace = true
 components.workspace = true
 flooper.workspace = true
+hands.workspace = true
 prodrome_json.workspace = true
 prosopon.workspace = true
 scene.workspace = true

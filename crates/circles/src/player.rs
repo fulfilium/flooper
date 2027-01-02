@@ -1,9 +1,10 @@
 //! What the audio thread does: it folds the presses as the page does, and says each sample.
 
-use flooper::tape::{RAMP, float, part};
+use flooper::tape::{RAMP, part};
 
 use crate::Sample;
 use crate::set::{Circles, Pressed, ramp};
+use crate::tape::Played;
 
 #[derive(Clone)]
 pub struct Player {
@@ -32,8 +33,16 @@ impl Player {
         self.over.push((at, self.pressed.clone()));
     }
 
-    /// The samples from `at` on.
-    pub fn block(&mut self, at: Sample, out: &mut [f32]) {
+    /// Calls `keep` with each interval of what was played that can still sound.
+    pub fn needs(&self, keep: &mut dyn FnMut(Sample, Sample)) {
+        let over = self.over.iter().map(|(_, circles)| circles);
+        for circles in over.chain([&self.pressed, &self.sounds]) {
+            circles.needs(&mut *keep);
+        }
+    }
+
+    /// The sum of the circles from sample `at` on.
+    pub fn block(&mut self, at: Sample, played: &impl Played, out: &mut [i32]) {
         let full = self
             .over
             .partition_point(|(since, _)| ramp(at - since) == RAMP);
@@ -45,15 +54,13 @@ impl Player {
             None => self.sounds.by(at),
         }
         for (n, out) in (at..).zip(out) {
-            let sum = self
+            *out = self
                 .over
                 .iter()
-                .fold(self.sounds.sample(n), |sum, (since, over)| {
+                .fold(self.sounds.sample(n, played), |sum, (since, over)| {
                     let risen = ramp(n - since);
-                    part(sum, RAMP - risen).wrapping_add(part(over.sample(n), risen))
+                    part(sum, RAMP - risen).wrapping_add(part(over.sample(n, played), risen))
                 });
-            // Many loud circles together are pressed below full, and not cut.
-            *out = float(sum).tanh();
         }
     }
 }

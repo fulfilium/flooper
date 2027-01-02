@@ -8,4 +8,6 @@ mod script;
 mod view;
 
 #[cfg(target_arch = "wasm32")]
+pub use hands::script::Keyboards;
+#[cfg(target_arch = "wasm32")]
 viewtree::export_element!(CirclesPage = app::Page);

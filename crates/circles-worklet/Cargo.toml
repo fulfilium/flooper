@@ -13,6 +13,8 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 circles.workspace = true
 clocked.workspace = true
+flooper.workspace = true
+strings.workspace = true
 
 [lints]
 workspace = true

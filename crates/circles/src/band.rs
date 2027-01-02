@@ -1,23 +1,17 @@
-//! A band that plays for the person, in the place of a microphone. Like a microphone it is a function of the clock, and
-//! this one is known at every sample: drums, a bass, chords and a tune, one at a time, on the beat of the cycle.
+//! The band that played the circles that are there before the person plays one, as a function of the clock: drums, a bass,
+//! chords and a tune, one at a time, on the beat of the cycle.
 
 use std::f32::consts::TAU;
 use std::sync::LazyLock;
 
 use flooper::tape::whole;
 
+use crate::tape::Played;
 use crate::{RATE, Sample};
 
-/// About how long a step of the band is, and how many make the bar that it plays before there is a cycle.
+/// About how long a step of the band is, and how many make a bar.
 const STEP: Sample = RATE / 8;
 const BAR: Sample = 16;
-
-/// Whether the band plays.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Who {
-    Band,
-    Nobody,
-}
 
 /// The steps of the band: so many in a turn that began at `origin`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,19 +22,9 @@ pub struct Beat {
 }
 
 impl Beat {
-    /// Before there is a cycle.
-    #[must_use]
-    pub fn free(origin: Sample) -> Beat {
-        Beat {
-            origin,
-            turn: BAR * STEP,
-            steps: BAR,
-        }
-    }
-
     /// In quarters of the turn, so that what it plays is together with each part of the cycle.
     #[must_use]
-    pub fn of(origin: Sample, turn: Sample) -> Beat {
+    pub fn new(origin: Sample, turn: Sample) -> Beat {
         let fours = (turn + 2 * STEP) / (4 * STEP);
         Beat {
             origin,
@@ -67,7 +51,7 @@ impl Beat {
 
 /// The number of a part: each fourth one plays the same instrument, another way.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Part(u32);
+struct Part(u8);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Instrument {
@@ -84,16 +68,6 @@ impl Part {
             1 => Instrument::Bass,
             2 => Instrument::Chords,
             _ => Instrument::Tune,
-        }
-    }
-
-    #[must_use]
-    pub fn words(self) -> &'static str {
-        match self.instrument() {
-            Instrument::Drums => "drums",
-            Instrument::Bass => "a bass",
-            Instrument::Chords => "chords",
-            Instrument::Tune => "a tune",
         }
     }
 
@@ -235,67 +209,28 @@ impl Sound {
 #[derive(Clone, Debug, PartialEq)]
 struct Run {
     from: Sample,
-    plays: Plays,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Plays {
-    Nothing,
-    Part(Part, Beat),
-}
-
-/// What is played at each sample of the clock.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Band {
-    pub who: Who,
-    /// Who plays next.
     part: Part,
+    beat: Beat,
+}
+
+/// What was played at each sample before the clock began.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Band {
     /// Their starts go up.
     runs: Vec<Run>,
 }
 
 impl Band {
+    /// The part of this number plays from `from` on, which is after all others began.
+    pub fn play(&mut self, from: Sample, part: u8, beat: Beat) {
+        let part = Part(part);
+        self.runs.push(Run { from, part, beat });
+    }
+
+    /// The first sample that it plays, before the clock began.
     #[must_use]
-    pub fn new(who: Who) -> Band {
-        Band {
-            who,
-            part: Part(0),
-            runs: vec![],
-        }
-    }
-
-    /// From `from` on nothing else is as it was planned.
-    fn run(&mut self, from: Sample, plays: Plays) {
-        self.runs.retain(|run| run.from < from);
-        self.runs.push(Run { from, plays });
-    }
-
-    /// The part that is next plays, if there is a band.
-    pub fn play(&mut self, from: Sample, beat: Beat) {
-        match self.who {
-            Who::Band => self.run(from, Plays::Part(self.part, beat)),
-            Who::Nobody => self.run(from, Plays::Nothing),
-        }
-    }
-
-    /// Another part plays, because what was played is in a circle now.
-    pub fn next(&mut self, from: Sample, beat: Beat) {
-        self.part = Part(self.part.0 + 1);
-        self.play(from, beat);
-    }
-
-    pub fn rest(&mut self, from: Sample) {
-        self.run(from, Plays::Nothing);
-    }
-
-    /// The part that plays at `n`.
-    #[must_use]
-    pub fn playing(&self, n: Sample) -> Option<Part> {
-        let run = self.runs.iter().rev().find(|run| run.from <= n)?;
-        match run.plays {
-            Plays::Nothing => None,
-            Plays::Part(part, _) => Some(part),
-        }
+    pub fn since(&self) -> Sample {
+        self.runs.first().map_or(0, |run| run.from)
     }
 
     /// The sounds that are heard in some of the samples from `since` to `until`, each with its first sample.
@@ -307,26 +242,13 @@ impl Band {
             .enumerate()
             .rev()
             .take_while(move |(n, _)| ends(*n).saturating_add(TAIL) > since)
-            .filter_map(move |(n, run)| match run.plays {
-                Plays::Nothing => None,
-                Plays::Part(part, beat) => Some((run.from, ends(n), part, beat)),
-            })
-            .flat_map(move |(from, to, part, beat)| {
+            .flat_map(move |(n, run)| {
+                let (from, to, part, beat) = (run.from, ends(n), run.part, run.beat);
                 let first = beat.step((since - TAIL).max(from) - 1) + 1;
                 let last = beat.step(until.min(to) - 1);
                 (first..=last)
                     .filter_map(move |step| Some((beat.at(step), part.sound(beat, step)?)))
             })
-    }
-
-    /// What is played at `n`.
-    #[must_use]
-    pub fn sample(&self, n: Sample) -> i32 {
-        let heard = self.sounds(n, n + 1).filter_map(|(at, sound)| {
-            let age = u32::try_from(n - at).ok()?;
-            (age < sound.lasts()).then(|| sound.sample(age))
-        });
-        whole(heard.sum())
     }
 
     /// Calls `bar` with each sample from `since` to `until` at which something can be loudest, and how loud: where a
@@ -351,5 +273,15 @@ impl Band {
                 n += apart.max(1);
             }
         }
+    }
+}
+
+impl Played for Band {
+    fn at(&self, n: Sample) -> i32 {
+        let heard = self.sounds(n, n + 1).filter_map(|(at, sound)| {
+            let age = u32::try_from(n - at).ok()?;
+            (age < sound.lasts()).then(|| sound.sample(age))
+        });
+        whole(heard.sum())
     }
 }

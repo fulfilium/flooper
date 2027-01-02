@@ -1,22 +1,79 @@
-//! The two pictures: the ring of the circle that is open, and the small one of each circle on the shelf. The view says what
-//! stands for a while, and a frame draws it at the sample that is heard then.
+//! The ring of a circle: how loud it is at each place of its round, and a hand that goes round. The view says what stands for a
+//! while, and a frame draws it at the sample that is heard then. How loud the tape is, all rings read from one list.
 
 use std::convert::Infallible;
 
 use circles::Sample;
-use circles::band::Band;
-use circles::length::Length;
-use circles::set::{Circle, Loudness, Take};
-use flooper::ring::{BARS, Bars, Inks, WIDE, draw, raise, spoke};
+use circles::set::Take;
+use circles::start::Start;
+use circles::tape::SHARE;
+use flooper::ring::{BARS, Bars, Inks, WIDE, draw, raise};
 use scene::{Affine, Scene};
 use serde::{Deserialize, Serialize};
 use viewtree::node::Never;
 
-/// The [`BARS`] of a ring, as the samples of a circle are divided by it.
-#[allow(clippy::cast_possible_wrap)]
-const PARTS: Sample = BARS as Sample;
+/// How loud each [`SHARE`] of the tape is.
+pub struct Levels {
+    start: usize,
+    /// Of what was played before the clock began, which ends at it.
+    before: Vec<f32>,
+    /// Of what the audio thread said since.
+    after: Vec<f32>,
+}
 
-type Drawing = Scene<Never, Infallible>;
+/// The number of the share that a sample is in.
+fn share(n: Sample) -> Sample {
+    n.div_euclid(SHARE)
+}
+
+fn index(n: Sample) -> Option<usize> {
+    usize::try_from(n).ok()
+}
+
+impl Levels {
+    #[must_use]
+    pub fn new(start: usize) -> Levels {
+        let band = Start::ALL.get(start).map(|start| start.made().1);
+        let band = band.unwrap_or_default();
+        let since = band.since();
+        let first = share(since);
+        let mut before = vec![0.0_f32; index(-first).unwrap_or(0)];
+        band.loud(since, 0, SHARE, |n, level| {
+            if let Some(held) = index(share(n) - first).and_then(|at| before.get_mut(at)) {
+                *held = held.max(level);
+            }
+        });
+        Levels {
+            start,
+            before,
+            after: vec![],
+        }
+    }
+
+    /// Those of the sound that began with the start of this number.
+    pub fn of(&mut self, start: usize) -> &mut Levels {
+        if self.start != start {
+            *self = Levels::new(start);
+        }
+        self
+    }
+
+    /// The audio thread says how loud the tape is from share `first` on. A clock that begins anew says it from the first on.
+    pub fn told(&mut self, first: usize, levels: &[f32]) {
+        self.after.truncate(first);
+        self.after.extend(levels);
+    }
+
+    fn at(&self, share: Sample) -> f32 {
+        let held = match index(share) {
+            Some(after) => self.after.get(after),
+            None => {
+                index(-share).and_then(|back| self.before.get(self.before.len().checked_sub(back)?))
+            }
+        };
+        held.copied().unwrap_or(0.0)
+    }
+}
 
 /// What goes round.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -42,289 +99,87 @@ impl Turn {
         }
     }
 
-    /// The place of sample `at` of the clock, when `n` is heard.
-    fn place(self, at: Sample, n: Sample) -> Sample {
-        match self {
-            Turn::Stands { .. } => 0,
-            Turn::Goes { origin, len } => (at - origin).rem_euclid(len),
-            Turn::Grows { from } => (at - from).rem_euclid(self.len(n)),
-        }
-    }
-
-    /// How far round it is at `n`; nothing where nothing moves.
+    /// How far round the hand is at `n`; nothing where nothing moves.
     // A hand is where a pixel is.
     #[allow(clippy::cast_precision_loss)]
     fn hand(self, n: Sample) -> Option<f64> {
         match self {
             Turn::Stands { .. } => None,
-            Turn::Goes { len, .. } => Some(self.place(n, n) as f64 / len as f64),
+            Turn::Goes { origin, len } => Some((n - origin).rem_euclid(len) as f64 / len as f64),
             Turn::Grows { .. } => Some(0.0),
         }
     }
 }
 
-/// What is recorded now: how loud it is at some samples, `apart` from each other at the most. Some are still to come.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Coming {
-    pub onto: Onto,
-    pub apart: Sample,
-    pub loud: Vec<(Sample, f32)>,
-}
-
+/// A piece of the tape on the ring: from a sample to another, and its place.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub enum Onto {
-    New,
-    Layer,
-}
+pub struct Piece(Sample, Sample, Sample);
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Ring {
-    pub turn: Turn,
-    /// The bars of all the layers but the last, and of the last. There are [`BARS`], or none where nothing is recorded yet.
-    pub under: Vec<f32>,
-    pub last: Vec<f32>,
-    pub coming: Option<Coming>,
-}
-
-/// How loud a take is in each part of its circle of `len` samples.
-fn bars(takes: impl Iterator<Item = Take>, len: Sample, band: &Band, share: f32) -> Bars {
-    let mut bars = [0.0; BARS];
-    let apart = len / PARTS;
-    for take in takes {
-        band.loud(take.since, take.until, apart, |n, level| {
-            let place = (take.place + n - take.since).rem_euclid(len);
-            lift(&mut bars, place, apart, len, level * share);
-        });
-    }
-    bars
-}
-
-/// A sound is as loud as `level` from `place` on, for `apart` samples.
-fn lift(bars: &mut Bars, place: Sample, apart: Sample, len: Sample, level: f32) {
-    let [place, after, len] = [place, (place + apart) % len, len].map(Sample::unsigned_abs);
-    raise(bars, place, after, len, level);
-}
-
-impl Ring {
-    /// The ring of a circle that is kept.
+impl Piece {
     #[must_use]
-    pub fn of(circle: &Circle, turn: Turn, now: Sample, ahead: Sample, band: &Band) -> Ring {
-        let share = circle.loudness.share();
-        let (under, last) = circle.takes();
-        // A take can be there before it was played to its end.
-        let played = |take: &Take| Take {
-            until: take.until.min(now),
-            ..*take
-        };
-        let ring = Ring {
-            turn,
-            under: bars(under.map(played), turn.len(0), band, share).to_vec(),
-            last: bars(last.into_iter().map(played), turn.len(0), band, share).to_vec(),
-            coming: None,
-        };
-        let until = circle.first.until;
-        if until > now {
-            ring.with(Onto::New, now, until.min(now + ahead), band)
-        } else {
-            ring
-        }
-    }
-
-    /// A ring with nothing on it.
-    #[must_use]
-    pub fn bare(turn: Turn) -> Ring {
-        Ring {
-            turn,
-            under: vec![],
-            last: vec![],
-            coming: None,
-        }
-    }
-
-    /// The same while something is recorded onto it from `since` on, up to `until`, which is a little later than now.
-    #[must_use]
-    pub fn with(mut self, onto: Onto, since: Sample, until: Sample, band: &Band) -> Ring {
-        match onto {
-            Onto::New => {}
-            // The layer that was the last is one of the others now.
-            Onto::Layer => {
-                let last = std::mem::take(&mut self.last);
-                for (under, last) in self.under.iter_mut().zip(last) {
-                    *under = under.max(last);
-                }
-            }
-        }
-        // A minute has no more of them than a second has.
-        let apart = ((until - since) / 360).max(480);
-        let mut loud = vec![];
-        band.loud(since, until, apart, |n, level| loud.push((n, level)));
-        Ring {
-            coming: Some(Coming { onto, apart, loud }),
-            ..self
-        }
+    pub fn of(take: &Take) -> Piece {
+        Piece(take.since, take.until, take.place)
     }
 }
 
-fn middle(wide: f32, own: f32) -> Affine {
-    let half = wide / 2.0;
-    Affine::scale(wide / own, wide / own).then(Affine::translate(half, half))
-}
-
-/// The picture of a ring when `n` is heard.
-fn ring(ring: &Ring, n: Sample, wide: f32, inks: Inks) -> Vec<u32> {
-    let read = |from: &[f32]| std::array::from_fn(|at| from.get(at).copied().unwrap_or(0.0));
-    let (mut under, mut last): (Bars, Bars) = (read(&ring.under), read(&ring.last));
-    let len = ring.turn.len(n);
-    if let Some(Coming { onto, apart, loud }) = &ring.coming {
-        let onto = match onto {
-            Onto::New => &mut under,
-            Onto::Layer => &mut last,
-        };
-        for &(at, level) in loud.iter().filter(|(at, _)| *at <= n) {
-            let lasts = (*apart).min(n - at).min(len - 1);
-            lift(onto, ring.turn.place(at, n), lasts, len, level);
-        }
-    }
-    let mut scene = Drawing::with_capacity(2 * BARS + 3, 0);
-    draw(
-        &mut scene,
-        middle(wide, WIDE),
-        inks,
-        &(under, last),
-        ring.turn.hand(n),
-    );
-    scene.fills()
-}
-
-/// The middle of a small picture: what is heard.
+/// The last of what is drawn on a ring, which has a colour of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub enum Middle {
-    On,
-    Off,
-    /// It will be another thing at `at`, which is less than `over` from the press.
-    Waits {
-        at: Sample,
-        over: Sample,
+pub enum Last {
+    Nothing,
+    Kept(Piece),
+    /// It is recorded now, from this sample on, to this place.
+    Comes {
+        since: Sample,
+        place: Sample,
     },
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Small {
-    pub turn: Turn,
-    /// The cycles that go into one turn of it, and 1 for a part of a cycle.
-    pub cycles: u32,
-    /// How wide it is, of the width that it can have. What goes round more often is smaller.
-    pub reach: f32,
-    pub middle: Middle,
-    pub loudness: f32,
-}
-
-impl Small {
-    #[must_use]
-    pub fn of(circle: &Circle, turn: Turn, middle: Middle) -> Small {
-        let (cycles, reach) = match circle.length {
-            Length::Quarter => (1, 0.66),
-            Length::Third => (1, 0.75),
-            Length::Half => (1, 0.86),
-            Length::Turns(turns) => (turns.get(), 1.0),
-        };
-        Small {
-            turn,
-            cycles,
-            reach,
-            middle,
-            loudness: f32::from(circle.loudness.tenths()) / f32::from(Loudness::LOUDEST.tenths()),
-        }
-    }
-}
-
-/// How wide a small picture is in its own measure.
-const SMALL: f32 = 64.0;
-
-/// The steps that an arc is drawn in.
-const STEPS: u16 = 96;
-
-/// The most cycles that are seen apart.
-const APART: u32 = 16;
-
-/// A round thing in the middle.
-fn round(place: Affine, radius: f32, rgba: u32) -> scene::Item<Never, Infallible> {
-    spoke(place, 0.0, (-radius, radius), 2.0 * radius, radius, rgba)
-}
-
-/// This part of a ring from the top on, with a gap between two cycles.
-// There are few cycles.
-#[allow(clippy::cast_precision_loss)]
-fn arc(
-    scene: &mut Drawing,
-    place: Affine,
-    part: f32,
-    cycles: u32,
-    (from, to): (f32, f32),
-    rgba: u32,
-) {
-    let cycles = if cycles > APART { 1.0 } else { cycles as f32 };
-    let gap = if cycles > 1.0 { 0.022 * cycles } else { 0.0 };
-    let step = std::f32::consts::TAU * to / f32::from(STEPS) + 0.3;
-    for at in 0..STEPS {
-        let turns = (f32::from(at) + 0.5) / f32::from(STEPS);
-        let within = (turns * cycles).fract();
-        if turns <= part && within >= gap && within <= 1.0 - gap {
-            let step = spoke(place, turns, (from, to), step, 0.0, rgba);
-            scene.items.push(step);
-        }
-    }
-}
-
-/// The small picture when `n` is heard.
-// A hand is where a pixel is.
-#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
-fn small(small: &Small, n: Sample, wide: f32, inks: Inks) -> Vec<u32> {
-    let place = middle(wide, SMALL / small.reach);
-    let mut scene = Drawing::with_capacity(2 * usize::from(STEPS) + 4, 0);
-    arc(&mut scene, place, 1.0, small.cycles, (26.5, 29.0), inks.bar);
-    let radius = 6.0 + 13.0 * small.loudness;
-    let hole = |rgba| round(place, radius - 2.5, rgba);
-    match small.middle {
-        Middle::On => scene.items.push(round(place, radius, inks.bar)),
-        Middle::Off => scene
-            .items
-            .extend([round(place, radius, inks.bar), hole(inks.ground)]),
-        Middle::Waits { at, over } => {
-            let left = (at - n).max(0) as f32 / over.max(1) as f32;
-            arc(&mut scene, place, left, 1, (21.5, 25.0), inks.layer);
-            // Half of it is there: a smaller one in the ring.
-            scene.items.extend([
-                round(place, radius, inks.layer),
-                hole(inks.ground),
-                round(place, radius * 0.5, inks.layer),
-            ]);
-        }
-    }
-    if let Some(hand) = small.turn.hand(n) {
-        let hand = hand as f32;
-        scene.items.extend([
-            spoke(place, hand, (22.0, 32.0), 9.0, 4.5, inks.ground),
-            spoke(place, hand, (23.5, 31.5), 6.0, 3.0, inks.hand),
-        ]);
-    }
-    scene.fills()
 }
 
 /// What the view gives to the script for a canvas.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub enum Picture {
-    Ring(Ring),
-    Small(Small),
+pub struct Ring {
+    pub start: usize,
+    pub turn: Turn,
+    /// How loud the circle is.
+    pub loud: f32,
+    pub under: Vec<Piece>,
+    pub last: Last,
 }
 
-impl Picture {
+/// What is recorded is seen also where nothing was played.
+const LEAST: f32 = 0.0015;
+
+impl Ring {
+    /// How loud a piece is in each part of a ring of `len` samples.
+    fn bars(&self, pieces: &[Piece], len: Sample, least: f32, levels: &Levels) -> Bars {
+        let mut bars = [0.0; BARS];
+        for &Piece(since, until, place) in pieces {
+            for at in share(since)..=share(until - 1) {
+                let from = (at * SHARE).max(since);
+                let to = ((at + 1) * SHARE).min(until) - 1;
+                let level = (levels.at(at) * self.loud).max(least);
+                let [from, to] = [from, to].map(|n| (place + n - since).rem_euclid(len));
+                let [from, to, len] = [from, to, len].map(Sample::unsigned_abs);
+                raise(&mut bars, from, to, len, level);
+            }
+        }
+        bars
+    }
+
     /// Its fills when `n` is heard, on a square as wide as this.
     #[must_use]
-    pub fn fills(&self, n: Sample, wide: f32, inks: Inks) -> Vec<u32> {
-        match self {
-            Picture::Ring(drawn) => ring(drawn, n, wide, inks),
-            Picture::Small(drawn) => small(drawn, n, wide, inks),
-        }
+    pub fn fills(&self, n: Sample, wide: f32, inks: Inks, levels: &Levels) -> Vec<u32> {
+        let len = self.turn.len(n);
+        let (comes, floor) = match self.last {
+            Last::Nothing => (None, 0.0),
+            Last::Kept(piece) => (Some(piece), 0.0),
+            Last::Comes { since, place } => ((n > since).then_some(Piece(since, n, place)), LEAST),
+        };
+        let under = self.bars(&self.under, len, 0.0, levels);
+        let last = self.bars(comes.as_slice(), len, floor, levels);
+        let mut scene: Scene<Never, Infallible> = Scene::with_capacity(2 * BARS, 0);
+        let middle =
+            Affine::scale(wide / WIDE, wide / WIDE).then(Affine::translate(wide / 2.0, wide / 2.0));
+        draw(&mut scene, middle, inks, &(under, last), self.turn.hand(n));
+        scene.fills()
     }
 }

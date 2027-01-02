@@ -1,20 +1,12 @@
-//! The circles, and what each press does to them. A press is at a sample of the clock, and what it changes is a function of
-//! that sample: nothing here waits for a turn, or is told that one came.
+//! The circles, and what each press does to them. A press is at a sample of the clock and acts there.
 
 use flooper::tape::{RAMP, part};
 
-use crate::band::{Band, Beat, Who};
-use crate::length::{Cycle, LONGEST, Length};
-use crate::{RATE, Sample};
+use crate::Sample;
+use crate::length::{Cycle, LONGEST, Length, SHORTEST};
+use crate::tape::{PAGE, Played};
 
-/// A press this near to a turn means that turn, where the cycle is not short.
-const GRACE: Sample = RATE / 10;
-
-fn grace(cycle: Cycle) -> Sample {
-    GRACE.min(cycle.samples() / 4)
-}
-
-/// The place of a circle on the shelf, from 0.
+/// The number of a circle, from 0. It never changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Nth(pub u8);
 
@@ -69,12 +61,11 @@ pub enum Press {
     New,
     /// Ends the circle or the layer that is recorded.
     Finish,
+    /// Ends it too, and takes it away: the circle can be restored, and the layer put back.
+    Drop,
     One(Nth, Deed),
-    /// Makes a circle of the turn that was played last.
-    Keep,
     Stop,
     Play,
-    Band(Who),
 }
 
 /// What is done to one circle.
@@ -82,7 +73,7 @@ pub enum Press {
 pub enum Deed {
     /// Begins a layer.
     Layer,
-    /// On or off, at the turn. A second one before the turn takes it back.
+    /// On or off.
     Switch,
     Loudness(Loudness),
     /// Takes the last layer away, and `PutBack` brings it again.
@@ -99,8 +90,8 @@ pub struct Pressed {
     pub press: Press,
 }
 
-/// An interval of what was played, and the place of its first sample in the circle. All recordings are this: the first of a
-/// circle, a layer, and one that is kept after it was played.
+/// An interval of what was played, and the place of its first sample in the circle. The first recording of a circle and each
+/// layer are this.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Take {
     pub since: Sample,
@@ -115,14 +106,20 @@ impl Take {
         ramp(n - self.since) - ramp(n - self.until)
     }
 
+    /// The samples of tape that it takes, in whole pages.
+    fn tape(&self) -> Sample {
+        let page = |n: Sample| n.div_euclid(PAGE);
+        (page(self.until + Sample::from(RAMP)) - page(self.since) + 1) * PAGE
+    }
+
     /// What it gives at `place` of a circle of `len` samples: all that was played there before `now`.
-    fn at(&self, place: Sample, len: Sample, band: &Band, now: Sample) -> i32 {
+    fn at(&self, place: Sample, len: Sample, played: &impl Played, now: Sample) -> i32 {
         let first = self.since + (place - self.place).rem_euclid(len);
         let ends = (self.until + Sample::from(RAMP)).min(now);
         let mut sum = 0_i32;
         let mut n = first;
         while n < ends {
-            sum = sum.wrapping_add(part(band.sample(n), self.keeps(n)));
+            sum = sum.wrapping_add(part(played.at(n), self.keeps(n)));
             n += len;
         }
         sum
@@ -147,45 +144,6 @@ impl Heard {
         match self {
             Heard::On => Heard::Off,
             Heard::Off => Heard::On,
-        }
-    }
-}
-
-/// On or off at every sample: `before` until `at`, and `after` from there on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Switch {
-    pub before: Heard,
-    pub at: Sample,
-    pub after: Heard,
-}
-
-impl Switch {
-    fn steady(heard: Heard) -> Switch {
-        Switch {
-            before: heard,
-            at: 0,
-            after: heard,
-        }
-    }
-
-    #[must_use]
-    pub fn by(self, n: Sample) -> Heard {
-        if n < self.at { self.before } else { self.after }
-    }
-
-    /// What it will be and when, where that is another thing than what it is at `n`.
-    #[must_use]
-    pub fn comes(self, n: Sample) -> Option<(Heard, Sample)> {
-        (n < self.at && self.before != self.after).then_some((self.after, self.at))
-    }
-
-    fn weight(self, n: Sample) -> u16 {
-        let steps = ramp(n - self.at);
-        match (self.before, self.after) {
-            (Heard::On, Heard::On) => RAMP,
-            (Heard::Off, Heard::Off) => 0,
-            (Heard::Off, Heard::On) => steps,
-            (Heard::On, Heard::Off) => RAMP - steps,
         }
     }
 }
@@ -222,22 +180,23 @@ pub struct Circle {
     pub under: Vec<Take>,
     pub last: Last,
     pub loudness: Loudness,
-    pub switch: Switch,
+    pub heard: Heard,
+}
+
+/// The most samples that a recording can have where so many are left: its pages can begin and end within it.
+fn fits(left: Sample) -> Sample {
+    left - 2 * PAGE - Sample::from(RAMP)
 }
 
 impl Circle {
-    fn new(length: Length, first: Take, sounds: Sample) -> Circle {
+    fn new(length: Length, first: Take) -> Circle {
         Circle {
             length,
             first,
             under: vec![],
             last: Last::Nothing,
             loudness: Loudness::AS_PLAYED,
-            switch: Switch {
-                before: Heard::Off,
-                at: sounds,
-                after: Heard::On,
-            },
+            heard: Heard::On,
         }
     }
 
@@ -250,17 +209,13 @@ impl Circle {
         (std::iter::once(&self.first).chain(&self.under), last)
     }
 
-    /// The samples of tape that it has: as many again for the last layer, which can be undone.
-    fn tape(&self, cycle: Cycle) -> Sample {
-        2 * self.length.samples(cycle) - self.layer(cycle)
-    }
-
-    /// The samples of tape that it needs for one more layer.
-    fn layer(&self, cycle: Cycle) -> Sample {
-        match self.last {
-            Last::Nothing => self.length.samples(cycle),
-            Last::Layer(_) | Last::Undone(_) => 0,
-        }
+    /// All that it keeps, with the layer that can be put back.
+    pub fn kept(&self) -> impl Iterator<Item = &Take> {
+        let last = match &self.last {
+            Last::Layer(take) | Last::Undone(take) => Some(take),
+            Last::Nothing => None,
+        };
+        std::iter::once(&self.first).chain(&self.under).chain(last)
     }
 
     /// What it gives at `n`, with `more` that is still recorded.
@@ -268,45 +223,53 @@ impl Circle {
         &self,
         n: Sample,
         (origin, cycle): (Sample, Cycle),
-        band: &Band,
+        played: &impl Played,
         more: Option<&Take>,
     ) -> i32 {
-        let weight = self.switch.weight(n);
-        if weight == 0 {
-            return 0;
+        match self.heard {
+            Heard::Off => return 0,
+            Heard::On => {}
         }
         let len = self.length.samples(cycle);
         let place = (n - origin).rem_euclid(len);
         let (under, last) = self.takes();
         let sum = under.chain(last).chain(more).fold(0_i32, |sum, take| {
-            sum.wrapping_add(take.at(place, len, band, n))
+            sum.wrapping_add(take.at(place, len, played, n))
         });
-        part(self.loudness.of(sum), weight)
+        self.loudness.of(sum)
     }
 }
 
-/// A place of the shelf.
+/// What a number has.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Cell {
     Circle(Circle),
-    /// The circle that was cleared, which can be put back.
-    Cleared(Circle),
+    /// The circle that was cleared at this sample. It can be restored until another one has its number.
+    Cleared(Circle, Sample),
+}
+
+impl Cell {
+    fn circle(&self) -> &Circle {
+        match self {
+            Cell::Circle(circle) | Cell::Cleared(circle, _) => circle,
+        }
+    }
 }
 
 /// What is recorded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Hands {
-    /// Nothing, since this sample. It is later than now while the last recording is not full.
-    Free {
-        since: Sample,
-    },
+    Free,
     New {
+        nth: Nth,
         from: Sample,
         longest: Length,
     },
     Layer {
         nth: Nth,
         since: Sample,
+        /// The most samples that there is room for.
+        room: Sample,
     },
 }
 
@@ -333,56 +296,51 @@ pub enum Set {
     },
 }
 
-/// The circles, who plays to them, and the samples of tape that there are for all.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Circles {
-    pub set: Set,
-    pub band: Band,
-    pub room: Sample,
+/// What a recording became.
+enum Ended {
+    Nothing,
+    Circle(Nth),
+    Layer(Nth),
 }
 
-/// The turn that a press at `at` means: the next, or one that has just been.
-fn turn(at: Sample, origin: Sample, cycle: Cycle) -> Sample {
-    let (grace, cycle) = (grace(cycle), cycle.samples());
-    origin + (at - grace - origin + cycle - 1).div_euclid(cycle) * cycle
+/// The circles, and the samples of tape that there are for all.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Circles {
+    pub set: Set,
+    pub room: Sample,
 }
 
 fn circle_at(cells: &mut [Cell], nth: Nth) -> Option<&mut Circle> {
     match cells.get_mut(usize::from(nth.0))? {
         Cell::Circle(circle) => Some(circle),
-        Cell::Cleared(_) => None,
+        Cell::Cleared(..) => None,
     }
 }
 
-fn free(cells: &[Cell]) -> usize {
-    cells
-        .iter()
-        .position(|cell| matches!(cell, Cell::Cleared(_)))
-        .unwrap_or(cells.len())
+/// The samples of tape that these have. A cleared circle keeps its own, because it can be restored.
+pub(crate) fn taken<'a>(cells: impl IntoIterator<Item = &'a Cell>) -> Sample {
+    let takes = cells.into_iter().flat_map(|cell| cell.circle().kept());
+    takes.map(Take::tape).sum()
 }
 
-/// The samples of tape that these have. A cleared circle keeps its own, because it can be put back.
-pub(crate) fn taken<'a>(cells: impl IntoIterator<Item = &'a Cell>, cycle: Cycle) -> Sample {
-    let tape = |cell: &Cell| match cell {
-        Cell::Circle(circle) | Cell::Cleared(circle) => circle.tape(cycle),
-    };
-    cells.into_iter().map(tape).sum()
+/// The number that a new circle gets: the first that no circle has.
+#[must_use]
+pub fn free(cells: &[Cell]) -> Nth {
+    // A hundredth circle is not made by hand.
+    #[allow(clippy::cast_possible_truncation)]
+    let circles = cells.len() as u8;
+    (0..)
+        .map(Nth)
+        .zip(cells)
+        .find_map(|(nth, cell)| matches!(cell, Cell::Cleared(..)).then_some(nth))
+        .unwrap_or(Nth(circles))
 }
 
-/// The samples of tape that a new circle can have: it takes the place of the first cleared one.
-fn room(cells: &[Cell], cycle: Cycle, room: Sample) -> Sample {
+/// The samples of tape that a new circle can have: it takes the number of the first cleared one.
+fn left(cells: &[Cell], room: Sample) -> Sample {
     let given = free(cells);
-    let others = cells.iter().enumerate().filter(|(n, _)| *n != given);
-    room - taken(others.map(|(_, cell)| cell), cycle)
-}
-
-/// Puts a circle in the first place that is free.
-fn lay(cells: &mut Vec<Cell>, circle: Circle) {
-    let free = free(cells);
-    match cells.get_mut(free) {
-        Some(cell) => *cell = Cell::Circle(circle),
-        None => cells.push(Cell::Circle(circle)),
-    }
+    let others = (0..).map(Nth).zip(cells).filter(|(nth, _)| *nth != given);
+    room - taken(others.map(|(_, cell)| cell))
 }
 
 impl Circles {
@@ -390,60 +348,53 @@ impl Circles {
     pub fn new(room: Sample) -> Circles {
         Circles {
             set: Set::Blank,
-            band: Band::new(Who::Band),
             room,
         }
+    }
+
+    #[must_use]
+    pub fn cells(&self) -> &[Cell] {
+        match &self.set {
+            Set::Blank | Set::First { .. } => &[],
+            Set::Together { cells, .. } => cells,
+        }
+    }
+
+    /// Whether no circle is left, so that the next one is a first one.
+    #[must_use]
+    pub fn none(&self) -> bool {
+        self.cells()
+            .iter()
+            .all(|cell| matches!(cell, Cell::Cleared(..)))
     }
 
     /// The most that fits into a circle that is begun now; nothing where no length does.
     #[must_use]
     pub fn longest(&self) -> Option<Length> {
         match &self.set {
-            Set::Blank | Set::First { .. } => Some(Length::TURN),
-            Set::Together { cycle, cells, .. } => {
-                Length::longest(*cycle, room(cells, *cycle, self.room))
+            Set::Together { cycle, cells, .. } if !self.none() => {
+                Length::longest(*cycle, fits(left(cells, self.room)))
             }
+            Set::Blank | Set::First { .. } | Set::Together { .. } => Some(Length::TURN),
         }
     }
 
-    /// The samples of tape that are left.
+    /// The most samples that a layer can have; nothing where there is hardly any room.
     #[must_use]
-    pub fn left(&self) -> Sample {
+    pub fn layer(&self) -> Option<Sample> {
+        let room = fits(self.room - taken(self.cells())).min(LONGEST);
+        (room >= SHORTEST).then_some(room)
+    }
+
+    #[must_use]
+    pub fn hands(&self) -> Hands {
         match &self.set {
-            Set::Blank | Set::First { .. } => self.room,
-            Set::Together { cycle, cells, .. } => room(cells, *cycle, self.room),
+            Set::Together {
+                clock: Clock::Going { hands, .. },
+                ..
+            } => *hands,
+            Set::Blank | Set::First { .. } | Set::Together { .. } => Hands::Free,
         }
-    }
-
-    /// Whether there is room for a layer on this circle.
-    #[must_use]
-    pub fn layers(&self, circle: &Circle) -> bool {
-        match &self.set {
-            Set::Together { cycle, cells, .. } => {
-                circle.layer(*cycle) <= self.room - taken(cells, *cycle)
-            }
-            Set::Blank | Set::First { .. } => true,
-        }
-    }
-
-    /// Where the last turn ended, for "keep what I just played", if all of it was played and is in no circle.
-    #[must_use]
-    pub fn kept(&self, at: Sample) -> Option<Sample> {
-        let Set::Together {
-            cycle,
-            clock: Clock::Going { origin, hands },
-            cells,
-        } = &self.set
-        else {
-            return None;
-        };
-        let Hands::Free { since } = hands else {
-            return None;
-        };
-        let turn = cycle.samples();
-        let ends = origin + (at - origin + grace(*cycle)).div_euclid(turn) * turn;
-        let played = ends - turn >= since - grace(*cycle);
-        (played && turn <= room(cells, *cycle, self.room)).then_some(ends)
     }
 
     /// What is still recorded onto a circle.
@@ -455,7 +406,7 @@ impl Circles {
                 clock: Clock::Going { origin, hands },
                 cells,
             } => match *hands {
-                Hands::Layer { nth, since } => {
+                Hands::Layer { nth, since, .. } => {
                     let Some(Cell::Circle(circle)) = cells.get(usize::from(nth.0)) else {
                         return None;
                     };
@@ -469,179 +420,188 @@ impl Circles {
                         },
                     ))
                 }
-                Hands::Free { .. } | Hands::New { .. } => None,
+                Hands::Free | Hands::New { .. } => None,
             },
             Set::Blank | Set::First { .. } | Set::Together { .. } => None,
         }
     }
 
-    /// Ends the recording that is as long as one can be.
-    pub fn by(&mut self, at: Sample) {
-        let full = match &self.set {
-            Set::First { from } => from + LONGEST,
+    /// Where what is recorded began, and where it ends by itself.
+    #[must_use]
+    pub fn recorded(&self) -> Option<(Sample, Sample)> {
+        match &self.set {
+            Set::First { from } => Some((*from, from + LONGEST)),
             Set::Together {
                 cycle,
-                clock:
-                    Clock::Going {
-                        hands: Hands::New { from, longest },
-                        ..
-                    },
+                clock: Clock::Going { hands, .. },
                 ..
-            } => from + longest.samples(*cycle),
-            Set::Together {
-                clock:
-                    Clock::Going {
-                        hands: Hands::Layer { since, .. },
-                        ..
-                    },
-                ..
-            } => since + LONGEST,
-            Set::Blank | Set::Together { .. } => return,
-        };
-        if full <= at {
+            } => match hands {
+                Hands::Free => None,
+                Hands::New { from, longest, .. } => Some((*from, from + longest.samples(*cycle))),
+                Hands::Layer { since, room, .. } => Some((*since, since + room)),
+            },
+            Set::Blank | Set::Together { .. } => None,
+        }
+    }
+
+    /// Calls `keep` with each interval of what was played that is in a circle, or can still be.
+    pub fn needs(&self, mut keep: impl FnMut(Sample, Sample)) {
+        let hands = self.hands();
+        // The one that is cleared there goes when a new one begins.
+        let stays = |nth: Nth| !matches!(hands, Hands::New { nth: given, .. } if given == nth);
+        let cells = (0..).map(Nth).zip(self.cells());
+        let cells = cells.filter(|(nth, _)| stays(*nth));
+        let takes = cells.flat_map(|(_, cell)| cell.circle().kept());
+        let takes = takes.map(|take| (take.since, take.until));
+        for (since, until) in takes.chain(self.recorded()) {
+            keep(since, until + Sample::from(RAMP));
+        }
+    }
+
+    /// Ends the recording that is as long as one can be.
+    pub fn by(&mut self, at: Sample) {
+        if let Some((_, full)) = self.recorded()
+            && full <= at
+        {
             self.finish(full);
         }
     }
 
-    fn finish(&mut self, at: Sample) {
+    /// Ends what is recorded. The circle has the length that the recording is snapped to, and plays from here on. What was
+    /// not played is silence in it.
+    fn finish(&mut self, at: Sample) -> Ended {
         match &mut self.set {
             Set::Blank
             | Set::Together {
                 clock: Clock::Stopped,
                 ..
-            } => {}
-            // It was taken back before it began.
+            } => Ended::Nothing,
+            // It ended where it began: before there was sound.
             Set::First { from } if at <= *from => {
-                self.band.rest(at);
                 self.set = Set::Blank;
+                Ended::Nothing
             }
             Set::First { from } => {
                 let from = *from;
                 let cycle = Cycle::nearest(at - from);
-                let until = from + cycle.samples();
                 let take = Take {
                     since: from,
-                    until,
+                    until: from + cycle.samples(),
                     place: 0,
                 };
-                let sounds = at.max(until);
-                self.band.next(sounds, Beat::of(from, cycle.samples()));
                 self.set = Set::Together {
                     cycle,
                     clock: Clock::Going {
                         origin: from,
-                        hands: Hands::Free { since: until },
+                        hands: Hands::Free,
                     },
-                    cells: vec![Cell::Circle(Circle::new(Length::TURN, take, sounds))],
+                    cells: vec![Cell::Circle(Circle::new(Length::TURN, take))],
                 };
+                Ended::Circle(Nth(0))
             }
             Set::Together {
                 cycle,
                 clock: Clock::Going { origin, hands },
                 cells,
-            } => {
-                // What is played after `since` is in no circle, and another part plays from `next` on.
-                let (since, next) = match *hands {
-                    Hands::Free { .. } => return,
-                    // It was taken back before it began.
-                    Hands::New { from, .. } if at <= from => {
-                        *hands = Hands::Free { since: from };
-                        return;
+            } => match std::mem::replace(hands, Hands::Free) {
+                Hands::Free => Ended::Nothing,
+                Hands::New { from: since, .. } | Hands::Layer { since, .. } if at <= since => {
+                    Ended::Nothing
+                }
+                Hands::New { nth, from, longest } => {
+                    let length = Length::of(*cycle, at - from, longest);
+                    let len = length.samples(*cycle);
+                    let take = Take {
+                        since: from,
+                        until: from + length.played(*cycle, at - from),
+                        place: (from - *origin).rem_euclid(len),
+                    };
+                    let circle = Cell::Circle(Circle::new(length, take));
+                    match cells.get_mut(usize::from(nth.0)) {
+                        Some(cell) => *cell = circle,
+                        None => cells.push(circle),
                     }
-                    Hands::Layer { since, .. } if at <= since => {
-                        *hands = Hands::Free { since };
-                        return;
+                    Ended::Circle(nth)
+                }
+                Hands::Layer { nth, since, .. } => {
+                    let Some(circle) = circle_at(cells, nth) else {
+                        return Ended::Nothing;
+                    };
+                    let len = circle.length.samples(*cycle);
+                    let take = Take {
+                        since,
+                        until: at,
+                        place: (since - *origin).rem_euclid(len),
+                    };
+                    match std::mem::replace(&mut circle.last, Last::Layer(take)) {
+                        Last::Layer(before) => circle.under.push(before),
+                        Last::Nothing | Last::Undone(_) => {}
                     }
-                    Hands::New { from, longest } => {
-                        let length = Length::of(*cycle, at - from, longest);
-                        let len = length.samples(*cycle);
-                        let take = Take {
-                            since: from,
-                            until: from + len,
-                            place: (from - *origin).rem_euclid(len),
-                        };
-                        let sounds = at.max(take.until);
-                        lay(cells, Circle::new(length, take, sounds));
-                        (take.until, sounds)
-                    }
-                    Hands::Layer { nth, since } => {
-                        if let Some(circle) = circle_at(cells, nth) {
-                            let len = circle.length.samples(*cycle);
-                            let take = Take {
-                                since,
-                                until: at,
-                                place: (since - *origin).rem_euclid(len),
-                            };
-                            match std::mem::replace(&mut circle.last, Last::Layer(take)) {
-                                Last::Layer(before) => circle.under.push(before),
-                                Last::Nothing | Last::Undone(_) => {}
-                            }
-                        }
-                        (at, at)
-                    }
-                };
-                *hands = Hands::Free { since };
-                self.band.next(next, Beat::of(*origin, cycle.samples()));
-            }
+                    Ended::Layer(nth)
+                }
+            },
         }
     }
 
     fn stop(&mut self, at: Sample) {
         self.finish(at);
-        let Set::Together { clock, cells, .. } = &mut self.set else {
-            return;
-        };
-        *clock = Clock::Stopped;
-        for cell in cells {
-            match cell {
-                Cell::Circle(circle) | Cell::Cleared(circle) => {
-                    circle.switch = Switch::steady(circle.switch.after);
-                    // What was not full stays as it is, with silence after it.
-                    circle.first.until = circle.first.until.min(at);
-                }
-            }
+        if let Set::Together { clock, .. } = &mut self.set {
+            *clock = Clock::Stopped;
         }
-        self.band.rest(at);
     }
 
     fn play(&mut self, at: Sample) {
-        if let Set::Together { cycle, clock, .. } = &mut self.set
+        if let Set::Together { clock, .. } = &mut self.set
             && let Clock::Stopped = clock
         {
             *clock = Clock::Going {
                 origin: at,
-                hands: Hands::Free { since: at },
+                hands: Hands::Free,
             };
-            self.band.play(at, Beat::of(at, cycle.samples()));
         }
     }
 
-    /// Begins a circle. A layer that is recorded ends here, so that one press is enough.
-    fn begin(&mut self, at: Sample) {
-        self.play(at);
-        if self.adding().is_some() {
-            self.finish(at);
+    /// While the clock stands, every circle is silent. What is pressed then begins it, and the others stay silent.
+    fn alone_from(&mut self, at: Sample) {
+        if let Set::Together {
+            clock: clock @ Clock::Stopped,
+            cells,
+            ..
+        } = &mut self.set
+        {
+            for cell in cells {
+                match cell {
+                    Cell::Circle(circle) => circle.heard = Heard::Off,
+                    Cell::Cleared(..) => {}
+                }
+            }
+            *clock = Clock::Going {
+                origin: at,
+                hands: Hands::Free,
+            };
         }
-        let longest = self.longest();
+    }
+
+    fn begin(&mut self, at: Sample) {
+        self.alone_from(at);
+        let (none, longest) = (self.none(), self.longest());
         match &mut self.set {
+            Set::Blank => self.set = Set::First { from: at },
+            Set::Together { .. } if none => self.set = Set::First { from: at },
             Set::First { .. }
             | Set::Together {
                 clock: Clock::Stopped,
                 ..
             } => {}
-            Set::Blank => self.first(at),
-            Set::Together { cells, .. }
-                if cells.iter().all(|cell| matches!(cell, Cell::Cleared(_))) =>
-            {
-                self.first(at);
-            }
             Set::Together {
                 clock: Clock::Going { hands, .. },
+                cells,
                 ..
             } => {
-                if let (Hands::Free { since }, Some(longest)) = (*hands, longest) {
+                if let (Hands::Free, Some(longest)) = (*hands, longest) {
                     *hands = Hands::New {
-                        from: at.max(since),
+                        nth: free(cells),
+                        from: at,
                         longest,
                     };
                 }
@@ -649,234 +609,112 @@ impl Circles {
         }
     }
 
-    fn first(&mut self, at: Sample) {
-        self.band.play(at, Beat::free(at));
-        self.set = Set::First { from: at };
-    }
-
-    fn keep(&mut self, at: Sample) {
-        let Some(until) = self.kept(at) else {
-            return;
-        };
-        if let Set::Together {
-            cycle,
-            clock: Clock::Going { origin, hands },
-            cells,
-        } = &mut self.set
-        {
-            let sounds = at.max(until);
-            let take = Take {
-                since: until - cycle.samples(),
-                until,
-                place: 0,
-            };
-            lay(cells, Circle::new(Length::TURN, take, sounds));
-            *hands = Hands::Free { since: until };
-            self.band.next(sounds, Beat::of(*origin, cycle.samples()));
-        }
-    }
-
     pub fn press(&mut self, Pressed { at, press }: Pressed) {
         self.by(at);
         match press {
             Press::New => self.begin(at),
-            Press::Finish => self.finish(at),
-            Press::Keep => self.keep(at),
+            Press::Finish => {
+                self.finish(at);
+            }
+            Press::Drop => match self.finish(at) {
+                Ended::Nothing => {}
+                Ended::Circle(nth) => self.one(at, nth, Deed::Clear),
+                Ended::Layer(nth) => self.one(at, nth, Deed::Undo),
+            },
             Press::Stop => self.stop(at),
             Press::Play => self.play(at),
-            Press::Band(who) => self.hire(who, at),
             Press::One(nth, deed) => self.one(at, nth, deed),
-        }
-    }
-
-    fn hire(&mut self, who: Who, at: Sample) {
-        self.band.who = who;
-        match &self.set {
-            Set::First { from } => self.band.play(at, Beat::free(*from)),
-            Set::Together {
-                cycle,
-                clock: Clock::Going { origin, .. },
-                ..
-            } => self.band.play(at, Beat::of(*origin, cycle.samples())),
-            Set::Blank | Set::Together { .. } => {}
         }
     }
 
     /// What concerns one circle. A deed that the circle or the clock has no place for leaves all as it was.
     fn one(&mut self, at: Sample, nth: Nth, deed: Deed) {
-        let room = self.room;
-        let Set::Together {
-            cycle,
-            clock,
-            cells,
-        } = &mut self.set
-        else {
+        if let (Deed::Switch, Some(Cell::Circle(_))) = (deed, self.cells().get(usize::from(nth.0)))
+        {
+            self.alone_from(at);
+        }
+        let layer = self.layer();
+        let Set::Together { clock, cells, .. } = &mut self.set else {
             return;
         };
-        let free = room - taken(&*cells, *cycle);
-        let adds = match clock {
-            Clock::Going {
-                hands: Hands::Layer { nth: on, .. },
-                ..
-            } => *on == nth,
-            Clock::Stopped | Clock::Going { .. } => false,
+        // What is recorded, where it is this circle or stands on it.
+        let (hands, records) = match clock {
+            Clock::Stopped => (None, false),
+            Clock::Going { hands, .. } => {
+                let records = match hands {
+                    Hands::Free => false,
+                    Hands::New { nth: on, .. } | Hands::Layer { nth: on, .. } => *on == nth,
+                };
+                (Some(hands), records)
+            }
         };
         let Some(cell) = cells.get_mut(usize::from(nth.0)) else {
             return;
         };
-        match cell {
-            Cell::Cleared(circle) => match (deed, *clock) {
-                (
-                    Deed::Restore,
-                    Clock::Going {
-                        origin,
-                        hands: Hands::Free { .. },
-                    },
-                ) => {
-                    let switch = match circle.switch.after {
-                        Heard::Off => Switch::steady(Heard::Off),
-                        // It comes in at the turn, as one that is turned on.
-                        Heard::On => Switch {
-                            before: Heard::Off,
-                            at: turn(at, origin, *cycle),
-                            after: Heard::On,
-                        },
+        match (cell, deed) {
+            (cell @ Cell::Cleared(..), Deed::Restore) if !records => {
+                *cell = Cell::Circle(cell.circle().clone());
+            }
+            (cell @ Cell::Circle(_), Deed::Clear) if !records => {
+                *cell = Cell::Cleared(cell.circle().clone(), at);
+            }
+            (Cell::Circle(circle), Deed::Switch) => circle.heard = circle.heard.other(),
+            (Cell::Circle(circle), Deed::Loudness(loudness)) => circle.loudness = loudness,
+            (Cell::Circle(_), Deed::Layer) => {
+                if let (Some(hands @ Hands::Free), Some(room)) = (hands, layer) {
+                    *hands = Hands::Layer {
+                        nth,
+                        since: at,
+                        room,
                     };
-                    let circle = circle.clone();
-                    *cell = Cell::Circle(Circle { switch, ..circle });
                 }
-                (Deed::Restore, Clock::Stopped) => *cell = Cell::Circle(circle.clone()),
-                (
-                    Deed::Restore
-                    | Deed::Layer
-                    | Deed::Switch
-                    | Deed::Loudness(_)
-                    | Deed::Undo
-                    | Deed::PutBack
-                    | Deed::Clear,
-                    Clock::Stopped | Clock::Going { .. },
-                ) => {}
-            },
-            Cell::Circle(circle) => match deed {
-                Deed::Clear => {
-                    if clears(circle, *clock, at).is_ok() {
-                        *cell = Cell::Cleared(circle.clone());
-                    }
-                }
-                Deed::Switch => circle.switch = switched(circle, *clock, *cycle, at),
-                Deed::Loudness(loudness) => circle.loudness = loudness,
-                Deed::Layer => {
-                    if let Clock::Going { hands, .. } = clock
-                        && let Hands::Free { since } = *hands
-                        && circle.layer(*cycle) <= free
-                    {
-                        let since = at.max(since);
-                        *hands = Hands::Layer { nth, since };
-                    }
-                }
-                // While a layer is recorded on it, its last one is heard and can only be finished.
-                Deed::Undo | Deed::PutBack if adds => {}
-                Deed::Undo => circle.last = circle.last.undone(),
-                Deed::PutBack => circle.last = circle.last.put_back(),
-                Deed::Restore => {}
-            },
+            }
+            // While a layer is recorded on it, its last one is heard and can only be finished.
+            (Cell::Circle(circle), Deed::Undo) if !records => circle.last = circle.last.undone(),
+            (Cell::Circle(circle), Deed::PutBack) if !records => {
+                circle.last = circle.last.put_back();
+            }
+            (Cell::Circle(_), Deed::Undo | Deed::PutBack | Deed::Clear | Deed::Restore)
+            | (
+                Cell::Cleared(..),
+                Deed::Layer
+                | Deed::Switch
+                | Deed::Loudness(_)
+                | Deed::Undo
+                | Deed::PutBack
+                | Deed::Clear
+                | Deed::Restore,
+            ) => {}
         }
     }
 
-    /// What sounds at `n`: what is played now, and the sum of the circles.
+    /// The sum of the circles at `n`.
     #[must_use]
-    pub fn sample(&self, n: Sample) -> i32 {
-        match &self.set {
-            Set::Blank
-            | Set::Together {
-                clock: Clock::Stopped,
-                ..
-            } => 0,
-            Set::First { .. } => self.band.sample(n),
-            Set::Together {
-                cycle,
-                clock: Clock::Going { origin, .. },
-                cells,
-            } => {
-                let adding = self.adding();
-                cells
-                    .iter()
-                    .enumerate()
-                    .map(|(at, cell)| match cell {
-                        Cell::Cleared(_) => 0,
-                        Cell::Circle(circle) => {
-                            let more = adding
-                                .as_ref()
-                                .filter(|(nth, _)| usize::from(nth.0) == at)
-                                .map(|(_, take)| take);
-                            circle.sample(n, (*origin, *cycle), &self.band, more)
-                        }
-                    })
-                    .fold(self.band.sample(n), i32::wrapping_add)
-            }
-        }
+    pub fn sample(&self, n: Sample, played: &impl Played) -> i32 {
+        (0..)
+            .map(Nth)
+            .take(self.cells().len())
+            .map(|nth| self.alone(nth, n, played))
+            .fold(0, i32::wrapping_add)
     }
 
     /// One circle alone at `n`.
     #[must_use]
-    pub fn alone(&self, nth: Nth, n: Sample) -> i32 {
+    pub fn alone(&self, nth: Nth, n: Sample, played: &impl Played) -> i32 {
         match &self.set {
             Set::Together {
                 cycle,
                 clock: Clock::Going { origin, .. },
                 cells,
             } => match cells.get(usize::from(nth.0)) {
-                Some(Cell::Circle(circle)) => circle.sample(n, (*origin, *cycle), &self.band, None),
-                Some(Cell::Cleared(_)) | None => 0,
+                Some(Cell::Circle(circle)) => {
+                    let more = self.adding().filter(|(on, _)| *on == nth);
+                    let more = more.as_ref().map(|(_, take)| take);
+                    circle.sample(n, (*origin, *cycle), played, more)
+                }
+                Some(Cell::Cleared(..)) | None => 0,
             },
             Set::Blank | Set::First { .. } | Set::Together { .. } => 0,
         }
-    }
-}
-
-/// The switch of a circle after a press on it.
-fn switched(circle: &Circle, clock: Clock, cycle: Cycle, at: Sample) -> Switch {
-    let switch = circle.switch;
-    match clock {
-        Clock::Stopped => Switch::steady(switch.after.other()),
-        Clock::Going { .. } if switch.comes(at).is_some() => Switch::steady(switch.before),
-        Clock::Going { origin, .. } => {
-            let before = switch.by(at);
-            Switch {
-                before,
-                // A circle that is not full yet is not heard before it is.
-                at: turn(at, origin, cycle).max(circle.first.until),
-                after: before.other(),
-            }
-        }
-    }
-}
-
-/// Why a circle cannot be cleared now.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Stays {
-    /// It is heard, or will be at the turn.
-    Sounds,
-    /// Something is recorded, onto it or beside it.
-    Records,
-}
-
-/// Whether a circle can be cleared.
-///
-/// # Errors
-///
-/// Why not, where it has to stay.
-pub fn clears(circle: &Circle, clock: Clock, at: Sample) -> Result<(), Stays> {
-    match clock {
-        Clock::Stopped => Ok(()),
-        Clock::Going {
-            hands: Hands::New { .. } | Hands::Layer { .. },
-            ..
-        } => Err(Stays::Records),
-        Clock::Going { .. } if circle.first.until > at => Err(Stays::Records),
-        Clock::Going { .. } => match (circle.switch.by(at), circle.switch.comes(at)) {
-            (Heard::Off, None) => Ok(()),
-            (Heard::On, _) | (Heard::Off, Some(_)) => Err(Stays::Sounds),
-        },
     }
 }

@@ -17,7 +17,7 @@ const _: () = assert!(SHORTEST % GRAIN == 0 && LONGEST % GRAIN == 0);
 const LEAST: NonZeroU32 = NonZeroU32::new(100).unwrap();
 const _: () = assert!(LEAST.get() as Sample * GRAIN == SHORTEST);
 
-/// The most by which a press that ends a recording can be late.
+/// The most by which a press that ends a recording can miss the end.
 const LATE: Sample = RATE / 4;
 
 /// The length of the first circle, in grains.
@@ -86,10 +86,22 @@ impl Length {
         Length::ladder(cycle, room).last()
     }
 
-    /// By how much a press after the end still means the end.
+    /// By how much a press before or after the end still means the end.
     fn slack(self, cycle: Cycle) -> Sample {
         let least = self.samples(cycle).min(cycle.samples());
         (least / 8).min(LATE)
+    }
+
+    /// How much of a recording of `samples` is played, where this is what it becomes: all of the length also where it was
+    /// ended a little early, so that the seam has no hole.
+    #[must_use]
+    pub fn played(self, cycle: Cycle, samples: Sample) -> Sample {
+        let len = self.samples(cycle);
+        if samples + self.slack(cycle) >= len {
+            len
+        } else {
+            samples
+        }
     }
 
     /// What a recording of `samples` becomes: the shortest length that loses no more of it than the slack.
@@ -98,18 +110,6 @@ impl Length {
         Length::ladder(cycle, longest.samples(cycle))
             .find(|length| samples <= length.samples(cycle) + length.slack(cycle))
             .unwrap_or(longest)
-    }
-
-    /// For a person, beside other words.
-    #[must_use]
-    pub fn words(self) -> String {
-        match self {
-            Length::Quarter => "¼ turn".to_owned(),
-            Length::Third => "⅓ turn".to_owned(),
-            Length::Half => "½ turn".to_owned(),
-            Length::TURN => "1 turn".to_owned(),
-            Length::Turns(turns) => format!("{turns} turns"),
-        }
     }
 }
 
@@ -142,6 +142,15 @@ mod tests {
         assert_eq!(snaps(96_000 + 12_001), turns(2));
         // Nothing is longer than what there is room for.
         assert_eq!(snaps(LONGEST), turns(4));
+    }
+
+    #[test]
+    fn a_recording_that_ends_early_is_played_to_where_it_was_ended() {
+        let cycle = Cycle::nearest(2 * RATE);
+        let played = |samples| Length::TURN.played(cycle, samples);
+        assert_eq!(played(83_999), 83_999);
+        assert_eq!(played(84_000), 96_000);
+        assert_eq!(played(97_000), 96_000);
     }
 
     #[test]

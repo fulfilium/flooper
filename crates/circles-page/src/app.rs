@@ -1,10 +1,11 @@
 //! The program of the page: the presses, when each was heard, and what the audio thread is told.
 
-use circles::set::{Cell, Circles, Deed, Nth, Press, Pressed, Set};
+use circles::set::{Cell, Circles, Hands, Nth, Press, Pressed, Set, free};
 use circles::start::Start;
 use circles::{RATE, Sample};
 use clocked::Crosses;
 use components::{Fold, Keyboard, Pressed as Struck, Switch};
+use hands::Octave;
 use prodrome_json::{At, FromJson, Refused};
 use prosopon::{Asks, Never, Reply, Waits};
 use serde::Serialize;
@@ -23,8 +24,12 @@ pub struct Model {
     pub at: Sample,
     /// The sample of the last press.
     last: Sample,
-    /// The circle that stands in the big one.
-    pub open: Nth,
+    /// The circle that the line and the keys are for: one of [`Model::places`].
+    pub focus: Nth,
+    /// How many circles stand beside each other.
+    across: u8,
+    pub plays: Plays,
+    pub octave: Octave,
     pub trial: Fold,
     pub keyboard: Keyboard,
 }
@@ -38,6 +43,45 @@ pub enum Sound {
     Plays(Heard),
     /// This browser cannot make the sound, or it ended by itself.
     Broke,
+}
+
+/// What the person plays.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Plays {
+    Strings,
+    /// The browser asks the person for the microphone. The strings play.
+    Asks,
+    Microphone,
+    /// There is no microphone, so the strings play.
+    Lacks(Lack),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, FromJson)]
+pub enum Lack {
+    /// The person or the browser said no.
+    Refused,
+    /// There is none, or another program holds it.
+    Missing,
+}
+
+/// What the browser answers who asks for the microphone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, FromJson)]
+#[serde(tag = "type")]
+pub enum Listens {
+    Listens,
+    Lacks { lack: Lack },
+}
+
+/// What the page's script tells by itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, FromJson)]
+#[serde(tag = "type")]
+pub enum News {
+    /// What is heard now.
+    Plays { heard: Heard },
+    /// So many circles stand beside each other.
+    Across { columns: u8 },
+    /// A string is struck before there is sound.
+    Struck,
 }
 
 /// That a sample was heard at this time of the wall clock, in milliseconds.
@@ -57,7 +101,15 @@ impl Heard {
 #[derive(Clone, Debug)]
 pub enum Msg {
     Press(Press, Moment),
-    Open(Nth),
+    /// A press that is for this circle, which takes the focus.
+    On(Nth, Press, Moment),
+    Focus(Nth),
+    Listens(Listens),
+    News(News),
+    Strings,
+    Microphone,
+    Lower,
+    Higher,
     Heard(Heard),
     Broke,
     /// The address names another start.
@@ -71,16 +123,19 @@ pub enum Ask {
     Open(Waits<(), Heard>),
     Press(Waits<(), Sent>),
     Close(Waits<(), Sent>),
+    Strings(Waits<(), Sent>),
+    Microphone(Waits<(), Listens>),
 }
 
-viewtree::kinded!(Ask: Open, Press, Close);
+viewtree::kinded!(Ask: Open, Press, Close, Strings, Microphone);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Stream {
-    Sound(Waits<(), Heard>),
+    Sound(Waits<(), News>),
+    Page(Waits<(), News>),
 }
 
-viewtree::kinded!(Stream: Sound);
+viewtree::kinded!(Stream: Sound, Page);
 
 /// It is on its way to the audio thread.
 #[derive(FromJson)]
@@ -105,6 +160,12 @@ pub enum Own<A> {
     Close {
         ask: Waits<A, Sent>,
     },
+    Strings {
+        ask: Waits<A, Sent>,
+    },
+    Microphone {
+        ask: Waits<A, Listens>,
+    },
 }
 
 impl<A, B> Asks<A, B> for Own<A> {
@@ -121,6 +182,8 @@ impl<A, B> Asks<A, B> for Own<A> {
                 pressed,
             },
             Own::Close { ask } => Own::Close { ask: ask.map(f) },
+            Own::Strings { ask } => Own::Strings { ask: ask.map(f) },
+            Own::Microphone { ask } => Own::Microphone { ask: ask.map(f) },
         }
     }
 }
@@ -159,9 +222,30 @@ fn read(address: &str) -> Start {
         .unwrap_or(Start::Nothing)
 }
 
+/// Where one goes from a circle.
+#[derive(Clone, Copy)]
+pub enum Way {
+    Before,
+    After,
+    Above,
+    Below,
+}
+
+/// The circle on which something is recorded.
+#[must_use]
+pub fn records(circles: &Circles) -> Option<Nth> {
+    match (&circles.set, circles.hands()) {
+        (Set::First { .. }, _) => Some(Nth(0)),
+        (Set::Blank | Set::Together { .. }, Hands::New { nth, .. } | Hands::Layer { nth, .. }) => {
+            Some(nth)
+        }
+        (Set::Blank | Set::Together { .. }, Hands::Free) => None,
+    }
+}
+
 impl Model {
     fn new(start: Start) -> Model {
-        let circles = start.circles_then();
+        let circles = start.made().0;
         Model {
             start,
             sound: Sound::Silent,
@@ -169,67 +253,120 @@ impl Model {
             circles,
             at: 0,
             last: 0,
-            open: Nth(0),
+            focus: Nth(0),
+            across: 1,
+            plays: Plays::Strings,
+            octave: Octave::MIDDLE,
             trial: Fold::Shut,
             keyboard: Keyboard::new(Switch::On),
         }
     }
 
-    /// The page at sample `at`. A circle that was not there before is opened.
+    /// The empty circle, where a new one is made.
+    #[must_use]
+    pub fn empty(&self) -> Nth {
+        free(self.now.cells())
+    }
+
+    /// The circles that stand on the page, in their order: those that there are, and the empty one.
+    #[must_use]
+    pub fn places(&self) -> Vec<Nth> {
+        let empty = self.empty();
+        let cells = (0..).map(Nth).zip(self.now.cells());
+        let there = cells
+            .filter(|(nth, cell)| *nth == empty || matches!(cell, Cell::Circle(_)))
+            .map(|(nth, _)| nth);
+        let mut places: Vec<Nth> = there.collect();
+        if !places.contains(&empty) {
+            places.push(empty);
+        }
+        places
+    }
+
+    /// The circle that one comes to from the one that has the focus.
+    #[must_use]
+    pub fn toward(&self, way: Way) -> Option<Nth> {
+        let places = self.places();
+        let here = places.iter().position(|nth| *nth == self.focus)?;
+        let across = usize::from(self.across);
+        let there = match way {
+            Way::Before => here.checked_sub(1),
+            Way::After => here.checked_add(1),
+            Way::Above => here.checked_sub(across),
+            Way::Below => here.checked_add(across),
+        };
+        places.get(there?).copied()
+    }
+
+    /// The page at sample `at`.
     fn by(&mut self, at: Sample) {
         self.at = self.at.max(at);
         let mut now = self.circles.clone();
         now.by(self.at);
-        if let Some(new) = new(&self.now.set, &now.set) {
-            self.open = new;
-        }
         self.now = now;
     }
 
-    fn press(&mut self, press: Press, moment: Moment) -> Vec<Effect> {
-        let (at, effects) = match &mut self.sound {
+    /// Begins the sound if there is none.
+    fn begin(&mut self) -> Vec<Effect> {
+        match self.sound {
             Sound::Silent => {
-                self.sound = Sound::Begins(vec![press]);
-                let open = Own::Open {
+                self.sound = Sound::Begins(vec![]);
+                vec![Effect::Other(Own::Open {
                     ask: Waits::with(Ask::Open, ()),
                     start: self.start as usize,
-                };
-                (0, vec![Effect::Other(open)])
+                })]
             }
+            Sound::Begins(_) | Sound::Plays(_) | Sound::Broke => vec![],
+        }
+    }
+
+    /// Begins again with another start.
+    fn moved(&mut self, start: Start) -> Vec<Effect> {
+        if start == self.start {
+            return vec![];
+        }
+        let fresh = Model {
+            trial: self.trial,
+            across: self.across,
+            octave: self.octave,
+            ..Model::new(start)
+        };
+        match std::mem::replace(self, fresh).sound {
+            Sound::Silent => vec![],
+            Sound::Begins(_) | Sound::Plays(_) | Sound::Broke => {
+                vec![Effect::Other(Own::Close {
+                    ask: Waits::with(Ask::Close, ()),
+                })]
+            }
+        }
+    }
+
+    fn press(&mut self, press: Press, moment: Moment) -> Vec<Effect> {
+        let mut effects = self.begin();
+        let at = match &mut self.sound {
             Sound::Begins(queued) => {
                 queued.push(press);
-                (0, vec![])
+                0
             }
             Sound::Plays(heard) => {
                 // What was pressed later is later, whatever the two clocks say.
                 let at = heard.at(moment).max(self.last);
-                (at, vec![send(Pressed { at, press })])
+                effects.push(send(Pressed { at, press }));
+                at
             }
             // A press that was on its way when the sound ended.
-            Sound::Broke => return vec![],
+            Sound::Silent | Sound::Broke => return vec![],
         };
-        if let Press::One(nth, Deed::Layer) = press {
-            self.open = nth;
-        }
         self.last = at;
         self.circles.press(Pressed { at, press });
         self.by(at);
+        if let Some(nth) = records(&self.now) {
+            self.focus = nth;
+        } else if !self.places().contains(&self.focus) {
+            self.focus = self.empty();
+        }
         effects
     }
-}
-
-/// The circle that is in `after` and was not in `before`.
-fn new(before: &Set, after: &Set) -> Option<Nth> {
-    let Set::Together { cells, .. } = after else {
-        return None;
-    };
-    let there = |n: usize| match before {
-        Set::Blank | Set::First { .. } => false,
-        Set::Together { cells, .. } => matches!(cells.get(n), Some(Cell::Circle(_))),
-    };
-    let new = |(n, cell): (usize, &Cell)| matches!(cell, Cell::Circle(_)) && !there(n);
-    let n = cells.iter().enumerate().position(new)?;
-    u8::try_from(n).ok().map(Nth)
 }
 
 fn send(pressed: Pressed) -> Effect {
@@ -249,7 +386,7 @@ impl Program for Page {
     type Effect = Effect;
     type Flags = Hash;
     type Slot = Slot;
-    type Sub = prosopon::Sub<Never, Waits<&'static str, Heard>>;
+    type Sub = prosopon::Sub<Never, Waits<&'static str, News>>;
 
     fn init(Hash(hash): Hash) -> (Model, Vec<Effect>) {
         (Model::new(read(&hash)), vec![])
@@ -258,8 +395,60 @@ impl Program for Page {
     fn update(model: &mut Model, msg: Msg) -> Vec<Effect> {
         match msg {
             Msg::Press(press, moment) => model.press(press, moment),
-            Msg::Open(nth) => {
-                model.open = nth;
+            Msg::On(nth, press, moment) => {
+                // What is recorded keeps the focus until it ends.
+                if records(&model.now).is_none() {
+                    model.focus = nth;
+                }
+                model.press(press, moment)
+            }
+            Msg::Focus(nth) => {
+                model.focus = nth;
+                vec![]
+            }
+            Msg::Strings => {
+                let before = std::mem::replace(&mut model.plays, Plays::Strings);
+                match before {
+                    Plays::Strings | Plays::Lacks(_) => vec![],
+                    Plays::Asks | Plays::Microphone => vec![Effect::Other(Own::Strings {
+                        ask: Waits::with(Ask::Strings, ()),
+                    })],
+                }
+            }
+            Msg::Microphone => {
+                let mut effects = model.begin();
+                match model.plays {
+                    Plays::Asks | Plays::Microphone => {}
+                    Plays::Strings | Plays::Lacks(_) => {
+                        model.plays = Plays::Asks;
+                        effects.push(Effect::Other(Own::Microphone {
+                            ask: Waits::with(Ask::Microphone, ()),
+                        }));
+                    }
+                }
+                effects
+            }
+            Msg::Listens(listens) => {
+                model.plays = match (model.plays, listens) {
+                    (Plays::Asks, Listens::Listens) => Plays::Microphone,
+                    (Plays::Asks, Listens::Lacks { lack }) => Plays::Lacks(lack),
+                    // The person chose the strings meanwhile.
+                    (plays @ (Plays::Strings | Plays::Microphone | Plays::Lacks(_)), _) => plays,
+                };
+                vec![]
+            }
+            Msg::News(News::Across { columns }) => {
+                model.across = columns;
+                vec![]
+            }
+            Msg::News(News::Plays { heard }) => Self::update(model, Msg::Heard(heard)),
+            Msg::News(News::Struck) => model.begin(),
+            Msg::Lower => {
+                model.octave = model.octave.lower();
+                vec![]
+            }
+            Msg::Higher => {
+                model.octave = model.octave.higher();
                 vec![]
             }
             Msg::Heard(heard) => {
@@ -282,25 +471,7 @@ impl Program for Page {
                 model.sound = Sound::Broke;
                 vec![]
             }
-            Msg::Moved(hash) => {
-                let start = read(&hash);
-                if start == model.start {
-                    return vec![];
-                }
-                let sound = model.sound.clone();
-                *model = Model {
-                    trial: model.trial,
-                    ..Model::new(start)
-                };
-                match sound {
-                    Sound::Silent => vec![],
-                    Sound::Begins(_) | Sound::Plays(_) | Sound::Broke => {
-                        vec![Effect::Other(Own::Close {
-                            ask: Waits::with(Ask::Close, ()),
-                        })]
-                    }
-                }
-            }
+            Msg::Moved(hash) => model.moved(read(&hash)),
             Msg::Trial => {
                 model.trial = model.trial.flip();
                 vec![]
@@ -321,7 +492,8 @@ impl Program for Page {
             Sound::Plays(_) => Some(prosopon::says(Stream::Sound, (), "sound")),
             Sound::Silent | Sound::Begins(_) | Sound::Broke => None,
         };
-        sound.into_iter().collect()
+        let page = prosopon::says(Stream::Page, (), "page");
+        sound.into_iter().chain([page]).collect()
     }
 }
 
@@ -334,19 +506,20 @@ fn heard(input: Input<viewtree::Text>) -> Option<Msg> {
     match input {
         Input::Answered { ask, answer } => match ask {
             Ask::Open(ask) => Some(ask.answered(answer).1.map_or(Msg::Broke, Msg::Heard)),
-            Ask::Press(ask) | Ask::Close(ask) => sent(ask.answered(answer).1),
+            Ask::Press(ask) | Ask::Close(ask) | Ask::Strings(ask) => sent(ask.answered(answer).1),
+            Ask::Microphone(ask) => Some(ask.answered(answer).1.map_or(Msg::Broke, Msg::Listens)),
         },
         Input::Heard {
-            ask: Stream::Sound(ask),
+            ask: Stream::Sound(ask) | Stream::Page(ask),
             frame,
             ..
-        } => Some(ask.heard(&frame).1.map_or(Msg::Broke, Msg::Heard)),
+        } => Some(ask.heard(&frame).1.map_or(Msg::Broke, Msg::News)),
         Input::Lost {
-            ask: Stream::Sound(_),
+            ask: Stream::Sound(_) | Stream::Page(_),
         } => Some(Msg::Broke),
         Input::Moved { hash } => Some(Msg::Moved(hash)),
         Input::Opened {
-            ask: Stream::Sound(_),
+            ask: Stream::Sound(_) | Stream::Page(_),
         }
         | Input::Kept { .. }
         | Input::Changed { .. } => None,

@@ -3,11 +3,10 @@
 use clocked::Crosses;
 
 use crate::Sample;
-use crate::band::Who;
 use crate::set::{Deed, Loudness, Nth, Press, Pressed};
 
 /// The presses, by their numbers, each made of a circle and a loudness, which not every one has.
-const PRESSES: [fn(Nth, Loudness) -> Press; 14] = [
+const PRESSES: [fn(Nth, Loudness) -> Press; 12] = [
     |_, _| Press::New,
     |_, _| Press::Finish,
     |nth, _| Press::One(nth, Deed::Layer),
@@ -17,11 +16,9 @@ const PRESSES: [fn(Nth, Loudness) -> Press; 14] = [
     |nth, _| Press::One(nth, Deed::PutBack),
     |nth, _| Press::One(nth, Deed::Clear),
     |nth, _| Press::One(nth, Deed::Restore),
-    |_, _| Press::Keep,
+    |_, _| Press::Drop,
     |_, _| Press::Stop,
     |_, _| Press::Play,
-    |_, _| Press::Band(Who::Band),
-    |_, _| Press::Band(Who::Nobody),
 ];
 
 /// The sample, the number of the press, the circle and the tenths of its loudness.
@@ -40,11 +37,9 @@ impl Press {
             Press::One(nth, Deed::PutBack) => (6, (nth, NONE.1)),
             Press::One(nth, Deed::Clear) => (7, (nth, NONE.1)),
             Press::One(nth, Deed::Restore) => (8, (nth, NONE.1)),
-            Press::Keep => (9, NONE),
+            Press::Drop => (9, NONE),
             Press::Stop => (10, NONE),
             Press::Play => (11, NONE),
-            Press::Band(Who::Band) => (12, NONE),
-            Press::Band(Who::Nobody) => (13, NONE),
         };
         (number, nth, loudness)
     }

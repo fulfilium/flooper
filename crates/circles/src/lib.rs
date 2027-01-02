@@ -1,5 +1,5 @@
-//! Many circles on one clock, for the page to try (`docs/circles.md`). The microphone there is a band, which is a function
-//! of the clock, so a circle needs no tape: it is the intervals of that function that the person recorded.
+//! Many circles on one clock, for the page to try (`docs/circles.md`). A circle is the intervals of what the person played
+//! that were recorded; [`tape::Tape`] has the samples.
 //!
 //! The page and the audio thread fold the same presses with [`set::Circles`], and each has all that it needs.
 
@@ -11,6 +11,7 @@ pub mod length;
 pub mod player;
 pub mod set;
 pub mod start;
+pub mod tape;
 
 /// The samples in a second of this page's sound.
 pub const RATE: Sample = 48_000;
