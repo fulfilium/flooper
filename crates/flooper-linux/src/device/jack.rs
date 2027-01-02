@@ -46,8 +46,8 @@ pub struct Ports {
     client: AsyncClient<Hears, Steps>,
     microphone: Port<Unowned>,
     loudspeaker: Port<Unowned>,
-    /// The ports of the card that ours were joined to.
-    microphones: Vec<String>,
+    /// The ports of the card that ours were joined to. The strings need no microphone.
+    joined: Option<String>,
     loudspeakers: Vec<String>,
 }
 
@@ -93,7 +93,7 @@ pub fn open(sides: &Arc<Sides>) -> Result<Ports, Refused> {
         client,
         microphone,
         loudspeaker,
-        microphones: Vec::new(),
+        joined: None,
         loudspeakers,
     };
     ports.listen()?;
@@ -106,27 +106,27 @@ impl Ports {
     /// Joins the first microphone of the card.
     fn listen(&mut self) -> Result<(), jack::Error> {
         let server = self.client.as_client();
-        let first = of_the_card(server, PortFlags::IS_OUTPUT)
-            .into_iter()
-            .take(1);
-        for theirs in first {
-            join(server, &theirs, &self.microphone.name()?)?;
-            self.microphones.push(theirs);
+        let first = of_the_card(server, PortFlags::IS_OUTPUT).into_iter().next();
+        if let Some(theirs) = &first {
+            join(server, theirs, &self.microphone.name()?)?;
         }
+        self.joined = first;
         Ok(())
     }
 
     /// What is played now comes back after the way out and the way in, and the ports say how long each is.
     pub fn stands(&mut self) -> Stands {
+        // A person may join the program's ports to others, and the card's are still there then. A card that is pulled out takes
+        // its ports along.
+        let server = self.client.as_client();
+        let is_pulled = |name: &String| server.port_by_name(name).is_none();
+        let pulled = self.loudspeakers.iter().any(is_pulled);
+        self.joined.take_if(|name| is_pulled(name));
         // One may be plugged in later. What fails now is tried again at the next look.
-        if self.microphones.is_empty() {
+        if self.joined.is_none() && self.microphone.connected_count() == Ok(0) {
             let _ = self.listen();
         }
         let server = self.client.as_client();
-        // A person may join the program's ports to others, and the card's are still there then. A card that is pulled out takes
-        // its ports along.
-        let mut card = self.microphones.iter().chain(&self.loudspeakers);
-        let pulled = card.any(|name| server.port_by_name(name).is_none());
         // The looper has no other rate.
         if pulled || server.sample_rate() != Card::RATE {
             return Stands::Gone;
