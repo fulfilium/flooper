@@ -12,8 +12,8 @@
 .percent { font-variant-numeric: tabular-nums; }
 .says { display: flex; align-items: center; justify-content: center; height: 32px; color: var(--note); font: var(--t-note); text-align: center; }
 
-/* The shelf has what is left of the window. What is made stands still at its left, and the circles scroll beside it. */
-.circles .shelf { flex: 1 1 0; display: grid; grid-template-columns: 72px 1fr; gap: var(--s-with); width: 100%; min-height: 0; }
+/* The shelf has what is left of the window, and never less than "New" and "Keep" need: the page scrolls then. What is made stands still at its left, and the circles scroll beside it. */
+.circles .shelf { flex: 1 1 0; display: grid; grid-template-columns: 72px 1fr; gap: var(--s-with); width: 100%; min-height: 212px; }
 .cells { --cell: 68px; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--cell), 1fr)); align-content: start; gap: 2px 0; overflow-y: auto; overscroll-behavior: contain; }
 .cell, .makes { display: grid; align-content: start; justify-items: center; }
 .makes { gap: 2px; }
