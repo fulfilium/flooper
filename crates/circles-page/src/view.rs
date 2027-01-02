@@ -382,6 +382,10 @@ impl Model {
     /// A circle on the page. Its place and its size are `room.ts`'s.
     fn cell(&self, nth: Nth) -> (String, Page) {
         let does = self.does(nth);
+        let (sign, press) = match self.sound {
+            Sound::Silent | Sound::Begins(_) | Sound::Plays(_) => (does.sign, does.press),
+            Sound::Broke => ("none", None),
+        };
         let props = self
             .ring(nth)
             .and_then(|ring| serde_json::to_string(&ring).ok());
@@ -391,15 +395,13 @@ impl Model {
         let shown = Shows::drawn(
             does.name,
             vec![view! { Span "middle" [
-                view! { Span "sign" {Data("sign") => does.sign} },
+                view! { Span "sign" {Data("sign") => sign} },
                 name.map(|name| view! { Span "number" [name] }),
             ] }],
         );
-        let press = match (does.press, &self.sound) {
-            (None, _) | (_, Sound::Broke) => button_waiting(shown),
-            (Some(press), Sound::Silent | Sound::Begins(_) | Sound::Plays(_)) => {
-                button(shown, Go::Press(When::Down, on(nth, press)))
-            }
+        let press = match press {
+            None => button_waiting(shown),
+            Some(press) => button(shown, Go::Press(When::Down, on(nth, press))),
         };
         let cell = el(Tag::Div)
             .set(Class, "cell")
