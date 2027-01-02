@@ -132,22 +132,21 @@ impl Module {
 }
 
 thread_local! {
-    static MODULE: RefCell<Option<Module>> = const { RefCell::new(None) };
+    // The script opens it with a start before anything else.
+    static MODULE: RefCell<Module> = RefCell::new(Module::new(Start::Nothing));
 }
 
-/// The module, which the script opened before anything else.
 fn module<T>(then: impl FnOnce(&mut Module) -> T) -> T {
-    MODULE.with_borrow_mut(|module| then(module.as_mut().expect("the script opened the module")))
+    MODULE.with_borrow_mut(then)
 }
 
 /// Begins with the start of this number, and answers whether there is one.
 #[unsafe(no_mangle)]
 pub extern "C" fn open(start: usize) -> bool {
-    let made = Start::ALL.get(start).copied().map(Module::new);
-    MODULE.with_borrow_mut(|module| {
-        *module = made;
-        module.is_some()
-    })
+    Start::ALL
+        .get(start)
+        .map(|start| MODULE.set(Module::new(*start)))
+        .is_some()
 }
 
 #[unsafe(no_mangle)]
