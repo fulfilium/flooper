@@ -1,14 +1,14 @@
-// The page to try many circles, played on a phone: each state that a person can meet, pictured, and what has to stand still.
-// What the circles mean is tested in `crates/circles`; here the page's words are those of the same circles, and there is sound.
+// The page to try many circles, played on a phone and in a wide window: each state that a person can meet, pictured, and what
+// has to stand still. What the circles mean is tested in `crates/circles`; here a press is heard, at once.
 
 import assert from "node:assert/strict"
 import { join } from "node:path"
 import { SHOTS } from "../harness/harness"
 import { built } from "./built"
-import { NAMED, named } from "./named"
+import { named } from "./named"
 import { TAPPED, TAPS } from "./tap"
 
-const { address, page, scene } = await built("circles")
+const { address, page, scene } = await built("circles", ["--blink-settings=primaryHoverType=1,availableHoverTypes=1,primaryPointerType=2,availablePointerTypes=2"])
 
 await page.beforeEveryDocument(TAPS)
 
@@ -17,215 +17,241 @@ const pass = (ms: number): Promise<void> => page.evaluate(`new Promise(passed =>
 const press = (name: string): Promise<void> => page.clickNode(named(name))
 /** Until a button has this name. */
 const can = (name: string): Promise<void> => page.waitFor(`${named(name)} !== undefined`, { timeout: 15_000 })
-const word = (words: string): Promise<void> => page.waitFor(`document.querySelector(".word").textContent === ${JSON.stringify(words)}`, { timeout: 15_000 })
+const cannot = async (name: string): Promise<void> => assert.ok(await page.evaluate(`${named(name)} === undefined`), `${name} is not offered`)
+/** Until the line says this. */
+const line = (words: string): Promise<void> => page.waitFor(`document.querySelector(".words").textContent === ${JSON.stringify(words)}`, { timeout: 15_000 })
 const starting = async (many: string): Promise<void> => {
   await page.navigate("about:blank")
   await page.navigate(`${circles}#${many}`)
-  await page.waitFor(`document.querySelector(".disc") !== null`)
+  await page.waitFor("document.querySelector('.cell') !== null")
+}
+const playing = async (many: string): Promise<void> => {
+  await starting(many)
+  await press("Play again")
+  await can("Stop all")
+}
+/** A tune on the strings, with the letters. */
+const tune = async (keys: string): Promise<void> => {
+  for (const key of keys) {
+    await page.key("Down", key)
+    await pass(180)
+    await page.key("Up", key)
+    await pass(60)
+  }
 }
 
-/** Nothing is cut off at the sides. */
+/** Nothing is cut off at the sides, and no circle is smaller than a finger. */
 const picture = async (name: string): Promise<void> => {
   await page.screenshot(join(SHOTS, `circles-${name}.png`))
   assert.ok(await page.evaluate("document.documentElement.scrollWidth <= innerWidth"), `${name}: the page is wider than the window`)
+  const least = await page.evaluate<number>("Math.min(...[...document.querySelectorAll('.cell button')].map(one => one.getBoundingClientRect().width))")
+  assert.ok(least >= 44, `${name}: a circle is ${least} wide`)
 }
 
-/** Where everything that can be pressed stands, by its place in the page and not by its words. */
-const places = (): Promise<readonly string[]> =>
-  page.evaluate(`[".press button", ".makes > *", ".cell"].flatMap(part => [...document.querySelectorAll(part)].map((one, n) => { const { x, y, width, height } = one.getBoundingClientRect(); return [part, n, x, y, width, height].join(" ") }))`)
+/** Where the things under the circles stand. */
+const under = (): Promise<string> =>
+  page.evaluate(`[".cells", ".about", ".can", ".instrument"].map(part => { const { x, y, width } = document.querySelector(part).getBoundingClientRect(); return [part, x, y, width].join(" ") }).join()`)
+/** Where a circle stands, once it has come to rest. */
+const stands = (nth: number): Promise<string> =>
+  page.evaluate(`(() => { const { style } = document.querySelectorAll(".cell")[${nth}]; return [style.left, style.top, style.width].join(" ") })()`)
 /** How loud the last tenth of a second was. */
 const loud = (): Promise<number> =>
   page.evaluate(`(() => {${TAPPED}
     return out.subarray(-4800).reduce((most, x) => Math.max(most, Math.abs(x)), 0)
   })()`)
 
-scene("the first circle is the page of today, and a second one is cut to the turn", async () => {
+scene("somebody new makes two circles and silences one", async () => {
   await starting("0")
-  await picture("nothing")
-  const before = await page.evaluate("document.querySelectorAll('.cell').length")
-  assert.equal(before, 0)
-  // What is pressed before the sound has begun is recorded from its beginning on. Until then nothing ends it.
-  await page.evaluate("(() => { const real = window.fetch; window.fetch = (...what) => new Promise(goes => (window.goes = () => goes(real(...what)))) })()")
-  await press("Press to record")
-  await word("Soon")
-  await pass(400)
-  await picture("begins")
-  await page.press("n")
-  await word("Soon")
-  await page.evaluate("goes()")
-  await can("Press to finish")
-  await pass(1900)
-  await picture("first")
-  const disc = (await places())[0]
-  await press("Press to finish")
-  await can("New")
-  await pass(300)
-  await picture("one")
-  assert.ok((await loud()) > 0.01, "it is heard")
+  await line("Empty circle")
+  await picture("1-empty")
+  const before = await under()
 
-  const stood = await places()
-  assert.equal(stood[0], disc, "the disc did not move when the shelf came")
-  await press("New")
-  await can("Finish")
+  await press("Record a new circle")
+  await line("Recording circle 1")
+  await tune("adghg")
+  await picture("2-records")
+  await press("Finish circle 1")
+  await line("Circle 1 plays · 100 %")
+  await can("Record a new circle")
   await pass(700)
-  await picture("new")
-  await can("Press for 2 turns")
-  await picture("new-longer")
-  assert.deepEqual(await places(), stood, "nothing moved while it recorded")
-  await press("Finish")
-  await word("Recording")
-  await picture("filling")
-  await press("New")
-  await word("Soon")
-  await picture("soon")
-  await press("The turn fills first")
-  await word("Recording")
-  await can("Press to add a layer")
-  await picture("two")
-  assert.deepEqual((await places()).slice(0, stood.length), stood, "what was there before stands where it was")
+  await picture("3-plays")
+
+  await press("Record a new circle")
+  await line("Recording circle 2")
+  const stood = await stands(1)
+  await tune("gh")
+  await picture("4-records-second")
+  assert.equal(await stands(1), stood, "nothing moves while a circle is recorded")
+  await press("Finish circle 2")
+  await picture("5-fills")
+  await line("Circle 2 plays · 100 %")
+  await pass(700)
+  await picture("6-two")
+
+  await press("Silence circle 1")
+  await line("Circle 1 is silent · 100 %")
+  await pass(300)
+  await picture("7-silent")
+  await press("Silence circle 2")
+  await pass(300)
+  assert.ok((await loud()) < 0.001, "both are silent at once")
+  await press("Play circle 1")
+  await pass(1500)
+  assert.ok((await loud()) > 0.001, "the first is heard again")
+  assert.equal(await under(), before, "nothing under the circles has moved")
 })
 
-scene("one circle: off and on at the turn, louder, a layer, undo, clear, put back", async () => {
+scene("all that can be done with one circle stands in the line, and the focus moves without a sound of it", async () => {
   await starting("5")
-  await picture("five-before")
-  await press("Press to play all")
-  await word("Playing")
-  await pass(500)
-  await picture("five")
-  await press("Circle 3, 4 turns, on")
-  await can("Circle 3, 4 turns, turns off at the turn")
-  await pass(200)
-  await picture("off-soon")
-  // Before the turn a second press takes the first one back.
-  await press("Circle 3, 4 turns, turns off at the turn")
-  await can("Circle 3, 4 turns, on")
-  await press("Circle 3, 4 turns, on")
-  await can("Circle 3, 4 turns, off")
-  await picture("off")
-  await pass(300)
-  await press("Circle 3, 4 turns, off")
-  await can("Circle 3, 4 turns, turns on at the turn")
-  await pass(200)
-  await picture("on-soon")
-  await press("Circle 3, 4 turns, turns on at the turn")
-  await can("Circle 3, 4 turns, off")
-  await press("Open circle 3")
-  await can("Clear")
-  await picture("open-off")
-  await press("Clear")
-  await word("Cleared")
-  await picture("cleared")
-  await press("Press to put it back")
-  await can("Press to turn on")
-  await picture("put-back")
+  await picture("stopped")
+  await press("Play again")
+  await press("The circle after")
+  await line("Circle 2 plays · 70 %")
+  await press("The circle after")
+  await line("Circle 3 plays · 100 %")
+  await can("Silence circle 3")
+  await picture("line")
 
-  await press("Open circle 2")
-  for (let times = 0; times < 20 && (await page.evaluate(`${named("Louder")} !== undefined`)); times++) await press("Louder")
-  await can("Loudest")
-  await picture("loudest")
-  for (let times = 0; times < 20 && (await page.evaluate(`${named("Softer")} !== undefined`)); times++) await press("Softer")
-  await can("Softest")
-  await picture("softest")
-  for (let times = 0; times < 9; times++) await press("Louder")
-  await press("Press to add a layer")
-  await word("Adding")
-  await pass(900)
-  await picture("adding")
-  await press("Press to finish")
+  await press("Softer")
+  await line("Circle 3 plays · 90 %")
+  await press("Louder")
+  await line("Circle 3 plays · 100 %")
+  await press("Add a layer")
+  await line("Recording a layer on circle 3")
+  await cannot("Louder")
+  await cannot("Stop all")
+  await tune("dgh")
+  await picture("layer")
+  await press("Done")
   await can("Undo layer")
+  await pass(600)
   await picture("layered")
   await press("Undo layer")
-  await can("Put back")
+  await can("Redo layer")
   await picture("undone")
+  await press("Redo layer")
+  await can("Undo layer")
+
+  await press("Clear")
+  // The empty circle stands where the cleared one stood, and so does the way back.
+  await line("Empty circle")
+  await pass(400)
+  await picture("cleared")
+  await press("Bring back")
+  await can("Silence circle 3")
 
   await press("Stop all")
-  await word("Stopped")
-  await pass(600)
-  await picture("stopped")
+  await pass(300)
   assert.ok((await loud()) < 0.001, "nothing is heard")
-  await press("Play all")
-  await word("Playing")
 })
 
-scene("the last turn is kept after it was played", async () => {
-  await starting("2")
-  await press("Press to play all")
-  await press("Press to add a layer")
-  await can("Press to finish")
-  await press("Press to finish")
-  await can("Keep the last turn")
-  await page.waitFor(`!${named("Keep the last turn")}.matches("[aria-disabled], [data-waiting], [disabled]")`, { timeout: 15_000 })
-  await picture("keep-before")
-  await press("Keep the last turn")
-  await page.waitFor("document.querySelectorAll('.cell').length === 3")
-  await can("Press to add a layer")
-  await picture("kept")
-  await press("For the trial")
-  await press("Nobody")
-  await pass(300)
-  const [shelf, trial] = await page.evaluate<readonly number[]>(`[document.querySelector(".makes").getBoundingClientRect().bottom, document.querySelector(".trial").getBoundingClientRect().top]`)
-  assert.ok(shelf! <= trial!, "the part for the trial opens below the shelf")
-  await picture("nobody")
+scene("the keys do all that the buttons do", async () => {
+  await starting("5")
+  await page.press("p")
+  await can("Stop all")
+  await page.press("2")
+  await line("Circle 2 plays · 70 %")
+  await page.press(" ")
+  await line("Circle 2 is silent · 70 %")
+  // On and off is as quick as the fingers are.
+  await page.press(" ")
+  await page.press(" ")
+  await page.press(" ")
+  await line("Circle 2 plays · 70 %")
+  await page.press("+")
+  await line("Circle 2 plays · 80 %")
+  await page.press("-")
+  await line("Circle 2 plays · 70 %")
+  await page.press("r")
+  await line("Recording a layer on circle 2")
+  await page.press("Escape")
+  await line("Circle 2 plays · 70 %")
+  await cannot("Undo layer")
+  await page.press("ArrowRight")
+  await line("Circle 3 plays · 100 %")
+  await page.press("x")
+  await line("Empty circle")
+  await cannot("Silence circle 3")
+  await page.press("z")
+  await can("Silence circle 3")
+  for (let times = 0; times < 9; times++) await page.press("ArrowRight")
+  await page.press("Enter")
+  await line("Recording circle 6")
+  await page.press("Escape")
+  await cannot("Silence circle 6")
+  await page.press("p")
+  await can("Play again")
 })
 
 scene("there is no more room, and then there is", async () => {
-  await starting("almost-full")
-  await picture("almost-full")
-  await press("New")
-  await can("Finish")
-  await can("No room")
+  await playing("almost-full")
+  for (let times = 0; times < 12 && (await page.evaluate(`${named("No new circle now")} === undefined`)); times++) {
+    await press("Record a new circle")
+    await can("Done")
+    await press("Done")
+    await page.waitFor(`${named("Done")} === undefined`, { timeout: 15_000 })
+  }
+  await can("No new circle now")
+  for (let times = 0; times < 20; times++) await page.press("ArrowRight")
+  await line("No room for another circle. Clear one to make room.")
   await picture("full")
-})
-
-scene("the keys do what the buttons do", async () => {
-  await starting("5")
-  await page.press("s")
-  await word("Playing")
-  // A press this soon after a turn would mean the turn that was.
-  await pass(300)
   await page.press("1")
-  await page.waitFor(`[...document.querySelectorAll("button")].map(${NAMED}).some(name => name.startsWith("Circle 1,") && name.endsWith("turns off at the turn"))`)
-  await page.press("n")
-  await can("Finish")
-  await page.press("n")
-  await page.press("s")
-  await word("Stopped")
+  await page.press("x")
+  await can("Record a new circle")
 })
 
-scene("12 and 30 circles, and a wide window", async () => {
+scene("the microphone, and when there is none", async () => {
+  await starting("0")
+  await press("Microphone")
+  await page.waitFor("document.querySelector('.note').textContent.startsWith('Sing or play')")
+  await pass(300)
+  await picture("microphone")
+  await press("Strings")
+  await page.evaluate("void (navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError')))")
+  await press("Microphone")
+  await page.waitFor("document.querySelector('.note').textContent.startsWith('The browser gave no microphone')")
+  await picture("refused")
+})
+
+scene("12 and 30 circles, a wide window, and the dark", async () => {
   for (const many of ["12", "30"]) {
-    await starting(many)
-    await press("Press to play all")
-    await press("Open circle 4")
-    await press(await page.evaluate(`[...document.querySelectorAll(".cell:nth-child(4) button")].map(${NAMED})[0]`))
+    await playing(many)
+    await page.press("4")
+    await page.press(" ")
     await pass(600)
     await picture(many)
   }
-  await page.viewport(1280, 900)
-  for (const many of ["0", "5", "12", "30"]) {
-    await starting(many)
-    if (many !== "0") {
-      await press("Press to play all")
-      await press("Open circle 2")
-      await press("Press to add a layer")
-      await pass(900)
+  await page.colorScheme("dark")
+  await playing("5")
+  await pass(600)
+  await picture("dark")
+  await page.viewport(1280, 800)
+  for (const [scheme, suffix] of [["light", ""], ["dark", "-dark"]] as const) {
+    await page.colorScheme(scheme)
+    await starting("0")
+    await picture(`wide-0${suffix}`)
+    for (const many of ["5", "30"]) {
+      await playing(many)
+      await page.press("3")
+      await pass(600)
+      await picture(`wide-${many}${suffix}`)
     }
-    await picture(`wide-${many}`)
   }
+  await page.colorScheme(null)
   await page.viewport(390, 844)
 })
 
 scene("the sound ends", async () => {
   await starting("2")
   await page.evaluate("(() => { const Plays = AudioWorkletNode; window.AudioWorkletNode = class extends Plays { constructor(...given) { super(...given); window.player ??= this } } })()")
-  await press("New")
-  await can("Finish")
+  await press("Play again")
+  await can("Stop all")
   await page.waitFor("window.player !== undefined")
   await page.evaluate("player.onprocessorerror(new Event('processorerror'))")
-  await word("No sound")
+  await line("The sound ended. Open this page again.")
   // The keys have nothing to do either.
-  await page.press("n")
-  await page.press("s")
-  await word("No sound")
+  await page.press("p")
+  await page.press(" ")
+  await line("The sound ended. Open this page again.")
   await picture("broke")
 })
