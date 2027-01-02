@@ -6,9 +6,10 @@ import plain from "../prosopon/plain"
 import sources from "../prosopon/sources"
 import type { Sub } from "../wire/generated/prosopon"
 import type { Handle } from "../wire/generated/viewtree"
-import init, { type From, type News, type Own, FlooperPage } from "./flooper.js"
+import init, { type From, type News, type Own, FlooperPage, Keyboards } from "./flooper.js"
 import hands from "./hands"
 import keeping from "./keeping"
+import { microphone } from "./lack"
 import sound from "./sound"
 
 let playing: sound.Sound | null = null
@@ -26,6 +27,7 @@ const begin = (opened: sound.Sound): sound.Sound["begun"] => {
 }
 
 const player = hands.listen(
+  new Keyboards(),
   told => playing?.play(told),
   () => playing?.runs() ?? false,
   names => news({ type: "Keyboards", names }),
@@ -37,7 +39,7 @@ for (const press of ["pointerup", "click", "keydown"] as const) addEventListener
 // What the program asks of this script. It asks for the sound first, so `playing` is there for the rest.
 const own: effects.Own<Own<Handle>> = {
   Microphone: async () => {
-    const opened = await sound.open(sound.microphone, before)
+    const opened = await sound.open(microphone, before)
     if (typeof opened === "string") return { type: "Lacks", lack: opened }
     return { type: "Began", begun: begin(opened) }
   },

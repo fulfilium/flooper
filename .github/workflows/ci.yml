@@ -38,7 +38,7 @@ jobs:
             keep: .#linux .#linux.cargoArtifacts
             run: nix build .#linux --no-link
           - name: page and scenes
-            keep: .#default .#wasm .#string-wasm .#worklet .#worklet.cargoArtifacts
+            keep: .#default .#wasm .#string-wasm .#circles-wasm .#worklet .#circles-worklet .#worklet.cargoArtifacts
             run: scripts/scene.sh
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1

@@ -1,6 +1,7 @@
 // The module of `crates/flooper-page`, which the build puts beside the bundle.
 
 import type { Program } from "../prosopon/program"
+import type hands from "./hands"
 import type keeping from "./keeping"
 import type { Lack } from "./lack"
 import type sound from "./sound"
@@ -19,16 +20,11 @@ export class Watch {
   ring(at: number, wide: number, bar: number, layer: number, ground: number, hand: number): Uint32Array
 }
 
-/** The keyboards, the page's own keys among them, each by the name of its port. What it answers is what they say, as bytes for the audio thread; nothing when
- * it is not for the strings. */
-export class Keyboards {
+export class Keyboards implements hands.Keyboards {
   constructor()
-  /** Listens to a port, and answers whether it does from now on. A fifth keyboard is not heard, and neither are the ports of an Osmose where its keys are not. */
   plug(port: string, name: string): boolean
   read(port: string, bytes: Uint8Array): Uint8Array
-  /** The port is gone, and its notes end. */
   unplug(port: string): Uint8Array
-  /** All notes end, and the keyboards stay as they were set. */
   let_go(): Uint8Array
 }
 

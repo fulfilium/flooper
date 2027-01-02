@@ -113,7 +113,12 @@ a point.
 
 ## What it does not do, and will not
 
-No metronome, no effects, no several tracks, no tempo, no sharing, no export and no library of loops. One loop with layers.
+No metronome, no effects, no tempo and no library of loops. It has no export yet; [`docs/circles.md`](docs/circles.md) says how sound files and projects are meant to be.
+
+## What comes next
+
+The looper has one loop with layers. It gets as many circles as you want, which stay together. `/circles/` is a page to try them before they are built: you play strings or your
+microphone into as many circles as you like, and nothing is kept. [`docs/circles.md`](docs/circles.md) says what they mean.
 
 ## The parts of this repository
 
@@ -124,13 +129,17 @@ No metronome, no effects, no several tracks, no tempo, no sharing, no export and
 | `crates/flooper-worklet` | The looper as the module of the browser's audio thread. |
 | `crates/strings` | Struck strings, computed: events in, two channels of samples out. The looper's audio thread plays them and records them. `written.rs` is the strings and hammers of one key or of all as a circuit that can be read. The page of one key plays it. |
 | `crates/mpe` | What the hands on a MIDI keyboard do, with MPE: bytes in, events out. |
-| `web/page` | The page's script: the microphone, the audio clock and the worklet, the hands on its keys and on MIDI keyboards, and what the device keeps. |
+| `web/page` | The page's script: the audio clock and the worklet, and what the device keeps. |
+| `crates/hands`, `web/hands` | What two pages have of the hands: the keys as they are drawn, the hands on them and on MIDI keyboards, and the way to the microphone. |
 | `crates/string-page` | The page of one key: the reading of a circuit as a diagram, what a person sees of it, and the pictures of its signals. |
 | `web/string` | That page's script: the player of a circuit's module, on the audio thread and on the page. |
+| `crates/circles` | The circles of the page to try: what each press does to them, the band that plays there, and their laws. |
+| `crates/circles-page`, `crates/circles-worklet`, `web/circles` | That page: its program and what a person sees, its audio thread, and its script. |
 | `web/e2e` | The scenes that a browser plays; `scripts/scene.sh` runs them. |
 | `crates/flooper-linux` | The Linux program: the window, which shows the page's picture, the sound card through JACK or ALSA, and the MIDI keyboards. |
 | `nix run .#check` | Runs what CI runs. |
 | [`docs/design.md`](docs/design.md) | What a looper means, and what a person sees. |
+| [`docs/circles.md`](docs/circles.md) | What many circles mean, what a person sees of them, and in which order they are built. |
 | [`docs/late.md`](docs/late.md) | What a press that arrives late means, how late it may come, and what is lost after that. |
 | [`docs/wiring.md`](docs/wiring.md) | How the parts of the sound are joined, what the root says of itself, and what that showed. |
 | [`docs/strings.md`](docs/strings.md) | What the strings mean, why they are a bank of modes, what was measured, and what is missing before they could be equations. |

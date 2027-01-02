@@ -2,7 +2,7 @@
 
 import { type Held, type News, Watch } from "./flooper.js"
 import type keeping from "./keeping"
-import { type Lack, lack } from "./lack"
+import { type Lack, microphone } from "./lack"
 
 export namespace sound {
   /** What the audio thread answers an order with. */
@@ -66,10 +66,6 @@ export namespace sound {
 
   // How long the page waits before it asks again for a piece of the tapes that are still written, in milliseconds.
   const AGAIN = 100
-
-  /** Asks for the person's microphone, as it is: what makes a voice clear spoils an instrument. */
-  export const microphone = (): Promise<MediaStream | Lack> =>
-    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).catch(lack)
 
   /** Starts the audio thread with what `listen` gives, `microphone` or nothing, on the loop that was kept, whose ring is in `watch`. Where `listen` lacks it, that is the answer. Call it in a press: a browser lets no page sound before. */
   export const open = async <L extends Lack>(listen: () => Promise<MediaStream | L | null>, kept?: { readonly held: Held; readonly watch: Watch }): Promise<Sound | L> => {

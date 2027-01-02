@@ -6,6 +6,8 @@ mod view;
 pub mod watch;
 
 #[cfg(target_arch = "wasm32")]
+pub use hands::script::Keyboards;
+#[cfg(target_arch = "wasm32")]
 viewtree::export_element!(FlooperPage = app::Flooper);
 
 /// [`watch::Watch`] for the page's script. It takes the numbers that the browser gives, and here they become times.
@@ -16,7 +18,6 @@ mod script {
 
     use clocked::Crosses;
     use flooper::heard::Said;
-    use flooper::keyboard::{Plugged, Told};
     use flooper::log::{Rate, Sample};
     use flooper::ring::{FILLS, Inks, Ring, WIDE};
     use prosopon::{Never, Thing};
@@ -82,46 +83,6 @@ mod script {
             let at = Sample(at as u64);
             self.0.0.ring().draw(&mut scene, place, inks, at);
             scene.fills()
-        }
-    }
-
-    /// [`flooper::keyboard::Keyboards`] for the page's script, by the names that the browser gives the ports. What it answers is a
-    /// list of [`Told`], as they cross to the audio thread.
-    #[wasm_bindgen]
-    #[derive(Default)]
-    pub struct Keyboards(flooper::keyboard::Keyboards<String>);
-
-    fn crossing(told: impl Iterator<Item = Told>) -> Vec<u8> {
-        let bytes = told.flat_map(|told| {
-            let mut bytes = [0; Told::LEN];
-            told.depart(&mut bytes);
-            bytes
-        });
-        bytes.collect()
-    }
-
-    #[wasm_bindgen]
-    impl Keyboards {
-        #[wasm_bindgen(constructor)]
-        pub fn new() -> Keyboards {
-            Keyboards::default()
-        }
-
-        /// Whether what `port` says is heard from now on, and was not before.
-        pub fn plug(&mut self, port: String, name: &str) -> bool {
-            self.0.plug(port, name) == Plugged::Plays
-        }
-
-        pub fn read(&mut self, port: &str, bytes: &[u8]) -> Vec<u8> {
-            crossing(self.0.read(&port.to_owned(), bytes))
-        }
-
-        pub fn unplug(&mut self, port: &str) -> Vec<u8> {
-            crossing(self.0.unplug(&port.to_owned()).into_iter())
-        }
-
-        pub fn let_go(&self) -> Vec<u8> {
-            crossing(self.0.let_go())
         }
     }
 

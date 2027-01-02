@@ -1,0 +1,21 @@
+[package]
+name = "circles"
+description = "Many circles on one clock: what they are, and a band that plays to them, for the page to try"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+clocked.workspace = true
+flooper.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

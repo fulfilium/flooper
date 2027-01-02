@@ -12,13 +12,14 @@ use components::{
 };
 use flooper::face::{Act, Face, Look, NO_ANSWER, PRIVATE, Sign, heard};
 use flooper::log::{Instrument, Last, Late, Loop, Phase, Rate, Source};
-use viewtree::Attr::{AriaLabel, Class, Data, Role};
+use hands::{Octave, keys, octaves};
+use viewtree::Attr::{Class, Data, Role};
 use viewtree::Stroke::{Char, Enter};
 use viewtree::node::{Handler, el, foreign};
 use viewtree::{Node, Tag, When, view};
 
 use crate::app::{
-    Access, Browser, Clicks, Lack, Memory, Midi, Model, Msg, Octave, Place, Quiet, Sounding, Stage,
+    Access, Browser, Clicks, Lack, Memory, Midi, Model, Msg, Place, Quiet, Sounding, Stage,
     Trouble, Wish,
 };
 
@@ -305,7 +306,13 @@ fn drawn(keyboard: &Keyboard, disc: Disc, around: Around, foot: &str) -> Page {
             (
                 "strings",
                 Some(line),
-                Some(keys(strings.octave)),
+                Some(keys(
+                    strings.octave,
+                    octaves(
+                        Handler::new((), |(), _| Msg::Lower),
+                        Handler::new((), |(), _| Msg::Higher),
+                    ),
+                )),
                 Some(other),
             )
         }
@@ -342,65 +349,6 @@ fn picture<M: 'static>(sign: &str, word: &str, words: Option<&str>) -> viewtree:
         view! { Span "sign" {Data("sign") => sign} },
         seen_only(el(Tag::Span).set(Class, "word").child(word)),
         view! { Span "presses" [words] },
-    ] }
-}
-
-/// The keys from a C on: how many half tones over it, and the letter that plays it, by its place on an English keyboard.
-const WHITE: [(u8, &str); 9] = [
-    (0, "A"),
-    (2, "S"),
-    (4, "D"),
-    (5, "F"),
-    (7, "G"),
-    (9, "H"),
-    (11, "J"),
-    (12, "K"),
-    (14, "L"),
-];
-
-/// Those between two white keys, and nothing where there is none.
-const BLACK: [Option<(u8, &str)>; 8] = [
-    Some((1, "W")),
-    Some((3, "E")),
-    None,
-    Some((6, "T")),
-    Some((8, "Y")),
-    Some((10, "U")),
-    None,
-    Some((13, "O")),
-];
-
-/// The page's own keys, which `hands.ts` plays by what stands here. At the foot of the page they never move.
-fn keys(octave: Octave) -> Page {
-    let key = |(over, letter): (u8, &'static str)| {
-        let name = (over % 12 == 0).then(|| {
-            let name = format!("C{}", octave.number() + over / 12);
-            view! { Span "name" [name] }
-        });
-        let note = (octave.first() + over).to_string();
-        view! { Div "key" {Data("note") => note, Data("letter") => letter} [view! { Span "letter" [letter] }, name] }
-    };
-    let white: Vec<Page> = WHITE.into_iter().map(key).collect();
-    let black: Vec<Page> = BLACK
-        .into_iter()
-        .map(|black| view! { Div "between" [black.map(key)] })
-        .collect();
-    // They act as the finger comes down, as the disc does. At the end of the octaves they stay, or the key that pressed one
-    // would press the disc next.
-    let lower = button(
-        "Lower",
-        Go::Press(When::Down, Handler::new((), |(), _| Msg::Lower)),
-    );
-    let higher = button(
-        "Higher",
-        Go::Press(When::Down, Handler::new((), |(), _| Msg::Higher)),
-    );
-    view! { Div "hands" [
-        view! { Div "octaves" [lower, higher] },
-        view! { Div "keys" {Role => "group", AriaLabel => "Keys"} [
-            view! { Div "white" [white] },
-            view! { Div "black" [black] },
-        ] },
     ] }
 }
 

@@ -3,10 +3,21 @@
 // strings are chosen.
 
 import { fingers } from "../prosopon/press"
-import { Keyboards } from "./flooper.js"
 import { type Lack, lack } from "./lack"
 
 export namespace hands {
+  /** The keyboards of the page's module, `hands::script::Keyboards`: the page's own keys among them, each by the name of its port. What it answers is what they say, as bytes for the audio thread; nothing when
+   *  it is not for the strings. */
+  export type Keyboards = {
+    /** Listens to a port, and answers whether it does from now on. A fifth keyboard is not heard, and neither are the ports of an Osmose where its keys are not. */
+    plug(port: string, name: string): boolean
+    read(port: string, bytes: Uint8Array): Uint8Array
+    /** The port is gone, and its notes end. */
+    unplug(port: string): Uint8Array
+    /** All notes end, and the keyboards stay as they were set. */
+    let_go(): Uint8Array
+  }
+
   export type Hands = {
     /** All fingers let go. What they do after that is nothing until they strike again. */
     readonly rest: () => void
@@ -33,9 +44,8 @@ export namespace hands {
   const past = (way: number): number => Math.sign(way) * Math.max(0, Math.abs(way) - STILL)
   const byte = (share: number): number => Math.round(127 * Math.min(1, Math.max(0, share)))
 
-  /** Hears the hands. `tell` is given what they say, for the audio thread; `runs` answers whether it could be heard now; `heard` is given the names of the MIDI keyboards when they change. */
-  export const listen = (tell: (told: Uint8Array) => void, runs: () => boolean, heard: (names: readonly string[]) => void): Hands => {
-    const ports = new Keyboards()
+  /** Hears the hands by `ports`. `tell` is given what they say, for the audio thread; `runs` answers whether it could be heard now; `heard` is given the names of the MIDI keyboards when they change. */
+  export const listen = (ports: Keyboards, tell: (told: Uint8Array) => void, runs: () => boolean, heard: (names: readonly string[]) => void): Hands => {
     ports.plug(PAGE, "")
     const say = (port: string, bytes: Uint8Array): void => {
       const told = runs() ? ports.read(port, bytes) : new Uint8Array()

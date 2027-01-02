@@ -635,6 +635,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "circles"
+version = "0.0.0"
+dependencies = [
+ "clocked",
+ "flooper",
+ "proptest",
+]
+
+[[package]]
+name = "circles-page"
+version = "0.0.0"
+dependencies = [
+ "circles",
+ "clocked",
+ "components",
+ "flooper",
+ "hands",
+ "prosopon",
+ "prosopon-prodrome-json",
+ "scene",
+ "serde",
+ "serde_json",
+ "viewtree",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "circles-worklet"
+version = "0.0.0"
+dependencies = [
+ "circles",
+ "clocked",
+ "flooper",
+ "strings",
+]
+
+[[package]]
 name = "circuits"
 version = "0.0.0"
 source = "git+https://github.com/fulfilium/prosopon?rev=f7368d6ed1dddf04376d26cc01d40a168802c998#f7368d6ed1dddf04376d26cc01d40a168802c998"
@@ -1343,6 +1380,7 @@ dependencies = [
  "clocked",
  "components",
  "flooper",
+ "hands",
  "proptest",
  "prosopon",
  "prosopon-prodrome-json",
@@ -1568,6 +1606,17 @@ dependencies = [
  "cfg-if",
  "crunchy",
  "zerocopy",
+]
+
+[[package]]
+name = "hands"
+version = "0.0.0"
+dependencies = [
+ "clocked",
+ "components",
+ "flooper",
+ "viewtree",
+ "wasm-bindgen",
 ]
 
 [[package]]

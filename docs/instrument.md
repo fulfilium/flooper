@@ -109,7 +109,7 @@ On Linux `Beat` spends one block to make them even.
 
 ## The page
 
-- `web/page/hands.ts` hears the fingers, the letters and the MIDI keyboards, and tells the audio thread. The page's own keys are one keyboard more, so there is no second way into the instrument. The audio thread, and not this script, keeps the strings quiet while "Microphone" is chosen.
+- `web/hands/hands.ts` hears the fingers, the letters and the MIDI keyboards, and tells the audio thread. The page's own keys are one keyboard more, so there is no second way into the instrument. The audio thread, and not this script, keeps the strings quiet while "Microphone" is chosen.
 - `web/page/sound.ts` opens with or without a microphone. One that is allowed later, or that comes back after it went away, joins the sound that runs, and no loop is lost.
 - The program in `crates/flooper-page` knows what is chosen, what was answered and which octave is shown. It does not know which finger is down: a key lights in the script, at once.
 
