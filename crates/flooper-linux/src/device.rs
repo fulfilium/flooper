@@ -1,7 +1,10 @@
-//! The sound's way to the sound card. It steps the [`Sides`], and what the rest of the program hears of it is how it
-//! [`Stands`].
+//! The sound's way to the sound card: through JACK when a server answers, and through ALSA when none does. Both step the same
+//! [`Sides`], and what the rest of the program hears of either is how it [`Stands`].
 
 mod cards;
+mod jack;
+#[cfg(test)]
+mod tests;
 
 use std::convert::Infallible;
 use std::sync::Arc;
@@ -11,6 +14,7 @@ use std::time::Duration;
 use flooper::log::Late;
 
 pub use self::cards::Error;
+use self::jack::Refused;
 use crate::sides::Sides;
 
 /// How often an open device is asked how it stands.
@@ -35,15 +39,61 @@ pub enum Microphone {
 }
 
 /// An open device. It plays and hears for as long as this is held.
-pub struct Device(cards::Streams);
+pub enum Device {
+    Jack(jack::Ports),
+    Alsa(cards::Streams),
+}
+
+/// A device that was open and is gone.
+#[derive(Clone, Copy)]
+enum Lost {
+    Jack,
+    Alsa,
+}
 
 impl Device {
     pub fn open(sides: &Arc<Sides>) -> Result<Self, Error> {
-        cards::open(sides).map(Device)
+        Self::jack(sides).or_else(|refused| Self::alsa(sides, &refused))
+    }
+
+    fn jack(sides: &Arc<Sides>) -> Result<Self, Refused> {
+        let ports = jack::open(sides)?;
+        println!("The sound goes through JACK, which says how late it is.");
+        Ok(Device::Jack(ports))
+    }
+
+    fn alsa(sides: &Arc<Sides>, refused: &Refused) -> Result<Self, Error> {
+        let streams = cards::open(sides)?;
+        println!("The sound goes through ALSA, which does not say how late it is ({refused}).");
+        Ok(Device::Alsa(streams))
+    }
+
+    /// Opens a device in the place of the one that was lost. A JACK server that is gone, or that waits for its card to be
+    /// plugged in, still has a claim to the card: with ALSA at it, the server would find it taken. So the program waits. At
+    /// another rate the server stays, and ALSA goes beside it.
+    fn again(sides: &Arc<Sides>, lost: Lost) -> Option<Self> {
+        match (Self::jack(sides), lost) {
+            (Ok(device), _) => Some(device),
+            (Err(Refused::NoServer | Refused::NoLoudspeaker | Refused::Client(_)), Lost::Jack) => {
+                None
+            }
+            (Err(refused @ (Refused::NoLibrary | Refused::Rate(_))), Lost::Jack)
+            | (Err(refused), Lost::Alsa) => Self::alsa(sides, &refused).ok(),
+        }
     }
 
     pub fn stands(&mut self) -> Stands {
-        self.0.stands()
+        match self {
+            Device::Jack(ports) => ports.stands(),
+            Device::Alsa(streams) => streams.stands(),
+        }
+    }
+
+    fn lost(self) -> Lost {
+        match self {
+            Device::Jack(_) => Lost::Jack,
+            Device::Alsa(_) => Lost::Alsa,
+        }
     }
 }
 
@@ -55,20 +105,23 @@ pub fn keep(
     stopped: &Receiver<Infallible>,
     told: impl Fn(Stands),
 ) {
-    let mut kept = Some(device);
+    let mut kept = Ok(device);
     let mut before = None;
     loop {
         let stands = kept.as_mut().map_or(Stands::Gone, Device::stands);
         if before.replace(stands) != Some(stands) {
             told(stands);
         }
-        kept = kept.filter(|_| stands != Stands::Gone);
-        let wait = if kept.is_some() { LOOK } else { AGAIN };
+        kept = match (kept, stands) {
+            (Ok(device), Stands::Gone) => Err(device.lost()),
+            (kept, _) => kept,
+        };
+        let wait = if kept.is_ok() { LOOK } else { AGAIN };
         match stopped.recv_timeout(wait) {
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return,
             Ok(never) => match never {},
         }
-        kept = kept.or_else(|| Device::open(sides).ok());
+        kept = kept.or_else(|lost| Device::again(sides, lost).ok_or(lost));
     }
 }

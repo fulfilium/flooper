@@ -1,6 +1,8 @@
 //! What a sound card drives: the side that hears and the side that plays. The program has both, and a driver borrows them for
 //! each block. So a driver that is gone took nothing with it, and the next one goes on with the same loop.
 
+use std::iter::zip;
+
 use clocked::{Latest, Queue, Runner, Write};
 use flooper::log::Sample;
 use flooper::sound::{MIC, Sound};
@@ -15,6 +17,23 @@ pub const MOST: usize = MIC;
 struct Ear {
     clock: Runner<Capture>,
     mic: Write<Capture, Queue<f32, MIC>>,
+    /// How many samples went into `mic`, modulo 2³².
+    pushed: u32,
+}
+
+impl Ear {
+    fn hear(&mut self, samples: impl ExactSizeIterator<Item = f32>) {
+        for (t, sample) in self.clock.block(samples.len()).into_iter().zip(samples) {
+            // A full queue means the side that plays is behind; the sample is dropped, as a late one would be.
+            if self.mic.push(t, sample).is_ok() {
+                self.pushed = self.pushed.wrapping_add(1);
+            }
+        }
+    }
+
+    fn waiting(&mut self) -> usize {
+        self.pushed.wrapping_sub(self.mic.popped(self.clock.tick())) as usize
+    }
 }
 
 struct Player {
@@ -43,6 +62,7 @@ impl Sides {
             ear: Lent::new(Ear {
                 clock: Runner::new(Capture),
                 mic,
+                pushed: 0,
             }),
             player: Lent::new(Player {
                 clock: Runner::new(Card),
@@ -55,14 +75,28 @@ impl Sides {
         }
     }
 
+    #[cfg(test)]
+    pub fn sound<R>(&self, with: impl FnOnce(&Sound<Card>) -> R) -> R {
+        let seen = self.player.borrow(|player| with(&player.sound));
+        seen.expect("no driver has it")
+    }
+
     /// The microphone gave `samples`.
     pub fn hear(&self, samples: impl ExactSizeIterator<Item = f32>) {
-        self.ear.borrow(|ear| {
-            for (t, sample) in ear.clock.block(samples.len()).into_iter().zip(samples) {
-                // A full queue means the side that plays is behind; the sample is dropped, as a late one would be.
-                let _ = ear.mic.push(t, sample);
-            }
-        });
+        self.ear.borrow(|ear| ear.hear(samples));
+    }
+
+    /// One block of both directions, in one call. Sample `n` of `heard` is the microphone's at the looper's sample `n` of
+    /// `played`, and none of it waits for the next block. What another driver left waiting goes first, in the place of as many
+    /// samples of `heard`.
+    pub fn both(&self, heard: &[f32], played: &mut [f32]) {
+        for (heard, played) in zip(heard.chunks(MOST), played.chunks_mut(MOST)) {
+            self.ear.borrow(|ear| {
+                let fresh = &heard[ear.waiting().min(heard.len())..];
+                ear.hear(fresh.iter().copied());
+            });
+            self.play(played);
+        }
     }
 
     /// Makes the next samples of the loudspeaker. They are silent while another driver is at it.
