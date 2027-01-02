@@ -1,0 +1,29 @@
+[package]
+name = "circles-page"
+description = "The page to try many circles: what a person presses and sees"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+circles.workspace = true
+clocked.workspace = true
+components.workspace = true
+flooper.workspace = true
+prodrome_json.workspace = true
+prosopon.workspace = true
+scene.workspace = true
+serde.workspace = true
+serde_json = "1"
+viewtree.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.127"
+
+[lints]
+workspace = true

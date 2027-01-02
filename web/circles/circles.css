@@ -1,0 +1,53 @@
+/* The looper's own style sheet has the disc, its colours and the two places. Here is what stands around them. */
+
+/* The page is as high as the window from the start, so nothing above the shelf moves when the shelf comes or grows. */
+.circles { --face: min(100vw - 2 * var(--s-apart), 42dvh, 480px); --hand: var(--ink); height: calc(100dvh - 1px); min-height: 36rem; }
+.circles > * { flex: none; }
+.circles .corner { align-items: center; justify-content: space-between; }
+.title { padding-right: var(--s-with); font: var(--t-strong); }
+
+.circles .line { flex-flow: column; margin-top: var(--s-with); height: 48px; }
+.circles .moves { --r-control: var(--r-round); --fill: transparent; --act: var(--ink); --control-edge: var(--edge); --s-with: var(--s-apart); grid-template-columns: 1fr 3.5rem 1fr 1fr; gap: 6px; align-items: center; }
+.first { color: var(--note); font: var(--t-note); text-align: center; }
+.percent { font-variant-numeric: tabular-nums; }
+.says { display: flex; align-items: center; justify-content: center; height: 32px; color: var(--note); font: var(--t-note); text-align: center; }
+
+/* The shelf has what is left of the window. What is made stands still at its left, and the circles scroll beside it. */
+.circles .shelf { flex: 1 1 0; display: grid; grid-template-columns: 72px 1fr; gap: var(--s-with); width: 100%; min-height: 0; }
+.cells { --cell: 68px; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--cell), 1fr)); align-content: start; gap: 2px 0; overflow-y: auto; overscroll-behavior: contain; }
+.cell, .makes { display: grid; align-content: start; justify-items: center; }
+.makes { gap: 2px; }
+.shelf button { padding: 0; border: 0; background: none; color: var(--ink); touch-action: manipulation; }
+.cells button { touch-action: pan-y; }
+.shelf { --quiet: color-mix(in srgb, var(--ink) 40%, var(--ground)); --bar: var(--ink); --layer: var(--add); }
+[data-clock="stopped"], [data-cell="off"] { --bar: var(--quiet); }
+.make { display: grid; justify-items: center; }
+.make .name { margin-top: 7px; }
+.small { position: relative; display: grid; width: 60px; height: 60px; }
+.name { display: block; min-width: 56px; padding: 5px 4px; border-radius: var(--r-round); font: var(--t-note); font-weight: 600; text-align: center; white-space: nowrap; }
+.more { display: block; color: var(--note); font-weight: 400; }
+[data-open="here"] .name { background: var(--ink); color: var(--ground); }
+
+/* A circle that was cleared keeps its place. */
+.ghost { display: grid; place-items: center; margin: 7px; border: 2px dotted var(--edge); border-radius: 50%; color: var(--note); font: var(--t-note); }
+[data-cell="cleared"] .name { color: var(--note); }
+[data-cell="cleared"][data-open="here"] .name { color: var(--ground); }
+
+.mark { box-sizing: border-box; margin: 4px; border: 2px solid var(--ink); border-radius: 50%; background: radial-gradient(circle, var(--keep) 0 10px, transparent 11px); }
+[data-make="records"] .mark { border-color: var(--keep); background: var(--keep); }
+[data-make="full"] .mark, [data-make="waits"] .mark { border: 2px dotted var(--edge); background: none; }
+[data-make="full"], [data-make="waits"] { color: var(--note); }
+/* A whole turn that was played: the dot of "New", gone round. */
+[data-make="keep"] .mark { background: radial-gradient(circle, transparent 0 12px, var(--keep) 13px 18px, transparent 19px); }
+
+.trial { width: min(100%, 40rem); margin-top: var(--s-with); }
+.circles .trouble { position: absolute; z-index: var(--z-foot); background: var(--ground); }
+
+/* A wide window has the open circle at the left and the shelf at the right. */
+@media (min-width: 900px) {
+  .circles { --face: min(56dvh, 480px); display: grid; grid-template-columns: minmax(24rem, 1fr) minmax(0, 46rem); grid-template-rows: auto auto auto auto auto 1fr auto; justify-items: center; column-gap: calc(3 * var(--s-apart)); width: min(100%, 84rem); margin: 0 auto; }
+  .circles > * { grid-column: 1; }
+  .circles > .corner { justify-self: stretch; }
+  .circles > .shelf { grid-area: 2 / 2 / span 5; align-self: start; margin-top: calc(2 * var(--s-apart)); }
+  .cells { --cell: 76px; }
+}

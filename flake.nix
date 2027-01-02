@@ -32,12 +32,23 @@
           assets = pkgs.linkFarm "flooper-assets" {
             "worklet.wasm" = "${worklet}/web/worklet.wasm";
             string = string;
+            circles = circles;
           };
         };
 
         # The page of one key, which stands at `/string/` beside the looper.
         string-wasm = framework.wasmOf { crate = "string-page"; module = "string"; src = rust; };
         string = framework.pageOf { name = "string"; src = ./web/string; wasm = string-wasm; };
+
+        # The page to try many circles, at `/circles/`.
+        circles-wasm = framework.wasmOf { crate = "circles-page"; module = "circles"; src = rust; };
+        circles-worklet = framework.bareWasmOf { crate = "circles-worklet"; module = "worklet"; src = rust; };
+        circles = framework.pageOf {
+          name = "circles";
+          src = ./web/circles;
+          wasm = circles-wasm;
+          assets = pkgs.linkFarm "circles-assets" { "worklet.wasm" = "${circles-worklet}/web/worklet.wasm"; };
+        };
 
         # The Linux program. The libraries of the sound card and of the desktop's fonts are linked when it is built; the window's libraries are opened when it
         # starts, so the wrapper puts them on its library path.
@@ -50,7 +61,7 @@
         };
       in
       {
-        packages = { default = page; inherit linux wasm worklet string-wasm; };
+        packages = { default = page; inherit linux wasm worklet string-wasm circles-wasm circles-worklet; };
 
         # Serves the page on this machine alone: 127.0.0.1:8788, or the port that an argument names.
         apps.default = framework.appOf page;
