@@ -236,7 +236,7 @@ At 1280 pixels:
 
 ## Questions before a new concept
 
-**Circle.** *Meaning:* a periodic function of the clock. *There already:* `Loop` in `log.rs` is one, without a start and a loudness; it becomes this. *Law:* 1 to 4. *By construction:* its length is a part or a multiple of the cycle. *What goes:* `Phase`, `Back`. *Language:* none; five presses for one circle are not enough for one.
+**Circle.** *Meaning:* a periodic function of the clock. *There already:* `Loop` in `log.rs` is one, without a start and a loudness; it becomes this. *Law:* 1 to 4. *By construction:* its length is a part or a multiple of the cycle. *What goes:* `Phase`, `Back`. *Language:* none; seven deeds on one circle are not enough for one.
 
 **Cycle.** *Meaning:* the unit of length. *There already:* nothing; `clocked` has ticks, and a tick has no half. *Law:* `3 · third = cycle`. *By construction:* it is a number of grains. *What goes:* nothing.
 
