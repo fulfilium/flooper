@@ -11,6 +11,7 @@ license = "MIT OR Apache-2.0"
 [workspace.dependencies]
 circles = { path = "crates/circles" }
 flooper = { path = "crates/flooper" }
+hands = { path = "crates/hands" }
 mpe = { path = "crates/mpe" }
 strings = { path = "crates/strings" }
 # One revision of Prosopon, the one `flake.nix` pins. The Prodrome is the one it is built with.

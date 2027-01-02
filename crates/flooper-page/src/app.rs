@@ -10,6 +10,7 @@ use flooper::log::{
 use flooper::sound::{Order, PRESSES, Reading};
 use flooper::tape::pieces;
 use flooper::watch::Fault;
+use hands::Octave;
 use prodrome_json::{At, FromJson, Refused};
 use prosopon::{Asks, Keeping, Never, Reply, Waits};
 use serde::Serialize;
@@ -78,37 +79,6 @@ pub enum Midi {
     Without(Lack),
     /// Those that are heard, by the names that the system gives them.
     Heard(Vec<String>),
-}
-
-/// Where the keys of the page begin: at a C.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Octave(u8);
-
-impl Octave {
-    /// The last one of which each key is among the 88 of the strings.
-    const LAST: u8 = 6;
-
-    /// The note of the first key, as MIDI counts them.
-    #[must_use]
-    pub fn first(self) -> u8 {
-        12 * (self.0 + 1)
-    }
-
-    /// Its number in the name of a note.
-    #[must_use]
-    pub fn number(self) -> u8 {
-        self.0
-    }
-
-    #[must_use]
-    pub fn lower(self) -> Octave {
-        Octave((self.0 - 1).max(1))
-    }
-
-    #[must_use]
-    pub fn higher(self) -> Octave {
-        Octave((self.0 + 1).min(Self::LAST))
-    }
 }
 
 /// A run of the audio clock.
@@ -429,7 +399,7 @@ impl Sounding {
             access,
             room: Room::Apart,
             midi: Midi::NotAsked,
-            octave: Octave(3),
+            octave: Octave::MIDDLE,
         }
     }
 

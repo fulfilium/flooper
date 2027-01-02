@@ -1,0 +1,19 @@
+[package]
+name = "hands"
+description = "The keys of a page, and the keyboards for its script"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+viewtree.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+clocked.workspace = true
+flooper.workspace = true
+wasm-bindgen = "=0.2.127"
+
+[lints]
+workspace = true

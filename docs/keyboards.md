@@ -58,7 +58,7 @@ On Linux `Beat` is that map. The card's callback says it for each block, on a cl
 
 **ALSA's sequencer and not its raw ports:** several programs can listen to one keyboard, the sequencer tells of one that is plugged in, and another program can be joined to the looper with `aconnect`. Only devices are joined without being asked.
 
-**Without a keyboard**, touches on the page's keys and the letters of the computer's keyboard play the strings. They are one MPE keyboard more (`web/page/hands.ts`): each finger has a channel of its own, and what it does is written in the bytes that a real one would send. So there is one way from a hand to a string, and it has one parser and one law.
+**Without a keyboard**, touches on the page's keys and the letters of the computer's keyboard play the strings. They are one MPE keyboard more (`web/hands/hands.ts`): each finger has a channel of its own, and what it does is written in the bytes that a real one would send. So there is one way from a hand to a string, and it has one parser and one law.
 A finger strikes harder the nearer to the bottom of a key it lands. A slide of the width of a half tone bends by one, and a slide up of the height of a key bows as strongly as a string is bowed. The first 8 pixels mean nothing, since a finger that rests is never still. A letter has one strength. It is the longest free of the fifteen channels that a finger gets, so a string that still sounds keeps its bend.
 
 ## What the person sees

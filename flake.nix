@@ -22,12 +22,15 @@
         framework = prosopon.lib.${system};
         rust = lib.fileset.toSource { root = ./.; fileset = lib.fileset.unions [ ./Cargo.toml ./Cargo.lock ./crates ]; };
 
+        # A page's own scripts, and beside them those of the hands, which two pages have.
+        handed = own: pkgs.runCommand "page-src" { } "mkdir $out && cp -r ${own}/. ${./web/hands}/. $out/";
+
         # The page: the program's module, the audio thread's, and the script and the styles that are beside them.
         wasm = framework.wasmOf { crate = "flooper-page"; module = "flooper"; src = rust; };
         worklet = framework.bareWasmOf { crate = "flooper-worklet"; module = "worklet"; src = rust; };
         page = framework.pageOf {
           name = "flooper";
-          src = ./web/page;
+          src = handed ./web/page;
           inherit wasm;
           assets = pkgs.linkFarm "flooper-assets" {
             "worklet.wasm" = "${worklet}/web/worklet.wasm";
@@ -45,7 +48,7 @@
         circles-worklet = framework.bareWasmOf { crate = "circles-worklet"; module = "worklet"; src = rust; };
         circles = framework.pageOf {
           name = "circles";
-          src = ./web/circles;
+          src = handed ./web/circles;
           wasm = circles-wasm;
           assets = pkgs.linkFarm "circles-assets" { "worklet.wasm" = "${circles-worklet}/web/worklet.wasm"; };
         };

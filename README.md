@@ -129,7 +129,8 @@ instead of your microphone, and nothing is kept. [`docs/circles.md`](docs/circle
 | `crates/flooper-worklet` | The looper as the module of the browser's audio thread. |
 | `crates/strings` | Struck strings, computed: events in, two channels of samples out. The looper's audio thread plays them and records them. `written.rs` is the strings and hammers of one key or of all as a circuit that can be read. The page of one key plays it. |
 | `crates/mpe` | What the hands on a MIDI keyboard do, with MPE: bytes in, events out. |
-| `web/page` | The page's script: the microphone, the audio clock and the worklet, the hands on its keys and on MIDI keyboards, and what the device keeps. |
+| `web/page` | The page's script: the audio clock and the worklet, and what the device keeps. |
+| `crates/hands`, `web/hands` | What two pages have of the hands: the keys as they are drawn, the hands on them and on MIDI keyboards, and the way to the microphone. |
 | `crates/string-page` | The page of one key: the reading of a circuit as a diagram, what a person sees of it, and the pictures of its signals. |
 | `web/string` | That page's script: the player of a circuit's module, on the audio thread and on the page. |
 | `crates/circles` | The circles of the page to try: what each press does to them, the band that plays there, and their laws. |
