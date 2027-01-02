@@ -21,8 +21,6 @@ Time is the sample clock: one line of whole numbers. What the person plays is a 
 
 **Every press acts at once.** A switch or a loudness that changes does so over 256 samples, five thousandths of a second, so that nobody hears a click. The circles turn whether they are heard or not, so one that comes back is in time without waiting for anything.
 
-The one thing that lasts beyond its press is an early end of a recording: it goes on until its length is full (below).
-
 ### A third is exact for ever
 
 The cycle is counted in grains of 48 samples. 48 is divided by 2, 3, 4, 6, 8, 12 and 16, so each part of a cycle is a whole number of samples. The type holds the number of grains, so a cycle that has no third cannot be written.
@@ -38,7 +36,8 @@ The lengths are a ladder: ¼, ⅓, ½, 1, 2, 3, … cycles. None is shorter than
 A recording of `r` samples gets the shortest length with `r ≤ len + slack`, where the slack is the least of an eighth of the length, an eighth of the cycle, and a quarter of a second.
 
 - **A late press** is within the slack. What was played after the end is not in the circle.
-- **An early press** finishes the recording later: the circle goes on recording until it is full, and sounds from then on. What is played in that time is in it.
+- **An early press** ends the recording where it is. The circle plays at once, in its full length, and is silent from the place where it was ended.
+- **A press that is early by less than the slack** was meant for the end. The circle plays at once, and the little that is missing is still recorded, so that the seam has no hole.
 
 To the nearest length would be the other rule. It throws away up to half of what was played, where this one throws away a quarter of a second at most.
 
@@ -61,7 +60,7 @@ So a circle has a normal form: the sum of its takes, then switched, then made lo
 
 ### The cycle belongs to all of them
 
-Clearing the first circle does not clear the cycle while another circle stands. The others are measured by it and the person still plays to it. When no circle is left, the next recording is a first one and gives a new cycle. Until then "Bring back" gives back the last one and its cycle.
+Clearing the first circle does not clear the cycle while another circle stands. The others are measured by it and the person still plays to it. When no circle is left, the next recording is a first one and gives a new cycle. Until then "Bring back" gives back what was cleared, with the cycle.
 
 ## The types
 
@@ -71,12 +70,12 @@ What the trial has, in `crates/circles/src/`:
     Length = Quarter | Third | Half | Turns(NonZero)
     Take { since, until, place }
     Circle { length, first: Take, under: [Take], last: Nothing | Layer(Take) | Undone(Take), loudness, heard: On | Off }
-    Cell = Circle(Circle) | Cleared(Circle, when)
+    Cell = Circle(Circle) | Cleared(Circle, when) | Free
     Hands = Free | New { nth, from, longest } | Layer { nth, since, room }
     Clock = Stopped | Going { origin, hands }
     Set = Blank | First { from } | Together { cycle, clock, cells }
 
-The `start` of the formula is the `place` of a take: the place in the circle of its first sample. `New` has the longest length that had room when it began. `heard` is one value and not a function of time: the audio thread keeps what was so a few moments ago, for the 256 samples of a change and for a press that arrives late.
+The `start` of the formula is the `place` of a take: the place in the circle of its first sample. `New` has the longest length that had room when it began. A cell is `Free` while its circle is recorded, and when the tape of a cleared one was needed. `heard` is one value and not a function of time: the audio thread keeps what was so a few moments ago, for the 256 samples of a change and for a press that arrives late.
 
 One thing is recorded at a time, because `Hands` is one value. Nothing is recorded while all is stopped, because `Hands` is inside `Going`. A circle without a cycle cannot be written.
 
@@ -94,6 +93,8 @@ In step 2 each is a test on the looper's own tapes. The trial has the first five
 4. A press acts at its sample, whenever it arrives: with presses that come late the audio thread plays what the log says, and two hosts with the same log give the same samples.
 5. What is taken away comes back as it was.
 6. With one circle, the looper gives the samples that it gives today for the same log with the end of its first recording moved to the grain. Not "the same log": the end moves by up to 24 samples, and this is the one place where today's sound changes.
+
+Beside these, `what_is_cleared_makes_room` and `a_full_recording_ends_in_the_middle_of_a_block` hold what the sections on room and on lengths say.
 
 The sum is of whole numbers, as the tapes are today. A sum of floats depends on its order in the last bit, and law 3 would be false.
 
@@ -113,10 +114,11 @@ A take is an interval of what the hands *played*. A circle made of circles is an
 `steps` is a loudness for each place, which changes at a few places and is 0 where the part is silent. It repeats with the circle.
 
 - **The take is a part** of a tape whose steps are up at the place where it began and down where it ended.
-- **A layer is one more part.** Undo takes away the parts that came with the last recording.
+- **A layer is one more part**, and one that went round several times is a part for each round, because `steps` has one value at a place.
+- **Undo** takes away the last thing that was added: the circles that were pressed during a recording, if there are any, and else what the hands played in it.
 - **The single switch** of a circle on the page is the value that its steps have now. What the page shows is itself a circle that is still being recorded: its parts are the circles on it, and the presses on them are the steps.
 
-So `Take`, the layer and `heard` become one thing. What stays beside it is which recording a part came with, because Undo asks.
+So `Take`, the layer and `heard` become one thing. What stays beside it is which recording a part came with, and whether the hands or the presses made it, because Undo asks.
 
 ### How it is played
 
@@ -126,7 +128,9 @@ So `Take`, the layer and `heard` become one thing. What stays beside it is which
 
 **What happens to those on the page.** When the new circle is full and begins to sound, the circles in it fall silent on the page at that same sample, and can be played again with a press. So each is heard once, and the turn after the press sounds as the turn in which it was played.
 
-**When somebody silences a circle only because it disturbs** while they record something else, it goes in too, for the part in which it was heard. What sounds is still what was played. "Undo layer" takes the circles out of the new one again and gives them back to the page; what the hands played stays. I expect this to be the thing that a player meets first, and the third trial has to show whether it is understood.
+**When somebody silences a circle only because it disturbs** while they record something else, it goes in too, for the part in which it was heard. What sounds is still what was played. "Undo" takes the circles out of the new one again and gives them back to the page; what the hands played stays. A second "Undo" is not there: that is "Clear". I expect this to be the thing that a player meets first, and the third trial has to show whether it is understood.
+
+**What can be done while it records.** Silence, Play, Softer and Louder, because these are steps. A layer, Undo, Clear and Bring back change what a circle is and not how it is played, so they are not offered until the recording is done.
 
 ### The circles in it are as they were
 
@@ -212,11 +216,11 @@ So a circle has no tape of its own size from the start. **There is one pool of p
 
 The trial has the pool, without the queue: `crates/circles/src/tape.rs` takes all its memory at the start, in pieces of 4,096 samples, writes down all that is played, and gives a piece back when no circle and no late press can ask for it.
 
-Clearing a circle keeps its pieces until a new recording takes its place, because it can be brought back.
+A cleared circle keeps its pieces, because it can be brought back: until a recording takes its place, until a recording has too little room without them, or until a new first circle is begun because none is left. So clearing always makes room.
 
 **The limit is minutes of sound.** It is stated once, as 20 minutes for all tapes together (230 MB). The trial has five. A browser tab on a phone is ended somewhere above that, and it does not say where. The time of a block is not the limit, by the measurement below.
 
-**What the person sees:** nothing while there is room. The longest length is the longest that fits, so a recording that reaches it ends by itself, as it does today at a minute. Without room the empty circle has no dot and the line says "No room for another circle. Clear one to make room."
+**What the person sees:** nothing while there is room. The longest length is the longest that fits, so a recording that reaches it ends by itself, as it does today at a minute. Without room there is no empty circle, and the line says "No room for another circle. Clear one to make room."
 
 ### How long a block takes
 
@@ -233,7 +237,7 @@ long spends a tenth of each block on 32 circles. The pool adds one look into a l
 
 ## What the person sees
 
-One screen, from the top: the title with "Stop all"; the circles; the line with its buttons; what the person plays. The circles never scroll, also not 30 on a phone. Pictures of the states are in [`circles/`](circles/) and [below](#each-state-as-the-page-draws-it).
+One screen, from the top: the title with "Stop all"; the circles; the line with its buttons; what the person plays. At 390 by 844 pixels also 30 circles do not scroll. On a lower screen, where a circle would be less than 56 pixels wide, the circles scroll and the rest stays. Pictures of the states are in [`circles/`](circles/) and [below](#each-state-as-the-page-draws-it).
 
 **The person makes the sound.** Strings under a row of keys are there at once. The microphone is the other choice, and the page says to use headphones, for otherwise the circles are recorded too.
 
@@ -241,7 +245,7 @@ One screen, from the top: the title with "Stop all"; the circles; the line with 
 
 **One circle is always empty.** It has the dot. A press records into it, a press ends that, it plays, and a new empty one comes. It is the only way to make a circle.
 
-**The edge is the length.** The small bars on it are what was recorded, how loud at each place. A hand goes round where the sound is. While a circle is recorded its edge is the length that it would get if it were ended now, and the hand fills it. Where the recording becomes longer than that, the edge becomes the next length, and what was filled is a smaller part of it. So one sees where it will end. Ended early, it stays red and goes on until the hand meets the place where it began, and then it turns to bars.
+**The edge is the length.** The small bars on it are what was recorded, how loud at each place. A hand goes round where the sound is. While a circle is recorded its edge is the length that it would get if it were ended now, and the hand fills it. Where the recording becomes longer than that, the edge becomes the next length, and what was filled is a smaller part of it. So one sees where it will end. Ended early, it plays at once, and the rest of its edge has no bars.
 
 All hands have one top, the moment at which all began. Hands of circles of the same length go together.
 
@@ -264,15 +268,17 @@ At its sides stand the ways to the next circles, and they say which: "‹ 1", "3
 |---|---|---|---|
 | Space, Enter | what a press on the circle does | `1` … `9` | the focus to that circle |
 | arrows | the focus to the circle beside, above or below | `r` | Add a layer |
-| `-`, `+` | Softer, Louder | `z` | Undo layer, Redo layer, Bring back |
+| `-`, `+` | Softer, Louder | `b` | Undo layer, Redo layer, Bring back |
 | `x` | Clear | `p` | Stop all, Play again |
 | Escape | while it records: Throw away | | |
+
+The keys of the strings are letters by their place on the keyboard, and these are letters by their name. None of them is on a string on a German or a French keyboard.
 
 ### Each action, state by state
 
 Everything happens on this device, so no action waits for an answer.
 
-**Record.** *Before:* a red dot. *Tapped:* the circle is red and has a square. Until the sound of the page has begun, which is at the first press, the line says "The sound begins" and nothing can be pressed. *Done:* it plays and has two bars. *Ended early:* it stays red until it is full. *Refused:* there is no dot, and the line says what makes room. *Undone:* "Throw away" while it records, "Clear" after, and "Bring back" after either.
+**Record.** *Before:* a red dot. *Tapped:* the circle is red and has a square. Until the sound of the page has begun, which is at the first press, the line says "The sound begins" and nothing can be pressed. *Done:* it plays and has two bars. *Ended early:* the same, and it is silent from where it was ended. *At the longest length:* it ends by itself. *Refused:* there is no dot, and the line says what makes room. *Undone:* "Throw away" while it records, "Clear" after, and "Bring back" after either.
 
 **Silence, Play.** *Before:* two bars, or a triangle. *Tapped, done:* the circle is pale or dark at once, and the sign is the other one. Its hand goes on, because its place does. *Undone:* the same press.
 
@@ -280,9 +286,11 @@ Everything happens on this device, so no action waits for an answer.
 
 **Softer, Louder.** *Before:* "100 %" in the line. *Tapped, done:* the number, and the height of the bars on the edge. *At the end of the scale:* the button is not there. *Undone:* the other button.
 
-**Clear.** *Tapped, done:* the place is an empty circle, with the focus. *Undone:* "Bring back" gives back what was cleared last, and then what was cleared before it. A new recording into the place ends that for this one. No question is asked before, because nothing is lost.
+**Clear.** *Tapped, done:* the place is an empty circle, with the focus. *Undone:* "Bring back" gives back what was cleared last, and then what was cleared before it. A cleared circle is gone when a new recording takes its place or needs its room, or when a new first circle is begun. No question is asked before, because nothing is gone at the press.
 
-**Stop all, Play again.** *Tapped:* all are silent at once. "Play again" starts from the top those that were heard. A press on one circle while all is stopped plays that one alone.
+**Stop all, Play again.** *Tapped:* all are silent at once. "Play again" starts from the top those that were heard. A press on one circle while all is stopped plays that one alone, and a recording begins alone too. The others are off then, and come back one by one.
+
+**The microphone.** *Before:* "Strings" and "Microphone". *Tapped:* the browser asks. *Done:* the keys give way to one line about headphones. *Refused, without one, or unplugged later:* the strings are there again and one line says why. *Undone:* "Strings". Nothing above moves in any of these.
 
 **The sound ends by itself.** "The sound ended. Open this page again." No circle has a sign and nothing else is offered.
 
@@ -308,7 +316,7 @@ What the fresh readers did not find by themselves is [below](#what-fresh-readers
 
 ### Layout at 2, 5, 12 and 30 circles
 
-The circles are laid in as many columns as make them largest. At 390 pixels that is one column for two circles, two for up to six, four for 12 and six for 30, where each is still 58 pixels wide to the finger. At 1280 pixels they are larger and the line is one row. The line, the buttons and the keys keep their places at any number.
+The circles are laid in as many columns as make them largest. The empty circle counts. At 390 by 844 pixels that is one column for one circle and the empty one, two for two to five circles, four for 12 and six for 30, where each is still 58 pixels wide to the finger. At 1280 pixels they are larger and the line is one row. The line, the buttons and the keys keep their places at any number. The pictures at 1280 pixels are of a computer with a mouse, so they have the keys on the buttons.
 
 ## Each state, as the page draws it
 
@@ -320,21 +328,21 @@ The scenes in `web/e2e/circles.test.ts` take these pictures. The first seven, at
 | **2. It records.** The next press ends it. | <img src="circles/2-records.png" width="220"> |
 | **3. It plays.** A press silences it. The dot is a new circle. | <img src="circles/3-plays.png" width="220"> |
 | **4. The second records.** Its edge is the length that it gets if it is ended now. | <img src="circles/4-records-second.png" width="220"> |
-| **5. It has come round.** The second plays as well. | <img src="circles/5-fills.png" width="220"> |
+| **5. Ended.** The second plays as well, at once. The next empty circle is about to come. | <img src="circles/5-fills.png" width="220"> |
 | **6. Two circles**, and the next empty one. | <img src="circles/6-two.png" width="220"> |
 | **7. The first is silent.** It is pale, and a press plays it again. | <img src="circles/7-silent.png" width="220"> |
 
-All the rest, with five circles:
+All the rest:
 
 | | |
 |---|---|
-| **The focus is on a circle that plays.** All that can be done with it is in the line. Its loudness is 70 %. | <img src="circles/line.png" width="220"> |
+| **The focus is on a circle that plays.** All that can be done with it is in the line. | <img src="circles/line.png" width="220"> |
 | **A layer is recorded.** Only two things can be done. The empty circle waits, for one thing is recorded at a time. | <img src="circles/layer.png" width="220"> |
 | **The layer is done.** "Undo layer" takes it away. | <img src="circles/layered.png" width="220"> |
 | **Undone.** "Redo layer" stands where "Undo layer" stood. | <img src="circles/undone.png" width="220"> |
 | **Cleared.** The place is an empty circle, and "Bring back" undoes it. | <img src="circles/cleared.png" width="220"> |
 | **All is stopped.** "Play again" stands where "Stop all" stood. | <img src="circles/stopped.png" width="220"> |
-| **No room.** The dot is gone and the line says what to do. | <img src="circles/full.png" width="220"> |
+| **No room.** There is no empty circle, and the line says what to do. | <img src="circles/full.png" width="220"> |
 | **The microphone.** | <img src="circles/microphone.png" width="220"> |
 | **The browser gave none.** The strings are there again, and the page says what helps. | <img src="circles/refused.png" width="220"> |
 | **The sound ended.** | <img src="circles/broke.png" width="220"> |
@@ -363,7 +371,7 @@ The player said: "It's quite confusing." What was wrong, and what is there now:
 | On and off waited for the turn, and a small arc said so | At once |
 | "Turn", "turn it off to clear", "until the turn is full" | None of these words. The page shows the length and says "Done" |
 
-**Left out on purpose:** to keep what was just played. It was a third way to record, and it asked the person to have understood the cycle. Its arithmetic is a take whose interval is in the past, and it can come back as that. To turn a circle on or off at the next turn is also gone; a circle made of circles repeats a tap where it was made, which serves more.
+**Left out on purpose:** to keep what was just played. It was a third way to record, and it asked the person to have understood the cycle. Its arithmetic is a take whose interval is in the past, and it can come back as that. To turn a circle on or off at the next turn is also gone, and so is a recording that goes on after the press that ends it; a circle made of circles repeats a tap where it was made, which serves more.
 
 **What costs something.** At once means that a circle can be silenced in the middle of a sound. A player who wants it on the beat presses on the beat.
 

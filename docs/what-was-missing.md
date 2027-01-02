@@ -832,7 +832,7 @@ from `circuits::Definition`, which came with this page.
 
 - **Wanted:** a page starts an audio worklet, learns at which sample of the browser it began, hears when it ends, and knows which sample is heard at a moment.
 - **Looked:** Prosopon's `web/` has `canvas`, `effects`, `plain` and `sources` for a page's script, and nothing for sound.
-- **Did:** wrote it in `web/circles/sound.ts`, after `web/page/sound.ts`, and parts of it are in `web/string/sound.ts`. Each page is built from a directory of its own, so the three share no file.
+- **Did:** wrote it in `web/circles/sound.ts`, after `web/page/sound.ts`, and parts of it are in `web/string/sound.ts`. The first two already share `web/hands`. Their sound stands twice, because this trial does not touch the looper's; when the looper has many circles, one of them goes.
 - **Would serve:** one script beside `canvas` that opens a worklet from a module and gives `heard`, `wake` and `ended`. *Law:* the sample that is heard never goes back, and stands while the browser holds the sound.
 
 ### 78. What can be done now, as buttons with their keys

@@ -113,7 +113,7 @@ a point.
 
 ## What it does not do, and will not
 
-No metronome, no effects, no tempo, no sharing, no export and no library of loops.
+No metronome, no effects, no tempo and no library of loops. It has no export yet; [`docs/circles.md`](docs/circles.md) says how sound files and projects are meant to be.
 
 ## What comes next
 
