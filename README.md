@@ -105,7 +105,12 @@ a point.
 
 ## What it does not do, and will not
 
-No metronome, no effects, no several tracks, no tempo, no sharing, no export and no library of loops. One loop with layers.
+No metronome, no effects, no tempo, no sharing, no export and no library of loops.
+
+## What comes next
+
+The looper has one loop with layers. It gets as many circles as you want, which stay together. `/circles/` is a page to try them before they are built: a band plays
+instead of your microphone, and nothing is kept. [`docs/circles.md`](docs/circles.md) says what they mean.
 
 ## The parts of this repository
 
@@ -119,10 +124,13 @@ No metronome, no effects, no several tracks, no tempo, no sharing, no export and
 | `web/page` | The page's script: the microphone, the audio clock and the worklet, the hands on its keys and on MIDI keyboards, and what the device keeps. |
 | `crates/string-page` | The page of one key: the reading of a circuit as a diagram, what a person sees of it, and the pictures of its signals. |
 | `web/string` | That page's script: the player of a circuit's module, on the audio thread and on the page. |
+| `crates/circles` | The circles of the page to try: what each press does to them, the band that plays there, and their laws. |
+| `crates/circles-page`, `crates/circles-worklet`, `web/circles` | That page: its program and what a person sees, its audio thread, and its script. |
 | `web/e2e` | The scenes that a browser plays; `scripts/scene.sh` runs them. |
 | `crates/flooper-linux` | The Linux program: the window, which shows the page's picture, the sound card and the MIDI keyboards. |
 | `nix run .#check` | Runs what CI runs. |
 | [`docs/design.md`](docs/design.md) | What a looper means, and what a person sees. |
+| [`docs/circles.md`](docs/circles.md) | What many circles mean, what a person sees of them, and in which order they are built. |
 | [`docs/late.md`](docs/late.md) | What a press that arrives late means, how late it may come, and what is lost after that. |
 | [`docs/wiring.md`](docs/wiring.md) | How the parts of the sound are joined, what the root says of itself, and what that showed. |
 | [`docs/strings.md`](docs/strings.md) | What the strings mean, why they are a bank of modes, what was measured, and what is missing before they could be equations. |

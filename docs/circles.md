@@ -79,11 +79,13 @@ The sum of two circles has the least common multiple of their lengths. In cycles
     Cycle(NonZero grains)                       no cycle without a third, and none of length 0
     Length = Quarter | Third | Half | Turns(NonZero)
     Take { since, until, place }
-    Circle { length, start, under: [Take], last: First(Take) | Layer(Take) | Undone(Take), loudness, switch }
+    Circle { length, first: Take, under: [Take], last: Nothing | Layer(Take) | Undone(Take), loudness, switch }
     Cell = Circle(Circle) | Cleared(Circle)
-    Hands = Free | New { from } | Layer { cell, since }
+    Hands = Free { since } | New { from, longest } | Layer { cell, since }
     Clock = Stopped | Going { origin, hands }
     Set = Blank | First { from } | Together { cycle, clock, cells }
+
+The `start` of the formula is the `place` of a take: the place in the circle of its first sample. `Free` says since when nothing is recorded, which is what "keep" asks. `New` has the longest length that had room when it began.
 
 One thing is recorded at a time, because `Hands` is one value. Nothing is recorded while all is stopped, because `Hands` is inside `Going`. A circle without a cycle cannot be written.
 
@@ -93,7 +95,7 @@ One thing is recorded at a time, because `Hands` is one value. Nothing is record
 
 ## Laws
 
-In step 2 each is a test on the looper's own tapes. The trial has the first five on its own fold, in `crates/circles/src/laws.rs`.
+In step 2 each is a test on the looper's own tapes. The trial has the first five on its own fold, in `crates/circles/src/laws.rs`. Of the second and the fourth it has one test: any press leaves the circles alone that it is not about.
 
 1. Circles of a cycle and of its parts are in the same places after ten hours as after one turn.
 2. Adding, switching or clearing one circle leaves the samples of every other as they were, bit for bit.
@@ -131,13 +133,13 @@ long spends a tenth of each block on 32 circles. The pool adds one look into a l
 
 ## What the person sees
 
-A phone at 390 pixels first. One screen, from the top: the corner; the big circle with its disc; "Undo" and "Stop"; a line about the open circle; the shelf.
+A phone at 390 pixels first. The pictures of each state are in [`circles/`](circles/). One screen, from the top: the corner; the big circle with its disc; "Undo" and "Stop"; a line about the open circle; the shelf.
 
-**The big circle is the circle that is open.** With one circle it is that one, and the page is today's. With several, the person opens one by its name under it, and everything that concerns one circle is there: a layer, undo, louder, softer, clear.
+**The big circle is the circle that is open.** With one circle it is that one. The page is then today's, with two differences from the start: the circle is smaller, so that nothing moves when the shelf comes, and louder and softer are there once it plays. With several, the person opens one by its name under it, and everything that concerns one circle is there: a layer, undo, louder, softer, clear.
 
 **The shelf** holds small circles in fixed cells. At its left, always in the same place, stand "New" and "Keep". A cell never moves: a new circle takes the first cleared cell, or the next one after the last.
 
-**A small circle shows** its turn by a hand; its length by a name (¼, ⅓, ½, 1, 2 …) and, over one cycle, by as many arcs as it has cycles; that it is on by a filled middle; how loud it is by the size of that middle. A short one beside a long one goes round more often, because the hand is its own place.
+**A small circle shows** its turn by a hand; its length by a name (¼, ⅓, ½, 1, 2 …) and, over one cycle, by as many arcs as it has cycles; a part of a cycle is a smaller circle; that it is on by a filled middle; how loud it is by the size of that middle. A short one beside a long one goes round more often, because the hand is its own place.
 
 **Gestures: one, the press.** No hold, no swipe, no second finger, so there is nothing to guess. A press on a small circle turns it on or off. A press on its name opens it.
 
@@ -154,23 +156,25 @@ There is no box that the page needs: everything happens on this device. So "on i
 
 **The first circle.** *Before:* "Ready, Press to record", nothing else, as today. *Tapped:* the disc is filled, "Recording, Press to finish". *Done:* "Playing, Press to add a layer". The shelf appears below with this circle in its first cell, and nothing above it has moved. *Undone:* Stop, then Clear, then "Put it back".
 
-**New.** *Before:* a dotted circle, "New". *Tapped:* the same place is filled and says "Finish"; the big circle shows the recording, and under "Recording" the length it will get: "½ turn", then "1 turn". The ring is that length, and it fills. *On its way* (pressed early): "Recording, until the turn is full", and the small circle is in its cell with an arc that runs out. *Done:* it sounds and is open. *Refused:* "There is no more room. Clear a circle to make some." *Undone:* turn it off, then Clear.
+**New.** *Before:* a red dot in a circle, "New". While a layer is recorded, this press ends the layer first. *Tapped:* the same place is filled and says "Finish"; the big circle shows the recording, and under "Recording" the length it will get: "½ turn", then "1 turn". The ring is that length, and it fills. *Not yet begun* (pressed while the last one is not full): "Soon, It records when the turn is full". *On its way* (pressed early): "Recording, until the turn is full", and the small circle is in its cell with an arc that runs out. *Done:* it sounds and is open. *Refused:* "There is no more room. Clear a circle to make some." *Undone:* turn it off, then Clear.
 
-**On and off.** *Before:* filled is on, a ring is off. *Tapped:* the middle is at once half filled, and an arc round it runs out until the turn. Its name for a screen reader says "turns off at the turn". *Done:* filled or not. *Undone:* a second press before the turn takes it back, and after the turn it is the same press again.
+**On and off.** *Before:* filled is on, a ring is off. *Tapped:* the middle is at once a small blue dot in a ring, and a blue arc round it runs out until the turn. If it is the open circle, the disc says "Playing, Off at the turn" or "Off, On at the turn". Its name for a screen reader says "turns off at the turn". *Done:* filled or not. *Undone:* a second press before the turn takes it back, and after the turn it is the same press again.
 
 **Louder, softer.** *Before:* "100%". *Tapped, done:* the number and the size of the middle, at once. *At the end of the scale:* the button says "Loudest" and cannot be pressed. *Undone:* the other button.
 
 **Undo.** As today, on the open circle alone: "Undo" becomes "Put back".
 
-**Clear.** Offered while the circle does not sound: it is off, or all is stopped. *Done:* the cell is a dotted ghost with its number, and the big circle says "Cleared, Press to put it back". It can be put back until a new circle takes the cell.
+**Clear.** Offered while the circle does not sound: it is off, or all is stopped. Otherwise "Turn it off to clear" stands in its place. *Done:* the cell is a dotted ghost with its number, and the big circle says "Cleared, Press to put it back". It can be put back until a new circle takes the cell.
 
-**Keep.** *Before:* "Keep", with "last turn" under it. Not there before there is a cycle. *Done:* a new circle in its cell, of one turn, which sounds from the next turn or at once. *Refused:* as New.
+**Keep.** *Before:* "Keep", with "last turn" under it: a red ring when there is a turn to keep, a dotted one when there is none. Not there before there is a cycle. *Done:* a new circle in its cell, of one turn, which sounds from the next turn or at once. *Refused:* as New.
 
-**Stop all, play all.** In today's place. *Tapped:* all are silent at once, and each keeps whether it is on. While all is stopped a press on a small circle acts at once, so the person chooses who will play. *Play:* all that are on begin together, from the start of the cycle.
+**Stop all, play all.** In today's place. *Tapped:* all are silent at once, and each keeps whether it is on. While all is stopped a press on a small circle acts at once, so the person chooses what will play. *Play:* all that are on begin together, from the start of the cycle.
+
+**The sound ends by itself.** "No sound, Open this page again", and nothing else is offered. This is the trial's; the looper keeps what it has for it.
 
 ### Layout at 2, 5, 12 and 30 circles
 
-At 390 pixels a row of the shelf has four circles beside "New" and "Keep". Two circles are half a row and five are two rows. With 12 and 30 the shelf scrolls by itself under the big circle, and "New", "Keep" and "Stop all" stay under the thumb. At 1280 pixels the big circle stands at the left and the shelf at the right with all 30 in view.
+At 390 pixels a row of the shelf has four circles beside "New" and "Keep". Two circles are half a row and five are two rows. With 12 and 30 the shelf scrolls by itself under the big circle, the third row is seen in part so that one knows of it, and "New", "Keep" and "Stop all" stay under the thumb. At 1280 pixels the big circle stands at the left and the shelf at the right with all 30 in view.
 
 Nothing above the shelf depends on how many there are.
 
@@ -219,6 +223,8 @@ Not in it: a metronome, tapping a tempo, stretching time, effects, export, group
 ## What the trial is, and is not
 
 Nobody hears a microphone there. **A band plays for the person:** drums, a bass, chords and a tune, each computed from the clock. While the person records, one of them plays; when the recording is finished the next one goes on over it. So there is always something to record and something to keep. The band follows the cycle that the person made.
+
+A layer there ends by itself after a minute. The sound tells the page ten times a second where it is, so the words follow a turn by a tenth of a second; the hands and arcs are drawn from the audio clock and do not.
 
 It has no tapes, so it costs no memory, and it says nothing about how a pool of pieces runs. The room is counted as the looper will count it, and "Almost full" starts with little of it.
 

@@ -3,10 +3,10 @@
 This is the list of places where writing this looper needed a guess, a look into a library's source, a piece written by hand that looks general, or a
 way around something. It was kept from the first hour, and is now in the order of cost: first what a person would have heard, then what had to be
 written, then what had to be looked up. A number is the name of an entry and not its place, because the libraries' own pull requests name them.
-The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, 50 with those in the window, 53 to 58 with the page of one string, 59 with the design of a whole key as a circuit, 60 with a trial of the first press on that page, 61 with the measurement of all keys on the audio threads, 62 with a trial of keys that sleep, 64 and 65 with a search for where the time of all keys goes, and 66 and 67 with the page's keys as a list. They stand together near the end.
+The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, 50 with those in the window, 53 to 58 with the page of one string, 59 with the design of a whole key as a circuit, 60 with a trial of the first press on that page, 61 with the measurement of all keys on the audio threads, 62 with a trial of keys that sleep, 64 and 65 with a search for where the time of all keys goes, 66 and 67 with the page's keys as a list, and 74 with the design of many circles. They stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Forty-seven of the 73 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Forty-seven of the 74 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -800,6 +800,15 @@ from `circuits::Definition`, which came with this page.
 - **Looked:** `circuits::Change::rows` of 23124ed says which bytes go where. Nothing in the library does the copy in the script that plays a module.
 - **Did:** `web/string/player.ts` has `Forms`, which holds a player of each form, and copies the rows between two blocks.
 - **Would serve:** a player of the modules of a circuit that changes while it plays. *Law:* at the sample of a change it keeps what `Change::rows` names, begins the rest, and gives from there on the bits of `run` after `becomes`.
+
+## Many circles
+
+### 74. Memory for a part is given while the audio thread runs
+
+- **Wanted:** a circle takes tape as it grows, and gives it back when it is cleared. The audio thread allocates nothing, so another thread has to keep free pieces ready.
+- **Looked:** `clocked::pool::Pool<M, N>` and `clocked::keyed` have all their `N` parts from the start. That is right for voices. For tapes it is the memory of the longest circle, times the most circles.
+- **Did:** nothing yet. The page to try has no tapes. [`circles.md`](circles.md) says what the looper needs.
+- **Would serve:** a store of equal pieces, with a bounded queue of free ones from a thread that may allocate and another back to it. *Law:* what is read at a place is what was last written there, whichever piece holds it; and a piece belongs to one owner at a time.
 
 ## What this adds to the list of lalia
 
