@@ -475,7 +475,7 @@ press  = face at a place              so one place gives one press in both
 |---|---|
 | "Waiting" and its microphone, "Silent" | They are no function of the phase: the browser is asked, or the sound broke. They stay in the page. |
 | The fold "Do layers sound late?" | It is a function of the phase and of measurements that the window does not make. It stays in the page. |
-| Where a thing stands, and its shape | The page says it in CSS, the window in points and Typst. The words and the ring are one, and the colours and the signs' outlines are written twice. |
+| Where a thing stands, and its shape | The page says it in CSS, the window in points and Typst. The words and the ring are one. The signs' outlines are written twice, and so is the red of what is kept; the other colours are the look's. |
 
 **How the window draws.** What stands still is typeset: the dotted line, the disc with its sign and words, the three buttons, the choice, the lines under it and the foot, eight places. A layer
 is named by what it says, the theme and the width of the window in pixels, so a night or another screen is a new name and nothing is marked dirty. Typst runs on a thread of its own, which
