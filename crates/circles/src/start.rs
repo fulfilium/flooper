@@ -4,8 +4,9 @@
 use std::num::NonZeroU32;
 
 use crate::band::{Band, Beat};
+use crate::circle::Loudness;
 use crate::length::{Cycle, LONGEST, Length};
-use crate::set::{Circles, Deed, Loudness, Nth, Press, Pressed, taken};
+use crate::set::{Circles, Deed, Nth, Press, Pressed, taken};
 use crate::{RATE, Sample};
 
 /// The samples of tape that there are for all circles: five minutes.

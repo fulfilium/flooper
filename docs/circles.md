@@ -69,13 +69,19 @@ What the trial has, in `crates/circles/src/`:
     Cycle(NonZero grains)                       no cycle without a third, and none of length 0
     Length = Quarter | Third | Half | Turns(NonZero)
     Take { since, until, place }
-    Circle { length, first: Take, under: [Take], last: Nothing | Layer(Take) | Undone(Take), loudness, heard: On | Off }
-    Cell = Circle(Circle) | Cleared(Circle, when) | Free
-    Hands = Free | New { nth, from, longest } | Layer { nth, since, room }
-    Clock = Stopped | Going { origin, hands }
-    Set = Blank | First { from } | Together { cycle, clock, cells }
+    Circle { made: Made, loudness }             circle.rs
+    Made   { length, first: Take, under: [Part], last: Last }
+    Part   = Played(Take) | Circles(Take, [Inner])
+    Last   = Nothing | Kept(Part) | Undone(Part) | Tapped(Old | New, the taps before, the taps after)
+    Inner  { nth, made: Made, phase, steps: Steps, mute, was: Level }
+    Steps  { first: Level, then: [(since, Level)] }          Level = Silent | At(Loudness)
+    Cell   = Circle(Circle, Switch) | Cleared(Circle, Switch, when) | Free        set.rs
+    Switch = On | Off | Until(sample)
+    Hands  = Free | New { nth, from, longest, pressed, changes } | Layer { nth, since, room } | Taps { nth, since, began, now, changes }
+    Clock  = Stopped | Going { origin, hands }
+    Set    = Blank | First { from } | Together { cycle, clock, cells }
 
-The `start` of the formula is the `place` of a take: the place in the circle of its first sample. `New` has the longest length that had room when it began. A cell is `Free` while its circle is recorded, and when the tape of a cleared one was needed. `heard` is one value and not a function of time: the audio thread keeps what was so a few moments ago, for the 256 samples of a change and for a press that arrives late.
+The `start` of the formula is the `place` of a take: the place in the circle of its first sample. `New` has the longest length that had room when it began. A cell is `Free` while its circle is recorded, and when the tape of a cleared one was needed. A switch is not a function of time, but for `Until`: the audio thread keeps what was so a few moments ago, for the 256 samples of a change and for a press that arrives late.
 
 One thing is recorded at a time, because `Hands` is one value. Nothing is recorded while all is stopped, because `Hands` is inside `Going`. A circle without a cycle cannot be written.
 
@@ -100,63 +106,92 @@ The sum is of whole numbers, as the tapes are today. A sum of floats depends on 
 
 ## A circle made of circles
 
-To silence one circle and bring in another is to play an instrument. What one plays there can be a circle too. This is designed here and not in the trial: if the player likes the second trial, a third one has it.
+To silence one circle and bring in another is to play an instrument. What one plays there can be a circle too.
 
-### One type in place of three
+### The types
 
-A take is an interval of what the hands *played*. A circle made of circles is an interval of what the hands *pressed*. So both are parts of the same shape:
+A circle is a length, its parts and a loudness. A part is a take of what the hands played, or the circles that were pressed while it was recorded, with the time of that recording. On the page a circle has a switch, and inside another circle it has steps. The types are [above](#the-types).
 
-    Circle { length, parts: [Part], loudness }
-    Part   { of: Tape | Circle, phase, steps }
+**A take stays a take.** One shape for a tape and a circle, a part with steps over the place, does not do. A layer that goes round three times sums three samples of the tape at one place, and the tail of each round lies over the head of the next, so one step for each place cannot say it without a part for each round. A take says from when to when, which is its steps, and the place where it began, which is its phase. It stays as it is.
 
-    circle(p) = loudness · Σ over its parts: steps(p) · of((p + phase) mod its length)        p is the place in this circle
+**A circle inside another is a take whose tape is a circle.** The tape is read at the samples of the clock from `since` on. An inner circle is read at the same samples: what it was then, at the level that its steps have then. The loop over the samples, and the 256 samples that blend the seam, are one piece of code for both.
 
-`steps` is a loudness for each place, which changes at a few places and is 0 where the part is silent. It repeats with the circle.
+    circle(p) = loudness · Σ over its parts: level(p) · of(p + phase)        of a circle: of its own parts, before its loudness
 
-- **The take is a part** of a tape whose steps are up at the place where it began and down where it ended.
-- **A layer is one more part**, and one that went round several times is a part for each round, because `steps` has one value at a place.
-- **Undo** takes away the last thing that was added: the circles that were pressed during a recording, if there are any, and else what the hands played in it.
-- **The single switch** of a circle on the page is the value that its steps have now. What the page shows is itself a circle that is still being recorded: its parts are the circles on it, and the presses on them are the steps.
-
-So `Take`, the layer and `heard` become one thing. What stays beside it is which recording a part came with, and whether the hands or the presses made it, because Undo asks.
+The loudness that the circle had when it was pressed is in its steps, so `Made` has none.
 
 ### How it is played
 
-**With the press that is there.** Press the empty circle, silence and play circles, press again. Nothing new is on the page. It records both what the hands play and what they press, because while it records the person does either or both, and a page that asked which would be asking a question with one answer.
+**With the press that is there.** Press the empty circle, silence and play circles, press again. It records both what the hands play and what they press, because while it records the person does either or both, and a page that asked which would be asking a question with one answer.
 
-**Which circles go in: those that were pressed while it recorded.** A drum that sounds all the time under it was not played by anybody in that time, so it stays outside and stays heard. A circle that was pressed goes in with all of its steps, also from before the first press, where it was on.
+**Which circles go in: those that were pressed while it recorded**, by Silence, Play, Softer or Louder. A drum that sounds all the time under it was not played by anybody in that time, so it stays outside and stays heard. A pressed circle goes in with all of its steps, also from before the first press.
 
-**What happens to those on the page.** When the new circle is full and begins to sound, the circles in it fall silent on the page at that same sample, and can be played again with a press. So each is heard once, and the turn after the press sounds as the turn in which it was played.
+**What happens to those on the page.** The new circle has its first whole turn behind it at one sample, `since + len`, or at the press that ends it where that is later. At that sample the circles in it fall silent on the page (`Switch::Until`), and it sounds instead: each is heard once. A press can play them again. Where all is stopped before that sample, they are silent from then on, and "Play again" begins the new one alone.
 
-**When somebody silences a circle only because it disturbs** while they record something else, it goes in too, for the part in which it was heard. What sounds is still what was played. "Undo" takes the circles out of the new one again and gives them back to the page; what the hands played stays. A second "Undo" is not there: that is "Clear". I expect this to be the thing that a player meets first, and the third trial has to show whether it is understood.
+**What can be done while it records.** A press on a circle silences it or plays it, and that is a step. The line has only "Done" and "Throw away", so Softer and Louder come after. A layer, Undo, Clear, Bring back and "Record the taps again" change what a circle is, so they are not offered until the recording is done. "Throw away" takes the recording away and leaves the circles as the person has them.
 
-**What can be done while it records.** Silence, Play, Softer and Louder, because these are steps. A layer, Undo, Clear and Bring back change what a circle is and not how it is played, so they are not offered until the recording is done.
+**When somebody silences a circle only because it disturbs**, it goes in too, for the part in which it was heard. What sounds is still what was played. "Take out" takes the circles out of the new one and gives them back to the page, heard where they were heard. What was done to one since stays, and one that was cleared since comes back. What the hands played stays in the new one. "Put in" puts them back. I expect this to be the thing that a player meets first. A reader who got only pictures of it, and was told that circle 1 was silenced because it disturbed, saw from "in 3" and the small disc that circle 1 would be heard in circle 3, and guessed that "Take out" would undo that, but not what it would take out. So the button names it: "Take 1 out", and "Take them out" for more than one.
+
+**Undo takes away the last thing that was added**: the circles of the recording, or a layer, or the new taps. One press, not a history.
 
 ### The circles in it are as they were
 
 A part holds the circle that was there, not a name for it. What is done later to the small one, louder or a layer or "Clear", does not reach into the big one. The other answer, that the big one follows, would change what was recorded by a press somewhere else, and law 2 would be false.
 
-**It costs nothing in memory.** Pieces of tape are written once and never changed. Two circles that hold the same take hold the same pieces. A piece is given back when no circle holds it. What is new for each part is its steps, two numbers for each press.
+**The number is the part's.** While a circle is held inside another, no new circle gets its number, so "with 1 and 3 in it" stays true and "Take out" has a place to put each back.
+
+**It costs little memory.** Pieces of tape are written once. Two circles that hold the same take hold the same pieces, which are counted once. A piece is given back when no circle holds it. What is new for a part is its steps.
 
 ### A part of 3 cycles in a circle of 4
 
-The part begins where it was when the recording began, goes round once and a third, and at the seam begins again at that same place. It does not run on into its second third.
-
-*Law.* Let the big one be recorded from sample `s`, over `len`. For every turn `k` and every place `p` below `len`, its sample at `s + k·len + p` is the sum of its parts as it was heard at `s + p`, bit for bit, but for the 256 samples in which the seam is blended.
-
-So the part jumps at the seam, and that is what was asked for: what comes round is what was played. To let it run on would give a circle whose true length is the least common multiple, 12 cycles here, while its edge says 4. Whoever wants the 12 records 12.
+The part begins where it was when the recording began, goes round once and a third, and at the seam begins again at that same place. It does not run on into its second third. So the part jumps at the seam, and that is what was asked for: what comes round is what was played. To let it run on would give a circle whose true length is 12 cycles while its edge says 4. Whoever wants the 12 records 12.
 
 ### How deep, and what a block costs
 
-As deep as the player goes: a circle made of circles can be pressed while another records. It is a tree, and it cannot hold itself, because a part was finished before the circle that has it.
-
-A block costs one look into a tape for each take that is heard. Adding a level adds no takes, but a circle that is in two parts is read twice, and with several levels that doubles each time. The measurement [below](#how-long-a-block-takes) has 32 circles with 64 takes at 22 µs of the 2,667 that a block lasts. So when a circle has more than 64 takes in it, the looper writes it down as one tape beside the tree, outside the audio thread, and reads that. It is the same function at the same places, so no sample changes, and nobody is told. It uses room, and is the first to be thrown away when room is short.
+As deep as the player goes. It is a tree, and it cannot hold itself, because a part was finished before the circle that has it. A block costs one look into a tape for each take that a circle has, also where its steps hold it silent, and each part walks its steps for every sample. A circle that is in two parts is read twice. A circle with many takes could be written down as one tape. Nothing does that: by [the measurement below](#how-long-a-block-takes) a block does not come near its time with the takes that a person records. The measurement is of layers; it has no parts with steps in it.
 
 ### To see into it, and to change a tap
 
-It is data, so it can be opened. A circle made of circles has "Open" in the line. Then the page shows its parts as it shows any circles, and round each part its steps are drawn: dark where it is heard, pale where it is not. Escape, or "‹ All circles" where the title stands, leads out.
+A circle made of circles has small discs in it, one for each circle, and "Open" in the line. The page then shows its parts as circles: each edge has bars where the part is heard and none where it is silent, and what the hands played is one more disc, which has no press. "‹ All circles" where the title stands, or Escape, leads out.
 
-Inside, a press does what it does outside, and it is heard at once. "Record the taps again" goes round once and puts the new steps in place of the old ones; Undo gives the old ones back. To move one tap by hand would need a drag, and the first cut leaves it out.
+Inside, a press silences or plays a part, and it is heard at once: a press in a silent circle plays the circle too. That is a switch over the part's steps: a second press gives the steps back as they were. Softer and Louder are not offered inside, because a part's loudness is in its taps.
+
+"Record the taps again" goes round once. The parts are then like the circles on the page: each begins as it is heard at that sample, the presses are the new steps, and after one turn they stand in place of the old ones. "Old taps" gives the old ones back, and "New taps" the new ones. "Throw away", or leaving, keeps the old ones. While it goes round the parts are red, as a circle that records is, and "Throw away" stands where "Old taps" comes afterwards, so a press just after the end does what was meant.
+
+What is heard while changes are under way is the first value, and for each change its difference times its ramp. That is linear in the samples, so the fade of a sum is the sum of the fades, and the page, which changes the sum of a circle, agrees with the steps, which change each part of it. What is left is rounding: at most one step for each change under way and each part. When the ramps are full the two are equal, bit for bit. Of presses at one sample the steps keep the last, as the page does.
+
+Inside a part that is itself made of circles is not opened: the trial goes one level deep. To move one tap by hand would need a drag, and is left out.
+
+### Laws
+
+Each is a test in `crates/circles/src/laws.rs`.
+
+1. The big circle equals what was heard from its parts at that place: recorded from sample `s` over `len`, its sample at `s + k·len + p`, for every turn `k ≥ 1` and place `p`, is the sum of the circles and the hands as they were heard at `s + p`, bit for bit but for the 256 samples of the seam (`the_big_circle_is_what_was_heard`).
+2. A press on a small circle afterwards leaves the big one's samples as they were (`a_press_on_a_small_circle_leaves_the_big_one`).
+3. "Take out" after such a recording gives the page's circles back as they were, and "Put in" gives the big one back (`taking_out_gives_the_circles_back`).
+4. A circle inside a circle inside a circle is in the same places after ten hours (`circles_inside_circles_stay_in_their_places`).
+5. There is room for all that is kept, also when circles share pieces (`what_is_held_twice_takes_room_once`).
+
+Taps that are recorded again sound as they were tapped (`taps_are_what_was_heard`). Law 1 asks that the crossfade of a press is made for each circle by itself, and not for the sum, and where a circle does not change there is none. Otherwise a press on one circle moves the last bit of the others for 256 samples.
+
+### Questions before a new concept of a circle made of circles
+
+| | `Circles` part and `Inner` | `Steps` | `Switch::Until` | taps again |
+|---|---|---|---|---|
+| Meaning | a circle, read at the samples of a recording | a level for each sample since the recording began | heard up to a sample | steps recorded a second time |
+| There already | `Take` reads a tape at the same samples | `heard` and `loudness`, which hold one value | `heard`, which has no time | the `New` recording, which records steps |
+| Law | 1, 2, 4 | 1 | 1: no sample is heard twice | `Old taps` gives the samples of before |
+| By construction | no circle holds itself; a part has no loudness beside its steps | a level is silent or a loudness | a circle cannot wait to fall and be off | one thing is recorded at a time, in `Hands` |
+| What goes | `heard` | | | |
+| Language | the tree | none: a list of changes | none | none |
+
+A closed sum that a list mirrors: `Press` as bytes, in `crossing.rs`, has a row for each constructor. The lack is entry 79 of [`what-was-missing.md`](what-was-missing.md).
+
+### Two simplicities
+
+*Behaviour.* Simpler: nothing is new before a circle is pressed while another records, and what comes round is what was done, whether the hands played or pressed it. More complicated: a circle can now go silent without a press, once, when it is taken into another; there is a second place, inside a circle; and after the taps are recorded again, "Take out" is gone, because Undo is one press and not a history.
+
+*Code.* Simpler: one loop reads tapes and circles; the crossfade is the circle's own. More complicated: a circle is a tree, so what is needed, what room is taken and what is drawn are walks; the switch has a third state; there are two new presses.
 
 ## Keeping the circles, and taking them out
 
@@ -235,6 +270,18 @@ A cleared circle keeps its pieces, because it can be brought back: until a recor
 A block lasts 2,667 µs. That was one core of a server on 2 January 2027, compiled for it and not as a browser's module. A phone that needs ten times as
 long spends a tenth of each block on 32 circles. The pool adds one look into a list of pieces for each circle, and is not in this measurement.
 
+A circle made of circles has more than one take to read. `cargo run --release -p circles --example takes` plays one circle of so many takes of a tape, on the same server:
+
+| Takes | A block takes | 999 of 1,000 blocks take less than |
+|---|---|---|
+| 1 | 2 µs | 19 µs |
+| 16 | 16 µs | 58 µs |
+| 64 | 59 µs | 103 µs |
+| 256 | 242 µs | 860 µs |
+| 1,024 | 945 µs | 1,983 µs |
+
+Each take is about 0.9 µs. A phone that needs ten times as long spends its whole block on some 270 takes that are heard at once. A take is a recording that somebody made, so the trial writes none down.
+
 ## What the person sees
 
 One screen, from the top: the title with "Stop all"; the circles; the line with its buttons; what the person plays. At 390 by 844 pixels also 30 circles do not scroll. On a lower screen, where a circle would be less than 56 pixels wide, the circles scroll and the rest stays. Pictures of the states are in [`circles/`](circles/) and [below](#each-state-as-the-page-draws-it).
@@ -257,8 +304,10 @@ One circle has the focus, and is filled blue. The line names it, says whether it
 
 | | Here |
 |---|---|
-| a circle that plays | Silence, Add a layer, Undo layer or Redo layer, Softer, Louder, Clear |
-| a circle that is silent | Play, Undo layer or Redo layer, Softer, Louder, Clear |
+| a circle that plays | Silence, Add a layer, the Undo of what was added last, Softer, Louder, Clear |
+| a circle that is silent | Play, the Undo of what was added last, Softer, Louder, Clear |
+| inside a circle | Record the taps again, Old taps or New taps |
+| while the taps are recorded | Throw away, in the place of Old taps |
 | the empty circle | Record; Bring back, after something was cleared |
 | while it records | Done, Throw away |
 
@@ -266,11 +315,11 @@ At its sides stand the ways to the next circles, and they say which: "‹ 1", "3
 
 | Key | Does | Key | Does |
 |---|---|---|---|
-| Space, Enter | what a press on the circle does | `1` … `9` | the focus to that circle |
-| arrows | the focus to the circle beside, above or below | `r` | Add a layer |
-| `-`, `+` | Softer, Louder | `b` | Undo layer, Redo layer, Bring back |
+| Space, Enter | what a press on the circle does; inside a circle, Record the taps again | `1` … `9` | the focus to that circle; inside a circle, a press on that part |
+| arrows | the focus to the circle beside, above or below | `r` | Add a layer; inside a circle, Record the taps again |
+| `-`, `+` | Softer, Louder | `b` | the Undo or Redo of what was added last, Bring back |
 | `x` | Clear | `p` | Stop all, Play again |
-| Escape | while it records: Throw away | | |
+| Escape | while it records: Throw away; inside a circle: All circles | `o` | Open |
 
 The keys of the strings are letters by their place on the keyboard, and these are letters by their name. None of them is on a string on a German or a French keyboard.
 
@@ -294,6 +343,21 @@ Everything happens on this device, so no action waits for an answer.
 
 **The sound ends by itself.** "The sound ended. Open this page again." No circle has a sign and nothing else is offered.
 
+The Undo of what was added last is named after it: "Undo layer" and "Redo layer", "Take 1 out" and "Put 1 in" for circles, "Old taps" and "New taps".
+
+### A circle made of circles, state by state
+
+- **Before:** nothing on the page is new.
+- **Tapped:** a new circle records, and the others can still be silenced, played, made softer and louder.
+- **On its way:** a circle that was pressed says "into 3", and the line says "with 1". It sounds as it is pressed.
+- **Ended early:** the new circle goes on to its end, and the marked ones sound until then.
+- **Done:** they turn pale and say "in 3"; circle 3 has a small disc for each, and the line says "Circle 3 plays · 100 %" over "Open · 1 ›".
+- **A pale one:** the line says "Circle 1 is silent · 100 %" over "in circle 3". A press plays it again.
+- **Opened:** the parts of circle 3, "‹ All circles", and "Record the taps again".
+- **Kept on the device:** nothing is; the trial keeps no circles.
+- **Refused:** without room there is no empty circle, and the line says "No room for another circle. Clear one to make room." "Open" is never refused.
+- **Undone:** "Take 1 out" gives the circles back to the page, and "Put in" takes them again.
+
 ### How a person meets each thing
 
 With no circle there is only the empty one, and the page is that one dot and the keys.
@@ -308,8 +372,8 @@ With no circle there is only the empty one, and the page is that one dot and the
 | the focus | the second circle | the blue, the name in the line, and the ways with their numbers |
 | a length | the second circle is recorded | its edge |
 | to bring back | something was cleared or thrown away | "Bring back", where the focus now is |
-| *later:* a circle made of circles | a circle is pressed while another records | the line says "Circle 4 · with 1 and 3 in it", and the two in it turn pale |
-| *later:* to open it | the focus is on such a circle | "Open" in the line |
+| a circle made of circles | a circle is pressed while another records | the small discs in it, "in 4" on those that went in, and the line |
+| to open it | the focus is on such a circle | "Open" in the line, with the numbers of the circles |
 | *later:* to keep and to take out | the first circle plays | words beside "Stop all" |
 
 What the fresh readers did not find by themselves is [below](#what-fresh-readers-said).
@@ -357,6 +421,18 @@ At 1280 pixels:
 | <img src="circles/wide-0.png" width="440"> | <img src="circles/wide-0-dark.png" width="440"> |
 | <img src="circles/wide-5.png" width="440"> | <img src="circles/wide-5-dark.png" width="440"> |
 | <img src="circles/wide-30.png" width="440"> | <img src="circles/wide-30-dark.png" width="440"> |
+
+A circle made of circles, in the scene `a circle made of circles`:
+
+| | |
+|---|---|
+| **Circle 1 is pressed while 3 records.** It says where it goes. | <img src="circles/in-1-records.png" width="220"> |
+| **Done.** Circle 1 is pale and says "in 3"; circle 3 has its disc. | <img src="circles/in-3-done.png" width="220"> |
+| **Opened.** The parts, and what was played. | <img src="circles/in-4-open.png" width="220"> |
+| **The taps are recorded again.** | <img src="circles/in-6-taps.png" width="220"> |
+| **Done again.** "Old taps" gives back what was. | <img src="circles/in-7-tapped.png" width="220"> |
+| **Taken out.** Circle 1 is back on the page as it was. | <img src="circles/in-8-taken-out.png" width="220"> |
+| **Opened, at 1280 pixels.** | <img src="circles/in-4-open-wide.png" width="440"> |
 
 ## What the first trial taught
 
@@ -428,7 +504,7 @@ None of them heard anything or pressed anything. The judge is a person who has n
 
 **Cycle.** *Meaning:* the unit of length. *There already:* nothing; `clocked` has ticks, and a tick has no half. *Law:* `3 · third = cycle`. *By construction:* it is a number of grains. *What goes:* nothing.
 
-**Part** (not built). *Meaning:* a function with a loudness for each place. *There already:* `Take`, the layer and `heard` are special cases, and go. *Law:* the one at the seam. *By construction:* no circle holds itself. *Language:* the tree is the whole of it, and it has two readings, the sound and the picture.
+**Part.** The table [above](#questions-before-a-new-concept-of-a-circle-made-of-circles) answers for it and for what it brought.
 
 **Focus.** *Meaning:* which circle the keys and the buttons are for. *There already:* `Offers` and `Keys` of the library give the keys and the list of what can be done; the focus of its lists is for one column of rows. What is missing stands in [`what-was-missing.md`](what-was-missing.md), entry 78. *Law:* to move it changes no sound. *By construction:* it is no part of the `Set`, so the audio thread does not know of it.
 
@@ -446,11 +522,11 @@ None of them heard anything or pressed anything. The judge is a person who has n
 
 A browser keeps a loop today: its `Loop`, and the pieces of two tapes. In step 2 it becomes a set with one circle. Its length is moved to the nearest grain: up to 24 samples are left out or added at the end, and the 256 before them are blended as a seam is. The old form is read once, when the page is opened, and written in the new one. The reader of the old form is a step in the database's own upgrade and nothing else can call it.
 
-If the third trial is liked, step 2 stores a circle as a length with parts from the start, so the form does not change twice.
+Step 2 stores a circle with its parts from the start, so the form does not change twice: a length, a loudness and parts; a take as `since`, `until` and `place` into the pieces of tape; an inner circle as its number, its length and parts, its phase, its steps, its mute and how it was on the page. A part's circle is written inside it, so the same circle in two places is written twice and its pieces once.
 
 ## Order
 
-1. This note and the page to try. When the player likes it, a third trial with a circle made of circles. Saving and sound files are tried beside it or after it.
+1. This note and the page to try, with a circle made of circles. Saving and sound files are tried next.
 2. The log, the pool and the laws in `flooper`, with one circle on the page as before.
 3. The page, then the Linux window.
 

@@ -27,6 +27,11 @@
 [data-sign="pause"] { clip-path: polygon(12% 4%, 40% 4%, 40% 96%, 12% 96%, 12% 4%, 60% 4%, 88% 4%, 88% 96%, 60% 96%, 60% 4%); }
 [data-sign="square"] { clip-path: inset(10%); }
 .number { font-size: clamp(12px, 11cqmin, 30px); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+/* The circles that are in a circle, as small discs in it; and where a silent one went. */
+.has { display: flex; flex-wrap: wrap; justify-content: center; gap: 2cqmin; max-width: 56cqmin; }
+.has .one { display: grid; place-items: center; min-width: 13cqmin; height: 13cqmin; border: max(1px, 0.7cqmin) solid currentcolor; border-radius: 50%; font-size: clamp(8px, 7cqmin, 18px); font-weight: 700; line-height: 1; }
+.of { font-size: clamp(9px, 8cqmin, 20px); line-height: 1; white-space: nowrap; }
+[data-cell="played"] .middle { color: var(--note); }
 
 [data-cell="silent"] { --bar: color-mix(in srgb, var(--ink) 30%, var(--ground)); --layer: color-mix(in srgb, var(--add) 40%, var(--ground)); --hand: var(--bar); }
 [data-cell="silent"] .middle { color: var(--note); }
@@ -36,16 +41,29 @@
 /* The one that has the focus. */
 [data-focus="here"]::before { content: ""; grid-area: 1 / 1; margin: 15.5%; border-radius: 50%; background: color-mix(in srgb, var(--act) 14%, var(--ground)); }
 [data-focus="here"][data-cell="records"]::before { background: color-mix(in srgb, var(--keep) 16%, var(--ground)); }
+/* While the taps are recorded, each part that can be tapped is as red as a circle that records. */
+[data-hands="taps"] [data-cell="plays"] { --bar: var(--keep); --hand: var(--keep); color: var(--keep); }
+[data-hands="taps"] [data-cell="silent"] { --bar: color-mix(in srgb, var(--keep) 30%, var(--ground)); }
+[data-hands="taps"] [data-cell="silent"] .middle { color: var(--keep); }
+[data-hands="taps"] :is([data-cell="plays"], [data-cell="silent"])::before { content: ""; grid-area: 1 / 1; margin: 15.5%; border-radius: 50%; background: color-mix(in srgb, var(--keep) 16%, var(--ground)); }
 
 /* The line. Each button has one place of six. */
 .acts { box-sizing: border-box; width: min(100%, 26rem); margin-top: var(--s-with); }
-.about { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; height: 44px; margin-bottom: 6px; text-align: center; }
+.about { display: grid; grid-template-columns: 64px 1fr 64px; column-gap: 6px; align-items: center; height: 52px; margin-bottom: 6px; text-align: center; }
+.says { position: relative; display: grid; align-content: center; justify-items: center; height: 100%; }
 .words { font: var(--t-strong); }
+.more { color: var(--note); font: var(--t-note); }
+/* The way into a circle is the whole middle of the line, with its words at the foot. */
+.stage .says button { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; border: 0; background: none; }
+.says:has(button) .words { align-self: start; pointer-events: none; }
+.says:has(button) { align-content: start; }
+.opens { display: flex; align-items: center; gap: 6px; font: var(--t-note); text-decoration: underline; }
 .to { display: grid; }
 .to button, .head button { --r-control: var(--r-round); --fill: transparent; --act: var(--ink); --control-edge: var(--edge); }
 .way { display: flex; align-items: center; justify-content: center; gap: 8px; font: var(--t-strong); }
 .stage .acts .sign { --u: calc(14px / 48); }
 .can { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: 48px 48px; gap: 6px; }
+.can.inside { grid-template-columns: 2fr 1fr; }
 .stage :is(.acts, .head) button { border: 1px solid var(--edge); border-radius: var(--r-round); background: none; }
 .stage .acts button { min-width: 0; padding: 0 4px; }
 .stage .head button { min-height: 40px; padding: 0 var(--s-apart); }
@@ -64,4 +82,5 @@
   .about { grid-template-columns: 8rem 1fr 8rem; }
   .acts { width: min(100%, 60rem); }
   .can { grid-template-columns: repeat(6, 10rem); grid-template-rows: 48px; justify-content: center; }
+  .can.inside { grid-template-columns: 20rem 10rem; }
 }

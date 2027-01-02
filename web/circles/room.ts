@@ -23,11 +23,13 @@ export namespace room {
       const { across, size } = best.size < LEAST ? { across: Math.max(1, Math.floor(wide / LEAST)), size: LEAST } : best
       const down = Math.ceil(circles.length / across)
       const top = Math.max(0, (high - down * size) / 2)
+      // Where all are new the page shows other things, and they are there at once.
+      const other = circles.every(circle => circle.style.width === "")
       circles.forEach((circle, n) => {
         const row = Math.floor(n / across)
         const beside = row === down - 1 ? circles.length - row * across : across
         // Those that stand there from the first are seen at once; one that comes later waits for the others to make room.
-        if (told !== 0 && circle.style.width === "") circle.dataset["comes"] = ""
+        if (!other && circle.style.width === "") circle.dataset["comes"] = ""
         circle.style.width = circle.style.height = `${size}px`
         circle.style.left = `${(wide - beside * size) / 2 + (n % across) * size}px`
         circle.style.top = `${top + row * size}px`

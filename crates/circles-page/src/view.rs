@@ -2,11 +2,13 @@
 //! be done with it; and what the person plays.
 //!
 //! All of it is a function of the circles at the sample that is heard. The line and what stands under it keep their places.
+//!
+//! A circle that has circles in it can be opened, and then the page shows what is in it in place of all circles.
 
+use circles::Sample;
+use circles::circle::{Away, Circle, Inner, Last, Level, Loudness, Mute, Part, Steps, Take, nths};
 use circles::length::{Cycle, Length};
-use circles::set::{
-    Cell, Circle, Clock, Deed, Hands, Heard, Last, Loudness, Nth, Press, Set, cleared,
-};
+use circles::set::{Cell, Clock, Deed, Hands, Nth, Press, Set, Switch, cleared};
 use circles::start::Start;
 use components::{
     Can, Chosen, Disclosure, Go, Keys, Offers, Shows, Telling, Verb, button, button_waiting,
@@ -18,7 +20,7 @@ use viewtree::Stroke::{Char, Down, Enter, Escape, Left, Right, Up};
 use viewtree::node::{Handler, el, foreign};
 use viewtree::{Moment, Node, Tag, When, view};
 
-use crate::app::{Lack, Model, Msg, Plays, Sound, Way, hash, records};
+use crate::app::{Lack, Model, Msg, Plays, Sound, View, Way, hash, records};
 use crate::pictures::{self, Piece, Ring, Turn};
 
 type Page = Node<Msg>;
@@ -53,10 +55,40 @@ struct Act {
     /// The one that the circle shows while a press on it does the same.
     sign: Option<Sign>,
     verb: Verb,
+    /// The words on its button where they name the circles that it moves.
+    names: Option<fn(&[Nth]) -> String>,
 }
 
 const fn act(words: &'static str, sign: Option<Sign>, verb: Verb) -> Act {
-    Act { words, sign, verb }
+    Act {
+        words,
+        sign,
+        verb,
+        names: None,
+    }
+}
+
+/// An action whose button says which circles it moves.
+const fn naming(act: Act, names: fn(&[Nth]) -> String) -> Act {
+    Act {
+        names: Some(names),
+        ..act
+    }
+}
+
+/// "Take 1 out". More numbers than one do not fit on a button.
+fn take_out(moved: &[Nth]) -> String {
+    match moved {
+        [only] => format!("Take {} out", number(*only)),
+        _ => "Take them out".to_owned(),
+    }
+}
+
+fn put_in(moved: &[Nth]) -> String {
+    match moved {
+        [only] => format!("Put {} in", number(*only)),
+        _ => "Put them in".to_owned(),
+    }
 }
 
 const RECORD: Act = act(
@@ -94,10 +126,27 @@ const LOUDER: Act = act(
 // Not `z`, which is a key of the strings where the keyboard is German or French.
 const UNDO: Act = act("Undo layer", None, Verb::new("Undo layer", &[Char('b')]));
 const REDO: Act = act("Redo layer", None, Verb::new("Redo layer", &[Char('b')]));
+const TAKE_OUT: Act = naming(
+    act("Take out", None, Verb::new("Take out", &[Char('b')])),
+    take_out,
+);
+const PUT_IN: Act = naming(
+    act("Put in", None, Verb::new("Put in", &[Char('b')])),
+    put_in,
+);
 const CLEAR: Act = act("Clear", None, Verb::new("Clear", &[Char('x')]));
 const BRING_BACK: Act = act("Bring back", None, Verb::new("Bring back", &[Char('b')]));
 const STOP: Act = act("Stop all", None, Verb::new("Stop all", &[Char('p')]));
 const PLAY_AGAIN: Act = act("Play again", None, Verb::new("Play again", &[Char('p')]));
+const OPEN: Verb = Verb::new("Open", &[Char('o')]);
+const LEAVE: Verb = Verb::new("All circles", &[Escape]);
+const TAP: Act = act(
+    "Record the taps again",
+    Some(Sign::Dot),
+    Verb::new("Record the taps again", &[Char(' '), Enter, Char('r')]),
+);
+const OLD_TAPS: Act = act("Old taps", None, Verb::new("Old taps", &[Char('b')]));
+const NEW_TAPS: Act = act("New taps", None, Verb::new("New taps", &[Char('b')]));
 const BEFORE: Verb = Verb::new("The circle before", &[Left]).repeating();
 const AFTER: Verb = Verb::new("The circle after", &[Right]).repeating();
 const ABOVE: Verb = Verb::new("The circle above", &[Up]).repeating();
@@ -106,7 +155,39 @@ const BELOW: Verb = Verb::new("The circle below", &[Down]).repeating();
 /// What the focused circle is, and what can be done with it now.
 struct Here {
     words: String,
+    more: More,
     offers: Offers<Msg>,
+}
+
+/// What the line says under its words.
+enum More {
+    Nothing,
+    Says(String),
+    /// The way into a circle, with the numbers of the circles in it.
+    Opens(String),
+}
+
+/// What is drawn on a disc beside what a press does.
+struct Drawn {
+    /// The circle that has the focus after a press here.
+    of_press: Nth,
+    number: Option<Nth>,
+    of: Of,
+    focus: &'static str,
+    ring: Option<Ring>,
+}
+
+/// What a circle has to do with another, said under its number.
+enum Of {
+    Itself,
+    /// It has these circles in it.
+    Has(Vec<Nth>),
+    /// It is silent, and this circle has it.
+    In(Nth),
+    /// It has these in it and is silent inside that one.
+    HasIn(Vec<Nth>, Nth),
+    /// It was pressed while this one is recorded, and goes into it.
+    Into(Nth),
 }
 
 /// A circle, as the page draws it.
@@ -137,26 +218,94 @@ fn number(nth: Nth) -> u16 {
     u16::from(nth.0) + 1
 }
 
+/// The numbers, as one says them: "1", "1 and 3", "1, 2 and 3".
+fn numbers(of: &[Nth]) -> String {
+    let all: Vec<String> = of.iter().map(|nth| number(*nth).to_string()).collect();
+    match all.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        Some((last, _)) => last.clone(),
+        None => String::new(),
+    }
+}
+
 impl Model {
     fn circle(&self, nth: Nth) -> Option<&Circle> {
         match self.now.cells().get(usize::from(nth.0))? {
-            Cell::Circle(circle) => Some(circle),
+            Cell::Circle(circle, _) => Some(circle),
             Cell::Cleared(..) | Cell::Free => None,
         }
     }
 
-    fn clock(&self) -> Clock {
-        match self.now.set {
+    /// The circles in the circle, and the time in which they were pressed.
+    #[must_use]
+    pub fn inside(&self, nth: Nth) -> Option<(&Take, &[Inner])> {
+        self.circle(nth)?.made.inner()
+    }
+
+    /// The first circle that has this one in it.
+    fn holds(&self, nth: Nth) -> Option<Nth> {
+        let mut cells = (0..).map(Nth).zip(self.now.cells());
+        cells.find_map(|(by, _)| {
+            let (_, inner) = self.inside(by)?;
+            inner.iter().any(|inner| inner.nth == nth).then_some(by)
+        })
+    }
+
+    fn clock(&self) -> &Clock {
+        match &self.now.set {
             Set::Together { clock, .. } => clock,
-            Set::Blank | Set::First { .. } => Clock::Stopped,
+            Set::Blank | Set::First { .. } => &Clock::Stopped,
         }
     }
 
     /// Whether the circle is heard.
-    fn heard(&self, circle: &Circle) -> Heard {
-        match self.clock() {
-            Clock::Stopped => Heard::Off,
-            Clock::Going { .. } => circle.heard,
+    fn heard(&self, nth: Nth) -> bool {
+        let switch = match self.now.cells().get(usize::from(nth.0)) {
+            Some(Cell::Circle(_, switch)) => *switch,
+            Some(Cell::Cleared(..) | Cell::Free) | None => return false,
+        };
+        match (self.clock(), switch) {
+            (Clock::Stopped, _) | (Clock::Going { .. }, Switch::Off) => false,
+            (Clock::Going { .. }, Switch::On | Switch::Until(_)) => true,
+        }
+    }
+
+    /// The circles that were pressed into the one that is recorded, and that one.
+    fn pressed(&self) -> (Option<Nth>, &[Nth]) {
+        match self.now.hands() {
+            Hands::New { nth, pressed, .. } => (Some(*nth), pressed),
+            Hands::Free | Hands::Layer { .. } | Hands::Taps { .. } => (None, &[]),
+        }
+    }
+
+    fn of(&self, nth: Nth) -> Of {
+        if let (Some(into), pressed) = self.pressed()
+            && pressed.contains(&nth)
+        {
+            return Of::Into(into);
+        }
+        let within = self.holds(nth).filter(|_| !self.heard(nth));
+        match (self.inside(nth), within) {
+            (Some((_, inner)), Some(by)) => Of::HasIn(nths(inner), by),
+            (Some((_, inner)), None) => Of::Has(nths(inner)),
+            (None, Some(by)) => Of::In(by),
+            (None, None) => Of::Itself,
+        }
+    }
+
+    /// The circles that went into the one that has the focus as the last thing, or can go back into it.
+    fn taken(&self) -> Vec<Nth> {
+        match self.circle(self.focus).map(|circle| &circle.made.last) {
+            Some(Last::Kept(Part::Circles(_, inner)) | Last::Undone(Part::Circles(_, inner))) => {
+                nths(inner)
+            }
+            Some(
+                Last::Nothing
+                | Last::Tapped(..)
+                | Last::Kept(Part::Played(_))
+                | Last::Undone(Part::Played(_)),
+            )
+            | None => Vec::new(),
         }
     }
 
@@ -168,7 +317,15 @@ impl Model {
             let words = match (self.now.hands(), &self.sound) {
                 (_, Sound::Begins(_)) => "The sound begins".to_owned(),
                 (Hands::Layer { .. }, _) => format!("Recording a layer on circle {name}"),
-                (Hands::New { .. } | Hands::Free, _) => format!("Recording circle {name}"),
+                (Hands::New { .. } | Hands::Free | Hands::Taps { .. }, _) => {
+                    format!("Recording circle {name}")
+                }
+            };
+            let (_, pressed) = self.pressed();
+            let more = if pressed.is_empty() {
+                More::Nothing
+            } else {
+                More::Says(format!("with {}", numbers(pressed)))
             };
             let offers = match self.sound {
                 // What ended now would end where it began.
@@ -178,7 +335,11 @@ impl Model {
                     THROW_AWAY.verb => does(nth, Press::Drop),
                 ],
             };
-            return Here { words, offers };
+            return Here {
+                words,
+                more,
+                offers,
+            };
         }
         let Some(circle) = self.circle(nth) else {
             let back = cleared(self.now.cells());
@@ -186,39 +347,58 @@ impl Model {
                 || offers![],
                 |back| offers![BRING_BACK.verb => does(back, Press::One(back, Deed::Restore))],
             );
-            return match self.now.longest() {
-                Some(_) => Here {
-                    words: "Empty circle".to_owned(),
-                    offers: offers![RECORD.verb => does(nth, Press::New)].then(bring),
-                },
-                None => Here {
-                    words: "No room for another circle. Clear one to make room.".to_owned(),
-                    offers: bring,
-                },
+            let (words, offers) = match self.now.longest() {
+                Some(_) => (
+                    "Empty circle",
+                    offers![RECORD.verb => does(nth, Press::New)].then(bring),
+                ),
+                None => ("No room for another circle. Clear one to make room.", bring),
+            };
+            return Here {
+                words: words.to_owned(),
+                more: More::Nothing,
+                offers,
             };
         };
         let one = |deed| does(nth, Press::One(nth, deed));
         let none = || offers![];
-        let (says, switch) = match self.heard(circle) {
-            Heard::On => ("plays", offers![SILENCE.verb => one(Deed::Switch)]),
-            Heard::Off => ("is silent", offers![PLAY.verb => one(Deed::Switch)]),
+        let heard = self.heard(nth);
+        let (says, switch) = if heard {
+            ("plays", offers![SILENCE.verb => one(Deed::Switch)])
+        } else {
+            ("is silent", offers![PLAY.verb => one(Deed::Switch)])
         };
         let loud = 10 * circle.loudness.tenths();
         // What is added goes to what is heard.
-        let layer = match (self.heard(circle), self.now.layer()) {
-            (Heard::On, Some(_)) => offers![LAYER.verb => one(Deed::Layer)],
-            (Heard::On, None) | (Heard::Off, _) => none(),
+        let layer = match (heard, self.now.layer()) {
+            (true, Some(_)) => offers![LAYER.verb => one(Deed::Layer)],
+            (true, None) | (false, _) => none(),
         };
         let loudness = |verb: fn(Can<Msg>) -> Offers<Msg>, to: Option<Loudness>| {
             to.map_or_else(none, |to| verb(one(Deed::Loudness(to))))
         };
-        let undo = match circle.last {
+        let back = || one(Deed::Undo);
+        let again = || one(Deed::PutBack);
+        let undo = match &circle.made.last {
             Last::Nothing => none(),
-            Last::Layer(_) => offers![UNDO.verb => one(Deed::Undo)],
-            Last::Undone(_) => offers![REDO.verb => one(Deed::PutBack)],
+            Last::Kept(Part::Circles(..)) => offers![TAKE_OUT.verb => back()],
+            Last::Undone(Part::Circles(..)) => offers![PUT_IN.verb => again()],
+            Last::Tapped(Away::Old, ..) => offers![OLD_TAPS.verb => back()],
+            Last::Tapped(Away::New, ..) => offers![NEW_TAPS.verb => again()],
+            Last::Kept(Part::Played(_)) => offers![UNDO.verb => back()],
+            Last::Undone(Part::Played(_)) => offers![REDO.verb => again()],
+        };
+        let (more, open) = match self.of(nth) {
+            Of::Has(has) | Of::HasIn(has, _) => (
+                More::Opens(numbers(&has)),
+                offers![OPEN => Can::now(Msg::Open(nth))],
+            ),
+            Of::In(by) => (More::Says(format!("in circle {}", number(by))), none()),
+            Of::Itself | Of::Into(_) => (More::Nothing, none()),
         };
         Here {
             words: format!("Circle {name} {says} · {loud} %"),
+            more,
             offers: switch
                 .then(layer)
                 .then(undo)
@@ -230,18 +410,59 @@ impl Model {
                     |can| offers![LOUDER.verb => can],
                     circle.loudness.louder(),
                 ))
-                .then(offers![CLEAR.verb => one(Deed::Clear)]),
+                .then(offers![CLEAR.verb => one(Deed::Clear)])
+                .then(open),
+        }
+    }
+
+    /// What the line says of the circle that is open, and what can be done inside it.
+    fn within(&self, nth: Nth) -> Here {
+        let name = number(nth);
+        let leave = offers![LEAVE => Can::Now(Handler::new((), |(), moment| Msg::Leave(moment)))];
+        if let Hands::Taps { .. } = self.now.hands() {
+            return Here {
+                words: format!("Tap circle {name}’s circles"),
+                more: More::Says("It goes round once".to_owned()),
+                offers: offers![THROW_AWAY.verb => does(nth, Press::Drop)],
+            };
+        }
+        let one = |deed| does(nth, Press::One(nth, deed));
+        let inner = self.inside(nth).map_or(&[][..], |(_, inner)| inner);
+        let taps = match self.circle(nth).map(|circle| &circle.made.last) {
+            Some(Last::Tapped(Away::Old, ..)) => offers![OLD_TAPS.verb => one(Deed::Undo)],
+            Some(Last::Tapped(Away::New, ..)) => offers![NEW_TAPS.verb => one(Deed::PutBack)],
+            Some(Last::Nothing | Last::Kept(_) | Last::Undone(_)) | None => offers![],
+        };
+        let digit = |n| {
+            let part = (0..).zip(inner).find(|(_, inner)| inner.nth == Nth(n));
+            part.map_or_else(
+                || Can::not("There is no circle of this number in it."),
+                |(part, _)| does(nth, Press::Part(nth, part)),
+            )
+        };
+        Here {
+            words: format!("In circle {name}"),
+            more: More::Says("A press silences a part of it".to_owned()),
+            offers: offers![TAP.verb => one(Deed::Tap)]
+                .then(taps)
+                .then(leave)
+                .then(numbered(digit)),
+        }
+    }
+
+    /// "Stop all" or "Play again".
+    fn all(&self) -> Offers<Msg> {
+        match self.clock() {
+            _ if self.now.none() => offers![],
+            Clock::Stopped => offers![PLAY_AGAIN.verb => all(Press::Play)],
+            Clock::Going { .. } => offers![STOP.verb => all(Press::Stop)],
         }
     }
 
     /// What can be done with all circles, and the ways to another one.
     fn around(&self) -> Offers<Msg> {
         let none = || offers![];
-        let all = match self.clock() {
-            _ if self.now.none() => none(),
-            Clock::Stopped => offers![PLAY_AGAIN.verb => all(Press::Play)],
-            Clock::Going { .. } => offers![STOP.verb => all(Press::Stop)],
-        };
+        let all = self.all();
         if records(&self.now).is_some() {
             return none();
         }
@@ -261,17 +482,7 @@ impl Model {
             .then(way(Way::After, |can| offers![AFTER => can]))
             .then(way(Way::Above, |can| offers![ABOVE => can]))
             .then(way(Way::Below, |can| offers![BELOW => can]))
-            .then(offers![
-                Verb::new("Circle 1", &[Char('1')]) => digit(0),
-                Verb::new("Circle 2", &[Char('2')]) => digit(1),
-                Verb::new("Circle 3", &[Char('3')]) => digit(2),
-                Verb::new("Circle 4", &[Char('4')]) => digit(3),
-                Verb::new("Circle 5", &[Char('5')]) => digit(4),
-                Verb::new("Circle 6", &[Char('6')]) => digit(5),
-                Verb::new("Circle 7", &[Char('7')]) => digit(6),
-                Verb::new("Circle 8", &[Char('8')]) => digit(7),
-                Verb::new("Circle 9", &[Char('9')]) => digit(8),
-            ])
+            .then(numbered(digit))
     }
 
     fn does(&self, nth: Nth) -> Does {
@@ -287,10 +498,11 @@ impl Model {
                 name: format!("Finish circle {name}"),
                 press: OnPress::Does(Sign::Square, Press::Finish),
             },
-            (_, Some(circle), _) => {
-                let (state, sign, does) = match self.heard(circle) {
-                    Heard::On => ("plays", Sign::Pause, "Silence"),
-                    Heard::Off => ("silent", Sign::Triangle, "Play"),
+            (_, Some(_), _) => {
+                let (state, sign, does) = if self.heard(nth) {
+                    ("plays", Sign::Pause, "Silence")
+                } else {
+                    ("silent", Sign::Triangle, "Play")
                 };
                 Does {
                     state,
@@ -311,15 +523,27 @@ impl Model {
         }
     }
 
-    /// The ring of a circle. Its top is where all circles began, so the hands of circles of one length go together.
-    fn ring(&self, nth: Nth) -> Option<Ring> {
-        let ring = |turn, loud, under, last| Ring {
+    /// A ring of this circle's turn: its top is where all circles began, so the hands of circles of one length go
+    /// together.
+    fn ring_of(&self, turn: Turn, loud: f32, under: Vec<Piece>, last: pictures::Last) -> Ring {
+        Ring {
             start: self.start as usize,
             turn,
             loud,
             under,
             last,
-        };
+        }
+    }
+
+    /// The turn of a circle of `len` samples.
+    fn turn(&self, len: Sample) -> Turn {
+        match self.clock() {
+            Clock::Stopped => Turn::Stands { len },
+            &Clock::Going { origin, .. } => Turn::Goes { origin, len },
+        }
+    }
+
+    fn ring(&self, nth: Nth) -> Option<Ring> {
         let (cycle, clock) = match &self.now.set {
             Set::Blank => return None,
             Set::First { from } => {
@@ -327,18 +551,19 @@ impl Model {
                     since: *from,
                     place: 0,
                 };
-                return Some(ring(Turn::Grows { from: *from }, 1.0, vec![], comes));
+                return Some(self.ring_of(Turn::Grows { from: *from }, 1.0, vec![], comes));
             }
-            Set::Together { cycle, clock, .. } => (*cycle, *clock),
+            Set::Together { cycle, clock, .. } => (*cycle, clock),
         };
         match clock {
-            Clock::Going {
+            &Clock::Going {
                 origin,
                 hands:
                     Hands::New {
                         nth: on,
                         from,
                         longest,
+                        ..
                     },
             } if on == nth => {
                 let len = Length::of(cycle, self.at - from, longest).samples(cycle);
@@ -346,93 +571,209 @@ impl Model {
                     since: from,
                     place: (from - origin).rem_euclid(len),
                 };
-                Some(ring(Turn::Goes { origin, len }, 1.0, vec![], comes))
+                Some(self.ring_of(Turn::Goes { origin, len }, 1.0, vec![], comes))
             }
-            Clock::Going { .. } | Clock::Stopped => {
-                let circle = self.circle(nth)?;
-                Some(self.kept(nth, circle, (cycle, clock), ring))
-            }
+            Clock::Going { .. } | Clock::Stopped => Some(self.kept(nth, self.circle(nth)?, cycle)),
         }
     }
 
-    fn kept(
-        &self,
-        nth: Nth,
-        circle: &Circle,
-        (cycle, clock): (Cycle, Clock),
-        ring: impl Fn(Turn, f32, Vec<Piece>, pictures::Last) -> Ring,
-    ) -> Ring {
-        let len = circle.length.samples(cycle);
-        let turn = match clock {
-            Clock::Stopped => Turn::Stands { len },
-            Clock::Going { origin, .. } => Turn::Goes { origin, len },
+    fn kept(&self, nth: Nth, circle: &Circle, cycle: Cycle) -> Ring {
+        let made = &circle.made;
+        let len = made.length.samples(cycle);
+        // What was added last is drawn apart, also where it is the circles in it.
+        let last = match &made.last {
+            Last::Kept(part) | Last::Tapped(_, part, _) => Some(part),
+            Last::Nothing | Last::Undone(_) => None,
         };
-        let (under, last) = circle.takes();
-        let under = under.map(Piece::of);
-        let loud = circle.loudness.share();
-        match self.now.adding() {
+        let mut under = vec![Piece::of(made.first, 1.0)];
+        let mut keep = |take, loud| under.push(Piece::of(take, loud));
+        for part in &made.under {
+            part.stretches(len, cycle, &mut keep);
+        }
+        let mut added = vec![];
+        if let Some(part) = last {
+            part.stretches(len, cycle, &mut |take, loud| {
+                added.push(Piece::of(take, loud));
+            });
+        }
+        let last = match self.now.adding() {
             // The layer that was the last is one of the others now.
             Some((on, take)) if on == nth => {
-                let last = pictures::Last::Comes {
+                under.append(&mut added);
+                pictures::Last::Comes {
                     since: take.since,
                     place: take.place,
-                };
-                ring(
-                    turn,
-                    loud,
-                    under.chain(circle.takes().1.map(Piece::of)).collect(),
-                    last,
-                )
+                }
             }
-            _ => {
-                let last = last.map_or(pictures::Last::Nothing, |last| {
-                    pictures::Last::Kept(Piece::of(last))
-                });
-                ring(turn, loud, under.collect(), last)
-            }
-        }
+            _ => pictures::Last::Kept(added),
+        };
+        self.ring_of(self.turn(len), circle.loudness.share(), under, last)
     }
 
     /// A circle on the page. Its place and its size are `room.ts`'s.
     fn cell(&self, nth: Nth) -> (String, Page) {
         let does = self.does(nth);
+        let named = self.circle(nth).is_some() || records(&self.now) == Some(nth);
+        let drawn = Drawn {
+            of_press: nth,
+            number: named.then_some(nth),
+            of: self.of(nth),
+            focus: if nth == self.focus {
+                "here"
+            } else {
+                "elsewhere"
+            },
+            ring: self.ring(nth),
+        };
+        (format!("circle {}", nth.0), self.disc(does, drawn))
+    }
+
+    /// The parts of the circle that is open: the circles in it, and what the hands played.
+    fn parts(&self, nth: Nth) -> Vec<(String, Page)> {
+        let (Some(circle), Some((take, inner)), Set::Together { cycle, .. }) =
+            (self.circle(nth), self.inside(nth), &self.now.set)
+        else {
+            return vec![];
+        };
+        let (cycle, made) = (*cycle, &circle.made);
+        let len = made.length.samples(cycle);
+        let turn = self.turn(len);
+        let loud = circle.loudness.share();
+        let taps = matches!(self.now.hands(), Hands::Taps { .. });
+        let part = |(part, inner): (u8, &Inner)| {
+            let mut pieces = vec![];
+            // While the taps are recorded, how it was tapped before is not drawn.
+            let mut keep = |take, loud| pieces.push(Piece::of(take, loud));
+            let heard = match self.now.tapped(part) {
+                Some(Level::Silent) => Mute::Silent,
+                Some(Level::At(_)) => Mute::AsTapped,
+                None => inner.mute,
+            };
+            if taps {
+                // All of it, over the whole turn that the taps go round.
+                let all = Inner {
+                    steps: Steps {
+                        first: Level::At(inner.loudness()),
+                        then: vec![],
+                    },
+                    ..inner.clone()
+                };
+                let until = take.since + len;
+                all.stretches(&Take { until, ..*take }, len, cycle, &mut keep);
+            } else {
+                match inner.mute {
+                    Mute::AsTapped => inner.stretches(take, len, cycle, &mut keep),
+                    Mute::Silent => {}
+                }
+            }
+            let name = number(inner.nth);
+            let (state, sign, does) = match heard {
+                Mute::AsTapped => ("plays", Sign::Pause, "Silence"),
+                Mute::Silent => ("silent", Sign::Triangle, "Play"),
+            };
+            let does = Does {
+                state,
+                name: format!("{does} the part of circle {name}"),
+                press: OnPress::Does(sign, Press::Part(nth, part)),
+            };
+            let drawn = Drawn {
+                of_press: nth,
+                number: Some(inner.nth),
+                of: inner
+                    .made
+                    .inner()
+                    .map_or(Of::Itself, |(_, inner)| Of::Has(nths(inner))),
+                focus: "elsewhere",
+                ring: Some(self.ring_of(turn, loud, pieces, pictures::Last::Nothing)),
+            };
+            (format!("part {part}"), self.disc(does, drawn))
+        };
+        let mut hands = vec![Piece::of(made.first, 1.0)];
+        for part in made.parts() {
+            if let Part::Played(take) = part {
+                hands.push(Piece::of(*take, 1.0));
+            }
+        }
+        let played = Does {
+            state: "played",
+            name: "What you played".to_owned(),
+            press: OnPress::Nothing,
+        };
+        let drawn = Drawn {
+            of_press: nth,
+            number: None,
+            of: Of::Itself,
+            focus: "elsewhere",
+            ring: Some(self.ring_of(turn, loud, hands, pictures::Last::Nothing)),
+        };
+        let parts = (0..).zip(inner).map(part);
+        parts
+            .chain([("played".to_owned(), self.disc(played, drawn))])
+            .collect()
+    }
+
+    fn disc(&self, does: Does, drawn: Drawn) -> Page {
+        let words = matches!(does.press, OnPress::Nothing) && does.state == "played";
         let (sign, press) = match (&self.sound, does.press) {
             (Sound::Broke, _) | (_, OnPress::Nothing) => (None, None),
             (_, OnPress::Does(sign, press)) => (Some(sign.drawn()), Some(press)),
         };
-        let props = self
-            .ring(nth)
+        let props = drawn
+            .ring
             .and_then(|ring| serde_json::to_string(&ring).ok());
         let ring = props.map(|props| foreign("ring", "ring", props));
-        let named = self.circle(nth).is_some() || records(&self.now) == Some(nth);
-        let name = named.then(|| number(nth).to_string());
+        let name = drawn.number.map(|nth| number(nth).to_string());
+        let has = |has: &[Nth]| {
+            let ones = has.iter().map(|nth| {
+                view! { Span "one" [number(*nth).to_string()] }
+            });
+            view! { Span "has" [ones.collect::<Vec<_>>()] }
+        };
+        let within = |by: Nth| view! { Span "of" [format!("in {}", number(by))] };
+        let of = match drawn.of {
+            Of::Itself => vec![],
+            Of::Has(of) => vec![has(&of)],
+            Of::In(by) => vec![within(by)],
+            Of::HasIn(of, by) => vec![within(by), has(&of)],
+            Of::Into(by) => vec![view! { Span "of" [format!("into {}", number(by))] }],
+        };
+        let middle = [sign, name.map(|name| view! { Span "number" [name] })]
+            .into_iter()
+            .flatten()
+            .chain(of)
+            .chain(words.then(|| view! { Span "of" ["played"] }));
         let shown = Shows::drawn(
             does.name,
-            vec![view! { Span "middle" [
-                sign,
-                name.map(|name| view! { Span "number" [name] }),
-            ] }],
+            vec![view! { Span "middle" [middle.collect::<Vec<_>>()] }],
         );
+        let nth = drawn.of_press;
         let press = match press {
             None => button_waiting(shown),
             Some(press) => button(shown, Go::Press(When::Down, on(nth, press))),
         };
-        let cell = el(Tag::Div)
+        el(Tag::Div)
             .set(Class, "cell")
             .set(Data("cell"), does.state)
-            .set(
-                Data("focus"),
-                if nth == self.focus {
-                    "here"
-                } else {
-                    "elsewhere"
-                },
-            )
+            .set(Data("focus"), drawn.focus)
             .child(view! { Div "round" [ring] })
             .child(press)
-            .node();
-        (format!("circle {}", nth.0), cell)
+            .node()
     }
+}
+
+/// The keys "1" to "9", which stand for the circle of that number.
+fn numbered(can: impl Fn(u8) -> Can<Msg>) -> Offers<Msg> {
+    offers![
+        Verb::new("Circle 1", &[Char('1')]) => can(0),
+        Verb::new("Circle 2", &[Char('2')]) => can(1),
+        Verb::new("Circle 3", &[Char('3')]) => can(2),
+        Verb::new("Circle 4", &[Char('4')]) => can(3),
+        Verb::new("Circle 5", &[Char('5')]) => can(4),
+        Verb::new("Circle 6", &[Char('6')]) => can(5),
+        Verb::new("Circle 7", &[Char('7')]) => can(6),
+        Verb::new("Circle 8", &[Char('8')]) => can(7),
+        Verb::new("Circle 9", &[Char('9')]) => can(8),
+    ]
 }
 
 /// A press that is for all circles.
@@ -448,31 +789,36 @@ fn key(keys: &Keys<Msg>, words: &str) -> Option<Drawing> {
     Some(view! { Span "key" [key.keycap()] })
 }
 
-/// The action with its key on a button, where it can be done now.
-fn offered(keys: &Keys<Msg>, Act { words, sign, verb }: Act) -> Option<Page> {
-    let key = key(keys, words)?;
-    let sign = sign.map(Sign::drawn);
-    let shown = view! { Span "does" [sign, view! { Span [words] }, key] };
-    keys.button_as(verb, Shows::drawn(words, vec![shown]), When::Down)
+/// The action with its key on a button, where it can be done now. `moved` are the circles that
+/// went into the focused one, or can go back into it.
+fn offered(keys: &Keys<Msg>, act: Act, moved: &[Nth]) -> Option<Page> {
+    let key = key(keys, act.words)?;
+    let sign = act.sign.map(Sign::drawn);
+    let words = act
+        .names
+        .map_or_else(|| act.words.to_owned(), |names| names(moved));
+    let shown = view! { Span "does" [sign, view! { Span [words.clone()] }, key] };
+    keys.button_as(act.verb, Shows::drawn(words, vec![shown]), When::Down)
 }
 
-pub fn page(model: &Model) -> Page {
-    let here = model.here();
-    let verbs = match model.sound {
-        Sound::Silent | Sound::Begins(_) | Sound::Plays(_) => here.offers.then(model.around()),
-        Sound::Broke => offers![],
+/// The words of the line, and what stands under them, which can be the way into the circle.
+fn said(words: String, more: More, keys: &Keys<Msg>) -> Page {
+    let more = match more {
+        More::Nothing => None,
+        More::Says(says) => Some(view! { Span "more" [says] }),
+        More::Opens(has) => {
+            let shown = view! { Span "opens" [format!("Open · {has} ›"), key(keys, "Open")] };
+            keys.button_as(OPEN, Shows::drawn("Open", vec![shown]), When::Down)
+        }
     };
-    let keys = model.keyboard.over(verbs, Msg::Keys);
-    let shown = |verb| offered(&keys, verb);
-    let words = match model.sound {
-        Sound::Silent | Sound::Begins(_) | Sound::Plays(_) => here.words,
-        Sound::Broke => "The sound ended. Open this page again.".to_owned(),
-    };
-    let cells: Vec<(String, Page)> = model
-        .places()
-        .into_iter()
-        .map(|nth| model.cell(nth))
-        .collect();
+    view! { Div "says" [
+        view! { Span "words" {Role => "status"} [words] },
+        more,
+    ] }
+}
+
+/// The line, between the ways to another circle. Inside a circle there is no other one to go to.
+fn about(model: &Model, said: Page, keys: &Keys<Msg>) -> Page {
     // A way says which circle it comes to.
     let way = |way, verb, name: &'static str| {
         let to = model.toward(way).map(|nth| match model.circle(nth) {
@@ -480,48 +826,117 @@ pub fn page(model: &Model) -> Page {
             None => view! { Span ["New"] },
         });
         let signs = match way {
-            Way::Before => [Some(view! { Span ["‹"] }), to, key(&keys, name)],
+            Way::Before => [Some(view! { Span ["‹"] }), to, key(keys, name)],
             Way::After | Way::Above | Way::Below => {
-                [key(&keys, name), to, Some(view! { Span ["›"] })]
+                [key(keys, name), to, Some(view! { Span ["›"] })]
             }
         };
         let shown = view! { Span "way" [signs.into_iter().flatten().collect::<Vec<_>>()] };
         let way = keys.button_as(verb, Shows::drawn(name, vec![shown]), When::Down);
         view! { Div "to" [way] }
     };
-    let about = view! { Div "about" [
-        way(Way::Before, BEFORE, "The circle before"),
-        view! { Span "words" {Role => "status"} [words] },
-        way(Way::After, AFTER, "The circle after"),
-    ] };
-    // An action stands in its own place of six, whatever else there is to do.
-    let places: [&[Act]; 6] = [
-        &[RECORD, DONE, SILENCE, PLAY],
-        &[LAYER],
-        &[UNDO, REDO, BRING_BACK],
-        &[SOFTER],
-        &[LOUDER],
-        &[CLEAR, THROW_AWAY],
-    ];
-    let does = places.map(|acts| {
-        let act = acts.iter().find_map(|act| shown(*act));
+    let (before, after) = match model.view {
+        View::All => (
+            way(Way::Before, BEFORE, "The circle before"),
+            way(Way::After, AFTER, "The circle after"),
+        ),
+        View::Inside(_) => (view! { Div "to" [] }, view! { Div "to" [] }),
+    };
+    view! { Div "about" [before, said, after] }
+}
+
+/// What can be done, each action in its place.
+fn row(model: &Model, keys: &Keys<Msg>) -> Page {
+    // An action stands in its own place, whatever else there is to do.
+    let places: &[&[Act]] = match model.view {
+        View::All => &[
+            &[RECORD, DONE, SILENCE, PLAY],
+            &[LAYER],
+            &[UNDO, REDO, BRING_BACK, TAKE_OUT, PUT_IN, OLD_TAPS, NEW_TAPS],
+            &[SOFTER],
+            &[LOUDER],
+            &[CLEAR, THROW_AWAY],
+        ],
+        // A press that comes just after the turn ended finds "Old taps" where "Throw away" was.
+        View::Inside(_) => &[&[TAP], &[OLD_TAPS, NEW_TAPS, THROW_AWAY]],
+    };
+    let moved = model.taken();
+    let does = places.iter().map(|acts| {
+        let act = acts.iter().find_map(|act| offered(keys, *act, &moved));
         view! { Div "to" [act] }
     });
-    let does = view! { Div "can" [does.into_iter().collect::<Vec<_>>()] };
+    let class = match model.view {
+        View::All => "can",
+        View::Inside(_) => "can inside",
+    };
+    el(Tag::Div)
+        .set(Class, class)
+        .child(does.collect::<Vec<_>>())
+        .node()
+}
+
+pub fn page(model: &Model) -> Page {
+    let here = match model.view {
+        View::All => model.here(),
+        View::Inside(nth) => model.within(nth),
+    };
+    let verbs = match model.sound {
+        Sound::Silent | Sound::Begins(_) | Sound::Plays(_) => match model.view {
+            View::All => here.offers.then(model.around()),
+            View::Inside(_) => here.offers.then(model.all()),
+        },
+        Sound::Broke => offers![],
+    };
+    let keys = model.keyboard.over(verbs, Msg::Keys);
+    let shown = |verb| offered(&keys, verb, &[]);
+    let (words, more) = match model.sound {
+        Sound::Silent | Sound::Begins(_) | Sound::Plays(_) => (here.words, here.more),
+        Sound::Broke => (
+            "The sound ended. Open this page again.".to_owned(),
+            More::Nothing,
+        ),
+    };
+    let cells: Vec<(String, Page)> = match model.view {
+        View::All => model
+            .places()
+            .into_iter()
+            .map(|nth| model.cell(nth))
+            .collect(),
+        View::Inside(nth) => model.parts(nth),
+    };
+    let about = about(model, said(words, more, &keys), &keys);
+    let does = row(model, &keys);
     let instrument = match model.sound {
         Sound::Silent | Sound::Begins(_) | Sound::Plays(_) => plays(model),
         // It keeps its room, so the line stands where it was.
         Sound::Broke => view! { Div "instrument" [] },
     };
+    let title = match model.view {
+        View::All => view! { Span "title" ["Many circles"] },
+        View::Inside(_) => {
+            let leave = Handler::new((), |(), moment| Msg::Leave(moment));
+            let words = view! { Span ["‹ All circles"] };
+            let shown = view! { Span "does" [words, key(&keys, "All circles")] };
+            button(
+                Shows::drawn("All circles", vec![shown]),
+                Go::Press(When::Down, leave),
+            )
+        }
+    };
+    let hands = match model.now.hands() {
+        Hands::Taps { .. } => "taps",
+        Hands::Free | Hands::New { .. } | Hands::Layer { .. } => "other",
+    };
     let stage = el(Tag::Div)
         .set(Class, "stage")
         .child(view! { Div "head" [
-            view! { Span "title" ["Many circles"] },
+            title,
             [STOP, PLAY_AGAIN].map(shown).into_iter().flatten().collect::<Vec<_>>(),
         ] })
         .child(
             el(Tag::Div)
                 .set(Class, "cells")
+                .set(Data("hands"), hands)
                 .set(Role, "group")
                 .set(AriaLabel, "Circles")
                 .named(cells)

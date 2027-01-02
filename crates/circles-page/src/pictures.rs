@@ -4,7 +4,7 @@
 use std::convert::Infallible;
 
 use circles::Sample;
-use circles::set::Take;
+use circles::circle::Take;
 use circles::start::Start;
 use circles::tape::SHARE;
 use flooper::ring::{BARS, Bars, Inks, WIDE, draw, raise};
@@ -111,22 +111,22 @@ impl Turn {
     }
 }
 
-/// A piece of the tape on the ring: from a sample to another, and its place.
+/// A piece of the tape on the ring: from a sample to another, its place, and how loud it is in the circle.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Piece(Sample, Sample, Sample);
+pub struct Piece(Sample, Sample, Sample, f32);
 
 impl Piece {
     #[must_use]
-    pub fn of(take: &Take) -> Piece {
-        Piece(take.since, take.until, take.place)
+    pub fn of(take: Take, loud: f32) -> Piece {
+        Piece(take.since, take.until, take.place, loud)
     }
 }
 
 /// The last of what is drawn on a ring, which has a colour of its own.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Last {
     Nothing,
-    Kept(Piece),
+    Kept(Vec<Piece>),
     /// It is recorded now, from this sample on, to this place.
     Comes {
         since: Sample,
@@ -152,11 +152,11 @@ impl Ring {
     /// How loud a piece is in each part of a ring of `len` samples.
     fn bars(&self, pieces: &[Piece], len: Sample, least: f32, levels: &Levels) -> Bars {
         let mut bars = [0.0; BARS];
-        for &Piece(since, until, place) in pieces {
+        for &Piece(since, until, place, loud) in pieces {
             for at in share(since)..=share(until - 1) {
                 let from = (at * SHARE).max(since);
                 let to = ((at + 1) * SHARE).min(until) - 1;
-                let level = (levels.at(at) * self.loud).max(least);
+                let level = (levels.at(at) * loud * self.loud).max(least);
                 let [from, to] = [from, to].map(|n| (place + n - since).rem_euclid(len));
                 let [from, to, len] = [from, to, len].map(Sample::unsigned_abs);
                 raise(&mut bars, from, to, len, level);
@@ -169,13 +169,15 @@ impl Ring {
     #[must_use]
     pub fn fills(&self, n: Sample, wide: f32, inks: Inks, levels: &Levels) -> Vec<u32> {
         let len = self.turn.len(n);
-        let (comes, floor) = match self.last {
-            Last::Nothing => (None, 0.0),
-            Last::Kept(piece) => (Some(piece), 0.0),
-            Last::Comes { since, place } => ((n > since).then_some(Piece(since, n, place)), LEAST),
-        };
         let under = self.bars(&self.under, len, 0.0, levels);
-        let last = self.bars(comes.as_slice(), len, floor, levels);
+        let last = match &self.last {
+            Last::Nothing => self.bars(&[], len, 0.0, levels),
+            Last::Kept(pieces) => self.bars(pieces, len, 0.0, levels),
+            &Last::Comes { since, place } => {
+                let comes = (n > since).then_some(Piece(since, n, place, 1.0));
+                self.bars(comes.as_slice(), len, LEAST, levels)
+            }
+        };
         let mut scene: Scene<Never, Infallible> = Scene::with_capacity(2 * BARS, 0);
         let middle =
             Affine::scale(wide / WIDE, wide / WIDE).then(Affine::translate(wide / 2.0, wide / 2.0));

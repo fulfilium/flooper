@@ -285,3 +285,75 @@ scene("the sound ends", async () => {
   await page.press(" ")
   await line("The sound ended. Open this page again.")
 })
+
+/** The line says `words`, whatever page it is on. */
+const says = (words: string, on: typeof page): Promise<void> => on.waitFor(`document.querySelector(".words").textContent === ${JSON.stringify(words)}`, { timeout: 15_000 })
+/** Two circles are played, then a third is made of them: the first is silenced while it is recorded. */
+const composite = async (on: typeof page, suffix: string): Promise<void> => {
+  const play = async (keys: string): Promise<void> => {
+    for (const key of keys) {
+      await on.key("Down", key)
+      await pass(180)
+      await on.key("Up", key)
+      await pass(60)
+    }
+  }
+  await starting("0", on)
+  for (const [nth, keys] of [[1, "adghg"], [2, "gh"]] as const) {
+    await press("Record a new circle", on)
+    await says(`Recording circle ${nth}`, on)
+    await play(keys)
+    await press(`Finish circle ${nth}`, on)
+    await can("Record a new circle", on)
+  }
+  await pass(2000)
+  await press("Record a new circle", on)
+  await says("Recording circle 3", on)
+  await pass(300)
+  await press("Silence circle 1", on)
+  await can("Play circle 1", on)
+  await pass(500)
+  await press("Play circle 1", on)
+  await can("Silence circle 1", on)
+  await play("k")
+  await picture(`in-1-records${suffix}`, on)
+  await press("Finish circle 3", on)
+  await picture(`in-2-on-its-way${suffix}`, on)
+  await says("Circle 3 plays · 100 %", on)
+  await can("Play circle 1", on)
+  await pass(1500)
+  await picture(`in-3-done${suffix}`, on)
+  assert.ok((await on.evaluate<number>("document.querySelectorAll('.has .one').length")) === 1, "circle 3 has one circle in it")
+  await press("Take 1 out", on)
+  await can("Silence circle 1", on)
+  await pass(1000)
+  await picture(`in-8-taken-out${suffix}`, on)
+  await press("Put 1 in", on)
+  await can("Play circle 1", on)
+  await press("Open", on)
+  await says("In circle 3", on)
+  await pass(500)
+  await picture(`in-4-open${suffix}`, on)
+  await press("Silence the part of circle 1", on)
+  await can("Play the part of circle 1", on)
+  await pass(500)
+  await picture(`in-5-silent-part${suffix}`, on)
+  await press("Record the taps again", on)
+  await says("Tap circle 3’s circles", on)
+  await press("Play the part of circle 1", on)
+  await picture(`in-6-taps${suffix}`, on)
+  await can("Record the taps again", on)
+  await pass(500)
+  await picture(`in-7-tapped${suffix}`, on)
+  await press("All circles", on)
+  await says("Circle 3 plays · 100 %", on)
+}
+
+scene("a circle made of circles", async () => {
+  await composite(page, "")
+})
+
+desk.scene("a circle made of circles, in a wide window", async () => {
+  await desk.page.viewport(1280, 800)
+  await composite(desk.page, "-wide")
+})

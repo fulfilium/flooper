@@ -26,12 +26,21 @@ pub struct Model {
     last: Sample,
     /// The circle that the line and the keys are for: one of [`Model::places`].
     pub focus: Nth,
+    pub view: View,
     /// How many circles stand beside each other.
     across: u8,
     pub plays: Plays,
     pub octave: Octave,
     pub trial: Fold,
     pub keyboard: Keyboard,
+}
+
+/// What the page shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum View {
+    All,
+    /// What is in this circle, which has circles in it.
+    Inside(Nth),
 }
 
 /// How the sound stands. A browser lets no page sound before a press.
@@ -110,6 +119,10 @@ pub enum Msg {
     /// A press that is for this circle, which takes the focus.
     On(Nth, Press, Moment),
     Focus(Nth),
+    /// Shows what is in this circle.
+    Open(Nth),
+    /// Shows all circles again. Taps that are recorded are thrown away.
+    Leave(Moment),
     Listens(Listens),
     News(News),
     Strings,
@@ -243,9 +256,10 @@ pub fn records(circles: &Circles) -> Option<Nth> {
     match (&circles.set, circles.hands()) {
         (Set::First { .. }, _) => Some(Nth(0)),
         (Set::Blank | Set::Together { .. }, Hands::New { nth, .. } | Hands::Layer { nth, .. }) => {
-            Some(nth)
+            Some(*nth)
         }
-        (Set::Blank | Set::Together { .. }, Hands::Free) => None,
+        // Taps that are recorded take the place of others, and no circle records.
+        (Set::Blank | Set::Together { .. }, Hands::Free | Hands::Taps { .. }) => None,
     }
 }
 
@@ -260,6 +274,7 @@ impl Model {
             at: 0,
             last: 0,
             focus: Nth(0),
+            view: View::All,
             across: 1,
             plays: Plays::Strings,
             octave: Octave::MIDDLE,
@@ -280,7 +295,7 @@ impl Model {
         let empty = self.empty();
         let cells = (0..).map(Nth).zip(self.now.cells());
         let there = cells
-            .filter(|(nth, cell)| *nth == empty || matches!(cell, Cell::Circle(_)))
+            .filter(|(nth, cell)| *nth == empty || matches!(cell, Cell::Circle(..)))
             .map(|(nth, _)| nth);
         let mut places: Vec<Nth> = there.collect();
         if !places.contains(&empty) {
@@ -310,6 +325,11 @@ impl Model {
         let mut now = self.circles.clone();
         now.by(self.at);
         self.now = now;
+        // A circle that has no circles in it any more, or is gone, has nothing to show.
+        match self.view {
+            View::Inside(nth) if self.inside(nth).is_none() => self.view = View::All,
+            View::Inside(_) | View::All => {}
+        }
     }
 
     /// Begins the sound if there is none.
@@ -421,6 +441,18 @@ impl Program for Page {
             Msg::Focus(nth) => {
                 model.focus = nth;
                 vec![]
+            }
+            Msg::Open(nth) => {
+                model.focus = nth;
+                model.view = View::Inside(nth);
+                vec![]
+            }
+            Msg::Leave(moment) => {
+                model.view = View::All;
+                match model.now.hands() {
+                    Hands::Taps { .. } => model.press(Press::Drop, moment),
+                    Hands::Free | Hands::New { .. } | Hands::Layer { .. } => vec![],
+                }
             }
             Msg::Strings => model.strings(Plays::Strings),
             Msg::Microphone => {
