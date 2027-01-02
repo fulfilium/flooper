@@ -6,7 +6,7 @@ written, then what had to be looked up. A number is the name of an entry and not
 The entries 31 to 39 came later, with the picture of the Linux window, 44 to 46 with the strings on the page, 50 with those in the window, 53 to 58 with the page of one string, 59 with the design of a whole key as a circuit, 60 with a trial of the first press on that page, 61 with the measurement of all keys on the audio threads, 62 with a trial of keys that sleep, 64 and 65 with a search for where the time of all keys goes, 66 and 67 with the page's keys as a list, and 74 with the design of many circles. They stand together near the end.
 
 Each entry says what was wanted, where I looked, what I did, and the smallest change that would have served. The first revisions were Prosopon `5f57988`
-and Prodrome `05eb80f`. Forty-seven of the 74 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
+and Prodrome `05eb80f`. Forty-eight of the 74 are served by later ones, and say by which. The chat [lalia](https://github.com/fulfilium/lalia) keeps
 [a list of the same form](https://github.com/fulfilium/lalia/blob/main/docs/what-was-missing.md). What stands there is not repeated here: the last section
 names its numbers and says what a looper adds.
 
@@ -528,6 +528,8 @@ A few lines each, once it was known.
   written from, `Palette`, are private.
 - **Did:** wrote the four that the window needs again in `paper.rs`, with the looper's own four from `flooper.css`. A test reads both sheets and compares.
 - **Would serve:** `pub fn palette(look: &Look, theme: Theme) -> Palette`, with its fields public.
+- **Served** by Prosopon #289. `paper.rs` reads the palette, what is added is the look's `act`, and the page's two sheets name the look's
+  properties. Only the red of what is kept is written twice, in `paper.rs` and `flooper.css`, and the test compares it.
 
 ### 36. A window has no canvas
 

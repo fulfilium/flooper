@@ -671,7 +671,7 @@ dependencies = [
 [[package]]
 name = "circuits"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=276b7bebcd9409146a6740582b3225d491ec6f12#276b7bebcd9409146a6740582b3225d491ec6f12"
+source = "git+https://github.com/fulfilium/prosopon?rev=d516dff9b5cf9fcf64c300cae3542fd180f0f789#d516dff9b5cf9fcf64c300cae3542fd180f0f789"
 dependencies = [
  "clocked",
 ]
@@ -690,12 +690,12 @@ dependencies = [
 [[package]]
 name = "clocked"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=276b7bebcd9409146a6740582b3225d491ec6f12#276b7bebcd9409146a6740582b3225d491ec6f12"
+source = "git+https://github.com/fulfilium/prosopon?rev=d516dff9b5cf9fcf64c300cae3542fd180f0f789#d516dff9b5cf9fcf64c300cae3542fd180f0f789"
 
 [[package]]
 name = "clocked-derive"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=276b7bebcd9409146a6740582b3225d491ec6f12#276b7bebcd9409146a6740582b3225d491ec6f12"
+source = "git+https://github.com/fulfilium/prosopon?rev=d516dff9b5cf9fcf64c300cae3542fd180f0f789#d516dff9b5cf9fcf64c300cae3542fd180f0f789"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -762,7 +762,7 @@ dependencies = [
 [[package]]
 name = "components"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=276b7bebcd9409146a6740582b3225d491ec6f12#276b7bebcd9409146a6740582b3225d491ec6f12"
+source = "git+https://github.com/fulfilium/prosopon?rev=d516dff9b5cf9fcf64c300cae3542fd180f0f789#d516dff9b5cf9fcf64c300cae3542fd180f0f789"
 dependencies = [
  "clocked",
  "partnames",
@@ -2850,7 +2850,7 @@ dependencies = [
 [[package]]
 name = "partnames"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=276b7bebcd9409146a6740582b3225d491ec6f12#276b7bebcd9409146a6740582b3225d491ec6f12"
+source = "git+https://github.com/fulfilium/prosopon?rev=d516dff9b5cf9fcf64c300cae3542fd180f0f789#d516dff9b5cf9fcf64c300cae3542fd180f0f789"
 dependencies = [
  "viewtree",
 ]
@@ -3330,7 +3330,7 @@ dependencies = [
 [[package]]
 name = "prosopon"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=276b7bebcd9409146a6740582b3225d491ec6f12#276b7bebcd9409146a6740582b3225d491ec6f12"
+source = "git+https://github.com/fulfilium/prosopon?rev=d516dff9b5cf9fcf64c300cae3542fd180f0f789#d516dff9b5cf9fcf64c300cae3542fd180f0f789"
 dependencies = [
  "base64 0.22.1",
  "prodrome-json",
@@ -3344,7 +3344,7 @@ dependencies = [
 [[package]]
 name = "prosopon-prodrome"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=276b7bebcd9409146a6740582b3225d491ec6f12#276b7bebcd9409146a6740582b3225d491ec6f12"
+source = "git+https://github.com/fulfilium/prosopon?rev=d516dff9b5cf9fcf64c300cae3542fd180f0f789#d516dff9b5cf9fcf64c300cae3542fd180f0f789"
 dependencies = [
  "prodrome-core",
 ]
@@ -3352,7 +3352,7 @@ dependencies = [
 [[package]]
 name = "prosopon-prodrome-json"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=276b7bebcd9409146a6740582b3225d491ec6f12#276b7bebcd9409146a6740582b3225d491ec6f12"
+source = "git+https://github.com/fulfilium/prosopon?rev=d516dff9b5cf9fcf64c300cae3542fd180f0f789#d516dff9b5cf9fcf64c300cae3542fd180f0f789"
 dependencies = [
  "prodrome-json",
 ]
@@ -3722,7 +3722,7 @@ dependencies = [
 [[package]]
 name = "scene"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=276b7bebcd9409146a6740582b3225d491ec6f12#276b7bebcd9409146a6740582b3225d491ec6f12"
+source = "git+https://github.com/fulfilium/prosopon?rev=d516dff9b5cf9fcf64c300cae3542fd180f0f789#d516dff9b5cf9fcf64c300cae3542fd180f0f789"
 dependencies = [
  "clocked",
  "serde",
@@ -4500,7 +4500,7 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 [[package]]
 name = "typeset"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=276b7bebcd9409146a6740582b3225d491ec6f12#276b7bebcd9409146a6740582b3225d491ec6f12"
+source = "git+https://github.com/fulfilium/prosopon?rev=d516dff9b5cf9fcf64c300cae3542fd180f0f789#d516dff9b5cf9fcf64c300cae3542fd180f0f789"
 dependencies = [
  "serde",
  "serde_json",
@@ -5094,7 +5094,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 [[package]]
 name = "viewtree"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=276b7bebcd9409146a6740582b3225d491ec6f12#276b7bebcd9409146a6740582b3225d491ec6f12"
+source = "git+https://github.com/fulfilium/prosopon?rev=d516dff9b5cf9fcf64c300cae3542fd180f0f789#d516dff9b5cf9fcf64c300cae3542fd180f0f789"
 dependencies = [
  "clocked",
  "prodrome-json",
@@ -5107,7 +5107,7 @@ dependencies = [
 [[package]]
 name = "viewtree-derive"
 version = "0.0.0"
-source = "git+https://github.com/fulfilium/prosopon?rev=276b7bebcd9409146a6740582b3225d491ec6f12#276b7bebcd9409146a6740582b3225d491ec6f12"
+source = "git+https://github.com/fulfilium/prosopon?rev=d516dff9b5cf9fcf64c300cae3542fd180f0f789#d516dff9b5cf9fcf64c300cae3542fd180f0f789"
 dependencies = [
  "proc-macro2",
  "quote",
