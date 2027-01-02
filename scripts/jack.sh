@@ -14,7 +14,8 @@ answers=$(of pipewire.jack)
 
 XDG_RUNTIME_DIR=$(mktemp -d)
 export XDG_RUNTIME_DIR
-export JACK_DEFAULT_SERVER="flooper-$$"
+# One name for every run: a jackd that is killed keeps its place among the eight names, until one of the same name starts.
+export JACK_DEFAULT_SERVER=flooper-test
 
 # The library, how many samples the server says a layer is late, and the server.
 run() {
