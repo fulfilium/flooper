@@ -8,27 +8,29 @@ import { built } from "./built"
 import { named } from "./named"
 import { TAPPED, TAPS } from "./tap"
 
-const { address, page, scene } = await built("circles", ["--blink-settings=primaryHoverType=1,availableHoverTypes=1,primaryPointerType=2,availablePointerTypes=2"])
+// A phone, and beside it a browser with a mouse, where each button has its key on it.
+const { address, microphone, page, scene } = await built("circles", ["--blink-settings=primaryHoverType=1,availableHoverTypes=1,primaryPointerType=2,availablePointerTypes=2"])
 
 await page.beforeEveryDocument(TAPS)
+const desk = await built("circles on a desk", ["--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4"])
 
 const circles = `${address}circles/`
 const pass = (ms: number): Promise<void> => page.evaluate(`new Promise(passed => setTimeout(passed, ${ms}))`)
-const press = (name: string): Promise<void> => page.clickNode(named(name))
+const press = (name: string, on = page): Promise<void> => on.clickNode(named(name))
 /** Until a button has this name. */
-const can = (name: string): Promise<void> => page.waitFor(`${named(name)} !== undefined`, { timeout: 15_000 })
+const can = (name: string, on = page): Promise<void> => on.waitFor(`${named(name)} !== undefined`, { timeout: 15_000 })
 const cannot = async (name: string): Promise<void> => assert.ok(await page.evaluate(`${named(name)} === undefined`), `${name} is not offered`)
 /** Until the line says this. */
 const line = (words: string): Promise<void> => page.waitFor(`document.querySelector(".words").textContent === ${JSON.stringify(words)}`, { timeout: 15_000 })
-const starting = async (many: string): Promise<void> => {
-  await page.navigate("about:blank")
-  await page.navigate(`${circles}#${many}`)
-  await page.waitFor("document.querySelector('.cell') !== null")
+const starting = async (many: string, on = page): Promise<void> => {
+  await on.navigate("about:blank")
+  await on.navigate(`${circles}#${many}`)
+  await on.waitFor("document.querySelector('.cell') !== null")
 }
-const playing = async (many: string): Promise<void> => {
-  await starting(many)
-  await press("Play again")
-  await can("Stop all")
+const playing = async (many: string, on = page): Promise<void> => {
+  await starting(many, on)
+  await press("Play again", on)
+  await can("Stop all", on)
 }
 /** A tune on the strings, with the letters. */
 const tune = async (keys: string): Promise<void> => {
@@ -40,11 +42,17 @@ const tune = async (keys: string): Promise<void> => {
   }
 }
 
+/** The strings again. The choice that is made already cannot be pressed, so it waits until this one is. */
+const strings = async (): Promise<void> => {
+  await press("Strings")
+  await page.waitFor("document.querySelector('.keys') !== null")
+}
+
 /** Nothing is cut off at the sides, and no circle is smaller than a finger. */
-const picture = async (name: string): Promise<void> => {
-  await page.screenshot(join(SHOTS, `circles-${name}.png`))
-  assert.ok(await page.evaluate("document.documentElement.scrollWidth <= innerWidth"), `${name}: the page is wider than the window`)
-  const least = await page.evaluate<number>("Math.min(...[...document.querySelectorAll('.cell button')].map(one => one.getBoundingClientRect().width))")
+const picture = async (name: string, on = page): Promise<void> => {
+  await on.screenshot(join(SHOTS, `circles-${name}.png`))
+  assert.ok(await on.evaluate("document.documentElement.scrollWidth <= innerWidth"), `${name}: the page is wider than the window`)
+  const least = await on.evaluate<number>("Math.min(...[...document.querySelectorAll('.cell button')].map(one => one.getBoundingClientRect().width))")
   assert.ok(least >= 44, `${name}: a circle is ${least} wide`)
 }
 
@@ -172,7 +180,7 @@ scene("the keys do all that the buttons do", async () => {
   await page.press("x")
   await line("Empty circle")
   await cannot("Silence circle 3")
-  await page.press("z")
+  await page.press("b")
   await can("Silence circle 3")
   for (let times = 0; times < 9; times++) await page.press("ArrowRight")
   await page.press("Enter")
@@ -202,18 +210,34 @@ scene("there is no more room, and then there is", async () => {
 
 scene("the microphone, and when there is none", async () => {
   await starting("0")
+  const before = await under()
   await press("Microphone")
   await page.waitFor("document.querySelector('.note').textContent.startsWith('Sing or play')")
   await pass(300)
   await picture("microphone")
-  await press("Strings")
-  await page.evaluate("void (navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError')))")
+  assert.equal(await under(), before, "nothing has moved for the microphone")
+
+  // The person chooses the strings while the browser asks, and says yes after that.
+  await strings()
+  await microphone("new Promise(allow => (window.allow = allow))")
   await press("Microphone")
-  await page.waitFor("document.querySelector('.note').textContent.startsWith('The browser gave no microphone')")
+  await page.waitFor("window.allow !== undefined")
+  await strings()
+  const left = await page.evaluate(`(async () => {
+    const stream = new AudioContext().createMediaStreamDestination().stream
+    allow(stream)
+    await new Promise(passed => setTimeout(passed, 100))
+    return stream.getTracks().map(track => track.readyState).join()
+  })()`)
+  assert.equal(left, "ended", "nobody listens to it")
+  await microphone("Promise.reject(new DOMException('no', 'NotAllowedError'))")
+  await press("Microphone")
+  await page.waitFor("document.querySelector('.note').textContent.startsWith('No microphone. Allow it')")
   await picture("refused")
+  assert.equal(await under(), before, "nothing has moved for the answer")
 })
 
-scene("12 and 30 circles, a wide window, and the dark", async () => {
+scene("12 and 30 circles, and the dark", async () => {
   for (const many of ["12", "30"]) {
     await playing(many)
     await page.press("4")
@@ -225,20 +249,23 @@ scene("12 and 30 circles, a wide window, and the dark", async () => {
   await playing("5")
   await pass(600)
   await picture("dark")
+  await page.colorScheme(null)
+})
+
+desk.scene("a wide window", async () => {
+  const { page } = desk
   await page.viewport(1280, 800)
   for (const [scheme, suffix] of [["light", ""], ["dark", "-dark"]] as const) {
     await page.colorScheme(scheme)
-    await starting("0")
-    await picture(`wide-0${suffix}`)
+    await starting("0", page)
+    await picture(`wide-0${suffix}`, page)
     for (const many of ["5", "30"]) {
-      await playing(many)
+      await playing(many, page)
       await page.press("3")
       await pass(600)
-      await picture(`wide-${many}${suffix}`)
+      await picture(`wide-${many}${suffix}`, page)
     }
   }
-  await page.colorScheme(null)
-  await page.viewport(390, 844)
 })
 
 scene("the sound ends", async () => {
@@ -246,12 +273,15 @@ scene("the sound ends", async () => {
   await page.evaluate("(() => { const Plays = AudioWorkletNode; window.AudioWorkletNode = class extends Plays { constructor(...given) { super(...given); window.player ??= this } } })()")
   await press("Play again")
   await can("Stop all")
+  const before = await under()
   await page.waitFor("window.player !== undefined")
   await page.evaluate("player.onprocessorerror(new Event('processorerror'))")
   await line("The sound ended. Open this page again.")
+  await cannot("Microphone")
+  await picture("broke")
+  assert.equal(await under(), before, "nothing has moved for the words")
   // The keys have nothing to do either.
   await page.press("p")
   await page.press(" ")
   await line("The sound ended. Open this page again.")
-  await picture("broke")
 })
