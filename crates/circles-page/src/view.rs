@@ -857,7 +857,8 @@ fn row(model: &Model, keys: &Keys<Msg>) -> Page {
             &[LOUDER],
             &[CLEAR, THROW_AWAY],
         ],
-        View::Inside(_) => &[&[TAP, THROW_AWAY], &[OLD_TAPS, NEW_TAPS]],
+        // A press that comes just after the turn ended finds "Old taps" where "Throw away" was.
+        View::Inside(_) => &[&[TAP], &[OLD_TAPS, NEW_TAPS, THROW_AWAY]],
     };
     let moved = model.taken();
     let does = places.iter().map(|acts| {
@@ -914,11 +915,17 @@ pub fn page(model: &Model) -> Page {
         View::All => view! { Span "title" ["Many circles"] },
         View::Inside(_) => {
             let leave = Handler::new((), |(), moment| Msg::Leave(moment));
+            let words = view! { Span ["‹ All circles"] };
+            let shown = view! { Span "does" [words, key(&keys, "All circles")] };
             button(
-                Shows::drawn("All circles", vec![view! { Span ["‹ All circles"] }]),
+                Shows::drawn("All circles", vec![shown]),
                 Go::Press(When::Down, leave),
             )
         }
+    };
+    let hands = match model.now.hands() {
+        Hands::Taps { .. } => "taps",
+        Hands::Free | Hands::New { .. } | Hands::Layer { .. } => "other",
     };
     let stage = el(Tag::Div)
         .set(Class, "stage")
@@ -929,6 +936,7 @@ pub fn page(model: &Model) -> Page {
         .child(
             el(Tag::Div)
                 .set(Class, "cells")
+                .set(Data("hands"), hands)
                 .set(Role, "group")
                 .set(AriaLabel, "Circles")
                 .named(cells)

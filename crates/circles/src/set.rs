@@ -451,12 +451,12 @@ impl Recorded {
                 let (circle, switch) = circle_at(cells, of)?;
                 let was = switch.level(circle);
                 let mine = || changes.iter().filter(|change| change.of == of.0);
-                let steps = Steps {
-                    first: mine().next().map_or(was, |change| change.before),
-                    then: mine()
-                        .map(|change| (change.at - from, change.after))
-                        .collect(),
-                };
+                let mut then = mine()
+                    .map(|change| (change.at - from, change.after))
+                    .collect();
+                one_a_sample(&mut then);
+                let first = mine().next().map_or(was, |change| change.before);
+                let steps = Steps { first, then };
                 let period = circle.made.length.samples(cycle);
                 Some(Inner {
                     nth: of,
@@ -545,9 +545,21 @@ fn tapped(
     );
 }
 
+/// Of the presses at one sample the last is what was heard: the page never had the others.
+fn one_a_sample(changes: &mut Vec<(Sample, Level)>) {
+    changes.dedup_by(|later, kept| {
+        let same = later.0 == kept.0;
+        if same {
+            kept.1 = later.1;
+        }
+        same
+    });
+}
+
 /// The steps over a turn of what was tapped, each at its place in it.
 fn over_a_turn(mut taps: Vec<(Sample, Level)>) -> Steps {
     taps.sort_by_key(|(place, _)| *place);
+    one_a_sample(&mut taps);
     // What is heard at the end of a turn is what it begins with.
     let first = taps.last().map_or(Level::Silent, |(_, level)| *level);
     let mut before = first;

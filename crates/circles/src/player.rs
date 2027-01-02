@@ -3,7 +3,7 @@
 use flooper::tape::RAMP;
 
 use crate::Sample;
-use crate::circle::{change, ramp};
+use crate::circle::{changed, ramp};
 use crate::set::{Circles, Nth, Pressed};
 use crate::tape::Played;
 
@@ -67,16 +67,9 @@ impl Player {
         for (n, out) in (at..).zip(out) {
             // Each circle goes over by itself, and one that stays as it was is not touched.
             *out = circles.clone().fold(0_i32, |sum, nth| {
-                let mut was = self.sounds.alone(nth, n, played);
-                let mut heard = was;
-                for (since, over) in &self.over {
-                    let comes = over.alone(nth, n, played);
-                    if comes != was {
-                        heard = change(heard, comes, n - since);
-                    }
-                    was = comes;
-                }
-                sum.wrapping_add(heard)
+                let then = self.over.iter();
+                let then = then.map(|(since, over)| (n - since, over.alone(nth, n, played)));
+                sum.wrapping_add(changed(self.sounds.alone(nth, n, played), then))
             });
         }
     }

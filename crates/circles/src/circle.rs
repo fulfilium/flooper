@@ -74,11 +74,17 @@ pub(crate) fn ramp(samples: Sample) -> u16 {
     samples.clamp(0, Sample::from(RAMP)) as u16
 }
 
-/// Between what was and what comes, so many samples after the change. The page's player and the steps of a part both
-/// change by this, so that what is recorded of a press is what was heard of it.
-pub(crate) fn change(was: i32, comes: i32, since: Sample) -> i32 {
-    let risen = ramp(since);
-    part(was, RAMP - risen).wrapping_add(part(comes, risen))
+/// What is heard of `first` and of all that it changed to since, each with how many samples ago: each change adds as
+/// much of its difference as its ramp has risen. The page's player and the steps of a part both change by this. It is
+/// linear in the samples, so the change of a sum is the sum of the changes, and what is recorded of presses is what
+/// was heard of them.
+pub(crate) fn changed(first: i32, then: impl Iterator<Item = (Sample, i32)>) -> i32 {
+    let (mut before, mut heard) = (first, first);
+    for (since, after) in then {
+        heard = heard.wrapping_add(part(after.wrapping_sub(before), ramp(since)));
+        before = after;
+    }
+    heard
 }
 
 /// An interval of what was played, and the place of its first sample in the circle. The first recording of a circle, each
@@ -140,16 +146,9 @@ impl Steps {
 
     /// `x` at the level of that moment, changing as the page changed it.
     fn of(&self, since: Sample, x: i32) -> i32 {
-        let mut before = self.first.of(x);
-        let mut heard = before;
-        for (from, level) in self.then.iter().take_while(|(from, _)| *from <= since) {
-            let after = level.of(x);
-            if after != before {
-                heard = change(heard, after, since - from);
-            }
-            before = after;
-        }
-        heard
+        let then = self.then.iter().take_while(|(from, _)| *from <= since);
+        let then = then.map(|(from, level)| (since - from, level.of(x)));
+        changed(self.first.of(x), then)
     }
 }
 

@@ -156,7 +156,9 @@ A circle made of circles has small discs in it, one for each circle, and "Open" 
 
 Inside, a press silences or plays a part, and it is heard at once: a press in a silent circle plays the circle too. That is a switch over the part's steps: a second press gives the steps back as they were. Softer and Louder are not offered inside, because a part's loudness is in its taps.
 
-"Record the taps again" goes round once. The parts are then like the circles on the page: each begins as it is heard at that sample, the presses are the new steps, and after one turn they stand in place of the old ones. "Old taps" gives the old ones back, and "New taps" the new ones. "Throw away", or leaving, keeps the old ones. A press while the taps are recorded is heard within its 256 samples to within 2 steps of what is heard there afterwards, and from then on bit for bit.
+"Record the taps again" goes round once. The parts are then like the circles on the page: each begins as it is heard at that sample, the presses are the new steps, and after one turn they stand in place of the old ones. "Old taps" gives the old ones back, and "New taps" the new ones. "Throw away", or leaving, keeps the old ones. While it goes round the parts are red, as a circle that records is, and "Throw away" stands where "Old taps" comes afterwards, so a press just after the end does what was meant.
+
+What is heard while changes are under way is the first value, and for each change its difference times its ramp. That is linear in the samples, so the fade of a sum is the sum of the fades, and the page, which changes the sum of a circle, agrees with the steps, which change each part of it. What is left is rounding: at most one step for each change under way and each part. When the ramps are full the two are equal, bit for bit. Of presses at one sample the steps keep the last, as the page does.
 
 Inside a part that is itself made of circles is not opened: the trial goes one level deep. To move one tap by hand would need a drag, and is left out.
 
@@ -305,7 +307,7 @@ One circle has the focus, and is filled blue. The line names it, says whether it
 | a circle that plays | Silence, Add a layer, the Undo of what was added last, Softer, Louder, Clear |
 | a circle that is silent | Play, the Undo of what was added last, Softer, Louder, Clear |
 | inside a circle | Record the taps again, Old taps or New taps |
-| while the taps are recorded | Throw away |
+| while the taps are recorded | Throw away, in the place of Old taps |
 | the empty circle | Record; Bring back, after something was cleared |
 | while it records | Done, Throw away |
 

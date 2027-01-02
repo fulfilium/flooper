@@ -41,10 +41,15 @@
 /* The one that has the focus. */
 [data-focus="here"]::before { content: ""; grid-area: 1 / 1; margin: 15.5%; border-radius: 50%; background: color-mix(in srgb, var(--act) 14%, var(--ground)); }
 [data-focus="here"][data-cell="records"]::before { background: color-mix(in srgb, var(--keep) 16%, var(--ground)); }
+/* While the taps are recorded, each part that can be tapped is as red as a circle that records. */
+[data-hands="taps"] [data-cell="plays"] { --bar: var(--keep); --hand: var(--keep); color: var(--keep); }
+[data-hands="taps"] [data-cell="silent"] { --bar: color-mix(in srgb, var(--keep) 30%, var(--ground)); }
+[data-hands="taps"] [data-cell="silent"] .middle { color: var(--keep); }
+[data-hands="taps"] :is([data-cell="plays"], [data-cell="silent"])::before { content: ""; grid-area: 1 / 1; margin: 15.5%; border-radius: 50%; background: color-mix(in srgb, var(--keep) 16%, var(--ground)); }
 
 /* The line. Each button has one place of six. */
 .acts { box-sizing: border-box; width: min(100%, 26rem); margin-top: var(--s-with); }
-.about { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; height: 52px; margin-bottom: 6px; text-align: center; }
+.about { display: grid; grid-template-columns: 64px 1fr 64px; column-gap: 6px; align-items: center; height: 52px; margin-bottom: 6px; text-align: center; }
 .says { position: relative; display: grid; align-content: center; justify-items: center; height: 100%; }
 .words { font: var(--t-strong); }
 .more { color: var(--note); font: var(--t-note); }

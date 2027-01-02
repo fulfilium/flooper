@@ -480,13 +480,35 @@ fn sounds(
     out
 }
 
-/// A press on one of the two circles, so many samples after a recording of two turns began.
-fn a_switch() -> impl Strategy<Value = (Sample, Nth, Deed)> {
+/// Presses on the two circles, each so many samples after a recording of two turns began.
+fn some_switches() -> impl Strategy<Value = Vec<(Sample, Nth, Deed)>> {
     let deed = prop_oneof![
         Just(Deed::Switch),
         (1..=15_u8).prop_map(|tenths| Deed::Loudness(Loudness::new(tenths).unwrap())),
     ];
-    (1..2 * TURN, (0..2_u8).prop_map(Nth), deed)
+    vec((a_moment(), (0..2_u8).prop_map(Nth), deed), 0..8).prop_map(close)
+}
+
+/// A sample of a recording of two turns, and how soon after the press before it, where it is to be close to that one.
+fn a_moment() -> impl Strategy<Value = (Sample, Option<Sample>)> {
+    let soon = prop_oneof![
+        Just(None),
+        Just(Some(0)),
+        (1..Sample::from(RAMP)).prop_map(Some),
+    ];
+    (1..2 * TURN, soon)
+}
+
+/// The presses, of which some come within the ramp of the one before.
+fn close<P, D>(presses: Vec<((Sample, Option<Sample>), P, D)>) -> Vec<(Sample, P, D)> {
+    let mut before = 0;
+    presses
+        .into_iter()
+        .map(|((at, soon), of, does)| {
+            before = soon.map_or(at, |soon| (before + soon).clamp(1, 2 * TURN - 1));
+            (before, of, does)
+        })
+        .collect()
 }
 
 /// Both circles of [`Start::Two`] are recorded into a third one over two turns, with these presses, at `s`.
@@ -525,7 +547,7 @@ proptest! {
     /// The circle that circles were pressed into is what was heard of them and of the hands, at each place of it, but for
     /// the samples of the seam.
     #[test]
-    fn the_big_circle_is_what_was_heard(switches in vec(a_switch(), 0..8)) {
+    fn the_big_circle_is_what_was_heard(switches in some_switches()) {
         let (s, len) = (TURN, 2 * TURN);
         let heard = heard(Start::Two);
         let mut player = Player::new(play(Start::Two));
@@ -541,7 +563,7 @@ proptest! {
     /// What is done to a small circle afterwards does not reach into the big one.
     #[test]
     fn a_press_on_a_small_circle_leaves_the_big_one(
-        switches in vec(a_switch(), 0..6),
+        switches in some_switches(),
         presses in vec(((0..2_u8).prop_map(Nth), a_deed()), 1..8),
     ) {
         let mut circles = after(&recorded(TURN, &switches), Start::Two);
@@ -557,7 +579,7 @@ proptest! {
 
     /// "Take out" gives the page its circles back as they were when they fell silent, and "Put in" the big one.
     #[test]
-    fn taking_out_gives_the_circles_back(switches in vec(a_switch(), 0..8)) {
+    fn taking_out_gives_the_circles_back(switches in some_switches()) {
         let mut circles = after(&recorded(TURN, &switches), Start::Two);
         let were: Vec<Cell> = circles.cells()[..2]
             .iter()
@@ -582,7 +604,9 @@ proptest! {
 
     /// Taps that are recorded again are what was heard while they were.
     #[test]
-    fn taps_are_what_was_heard(taps in vec((1..2 * TURN, 0..2_u8), 0..8)) {
+    fn taps_are_what_was_heard(
+        taps in vec((a_moment(), 0..2_u8, Just(())), 0..8).prop_map(close),
+    ) {
         let (len, big) = (2 * TURN, Nth(2));
         let heard = heard(Start::Two);
         let mut circles = after(&recorded(TURN, &[]), Start::Two);
@@ -592,7 +616,7 @@ proptest! {
         taps.sort_unstable();
         let tap = Pressed { at: s, press: Press::One(big, Deed::Tap) };
         let presses: Vec<Pressed> = std::iter::once(tap)
-            .chain(taps.iter().map(|&(at, part)| Pressed { at: s + at, press: Press::Part(big, part) }))
+            .chain(taps.iter().map(|&(at, part, ())| Pressed { at: s + at, press: Press::Part(big, part) }))
             .collect();
         let mut player = Player::new(circles);
         let out = sounds(&mut player, &presses, s, s + 3 * len, &heard);
@@ -601,12 +625,12 @@ proptest! {
             // The seam of the circle is where its place is 0, and what changes there is not compared.
             let place = (s + Sample::try_from(p).unwrap() - TURN).rem_euclid(2 * TURN);
             if place >= Sample::from(RAMP) && p >= usize::from(RAMP) {
-                // Within the ramp of a tap the page changes the sum of the circle and the steps change each part of it,
-                // and the two round by a step or two of the whole sum.
-                let ramps = taps.iter().any(|&(at, _)| {
+                // The page changes the sum of the circle and the steps change each part of it. Each rounds what is still
+                // on its way: at most one step for each change under way and each part.
+                let under_way = taps.iter().filter(|&&(at, ..)| {
                     (0..Sample::from(RAMP)).contains(&(Sample::try_from(p).unwrap() - at))
                 });
-                let within = if ramps { 2 } else { 0 };
+                let within = i32::try_from(2 * under_way.count()).unwrap();
                 assert!((out[len + p] - out[p]).abs() <= within, "at {p}");
                 assert_eq!(out[2 * len + p], out[len + p], "a turn later at {p}");
             }
