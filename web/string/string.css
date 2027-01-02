@@ -1,8 +1,4 @@
-:root { --signal: #1f4fd8; --zero: #d5d5d2; --once: #77776f; --later: #1f4fd8; }
-
-@media (prefers-color-scheme: dark) {
-  :root { --signal: #8fb0ff; --zero: #44443f; --once: #96968d; --later: #8fb0ff; }
-}
+:root { --signal: var(--kind-1); --zero: var(--rule); --once: var(--edge); --later: var(--kind-1); }
 
 .string { display: grid; gap: var(--s-apart); }
 

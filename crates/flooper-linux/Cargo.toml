@@ -16,6 +16,7 @@ flooper.workspace = true
 clocked.workspace = true
 scene.workspace = true
 strings.workspace = true
+components.workspace = true
 # The one that cpal has.
 alsa = "0.11.0"
 jack = "0.14"
@@ -30,7 +31,6 @@ thiserror = "2"
 zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
 
 [dev-dependencies]
-components.workspace = true
 proptest.workspace = true
 png = "0.18"
 
