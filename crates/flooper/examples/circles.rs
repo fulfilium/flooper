@@ -32,7 +32,7 @@ fn circle(twelfths: usize) -> (Loop, Tape) {
     let len = NonZeroUsize::new(CYCLE * twelfths / 12).expect("a length");
     let mut tape = Tape::default();
     let turns = |n: u64| Sample(n * len.get() as u64);
-    let take = |turn| Layer {
+    let layer = |turn| Layer {
         from: turns(0),
         len,
         since: turns(turn),
@@ -44,9 +44,9 @@ fn circle(twelfths: usize) -> (Loop, Tape) {
         last: Last::First,
         source: SOURCE,
     };
-    tape.begin(take(0), None, turns(0));
+    tape.begin(layer(0), None, turns(0));
     (0..turns(1).0).for_each(|n| tape.write(Sample(n), sound(n)));
-    tape.begin(take(1), Some(first), turns(1));
+    tape.begin(layer(1), Some(first), turns(1));
     (turns(1).0..turns(2).0 + 48_000).for_each(|n| tape.write(Sample(n), sound(n)));
     let layered = Loop {
         last: Last::Layer,
@@ -55,7 +55,11 @@ fn circle(twelfths: usize) -> (Loop, Tape) {
     (layered, tape)
 }
 
-#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+#[allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss
+)]
 fn main() {
     for many in [1, 8, 32] {
         let circles: Vec<_> = (0..many)
