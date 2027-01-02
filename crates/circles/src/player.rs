@@ -1,9 +1,10 @@
 //! What the audio thread does: it folds the presses as the page does, and says each sample.
 
-use flooper::tape::{RAMP, part};
+use flooper::tape::RAMP;
 
 use crate::Sample;
-use crate::set::{Circles, Pressed, ramp};
+use crate::circle::{change, ramp};
+use crate::set::{Circles, Nth, Pressed};
 use crate::tape::Played;
 
 #[derive(Clone)]
@@ -49,23 +50,34 @@ impl Player {
         if let Some((_, sounds)) = self.over.drain(..full).next_back() {
             self.sounds = sounds;
         }
-        // A recording that is as long as one can be ends by itself, at its own sample in the block.
-        let last = self.over.last().map_or(&self.sounds, |(_, last)| last);
-        if let Some((_, full)) = last.recorded()
-            && full < at + Sample::try_from(out.len()).unwrap_or(Sample::MAX)
-        {
-            let mut ended = last.clone();
-            ended.by(full);
-            self.over.push((full.max(at), ended));
+        // What happens without a press happens at its own sample in the block.
+        let end = at + Sample::try_from(out.len()).unwrap_or(Sample::MAX);
+        loop {
+            let last = self.over.last().map_or(&self.sounds, |(_, last)| last);
+            let Some(next) = last.next().filter(|next| *next < end) else {
+                break;
+            };
+            let mut then = last.clone();
+            then.by(next);
+            self.over.push((next.max(at), then));
         }
+        let over = self.over.iter().map(|(_, circles)| circles);
+        let circles = over.chain([&self.sounds]).map(|c| c.cells().len()).max();
+        let circles = (0..).map(Nth).take(circles.unwrap_or(0));
         for (n, out) in (at..).zip(out) {
-            *out = self
-                .over
-                .iter()
-                .fold(self.sounds.sample(n, played), |sum, (since, over)| {
-                    let risen = ramp(n - since);
-                    part(sum, RAMP - risen).wrapping_add(part(over.sample(n, played), risen))
-                });
+            // Each circle goes over by itself, and one that stays as it was is not touched.
+            *out = circles.clone().fold(0_i32, |sum, nth| {
+                let mut was = self.sounds.alone(nth, n, played);
+                let mut heard = was;
+                for (since, over) in &self.over {
+                    let comes = over.alone(nth, n, played);
+                    if comes != was {
+                        heard = change(heard, comes, n - since);
+                    }
+                    was = comes;
+                }
+                sum.wrapping_add(heard)
+            });
         }
     }
 }

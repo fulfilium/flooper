@@ -4,6 +4,7 @@
 //! The page and the audio thread fold the same presses with [`set::Circles`], and each has all that it needs.
 
 pub mod band;
+pub mod circle;
 pub mod crossing;
 #[cfg(test)]
 mod laws;
