@@ -1,157 +1,137 @@
-//! The sound card: an output stream that runs the looper and an input stream that carries the microphone to it, both at
-//! 48 kHz. The two callbacks are two clocks, so the microphone crosses in a queue. A configuration the card cannot give is
-//! refused here, once, before any stream is built.
+//! The sound's way to the sound card: through JACK when a server answers, and through ALSA when none does. Both step the same
+//! [`Sides`], and what the rest of the program hears of either is how it [`Stands`].
 
-use std::fmt;
+mod cards;
+mod jack;
+#[cfg(test)]
+mod tests;
+
+use std::convert::Infallible;
 use std::sync::Arc;
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::time::Duration;
 
-use clocked::{Latest, Periodic, Queue, Runner, Write};
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{
-    BufferSize, Device, SampleFormat, Stream, StreamConfig, SupportedBufferSize,
-    SupportedStreamConfigRange,
-};
+use flooper::log::Late;
 
-use crate::clocks::{Blocks, Capture, Card, Deadlines};
-use crate::keyboards::Beat;
-use flooper::log::Sample;
-use flooper::sound::{MIC, Sound};
+use self::jack::Refused;
+use crate::sides::Sides;
 
-/// The block the stream asks for when the card allows a size, in samples.
-const BLOCK: u32 = 256;
+/// How often an open device is asked how it stands.
+const LOOK: Duration = Duration::from_millis(100);
 
-/// The most samples one run of the looper makes; a larger callback is made in parts.
-const MOST: usize = 4096;
+/// How long to wait before trying again to open one.
+const AGAIN: Duration = Duration::from_secs(1);
 
-#[derive(Clone, Copy, Debug)]
-pub enum Way {
-    Input,
-    Output,
+/// How the program and the sound card stand.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stands {
+    Open(Microphone),
+    /// The card or the server went away, and nothing steps the sound.
+    Gone,
 }
 
-impl fmt::Display for Way {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Way::Input => "input",
-            Way::Output => "output",
-        })
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Microphone {
+    /// It hears what is played with the loudspeaker this much later.
+    There(Late),
+    Missing,
+}
+
+/// An open device. It plays and hears for as long as this is held.
+pub enum Device {
+    Jack(jack::Ports),
+    Alsa(cards::Streams),
+}
+
+/// A device that was open and is gone.
+#[derive(Clone, Copy)]
+enum Lost {
+    Jack,
+    Alsa,
+}
+
+/// Why the program has no sound: neither way is open.
+#[derive(Debug, thiserror::Error)]
+#[error("{alsa} (and not through JACK: {jack})")]
+pub struct NoSound {
+    jack: Refused,
+    alsa: cards::Error,
+}
+
+impl Device {
+    pub fn open(sides: &Arc<Sides>) -> Result<Self, NoSound> {
+        Self::jack(sides).or_else(|refused| Self::alsa(sides, refused))
+    }
+
+    fn jack(sides: &Arc<Sides>) -> Result<Self, Refused> {
+        let ports = jack::open(sides)?;
+        println!("The sound goes through JACK, which says how late it is.");
+        Ok(Device::Jack(ports))
+    }
+
+    fn alsa(sides: &Arc<Sides>, jack: Refused) -> Result<Self, NoSound> {
+        let streams = match cards::open(sides) {
+            Ok(streams) => streams,
+            Err(alsa) => return Err(NoSound { jack, alsa }),
+        };
+        println!("The sound goes through ALSA, which does not say how late it is ({jack}).");
+        Ok(Device::Alsa(streams))
+    }
+
+    /// Opens a device in the place of the one that was lost. A JACK server that is gone, or that waits for its card to be
+    /// plugged in, still has a claim to the card: with ALSA at it, the server would find it taken. So the program waits. A
+    /// server that stays at another rate may share the card, as `PipeWire` does, and ALSA is tried.
+    fn again(sides: &Arc<Sides>, lost: Lost) -> Option<Self> {
+        match (Self::jack(sides), lost) {
+            (Ok(device), _) => Some(device),
+            (Err(Refused::NoServer | Refused::NoLoudspeaker | Refused::Client(_)), Lost::Jack) => {
+                None
+            }
+            (Err(refused @ (Refused::NoLibrary | Refused::Rate(_))), Lost::Jack)
+            | (Err(refused), Lost::Alsa) => Self::alsa(sides, refused).ok(),
+        }
+    }
+
+    pub fn stands(&mut self) -> Stands {
+        match self {
+            Device::Jack(ports) => ports.stands(),
+            Device::Alsa(streams) => streams.stands(),
+        }
+    }
+
+    fn lost(self) -> Lost {
+        match self {
+            Device::Jack(_) => Lost::Jack,
+            Device::Alsa(_) => Lost::Alsa,
+        }
     }
 }
 
-#[derive(Debug, thiserror::Error)]
-pub enum Error {
-    #[error("the sound card has no {0} device")]
-    NoDevice(Way),
-    #[error("the {0} device has no stream of 32-bit floats at 48000 Hz")]
-    NoStream(Way),
-    #[error(transparent)]
-    Card(#[from] cpal::Error),
-}
-
-/// The two streams, running while this is held.
-pub struct Streams {
-    _output: Stream,
-    /// The microphone, or why there is none.
-    pub input: Result<Stream, Error>,
-    pub deadlines: Arc<Deadlines>,
-}
-
-/// The configuration of the first stream of `device` that has 32-bit floats at 48 kHz.
-fn configuration(
-    way: Way,
-    configs: impl Iterator<Item = SupportedStreamConfigRange>,
-) -> Result<StreamConfig, Error> {
-    configs
-        .filter(|config| config.sample_format() == SampleFormat::F32)
-        .find_map(|config| {
-            let buffer_size = match *config.buffer_size() {
-                SupportedBufferSize::Range { min, max } if (min..=max).contains(&BLOCK) => {
-                    BufferSize::Fixed(BLOCK)
-                }
-                SupportedBufferSize::Range { .. } | SupportedBufferSize::Unknown => {
-                    BufferSize::Default
-                }
-            };
-            config
-                .try_with_sample_rate(Card::RATE)
-                .map(|config| StreamConfig {
-                    channels: config.channels(),
-                    sample_rate: Card::RATE,
-                    buffer_size,
-                })
-        })
-        .ok_or(Error::NoStream(way))
-}
-
-/// Starts the looper on the default output device and its microphone on the default input device. The strings need no
-/// microphone, so the looper runs without one. `beat` is told when each block begins.
-pub fn open(
-    mut sound: Sound<Card>,
-    mic: Write<Capture, Queue<f32, MIC>>,
-    mut beat: Write<Blocks, Latest<Beat>>,
-) -> Result<Streams, Error> {
-    let out: Device = cpal::default_host()
-        .default_output_device()
-        .ok_or(Error::NoDevice(Way::Output))?;
-    let config = configuration(Way::Output, out.supported_output_configs()?)?;
-    let deadlines = Arc::<Deadlines>::default();
-    let ran_dry = Arc::clone(&deadlines);
-    let counted = Arc::clone(&deadlines);
-    let channels = usize::from(config.channels);
-    let (mut runner, mut blocks) = (Runner::new(Card), Runner::new(Blocks));
-    let mut mono = vec![0.0_f32; MOST].into_boxed_slice();
-    let mut made = 0;
-    let output = out.build_output_stream(
-        config,
-        move |data: &mut [f32], _| {
-            for part in data.chunks_mut(channels * MOST) {
-                let mono = &mut mono[..part.len() / channels];
-                made += mono.len() as u64;
-                beat.put(blocks.tick(), Beat::now(Sample(made), mono.len()));
-                counted.timed(mono.len(), || {
-                    runner.run(&mut sound, &[(); MOST][..mono.len()], mono);
-                });
-                for (frame, &x) in part.chunks_exact_mut(channels).zip(&*mono) {
-                    frame.fill(x);
-                }
-            }
-        },
-        move |error| {
-            eprintln!("the output stream: {error}");
-            if error.kind() == cpal::ErrorKind::Xrun {
-                ran_dry.ran_dry();
-            }
-        },
-        None,
-    )?;
-    output.play()?;
-    Ok(Streams {
-        _output: output,
-        input: listen(mic),
-        deadlines,
-    })
-}
-
-/// Starts the microphone.
-fn listen(mut mic: Write<Capture, Queue<f32, MIC>>) -> Result<Stream, Error> {
-    let input: Device = cpal::default_host()
-        .default_input_device()
-        .ok_or(Error::NoDevice(Way::Input))?;
-    let config = configuration(Way::Input, input.supported_input_configs()?)?;
-    let channels = usize::from(config.channels);
-    let mut capture = Runner::new(Capture);
-    let input = input.build_input_stream(
-        config,
-        move |data: &[f32], _| {
-            let frames = data.chunks_exact(channels);
-            for (t, frame) in capture.block(frames.len()).into_iter().zip(frames) {
-                // A full queue means the output side is behind; the sample is dropped, as a late one would be.
-                let _ = mic.push(t, frame[0]);
-            }
-        },
-        |error| eprintln!("the input stream: {error}"),
-        None,
-    )?;
-    input.play()?;
-    Ok(input)
+/// Looks after `device` until the other end of `stopped` is dropped, and opens another when it goes. `told` hears how it stands,
+/// now and at each change.
+pub fn keep(
+    sides: &Arc<Sides>,
+    device: Device,
+    stopped: &Receiver<Infallible>,
+    told: impl Fn(Stands),
+) {
+    let mut kept = Ok(device);
+    let mut before = None;
+    loop {
+        let stands = kept.as_mut().map_or(Stands::Gone, Device::stands);
+        if before.replace(stands) != Some(stands) {
+            told(stands);
+        }
+        kept = match (kept, stands) {
+            (Ok(device), Stands::Gone) => Err(device.lost()),
+            (kept, _) => kept,
+        };
+        let wait = if kept.is_ok() { LOOK } else { AGAIN };
+        match stopped.recv_timeout(wait) {
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return,
+            Ok(never) => match never {},
+        }
+        kept = kept.or_else(|lost| Device::again(sides, lost).ok_or(lost));
+    }
 }

@@ -50,14 +50,15 @@
           assets = pkgs.linkFarm "circles-assets" { "worklet.wasm" = "${circles-worklet}/web/worklet.wasm"; };
         };
 
-        # The Linux program. The libraries of the sound card and of the desktop's fonts are linked when it is built; the window's libraries are opened when it
-        # starts, so the wrapper puts them on its library path.
+        # The Linux program. The libraries of the sound card and of the desktop's fonts are linked when it is built; the window's libraries and the one that
+        # talks to a JACK server are opened when it starts, so the wrapper puts them on its library path. That one is PipeWire's, which most desktops run: it
+        # speaks to PipeWire alone, and the program goes through ALSA beside a jackd. `libjack2` only names the functions when it is built.
         linux = framework.programOf {
           crate = "flooper-linux";
           name = "flooper";
           src = rust;
-          buildInputs = [ pkgs.alsa-lib pkgs.fontconfig ];
-          libraries = with pkgs; [ wayland libxkbcommon libx11 libxcursor libxi libxrandr libxcb ];
+          buildInputs = [ pkgs.alsa-lib pkgs.fontconfig pkgs.libjack2 ];
+          libraries = with pkgs; [ wayland libxkbcommon libx11 libxcursor libxi libxrandr libxcb pipewire.jack ];
         };
       in
       {
@@ -69,7 +70,7 @@
 
         devShells.default = pkgs.mkShell {
           packages = with pkgs; [ cargo rustc rustfmt clippy lld pkg-config esbuild typescript nodejs_24 chromium ];
-          buildInputs = [ pkgs.alsa-lib pkgs.fontconfig ];
+          buildInputs = [ pkgs.alsa-lib pkgs.fontconfig pkgs.libjack2 ];
           # The browser scene's harness, of the same revision as the page.
           PROSOPON = prosopon;
           # A runner has no fonts, and the browser needs one.
