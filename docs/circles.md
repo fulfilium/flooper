@@ -178,6 +178,45 @@ At 390 pixels a row of the shelf has four circles beside "New" and "Keep". Two c
 
 Nothing above the shelf depends on how many there are.
 
+## Each state, as the page draws it
+
+The scenes in `web/e2e/circles.test.ts` take these pictures, at 390 by 844 pixels. What the person knows and can do next stands beside each.
+
+| | |
+|---|---|
+| **Nothing yet.** There is one thing to press, and it records. | <img src="circles/nothing.png" width="220"> |
+| **The first circle is recorded.** It is being heard. The next press ends it, and its length is the turn. | <img src="circles/first.png" width="220"> |
+| **One circle.** It plays. "New" has come below, and nothing above it has moved. The disc adds a layer, as today. | <img src="circles/one.png" width="220"> |
+| **A new one, a short while in.** Ending it now gives a third of a turn. The ring is that third, and the press is the disc or "Finish". | <img src="circles/new.png" width="220"> |
+| **The same, past one turn.** Ending it now gives two turns. The dotted part is what is still to come. | <img src="circles/new-longer.png" width="220"> |
+| **Ended early.** The press was heard. It records on until the two turns are full, and the blue arc says how long that is. There is nothing to press. | <img src="circles/filling.png" width="220"> |
+| **Two circles.** The second plays and is open. Its ring has two arcs, for two turns. | <img src="circles/two.png" width="220"> |
+| **Five circles, one off.** Filled is on, pale is off. The half turn is smaller and its hand goes round twice. | <img src="circles/five.png" width="220"> |
+| **The third was pressed.** It was heard: it is blue, and it falls silent when the arc has run out. A second press takes it back. | <img src="circles/off-soon.png" width="220"> |
+| **The turn has come.** It is off. The same press turns it on again. | <img src="circles/off.png" width="220"> |
+| **The third is open.** Its name was pressed. It is off, so "Clear" is there. | <img src="circles/open-off.png" width="220"> |
+| **Cleared.** Its place is kept, and the disc puts it back. | <img src="circles/cleared.png" width="220"> |
+| **Put back.** It is as it was before "Clear", and off. | <img src="circles/put-back.png" width="220"> |
+| **Louder, to the end.** 150% is the loudest. The middle of the small circle has grown. | <img src="circles/loudest.png" width="220"> |
+| **A layer is added.** What is played now is blue, and goes into this circle alone. | <img src="circles/adding.png" width="220"> |
+| **The layer is done.** "Undo layer" takes it away again. | <img src="circles/layered.png" width="220"> |
+| **Undone.** The layer is gone from this circle, and "Put back" brings it back. | <img src="circles/undone.png" width="220"> |
+| **All stopped.** All are pale and no hand moves. A press on a small circle chooses what will play. | <img src="circles/stopped.png" width="220"> |
+| **A turn can be kept.** "Keep" has its red ring: the last turn was played and not recorded. | <img src="circles/keep-before.png" width="220"> |
+| **Kept.** The last turn is a circle now. Here the press came a little before the turn, so it records until the turn. | <img src="circles/kept.png" width="220"> |
+| **Almost full.** The line says for how long there is room. | <img src="circles/almost-full.png" width="220"> |
+| **Full.** "New" says "No room", and the line says what to do. | <img src="circles/full.png" width="220"> |
+| **12 circles.** The third row is seen in part, so there is more to scroll to. | <img src="circles/12.png" width="220"> |
+| **30 circles.** "New", "Keep" and "Stop all" are where they were. | <img src="circles/30.png" width="220"> |
+| **The sound ended.** Nothing can be pressed but the way out. Opening the page again helps. | <img src="circles/broke.png" width="220"> |
+
+At 1280 pixels:
+
+| | |
+|---|---|
+| Nothing yet <img src="circles/wide-0.png" width="440"> | Five circles <img src="circles/wide-5.png" width="440"> |
+| 12 circles <img src="circles/wide-12.png" width="440"> | 30 circles <img src="circles/wide-30.png" width="440"> |
+
 ## How others would go at it
 
 - **Conal Elliott** asks for the function first. It is the formula at the top, and the trial evaluates exactly that: it has no tapes, and a circle's sample is looked up in the microphone, which is a function.
